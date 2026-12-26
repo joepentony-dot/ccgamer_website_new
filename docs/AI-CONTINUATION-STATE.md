@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage orphaned optional contract recovery (NOT live)
+
+- R491 adds explicit no-reward journal withdrawal for unfinished missing-giver contracts, fourteen integrated targeted suites passed. R490 #3439 11/13 workflow families passed; fresh main advanced via Pages storage PR #3461, requiring coordination before protected merge. No release or spend.
+
 ## 26 December 2026 — Dungeon Carnage room-survey eligibility (NOT live)
 
 - R491 excludes the questgiver chamber from survey offers and clarifies target-bound exploration. Fourteen integrated targeted suites passed against exact R490 head; R490 still requires remaining hosted gates and protected coordination. No live release or expenditure.

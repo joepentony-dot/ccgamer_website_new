@@ -879,13 +879,26 @@ function r492WithdrawContract(p,target,preview){
   if(!preview||preview.action!=="unavailable"||preview.runRef!==run||preview.hostRef!==host||run?.tutorialSandbox)return false;
   const fresh=r418ContractPlan(p,target);
   if(!fresh||fresh.action!=="unavailable"||fresh.npcId!==preview.npcId||fresh.ledgerName!==preview.ledgerName||fresh.ledgerKey!==preview.ledgerKey||fresh.quest!==preview.quest)return false;
-  const q=fresh.quest,ledger=run[fresh.ledgerName];
-  if(!q||q.claimed||q.r492Completed===true||ledger?.[fresh.ledgerKey]!==q)return false;
+  return r492ArchiveContract(fresh.ledgerName,fresh.ledgerKey,fresh.quest);
+}
+// A missing original giver cannot be approached. Allow the player to
+// explicitly archive an unfinished orphan from the current-floor journal.
+function r492WithdrawMissingGiver(row,owner,hostOwner){
+  if(mode!=="inventory"||owner!==run||hostOwner!==host||!run||!host||run.tutorialSandbox||run.tutorial||run.daily||run.specialMode||row?.floor!==run.floor)return false;
+  const q=row.quest,key=String(row.key),floor=String(run.floor),resident=row.kind==="Sanctuary resident";
+  if(!q||!(key===floor||resident&&key.startsWith(floor+":"))||r492QuestGiverPresent(run,host,row))return false;
+  return r492ArchiveContract(resident?"r383ResidentContracts":"r349Contracts",key,q);
+}
+function r492ArchiveContract(ledgerName,ledgerKey,q){
+  const ledger=run[ledgerName],key=String(run.floor);
+  if(!q||q.claimed||q.r492Withdrawn||q.r492Completed===true||ledger?.[ledgerKey]!==q)return false;
+  const progress=r349ContractProgress(run,q,host);
+  if(progress>=q.goal)return false;
   const archive=run.r492WithdrawnContracts||(run.r492WithdrawnContracts={});
-  const prior=Array.isArray(archive[fresh.key])?archive[fresh.key]:[];
+  const prior=Array.isArray(archive[key])?archive[key]:[];
   if(prior.some(old=>old.title===q.title||old.stat===q.stat))return false;
-  archive[fresh.key]=[...prior,{...q,r492Progress:fresh.progress,r492Withdrawn:true}];
-  delete ledger[fresh.ledgerKey];
+  archive[key]=[...prior,{...q,r492Progress:progress,r492Withdrawn:true}];
+  delete ledger[ledgerKey];
   host.revision=(host.revision||0)+1;updateQuests();sync();return true;
 }
 // Keep departure bookkeeping separate from acceptance and reward ownership.

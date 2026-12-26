@@ -4,7 +4,7 @@ const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const play=read("game-play.js"),core=read("game-core.js");
 const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j)};
 const api=new Function("window",section(play,"function r349ContractSpec(","function triggerTrader(")+section(core,"function r492JournalContracts(","function r492NotifyQuestComplete(")+section(core,"function r492TrackQuestCompletion(","function r492QuestGivers(")+section(core,"function r492JournalEntryState(","function r492ResetJournalOwner(")+`
-let run,host,world,p,p1,target,changes=0,syncs=0;
+let run,host,world,p,p1,target,mode="inventory",changes=0,syncs=0;
 function r492NotifyQuestComplete(){throw Error("withdrawn ledger must never emit completion")}
 const W={roomAt:()=>0},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const PGR={inventoryAdd(){throw Error("withdraw must never add gear")}},updateQuests=()=>{changes++},sync=()=>{syncs++},S={sfx(){throw Error("withdraw must not play reward sound")}};
@@ -16,7 +16,7 @@ function reset(resident=false){
  run={floor:5,gold:37,stats:{generators:0},...(resident?{r383ResidentContracts:{"5:giver":q({npcId:"giver"})}}:{r349Contracts:{5:q()}})};
  target={npc,kind:resident?"resident":"quest"};changes=syncs=0;
 }
-return {reset,plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
+return {reset,orphan:(row,owner=run,hostOwner=host)=>r492WithdrawMissingGiver(row,owner,hostOwner),mode:value=>{mode=value},plan:(options)=>r418ContractPlan(p,target,options),catalogue:floor=>r382ContractCatalogue(floor),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
 `)({});
 const check=(resident=false)=>{
  api.reset(resident);const before=api.plan();assert.equal(before.action,"unavailable");
@@ -61,6 +61,29 @@ assert.equal(adjacent.quest.roomTargets.length,surveyGoal);
 assert.ok(!adjacent.quest.roomTargets.includes(1),"questgiver room excluded");
 assert.equal(api.commit(adjacent),true);assert.equal(api.run().r349Contracts[5].visitedRoomTargets.length,0);
 assert.match(play,/Only unexplored, reachable main dungeon rooms selected when accepting this quest count/);
+
+// Missing owner recovery is explicit, exact-ledger and incomplete-only.
+for(const resident of [false,true]){
+ api.reset(resident);const row=api.journal()[0],owner=api.run(),h=api.host();
+ assert.equal(api.orphan(row),false,"present giver must use dialogue");
+ if(resident)h.r414Residents=[];else h.r349Questgiver=null;
+ assert.equal(api.state(row).status,"giver-missing");
+ assert.equal(api.orphan(row,{}),false,"stale run");
+ assert.equal(api.orphan(row,owner,{}),false,"stale host");
+ api.mode("playing");assert.equal(api.orphan(row),false);api.mode("inventory");
+ assert.equal(api.orphan({...row,floor:4}),false,"prior floor");
+ assert.equal(api.orphan({...row,quest:{...row.quest}}),false,"stale quest");
+ assert.equal(api.orphan(row),true);assert.equal(api.orphan(row),false);
+ assert.equal(owner.gold,37);assert.equal(api.p().inventory.length,0);
+ assert.equal(api.state(api.journal()[0]).status,"withdrawn");
+ assert.deepEqual(api.counts(),{changes:1,syncs:1});
+ api.reload();assert.equal(api.state(api.journal()[0]).status,"withdrawn");
+}
+api.reset();let orphan=api.journal()[0];api.host().r349Questgiver=null;api.host().generators[0].alive=false;
+assert.equal(api.orphan(orphan),false,"earned objective never forfeited");
+api.reset();orphan=api.journal()[0];api.host().r349Questgiver=null;api.run().tutorialSandbox=true;
+assert.equal(api.orphan(orphan),false,"training objective never withdrawn");
+assert.match(core,/data-orphan-withdraw/);
 
 assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q&&!q\.claimed&&!q\.r492Withdrawn/);
 console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");

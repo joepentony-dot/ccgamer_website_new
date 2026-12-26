@@ -1272,7 +1272,7 @@ function r492JournalEntryState(runState,hostState,worldState,row,reachable){
   if(q.r492Withdrawn===true)return {goal,progress,status:"withdrawn",label:"QUEST WITHDRAWN — NO REWARD",hint:"Archived; speak to the questgiver for other available work."};
   if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
   if(!current)return {goal,progress,status:progress>=goal?"left-ready":"left-incomplete",label:progress>=goal?"FLOOR LEFT — REWARD UNCLAIMED":"FLOOR LEFT — QUEST UNFINISHED",hint:"This quest belongs to a previous floor."};
-  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:"The original questgiver is not available on this floor. This optional contract will not block your campaign."};
+  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:progress>=goal?"The original questgiver is unavailable. Your completed objective remains recorded.":"The original questgiver is unavailable. You may withdraw this unfinished optional quest without a reward, or continue the campaign."};
   if(progress>=goal)return {goal,progress,status:"ready",label:"QUEST COMPLETE — CLAIM REWARD",hint:"Speak to "+(q.name||"the questgiver")+" before leaving the floor."};
   if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:"Required targets are no longer available. Speak to the questgiver to withdraw this quest, or continue the campaign."};
   return {goal,progress,status:"active",label:"IN PROGRESS",hint:""};
@@ -1376,12 +1376,14 @@ function r492RenderQuestJournal(){
   if(body.hidden)return;
   const rows=r492JournalContracts(run);
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage",currentRoom=p1?W.roomAt(world,p1.x,p1.y):null;
-  const objective=rows.map(row=>{
+  const owner=run,hostOwner=host;
+  const objective=rows.map((row,index)=>{
     const {floor,quest:q,kind}=row,current=floor===run.floor,state=r492JournalEntryState(run,host,world,row,reachable);
     const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
     const targets=current&&state.status==="active"?r492ContractGuidance(q,host,world,currentRoom).map(line=>"<small>"+esc(line)+"</small>").join(""):"";
     const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
-    return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}</article>`
+    const withdraw=state.status==="giver-missing"&&state.progress<state.goal&&!run.tutorialSandbox?'<button type="button" data-orphan-withdraw="'+index+'">Withdraw quest (no reward)</button>':"";
+    return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}${withdraw}</article>`
   }).join("");
   const directory=givers.map(g=>{
     const offer=g.preview?.action==="accept"?g.preview.quest:null;
@@ -1390,6 +1392,11 @@ function r492RenderQuestJournal(){
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");
   body.innerHTML='<h3>Floor objectives</h3>'+floorObjectives+'<h3>Accepted quests</h3>' +(objective||'<p>No quests accepted yet. Speak to a questgiver in the dungeon.</p>')+'<h3>Questgivers on this floor</h3>'+(directory||'<p>No questgivers on this floor.</p>');
+  for(const choice of body.querySelectorAll("[data-orphan-withdraw]"))choice.onclick=()=>{
+    const row=rows[Number(choice.dataset.orphanWithdraw)];
+    r492WithdrawMissingGiver(row,owner,hostOwner);
+    if(run===owner&&host===hostOwner&&mode==="inventory"){r492RenderQuestJournal();body.focus({preventScroll:true})}
+  };
 }
 // The compact quest HUD must not depend on a replacement contract being
 // present: a withdrawn follow-up leaves the earlier collected reward intact.
