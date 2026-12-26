@@ -927,3 +927,5 @@
 .r492-floor-quest-notice{margin:12px 0 0;padding:10px 12px;border:1px solid #c9ab68;border-radius:6px;background:#242b33;color:#f8dfa1;font:600 14px/1.5 system-ui,sans-serif;text-align:left}
 
 #r492-quest-journal-toggle:focus-visible,#r492-quest-journal-body:focus-visible{outline:2px solid #f8dfa1;outline-offset:3px}
+
+.r492-quest-card[data-quest-status="withdrawn"] .r492-quest-status{color:#c8c2b6!important}

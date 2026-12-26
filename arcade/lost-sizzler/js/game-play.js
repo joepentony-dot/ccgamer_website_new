@@ -783,7 +783,8 @@ function r418ContractPlan(p,target,options={}){
     const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal&&(!practice||(host.shrines||[]).find(x=>x.id===host.trainingFixture.shrineId)?.active===false);
     return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":r492ContractUnavailable(run,q,host,world,options.reachable)?"unavailable":"progress"};
   }
-  const existing=[...history,...([run.r349Contracts?.[key]]),...r414FloorResidentContracts(run)].filter(Boolean);
+  const withdrawn=Array.isArray(run.r492WithdrawnContracts?.[key])?run.r492WithdrawnContracts[key]:[];
+  const existing=[...history,...withdrawn,...([run.r349Contracts?.[key]]),...r414FloorResidentContracts(run)].filter(Boolean);
   // Recent floors only influence preference, never eligibility. An
   // otherwise valid repeating quest is better than offering nothing.
   const previousStats=[];
@@ -821,6 +822,22 @@ function r418CommitContract(p,target,preview){
     host.revision++;S.sfx("pickup");updateQuests();sync();return true;
   }
   return false;
+}
+// Recover from a demonstrably impossible contract without awarding any
+// currency, gear or progress. Archive the exact job so the same objective
+// cannot be offered again on this floor, even after save/reload.
+function r492WithdrawContract(p,target,preview){
+  if(!preview||preview.action!=="unavailable"||preview.runRef!==run||preview.hostRef!==host||run?.tutorialSandbox)return false;
+  const fresh=r418ContractPlan(p,target);
+  if(!fresh||fresh.action!=="unavailable"||fresh.npcId!==preview.npcId||fresh.ledgerName!==preview.ledgerName||fresh.ledgerKey!==preview.ledgerKey||fresh.quest!==preview.quest)return false;
+  const q=fresh.quest,ledger=run[fresh.ledgerName];
+  if(!q||q.claimed||q.r492Completed===true||ledger?.[fresh.ledgerKey]!==q)return false;
+  const archive=run.r492WithdrawnContracts||(run.r492WithdrawnContracts={});
+  const prior=Array.isArray(archive[fresh.key])?archive[fresh.key]:[];
+  if(prior.some(old=>old.title===q.title||old.stat===q.stat))return false;
+  archive[fresh.key]=[...prior,{...q,r492Progress:fresh.progress,r492Withdrawn:true}];
+  delete ledger[fresh.ledgerKey];
+  host.revision=(host.revision||0)+1;updateQuests();sync();return true;
 }
 // Keep departure bookkeeping separate from acceptance and reward ownership.
 function r418RecordQuestDeparture(p){
@@ -871,7 +888,7 @@ function r418OpenDialogue(p,target){
   add("span","DUNGEON CONTRACT","shop-kicker",identity);add("h2",preview.name,"",identity).id="r418-quest-name";
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
-  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:"This task is no longer available. No reward has been claimed."};
+  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
   const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action],"shop-note");
   if(q){
     const display=r459QuestDisplay(preview);
@@ -900,6 +917,11 @@ function r418OpenDialogue(p,target){
     const confirm=add("button",preview.action==="accept"?"ACCEPT QUEST":"CLAIM REWARD","primary",actions);confirm.type="button";
     confirm.onclick=()=>{if(r418Dialogue?.panel!==panel)return;const accepted=r418CommitContract(p,target,preview);if(!accepted&&preview.action==="claim"&&q.reward){message.textContent="The reward is still owed. Check your inventory space or speak to me again.";return}r418CloseDialogue();if(!accepted)showToast("CONTRACT UPDATED","Speak to the questgiver again to review the available work.","gold",4500)};
     buttons.push(confirm);
+  }
+  if(preview.action==="unavailable"&&!run.tutorialSandbox){
+    const withdraw=add("button","WITHDRAW QUEST (NO REWARD)","primary",actions);withdraw.type="button";
+    withdraw.onclick=()=>{if(r418Dialogue?.panel!==panel)return;if(!r492WithdrawContract(p,target,preview)){message.textContent="The contract has changed. Leave and speak to me again.";return}r418CloseDialogue();showToast("QUEST WITHDRAWN","Speak to the questgiver again for other available work.","gold",5500)};
+    buttons.push(withdraw);
   }
   const cancel=add("button",preview.action==="accept"?"DECLINE":"RETURN TO GAME","primary",actions);cancel.type="button";cancel.onclick=r418CloseDialogue;buttons.push(cancel,leave);
   add("p","Keyboard: arrows / Tab, Enter, Esc · Controller: D-pad, A, B","shop-note");

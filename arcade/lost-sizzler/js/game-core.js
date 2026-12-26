@@ -1210,7 +1210,8 @@ function r492JournalContracts(runState){
   for(const [key,q] of Object.entries(runState?.r349Contracts||{}))add(key,q,"Questgiver");
   for(const [key,qs] of Object.entries(runState?.r382ContractHistory||{}))for(const q of Array.isArray(qs)?qs:[])add(key,q,"Questgiver");
   for(const [key,q] of Object.entries(runState?.r383ResidentContracts||{}))add(key,q,"Sanctuary resident");
-  return rows.sort((a,b)=>b.floor-a.floor||Number(Boolean(a.quest.claimed))-Number(Boolean(b.quest.claimed)));
+  for(const [key,qs] of Object.entries(runState?.r492WithdrawnContracts||{}))for(const q of Array.isArray(qs)?qs:[])if(q?.r492Withdrawn===true)add(key,q,q.npcId?"Sanctuary resident":"Questgiver");
+  return rows.sort((a,b)=>b.floor-a.floor||Number(Boolean(a.quest.claimed||a.quest.r492Withdrawn))-Number(Boolean(b.quest.claimed||b.quest.r492Withdrawn)));
 }
 function r492NotifyQuestComplete(q){
   if(typeof document==="undefined"||!document.createElement||!run)return;
@@ -1233,7 +1234,7 @@ function r492NotifyQuestComplete(q){
 function r492TrackQuestCompletion(){
   if(!run||!host||!p1)return;
   for(const {floor,quest:q} of r492JournalContracts(run)){
-    if(floor!==run.floor||q.claimed||q.r492Completed===true)continue;
+    if(floor!==run.floor||q.claimed||q.r492Withdrawn===true||q.r492Completed===true)continue;
     const progress=r349ContractProgress(run,q,host);
     q.r492Progress=progress;
     if(progress>=q.goal){
@@ -1255,17 +1256,18 @@ function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reac
 // bounded for older saves and no preview performs a reward or ledger write.
 function r492JournalEntryState(runState,hostState,worldState,row,reachable){
   const q=row.quest,current=row.floor===runState.floor,goal=Math.max(1,Math.floor(Number(q.goal)||1));
-  const raw=q.claimed||q.r492Completed===true?goal:current?r349ContractProgress(runState,q,hostState):Number(q.r492Progress)||0;
+  const raw=q.claimed||q.r492Completed===true?goal:current&&!q.r492Withdrawn?r349ContractProgress(runState,q,hostState):Number(q.r492Progress)||0;
   const progress=Math.min(goal,Math.max(0,Math.floor(Number(raw)||0)));
+  if(q.r492Withdrawn===true)return {goal,progress,status:"withdrawn",label:"QUEST WITHDRAWN — NO REWARD",hint:"Archived; speak to the questgiver for other available work."};
   if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
   if(!current)return {goal,progress,status:progress>=goal?"left-ready":"left-incomplete",label:progress>=goal?"FLOOR LEFT — REWARD UNCLAIMED":"FLOOR LEFT — QUEST UNFINISHED",hint:"This quest belongs to a previous floor."};
   if(progress>=goal)return {goal,progress,status:"ready",label:"QUEST COMPLETE — CLAIM REWARD",hint:"Speak to "+(q.name||"the questgiver")+" before leaving the floor."};
-  if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:"Required targets are no longer available. You can continue the campaign."};
+  if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:"Required targets are no longer available. Speak to the questgiver to withdraw this quest, or continue the campaign."};
   return {goal,progress,status:"active",label:"IN PROGRESS",hint:""};
 }
 function r492FloorDepartureNotice(runState,hostState,worldState){
   if(!runState||runState.tutorialSandbox||runState.tutorial||runState.daily||runState.specialMode)return "";
-  const rows=r492JournalContracts(runState).filter(row=>row.floor===runState.floor&&!row.quest.claimed);
+  const rows=r492JournalContracts(runState).filter(row=>row.floor===runState.floor&&!row.quest.claimed&&!row.quest.r492Withdrawn);
   if(!rows.length)return "";
   const reachable=r492ReachableRooms(worldState),entries=rows.map(row=>({row,...r492JournalEntryState(runState,hostState,worldState,row,reachable)}));
   const ready=entries.filter(e=>e.status==="ready"),active=entries.filter(e=>e.status==="active"),unavailable=entries.filter(e=>e.status==="unavailable");
@@ -1294,7 +1296,7 @@ function r492RenderQuestJournal(){
   section.hidden=Boolean(run.specialMode||run.daily||run.tutorial&&!run.tutorialSandbox);
   if(section.hidden)return;
   const includePreview=!body.hidden,reachable=includePreview?r492ReachableRooms(world):undefined;
-  const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed).length;
+  const rows=r492JournalContracts(run),givers=r492QuestGivers(run,host,world,{includePreview,reachable}),count=rows.filter(({floor,quest})=>floor===run.floor&&!quest.claimed&&!quest.r492Withdrawn).length;
   section.querySelector("button").textContent="QUEST JOURNAL · "+count+" UNCLAIMED / "+givers.length+" QUESTGIVER"+(givers.length===1?"":"S");
   if(body.hidden)return;
   const roomName=id=>Number.isInteger(id)&&id>=0?"Room "+(id+1):"Dungeon passage";
@@ -1303,11 +1305,11 @@ function r492RenderQuestJournal(){
     const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current?" · "+roomName(giver.roomId):"";
     const targets=current&&state.status==="active"&&q.targetHints?.length?"<small>Target: "+esc(q.targetHints.join(", "))+"</small>":"";
     const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
-    return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>Reward: ${Math.max(0,Number(q.gold)||0)} Gold${q.reward?.name?" · "+esc(q.reward.name):""}</small>${targets}${hint}</article>`
+    return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}</article>`
   }).join("");
   const directory=givers.map(g=>{
     const offer=g.preview?.action==="accept"?g.preview.quest:null;
-    const status=offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
+    const status=offer?"Available: "+offer.title:g.preview?.action==="none"?"No suitable quest remaining":g.preview?.action==="claim"?"Return to claim reward":g.preview?.action==="unavailable"?"Contract unavailable — speak to withdraw":g.quest?.claimed?"Reward collected":g.quest?"Contract accepted":"Speak in person";
     return `<article class="r492-quest-giver"><strong>${esc(g.name)}</strong><span>${esc(g.kind)} · Floor ${run.floor} · ${esc(roomName(g.roomId))}</span><small>${esc(status)}</small>${offer?' <small>'+esc(offer.task)+' · '+Math.max(0,Number(offer.gold)||0)+' Gold · Speak in person to accept.</small>':""}</article>`
   }).join("");
   const floorObjectives=(host.r492FloorObjectives||[]).map(q=>`<article class="r492-quest-card"><strong>${esc(q.label)}</strong><span>${q.v>=q.t?"COMPLETE":"IN PROGRESS"} · ${Math.min(q.v,q.t)}/${q.t}</span></article>`).join("");

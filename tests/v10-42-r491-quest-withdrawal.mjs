@@ -1,0 +1,43 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
+const play=read("game-play.js"),core=read("game-core.js");
+const section=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i,a);return s.slice(i,j)};
+const api=new Function("window",section(play,"function r349ContractSpec(","function triggerTrader(")+section(core,"function r492JournalContracts(","function r492NotifyQuestComplete(")+section(core,"function r492TrackQuestCompletion(","function r492QuestGivers(")+section(core,"function r492JournalEntryState(","function r492ResetJournalOwner(")+`
+let run,host,world,p,p1,target,changes=0,syncs=0;
+function r492NotifyQuestComplete(){throw Error("withdrawn ledger must never emit completion")}
+const W={roomAt:()=>0},md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const PGR={inventoryAdd(){throw Error("withdraw must never add gear")}},updateQuests=()=>{changes++},sync=()=>{syncs++},S={sfx(){throw Error("withdraw must not play reward sound")}};
+const q=(extra={})=>({title:"Silence the Foundry",name:"BRAM",stat:"generators",goal:1,encounterTargets:["lost"],gold:7,task:"Destroy it",claimed:false,...extra});
+function reset(resident=false){
+ const npc={id:"giver",x:3,y:3,active:true,contractFloor:6,contractKey:"5:giver"};p=p1={x:3,y:2,inventory:[]};
+ world={rooms:[{id:0},{id:1},{id:2}],startRoomId:0,graph:[[{to:1}],[{to:0}],[]]};
+ host={revision:0,r349Questgiver:resident?null:npc,r414Residents:resident?[npc]:[],generators:[{id:"lost",roomId:2,alive:true},{id:"valid",roomId:1,alive:true}],shrines:[{id:"shrine",roomId:1,active:true}]};
+ run={floor:5,gold:37,stats:{generators:0},...(resident?{r383ResidentContracts:{"5:giver":q({npcId:"giver"})}}:{r349Contracts:{5:q()}})};
+ target={npc,kind:resident?"resident":"quest"};changes=syncs=0;
+}
+return {reset,plan:()=>r418ContractPlan(p,target),withdraw:preview=>r492WithdrawContract(p,target,preview),commit:preview=>r418CommitContract(p,target,preview),run:()=>run,host:()=>host,world:()=>world,p:()=>p,reload:()=>{run=JSON.parse(JSON.stringify(run))},counts:()=>({changes,syncs}),journal:()=>r492JournalContracts(run),state:row=>r492JournalEntryState(run,host,world,row),notice:()=>r492FloorDepartureNotice(run,host,world),track:()=>r492TrackQuestCompletion()};
+`)({});
+const check=(resident=false)=>{
+ api.reset(resident);const before=api.plan();assert.equal(before.action,"unavailable");
+ assert.equal(api.withdraw(before),true);assert.equal(api.run().gold,37);assert.equal(api.p().inventory.length,0);
+ assert.equal(api.host().revision,1);assert.deepEqual(api.counts(),{changes:1,syncs:1});
+ assert.equal(api.withdraw(before),false,"stale withdrawal cannot archive twice");
+ const rows=api.journal();assert.equal(rows.length,1);assert.equal(rows[0].kind,resident?"Sanctuary resident":"Questgiver");
+ assert.equal(rows[0].quest.r492Withdrawn,true);assert.equal(rows[0].quest.r492Progress,0);
+ assert.equal(api.state(rows[0]).status,"withdrawn");assert.equal(api.notice(),"");
+ api.host().generators[0].alive=false;api.track();assert.equal(api.state(rows[0]).status,"withdrawn");assert.equal(rows[0].quest.r492Progress,0);assert.equal(api.host().revision,1);
+ assert.equal(api.plan().action,"accept");assert.notEqual(api.plan().quest.stat,"generators","same contract stat cannot be reissued");
+ api.reload();assert.equal(api.state(api.journal()[0]).status,"withdrawn");assert.notEqual(api.plan().quest.stat,"generators");
+ assert.equal(api.commit(api.plan()),true);assert.equal(api.run().gold,37);assert.equal(api.journal().length,2);
+};
+check();check(true);
+api.reset();let old=api.plan();api.host().generators[0].roomId=1;assert.equal(api.plan().action,"progress");assert.equal(api.withdraw(old),false);assert.equal(api.run().r492WithdrawnContracts,undefined);
+api.reset();old=api.plan();api.host().generators[0].alive=false;assert.equal(api.plan().action,"claim");assert.equal(api.withdraw(old),false,"earned reward can never be withdrawn");
+api.reset();old=api.plan();api.reload();assert.equal(api.withdraw(old),false,"stale presave preview");
+api.reset();old=api.plan();api.p().x=99;assert.equal(api.withdraw(old),false,"not adjacent");
+api.reset();old=api.plan();api.run().tutorialSandbox=true;assert.equal(api.withdraw(old),false,"training retains authored objective");
+api.reset();old=api.plan();api.run().daily=true;assert.equal(api.withdraw(old),false);
+api.reset();old=api.plan();assert.equal(api.withdraw({...old,action:"claim"}),false);
+assert.match(play,/WITHDRAW QUEST \(NO REWARD\)/);assert.match(core,/q\.r492Withdrawn===true\|\|q\.r492Completed===true/);
+console.log("R491 explicit unavailable quest withdrawal: campaign/resident archive, no reward, replacement, reload, stale/recovered/completed/remote/training guards PASS");
