@@ -67,3 +67,62 @@ test('existing website fixture state cannot request YouTube copy and rematch use
  const opened=openWebsiteFixtureMatch(state,'R1M1',{openedAt:0}),tied=expectedPreparedSettlement(opened,'R1M1',{now:48*H,counts:{A:0,B:0}});
  const p=planMatch({...input,state:tied});assert.equal(p.hours,24);assert.match(p.metadata.description,/24 hours/);
 });
+
+import {projectHubDraft} from './presentation.mjs';
+const canonical=Array.from({length:16},(_,i)=>({system:'C64',id:'g'+i,slug:'g'+i,title:'Game '+i,genres:['shooting']}));
+const hubState=()=>createTournament({id:'test-cup',genre:'shooting',entrants:canonical.map(x=>'C64:'+x.id)});
+const evt=(matchId,attempt,action,releasedAt)=>({matchId,attempt,action,releasedAt});
+const publicDraft=(state,events,now=96*H)=>projectHubDraft({state,catalogue:canonical,releaseEvents:events,now});
+const card=(draft,id)=>draft.groups.flatMap(x=>x.cards).find(x=>x.id===id);
+const decided=(state,id,videoIds,openedAt=0,choice='A')=>{
+ const s=openMatch(state,id,{openedAt,videoIds});
+ return settleMatch(s,id,{now:openedAt+48*H,snapshotComplete:true,comments:[{id:'test',channelId:'UC'+'0'.repeat(22),videoId:videoIds[0],text:choice,publishedAt:openedAt,updatedAt:openedAt,topLevel:true}]});
+};
+test('hub draft hides unreleased settled results and downstream entrants despite internal progression',()=>{
+ let s=decided(hubState(),'R1M1',[vid]);s=decided(s,'R1M2',[v2],0,'B');
+ const hidden=publicDraft(s,[evt('R1M1',1,'open',0),evt('R1M2',1,'open',0)]);
+ assert.equal(card(hidden,'R1M1').status,'awaiting');assert.ok(card(hidden,'R1M1').slots.every(p=>p.votes===null&&!p.winner));
+ assert.deepEqual(card(hidden,'R2M1').slots.map(p=>p.title),['To be decided','To be decided']);
+ const first=publicDraft(s,[evt('R1M1',1,'open',0),evt('R1M2',1,'open',0),evt('R1M1',1,'reveal',48*H)]);
+ assert.deepEqual(card(first,'R2M1').slots.map(p=>p.title),['Game 0','To be decided']);
+ assert.equal(first.completed,1);assert.equal(first.podium,null);assert.equal(first.publishEnabled,false);
+ assert.doesNotMatch(JSON.stringify(first),/AAAAAAAAAAA|BBBBBBBBBBB|channelId|grantId|videoIds/);
+ const both=publicDraft(s,[evt('R1M1',1,'open',0),evt('R1M2',1,'open',0),evt('R1M1',1,'reveal',48*H),evt('R1M2',1,'reveal',48*H)]);
+ assert.equal(card(both,'R2M1').status,'ready');assert.deepEqual(card(both,'R2M1').slots.map(p=>p.title),['Game 0','Game 3']);
+});
+test('unauthorised event order, future reveal, wrong attempt, and forged topology rejected',()=>{
+ let s=decided(hubState(),'R1M1',[vid]);s=decided(s,'R1M2',[v2]);s=openMatch(s,'R2M1',{openedAt:48*H,videoIds:['CCCCCCCCCCC']});
+ for(const e of [
+  [evt('R2M1',1,'open',48*H)],
+  [evt('R1M1',1,'reveal',48*H)],
+  [evt('R1M1',1,'open',0),evt('R1M1',1,'reveal',47*H)],
+  [evt('R1M1',1,'open',0),evt('R1M1',1,'reveal',97*H)],
+  [evt('R1M1',2,'open',0)],
+  [evt('R1M1',1,'open',0),evt('R1M1',1,'open',1)]
+ ])assert.throws(()=>publicDraft(s,e));
+ const corrupt=structuredClone(s);corrupt.matches[0].sources=['R2M1'];assert.throws(()=>publicDraft(corrupt,[]),/topology/);
+ assert.throws(()=>publicDraft({...s,voteSource:'website-fixture'},[]),/Invalid/);
+});
+test('tie and rematch are independently released; prior count stays visible until rematch opening released',()=>{
+ let s=openMatch(hubState(),'R1M1',{openedAt:0,videoIds:[vid]});
+ s=settleMatch(s,'R1M1',{now:48*H,comments:[],snapshotComplete:true});
+ s=openMatch(s,'R1M1',{openedAt:48*H,videoIds:[v2]});
+ const events=[evt('R1M1',1,'open',0),evt('R1M1',1,'reveal',48*H)];
+ assert.equal(card(publicDraft(s,events),'R1M1').status,'rematch');
+ const draft=publicDraft(s,[...events,evt('R1M1',2,'open',48*H)],49*H);
+ assert.equal(card(draft,'R1M1').status,'voting');assert.equal(card(draft,'R1M1').deadline,72*H);
+ assert.ok(card(draft,'R1M1').slots.every(p=>p.votes===null&&!p.winner));
+});
+test('full 16-game hub draft publishes podium only after both final and third-place releases',()=>{
+ let s=hubState(),events=[],at=0,i=0;
+ for(const m of s.matches){
+  const v='V'+String(++i).padStart(10,'0');
+  s=decided(s,m.id,[v],at);
+  events.push(evt(m.id,1,'open',at));
+  at+=48*H;events.push(evt(m.id,1,'reveal',at));
+ }
+ const before=publicDraft(s,events.slice(0,-1),at);
+ assert.equal(before.completed,15);assert.equal(before.podium,null);assert.equal(card(before,'THIRD').status,'awaiting');
+ const complete=publicDraft(s,events,at);assert.equal(complete.completed,16);assert.equal(complete.podium.champion,'Game 0');
+ assert.equal(Object.keys(complete.podium).length,4);assert.equal(complete.releaseQualified,false);
+});

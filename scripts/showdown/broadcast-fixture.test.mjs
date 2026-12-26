@@ -29,7 +29,7 @@ test('actual HTTP relay: read-only scene, operator token, origin and revision gu
   assert.deepEqual(await (await get()).json(),{revision:0,cue:null});
   const page=await get('/overlay');assert.equal(page.status,200);assert.match(await page.text(),/SYNTHETIC REHEARSAL/);assert.equal(page.headers.get('cache-control'),'no-store');
   assert.equal((await get('/broadcast-server.mjs')).status,404);
-  for(const path of ['/','/broadcast-view.mjs','/broadcast-fixture.mjs','/operator-fixture.mjs','/engine.mjs','/presentation.mjs','/broadcast.css']){const response=await get(path);assert.equal(response.status,200);assert.doesNotMatch(await response.text(),new RegExp(relay.token));}
+  for(const path of ['/','/broadcast-view.mjs','/broadcast-fixture.mjs','/operator-fixture.mjs','/engine.mjs','/presentation.mjs','/media-rights.mjs','/broadcast.css']){const response=await get(path);assert.equal(response.status,200);assert.doesNotMatch(await response.text(),new RegExp(relay.token));}
   assert.equal((await get('/snapshot',{Origin:'https://example.invalid'})).status,403);
   const s=act(act(act(createRehearsal(16),'open'),'deadline'),'settle','A'),cue=makeBroadcastCue(s,id);
   const data={expectedRevision:0,cue};

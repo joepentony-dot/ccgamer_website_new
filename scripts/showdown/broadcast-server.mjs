@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {validateCue,stageResultCue} from './broadcast-fixture.mjs';
 const root=new URL('./',import.meta.url);
-const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','operator-fixture.mjs':'text/javascript','history-fixture.mjs':'text/javascript','prediction-fixture.mjs':'text/javascript','broadcast-fixture.mjs':'text/javascript','broadcast.html':'text/html','broadcast.css':'text/css','broadcast-view.mjs':'text/javascript'};
+const types={'index.html':'text/html','preview.css':'text/css','preview.mjs':'text/javascript','engine.mjs':'text/javascript','presentation.mjs':'text/javascript','media-rights.mjs':'text/javascript','operator-fixture.mjs':'text/javascript','history-fixture.mjs':'text/javascript','prediction-fixture.mjs':'text/javascript','broadcast-fixture.mjs':'text/javascript','broadcast.html':'text/html','broadcast.css':'text/css','broadcast-view.mjs':'text/javascript'};
 const maxBody=8192;
 async function body(req){
   let n=0;const chunks=[];
