@@ -218,7 +218,7 @@ export function createAztecFirstGauntletBoundary(){
   }
   if(phase==="level4-entering"){
    if(++transition>MAX_TRANSITION||ram[3]!==0x34||ram[2]!==0||scoreBCD(ram)!==score)return fail();
-   if(mode(screenBase,vic,0xd8,0x1e)){phase="level4-active";transition=0;return null;}
+   if(mode(screenBase,vic,0xd8,0x1e)||mode(screenBase,vic,0xd6,0x1e)){phase="level4-active";transition=0;return null;}
    if(card||!mode(screenBase,vic,0xc8,0x14))return fail();
    return null;
   }
