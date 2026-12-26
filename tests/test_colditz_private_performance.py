@@ -510,7 +510,7 @@ process.stdout.write(JSON.stringify(await eval('('+source+')')()));
 HARNESS = r"""
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const {source,scenario}=JSON.parse(readFileSync(0,'utf8'));
+const {source,scenario,fullscreen}=JSON.parse(readFileSync(0,'utf8'));
 let now=0, id=0, tasks=[], listeners=new Map(), disconnected=0;
 const schedule=(fn,at)=>{tasks.push({id:++id,fn,at});return id};
 const cancel=i=>{tasks=tasks.filter(t=>t.id!==i)};
@@ -523,8 +523,13 @@ let canvas={width:scenario==='zero-backing'?0:640,height:480,
   getBoundingClientRect:()=>({x:0,y:0,width:canvasWidth,height:240})};
 const border={getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
   querySelector:()=>scenario==='missing-canvas'?null:canvas};
+const fullTarget={contains:element=>element===canvas};
+const otherTarget={contains:()=>false};
+const fullscreenScenarios=['full-stable','full-exit','full-replaced','full-blurred','full-backing'];
+if(scenario==='full-blurred')focused=false;
 const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
-  fullscreenElement:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
+  fullscreenElement:scenario==='full-unrelated'?otherTarget:
+    fullscreenScenarios.includes(scenario)?fullTarget:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
   querySelector:selector=>scenario==='missing'||selector==='canvas#canvas'?null:border,
   documentElement:{scrollWidth:1024,scrollHeight:768}};
 Object.assign(globalThis,{document,window:events,innerWidth:1024,innerHeight:768,devicePixelRatio:1,
@@ -551,7 +556,10 @@ globalThis.PerformanceObserver=class {
   takeRecords(){return scenario==='slow'?[{duration:101}]:[]}
   disconnect(){disconnected++}
 };
-const resultPromise=eval('('+source+')')();
+const resultPromise=eval('('+source+')')(fullscreen);
+if(scenario==='full-exit')schedule(()=>{document.fullscreenElement=null;listeners.get('fullscreenchange')?.()},100);
+if(scenario==='full-replaced')schedule(()=>{document.fullscreenElement={...fullTarget}},100);
+if(scenario==='full-backing')schedule(()=>{backingCallback?.()},100);
 if(scenario==='visibility')schedule(()=>{document.visibilityState='hidden';listeners.get('visibilitychange')()},100);
 if(scenario==='resize')schedule(()=>listeners.get('resize')(),100);
 if(scenario==='fullscreen')schedule(()=>{document.fullscreenElement={};listeners.get('fullscreenchange')()},100);
@@ -565,8 +573,8 @@ while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;
 const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(tasks.length,0);
-assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers'].includes(scenario)?0:1);
-assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers'].includes(scenario)?0:2);
+assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:1);
+assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario)?0:2);
 console.log(JSON.stringify(result));
 """
 
@@ -606,9 +614,9 @@ class FakePage:
 
 
 class PerformanceEvidence(unittest.TestCase):
-    def sample(self, scenario):
+    def sample(self, scenario, fullscreen=False):
         result = subprocess.run(["node", "--input-type=module", "-e", HARNESS],
-            input=json.dumps({"source":PROBE.SAMPLE,"scenario":scenario}),
+            input=json.dumps({"source":PROBE.SAMPLE,"scenario":scenario,"fullscreen":fullscreen}),
             capture_output=True,text=True,check=True,timeout=10)
         return json.loads(result.stdout)
 
@@ -625,6 +633,13 @@ class PerformanceEvidence(unittest.TestCase):
         self.assertEqual(s["before"]["backingSize"],[640,480])
         self.assertEqual(s["before"]["canvasRect"],[0,0,320,240])
         self.assertTrue(s["geometryObserversSupported"])
+
+    def test_default_playwright_none_argument_keeps_ordinary_windowed_mode(self):
+        # Python Playwright serializes an omitted optional argument as null.
+        # The original no-argument controlled-size call must remain windowed.
+        sample = self.sample("normal", fullscreen=None)
+        self.assertTrue(sample["complete"], sample)
+        self.assertFalse(sample["before"]["fullscreen"])
 
     def test_slow_scheduling_reports_long_gaps(self):
         s = self.sample("slow")
@@ -665,6 +680,128 @@ class PerformanceEvidence(unittest.TestCase):
                 sample=self.sample(scenario)
                 self.assertFalse(sample["complete"])
                 self.assertEqual(sample["reason"],reason)
+
+    def test_fullscreen_stable_interval_requires_actual_canvas_target(self):
+        sample = self.sample("full-stable", fullscreen=True)
+        self.assertTrue(sample["complete"], sample)
+        self.assertTrue(sample["before"]["fullscreen"])
+        self.assertTrue(sample["after"]["fullscreen"])
+        self.assertEqual(sample["observedSpanMs"], 6000)
+        for scenario, reason in (("full-missing", "fullscreen-inactive"),
+                                 ("full-unrelated", "fullscreen-canvas-outside"),
+                                 ("full-blurred", "fullscreen-not-focused")):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario, fullscreen=True)
+                self.assertFalse(sample["complete"])
+                self.assertEqual(sample["reason"], reason)
+
+    def test_fullscreen_measurement_invalidates_exit_replacement_and_backing_mutation(self):
+        for scenario, reason in (("full-exit", "fullscreen-changed"),
+                                 ("full-replaced", "geometry-or-visibility-changed"),
+                                 ("full-backing", "canvas-backing-changed")):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario, fullscreen=True)
+                self.assertFalse(sample["complete"])
+                self.assertEqual(sample["reason"], reason)
+
+    def test_manual_fullscreen_observation_never_requests_resize_or_fullscreen(self):
+        class Page:
+            def __init__(self):
+                self.fullscreen = False
+                self.calls = []
+            def evaluate(self, expression, mode=None):
+                if expression == PROBE.SAMPLE:
+                    self.calls.append(("sample", mode))
+                    return {"complete": self.fullscreen == mode}
+                self.assert_check(expression)
+                return self.fullscreen
+            def assert_check(self, expression):
+                if expression != "() => !!document.fullscreenElement":
+                    raise AssertionError("Unexpected browser action")
+            def wait_for_function(self, expression, *, timeout, polling):
+                from playwright.sync_api import TimeoutError
+                self.calls.append(("wait-state", expression, timeout, polling))
+                if self.fullscreen != (expression == "() => !!document.fullscreenElement"):
+                    raise TimeoutError("fixture state not observed")
+            def wait_for_timeout(self, milliseconds):
+                self.calls.append(("wait", milliseconds))
+
+        page = Page()
+        boundaries = []
+        def operator(prompt):
+            self.assertIn("browser", prompt)
+            page.fullscreen = not page.fullscreen
+        result = PROBE.sample_manual_fullscreen(page, operator, lambda: boundaries.append(page.fullscreen))
+        self.assertEqual(result, {"fullscreen": {"complete": True}, "windowed": {"complete": True}})
+        self.assertEqual(page.calls, [("wait-state", "() => !!document.fullscreenElement", 30000, 100),
+                                      ("wait", 1000), ("sample", True),
+                                      ("wait-state", "() => !document.fullscreenElement", 30000, 100),
+                                      ("wait", 1000), ("sample", False)])
+        self.assertEqual(boundaries, [False, True, True, False, False])
+
+        page = Page()
+        def reject_after_entry():
+            if page.fullscreen:
+                raise RuntimeError("fixture isolation failure")
+        with self.assertRaisesRegex(RuntimeError, "isolation failure"):
+            PROBE.sample_manual_fullscreen(page, operator, reject_after_entry)
+        self.assertNotIn(("sample", True), page.calls)
+
+        page = Page()
+        # The operator never really entered fullscreen; still check ordinary
+        # windowed state, but do not mistake it for a successful transition.
+        result = PROBE.sample_manual_fullscreen(page, lambda _: None, lambda: None)
+        self.assertEqual(result["fullscreen"], {"complete": False, "reason": "fullscreen-entry-timeout"})
+        self.assertTrue(result["windowed"]["complete"])
+        page = Page()
+        def enter_only(_):
+            page.fullscreen = True
+        result = PROBE.sample_manual_fullscreen(page, enter_only, lambda: None)
+        self.assertTrue(result["fullscreen"]["complete"])
+        self.assertEqual(result["windowed"], {"complete": False, "reason": "fullscreen-exit-timeout"})
+        page.fullscreen = True
+        result = PROBE.sample_manual_fullscreen(page, lambda _: self.fail("unexpected prompt"), lambda: None)
+        self.assertEqual(result["fullscreen"], {"complete": False, "reason": "already-fullscreen-at-start"})
+        self.assertEqual(result["windowed"], {"complete": False, "reason": "transition-not-observed"})
+
+    def test_fullscreen_cli_requires_headed_manual_session(self):
+        from types import SimpleNamespace
+        args = SimpleNamespace(manual=False, sample_host_performance=False,
+            sample_fullscreen_performance=True, preload_generated_save=None, save_sha256=None)
+        with self.assertRaisesRegex(ValueError, "private headed"):
+            GAMEPLAY.private_host_command(args)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_manual_fullscreen_geometry_and_exit(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 900, "height": 600})
+                page.set_content("""<button id="enter">Fullscreen</button>
+                  <div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas></div>
+                  <style>.emscripten_border:fullscreen {display:grid;place-items:center}
+                  canvas {display:block;max-width:100%;max-height:100%;object-fit:contain}</style>
+                  <script>document.querySelector('#enter').onclick=()=>document.querySelector('.emscripten_border').requestFullscreen()</script>""")
+                # Synthetic fixture only. Ordinary user action is required in
+                # the real manual probe, so the fixture uses a trusted click.
+                page.click("#enter")
+                page.wait_for_function("!!document.fullscreenElement")
+                page.wait_for_timeout(500)
+                sample = page.evaluate(PROBE.SAMPLE, True)
+                self.assertTrue(sample["complete"], sample)
+                self.assertTrue(sample["before"]["fullscreen"])
+                self.assertTrue(sample["after"]["fullscreen"])
+                self.assertEqual(sample["before"]["backingSize"], [640,480])
+                page.evaluate("() => document.exitFullscreen()")
+                page.wait_for_function("!document.fullscreenElement")
+                page.wait_for_timeout(500)
+                sample = page.evaluate(PROBE.SAMPLE, False)
+                self.assertTrue(sample["complete"], sample)
+                self.assertFalse(sample["before"]["fullscreen"])
+                self.assertEqual(page.viewport_size, {"width":900,"height":600})
+            finally:
+                browser.close()
 
     def test_observer_absence_explicitly_reported(self):
         sample=self.sample("no-geometry-observers")

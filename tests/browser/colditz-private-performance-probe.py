@@ -4,7 +4,9 @@ No screenshots, game state or input are collected. A stalled, backgrounded or
 resized sample is explicitly incomplete; lack of Long Tasks API is not zero.
 """
 
-SAMPLE = """() => new Promise(resolve => {
+SAMPLE = """(mode) => new Promise(resolve => {
+  // Python Playwright supplies null for an omitted evaluation argument.
+  const expectedFullscreen=mode===true;
   const targetMs=6000, watchdogMs=8000, maxCallbacks=4096;
   const frameTimes=[];
   let observer, resizeObserver, backingObserver, longTaskCount=null, longestTaskMs=null;
@@ -16,6 +18,7 @@ SAMPLE = """() => new Promise(resolve => {
     return {border,canvas:border?.querySelector('canvas') ?? document.querySelector('canvas#canvas')};
   };
   const initial=findCanvas();
+  const initialFullscreen=document.fullscreenElement;
   const rectFor=element=>{
     const rect=element?.getBoundingClientRect();
     return rect ? [rect.x,rect.y,rect.width,rect.height] : null;
@@ -40,6 +43,7 @@ SAMPLE = """() => new Promise(resolve => {
   function changedGeometry(after) {
     const current=findCanvas();
     return current.canvas!==initial.canvas || current.border!==initial.border ||
+      document.fullscreenElement!==initialFullscreen ||
       before.pixelRatio!==after.pixelRatio ||
       ['viewport','scrollSize','canvasRect','borderRect','backingSize'].some(k=>!sameArray(before[k],after[k]));
   }
@@ -115,14 +119,19 @@ SAMPLE = """() => new Promise(resolve => {
     if(frameTimes.length>=maxCallbacks) return finish('sample-limit');
     frameId=requestAnimationFrame(tick);
   }
-  // Fullscreen may have started during the viewport settling wait,
-  // before this sampler could subscribe to fullscreenchange.
-  if(before.fullscreen) return finish('fullscreen-active');
+  // The ordinary controlled-size path still refuses fullscreen. A separate
+  // manual diagnostic explicitly expects it and never changes viewport size.
+  if(before.fullscreen!==expectedFullscreen)
+    return finish(expectedFullscreen?'fullscreen-inactive':'fullscreen-active');
   if(!before.visible) return finish('not-visible');
   if(!initial.canvas || !initial.border || !validDimensions(before.canvasRect,2) ||
      !validDimensions(before.backingSize) || !validDimensions(before.borderRect,2) ||
      !Number.isFinite(before.pixelRatio) || before.pixelRatio<=0)
     return finish('canvas-unavailable');
+  if(expectedFullscreen &&
+      !(initialFullscreen===initial.canvas || initialFullscreen?.contains(initial.canvas)))
+    return finish('fullscreen-canvas-outside');
+  if(expectedFullscreen && !before.focused) return finish('fullscreen-not-focused');
   try {
     if(typeof ResizeObserver==='function' && typeof MutationObserver==='function') {
       resizeObserver=new ResizeObserver(onGeometry);
@@ -194,3 +203,41 @@ def sample_host_performance(page):
         if not page.is_closed() and not page.evaluate("() => !!document.fullscreenElement"):
             page.set_viewport_size(initial)
     return results
+
+
+def sample_manual_fullscreen(page, operator, verify_boundary):
+    """Observe operator-driven DOM fullscreen and return to windowed mode.
+
+    No programmatic fullscreen, resize or guest control. A real browser remains
+    on the observed surface; the measurements are host scheduling only.
+    """
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+
+    verify_boundary()
+    if page.evaluate("() => !!document.fullscreenElement"):
+        # Do not close a genuine running session for a diagnostic precondition.
+        # The operator can still save and play normally.
+        return {"fullscreen": {"complete": False, "reason": "already-fullscreen-at-start"},
+                "windowed": {"complete": False, "reason": "transition-not-observed"}}
+
+    def observe(expected, predicate):
+        try:
+            page.wait_for_function(predicate, timeout=30000, polling=100)
+        except BrowserTimeout:
+            verify_boundary()
+            return {"complete": False, "reason": "fullscreen-entry-timeout" if expected
+                    else "fullscreen-exit-timeout"}
+        # Allow the ordinary browser fullscreen transition to settle, then
+        # recheck state in the sample itself. Do not force focus or geometry.
+        page.wait_for_timeout(1000)
+        verify_boundary()
+        result = page.evaluate(SAMPLE, expected)
+        verify_boundary()
+        return result
+
+    operator("Press Enter here, then focus the browser and use its game Fullscreen control within 30 seconds: ")
+    fullscreen = observe(True, "() => !!document.fullscreenElement")
+    print("Fullscreen host observation:", fullscreen, flush=True)
+    operator("Press Enter here, then focus the browser and exit fullscreen normally within 30 seconds: ")
+    windowed = observe(False, "() => !document.fullscreenElement")
+    return {"fullscreen": fullscreen, "windowed": windowed}

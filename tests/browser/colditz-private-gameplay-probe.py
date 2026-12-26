@@ -52,7 +52,7 @@ audio_spec.loader.exec_module(audio_diagnostics)
 def private_host_command(args):
     if bool(args.preload_generated_save) != bool(args.save_sha256):
         raise ValueError("Provide both the private generated save and its independently recorded SHA-256")
-    if args.sample_host_performance and not args.manual:
+    if (args.sample_host_performance or getattr(args, "sample_fullscreen_performance", False)) and not args.manual:
         raise ValueError("Host performance requires a private headed gameplay session")
     if args.preload_generated_save and not args.manual:
         raise ValueError("Save transfer requires a private headed manual qualification")
@@ -391,6 +391,13 @@ def run(args):
                             print("Host scheduling qualification unavailable:", type(exc).__name__, str(exc))
                             print("Exit fullscreen if active; continue manual gameplay/save qualification.")
                         print("These samples measure browser scheduling, not actual guest FPS or input/audio latency.")
+                    if args.sample_fullscreen_performance:
+                        # Explicit manual fullscreen only; this never clicks the
+                        # game or changes a native fullscreen viewport.
+                        result = perf_probe.sample_manual_fullscreen(
+                            page, operator, lambda: evidence.verify_boundary(page))
+                        print("Fullscreen and returned-windowed host scheduling observations:", result)
+                        print("Incomplete intervals are not comparable; visual game, controller and audio acceptance remain manual.")
                     if prepared_export is not None:
                         target = prepared_export
                         previous_sha = args.save_sha256
@@ -471,6 +478,7 @@ if __name__ == "__main__":
     parser.add_argument("--export-generated-save", type=Path, help="Explicit new .sav path in existing private 0700 directory outside repository; manual original-game first-slot Save only")
     parser.add_argument("--save-sha256", help="Independently recorded SHA-256 of that generated save")
     parser.add_argument("--sample-host-performance", action="store_true", help="Manual actual gameplay: measure desktop/mobile browser scheduling and sizing, not guest FPS")
+    parser.add_argument("--sample-fullscreen-performance", action="store_true", help="Manual native fullscreen and return-to-windowed host scheduling; never resizes or synthesises fullscreen")
     parser.add_argument("--manual", action="store_true", help="Keep a headed local Chromium session open for manual testing; requires a desktop browser, not headless shell")
     parser.add_argument("--samples", type=int, default=8, choices=range(4, 13))
     raise SystemExit(run(parser.parse_args()))
