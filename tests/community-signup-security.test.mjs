@@ -274,3 +274,19 @@ test('incomplete provider signup results cannot claim email confirmation or rese
     assert.equal(x.button.disabled,false);
   }
 });
+
+test('modal preserves all four explicit notification choices; unchecked preferences never opt in', async()=>{
+  for(const newGames of [false,true]) for(const newsletter of [false,true]) {
+    const x=setup();
+    if(newGames) x.fields.notify_new_games='yes';
+    if(newsletter) x.fields.notify_newsletter='yes';
+    await x.submit();
+    assert.equal(x.calls.length,1);
+    const data=x.calls[0].options.data;
+    assert.equal(data.notify_new_games,newGames);
+    assert.equal(data.notify_newsletter,newsletter);
+    assert.equal(data.notification_preferences_presented,true);
+  }
+  assert.match(source, /type="checkbox" name="notify_new_games" value="yes">/);
+  assert.match(source, /type="checkbox" name="notify_newsletter" value="yes">/);
+});

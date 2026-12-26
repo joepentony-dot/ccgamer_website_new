@@ -268,6 +268,12 @@
       '      <label>Public display name (optional)<input type="text" name="display_name" minlength="2" maxlength="64" autocomplete="nickname"></label>' +
       '      <p>Choose a public name or gaming alias, not your email address. Leave the display name blank to use your chosen username.</p>' +
       '      <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>' +
+      '      <p>Use at least 10 characters, including a letter and a digit.</p>' +
+      '      <fieldset class="ccg-signup-notifications"><legend>Optional email updates</legend>' +
+      '        <label><input type="checkbox" name="notify_new_games" value="yes"> Email me about new games and content</label>' +
+      '        <label><input type="checkbox" name="notify_newsletter" value="yes"> Email me CCG newsletters</label>' +
+      '        <p>You can change these choices in your member settings or unsubscribe. Account verification is still required.</p>' +
+      '      </fieldset>' +
       '      <button type="submit" class="ccg-community-btn">Create account</button>' +
       '    </form>' +
       '    <button type="button" class="ccg-community-link-btn" data-switch-view="signin">Already have an account? Log in</button>' +
@@ -338,7 +344,12 @@
         if (!core.validatePublicName(username)) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
         if (displayName && !core.validatePublicName(displayName, 64)) return setMessage('Choose a meaningful public display name (2–64 characters).', 'error');
         if (!core.signupEmailIsAdmissible(email)) return setMessage('Please use a valid, permanent email address.', 'error');
-        const result = await core.registerUser(email, password, {}, username, displayName);
+        const preferences = {
+          notifyNewGames: formData.get('notify_new_games') === 'yes',
+          notifyNewsletter: formData.get('notify_newsletter') === 'yes',
+          choiceRecorded: true
+        };
+        const result = await core.registerUser(email, password, preferences, username, displayName);
         if (result.error) return setMessage(result.error.message, 'error');
         signupForm.reset();
         if (result.data?.session) {

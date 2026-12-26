@@ -1,3 +1,7 @@
+## 26 December 2026 — Registration restoration and notification qualification (PR #3406, NOT LIVE)
+
+- See [membership restoration checkpoint](ai-work/member-registration-restoration-20261226.md). Confirmed public maintenance page, actual provider email/registration and password configuration, active signed Resend-backed hook; 52/52 targeted Node regressions after optional notification choices on both signup surfaces. Native local browser unavailable, hosted qualification and independent security review remain required. Read-only storage audit found 102.28 MB duplicate Dungeon assets; no deletion or production claim. £0.
+
 ## 21 December 2026 — About Me profile and gallery refresh (BRANCH ONLY)
 
 - Owner-requested dedicated About-page candidate `feature/about-profile-refresh-20261221` on main `05377a0633c8735de78bd6e41e02f4c532ac260e`; see [About profile workstream](ai-work/about-profile-20261221.md). Exact uploaded portrait; 16 archival photographs retained, per-photo presentation and AI-assisted studio restoration with original available. Native isolated Chromium at four viewport sizes and 3/3 source checks passed; no full-site/Lighthouse or production claim. Cache v352, exact-head CI/review/reconciliation and authorised guarded release pending. No other workstreams or expenditure changed.

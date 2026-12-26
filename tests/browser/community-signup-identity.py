@@ -144,13 +144,19 @@ def check(browser, width, height):
         data = page.evaluate("window.__signupProbe.calls[0].options.data")
         assert data["username"] == "Séamus64"
         assert data["display_name"] == ("Seán O'Brien" if width > 700 else "Séamus64")
+        assert not data["notify_new_games"] and not data["notify_newsletter"]
+        assert data["notification_preferences_presented"] is True
         # Server rejection releases the submit lock without clearing fields.
         page.evaluate("window.__signupProbe.finish({ error: { message: 'Please register with a valid, permanent email address.' } })")
         expect(message).to_contain_text("permanent email")
         expect(submit).to_be_enabled()
         expect(username).to_have_value("Séamus64")
+        form.get_by_label("Email me about new games and content", exact=True).check()
         submit.click()
         page.wait_for_function("window.__signupProbe.calls.length === 2")
+        chosen = page.evaluate("window.__signupProbe.calls[1].options.data")
+        assert chosen["notify_new_games"] is True and chosen["notify_newsletter"] is False
+        assert chosen["notification_preferences_presented"] is True
         expect(submit).to_be_disabled()
         # A user with no session must not trigger profile bootstrap.
         page.evaluate("window.__signupProbe.finish({ data: { user: { id: 'fixture-only' }, session: null }, error: null })")
@@ -398,12 +404,17 @@ def check_standalone_registration(browser, width, height):
         assert data["username"] == "Séamus64"
         assert data["display_name"] == ("Seán O'Brien" if width > 700 else "Séamus64")
         assert not data["notify_new_games"] and not data["notify_newsletter"]
+        assert data["notification_preferences_presented"] is True
         page.evaluate("window.__signupProbe.finish({error:{status:429}})")
         expect(message).to_contain_text("Too many attempts")
         expect(submit).to_be_enabled()
         expect(username).to_have_value("Séamus64")
+        form.get_by_label("Email me about new games and content", exact=True).check()
         submit.click()
         page.wait_for_function("window.__signupProbe.calls.length === 2")
+        chosen = page.evaluate("window.__signupProbe.calls[1].options.data")
+        assert chosen["notify_new_games"] is True and chosen["notify_newsletter"] is False
+        assert chosen["notification_preferences_presented"] is True
         page.evaluate("window.__signupProbe.finish({data:{user:{id:'fixture-only'},session:null},error:null})")
         expect(message).to_contain_text("confirmation link")
         expect(form).not_to_be_visible()

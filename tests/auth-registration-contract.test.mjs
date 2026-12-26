@@ -18,7 +18,7 @@ test('standalone registration uses shared identity validation, requires a public
   assert.match(registerPage, /id="username" type="text" minlength="2" maxlength="24" autocomplete="username" required/);
   assert.equal((registerPage.match(/minlength="10" autocomplete="new-password" required/g)||[]).length, 2);
   assert.doesNotMatch(registerPage, /<input[^>]+\bname=|auth\.signUp|innerHTML/);
-  assert.match(registerPage, /registerUser\(email, password, \{\}, username, displayName\)/);
+  assert.match(registerPage, /registerUser\(email, password, preferences, username, displayName\)/);
   assert.match(registerPage, /validatePublicName\(username\)/);
   assert.match(registerPage, /signupEmailIsAdmissible\(email\)/);
   assert.match(registerPage, /password !== byId\('confirmPassword'\)\.value/);
@@ -87,19 +87,20 @@ test('shared auth core rejects short registration passwords with an explicit mes
 });
 
 
-async function checkRegistrationReadiness(page, getRegistrationReadiness) {
+async function checkRegistrationReadiness(page, getRegistrationReadiness, newGames=false, newsletter=false) {
   let submitHandler;
   let requests = 0;
+  let submittedPreferences;
   const button = {disabled:true};
   const form = {hidden:true, querySelector:()=>button, addEventListener:(_name,handler)=>{submitHandler=handler;}};
   const message = {text:'',kind:''};
   const module = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;\s*$/gm,'');
   const run = new Function('byId','setMessage','getRegistrationReadiness','registerUser','validatePublicName','signupEmailIsAdmissible','logoutUser','return (async()=>{'+module+'})()');
-  const fields={email:{value:'member@fixture.invalid'},username:{value:'RetroFan64'},displayName:{value:''},password:{value:'fixture-password'},confirmPassword:{value:'fixture-password'}};
-  await run(id=>id==='registerForm'?form:id==='formMessage'?message:fields[id], (target,text,kind)=>{target.text=text;target.kind=kind;},getRegistrationReadiness,async()=>{requests++;return {error:{message:'Fixture rejection'}};},()=>true,()=>true,async()=>{throw Error('unexpected logout');});
+  const fields={email:{value:'member@fixture.invalid'},username:{value:'RetroFan64'},displayName:{value:''},password:{value:'fixture-password'},confirmPassword:{value:'fixture-password'},notifyNewGames:{checked:newGames},notifyNewsletter:{checked:newsletter}};
+  await run(id=>id==='registerForm'?form:id==='formMessage'?message:fields[id], (target,text,kind)=>{target.text=text;target.kind=kind;},getRegistrationReadiness,async(_email,_password,preferences)=>{requests++;submittedPreferences=preferences;return {error:{message:'Fixture rejection'}};},()=>true,()=>true,async()=>{throw Error('unexpected logout');});
   const state={hidden:form.hidden,disabled:button.disabled,text:message.text,kind:message.kind};
   await submitHandler({preventDefault(){}});
-  return {...state,requests};
+  return {...state,requests,submittedPreferences};
 }
 
 test('standalone registration stays locked unless auth preflight positively establishes a signed-out state', async () => {
@@ -123,5 +124,15 @@ test('standalone registration stays locked unless auth preflight positively esta
     assert.equal(result.requests,requests,label);
     assert.doesNotMatch(result.text,/private fixture error/,label);
     if(locked && label!=='signed in') assert.match(result.text,/currently unavailable/,label);
+  }
+});
+
+test('standalone registration preserves all four explicit notification choices without preselection', async () => {
+  for(const id of ['notifyNewGames','notifyNewsletter']) {
+    assert.match(registerPage, new RegExp('<input id="'+id+'" type="checkbox"\\s*/>'));
+  }
+  for (const newGames of [false,true]) for (const newsletter of [false,true]) {
+    const result=await checkRegistrationReadiness(registerPage,async()=>({data:{user:null},error:null}),newGames,newsletter);
+    assert.deepEqual(result.submittedPreferences,{notifyNewGames:newGames,notifyNewsletter:newsletter,choiceRecorded:true});
   }
 });

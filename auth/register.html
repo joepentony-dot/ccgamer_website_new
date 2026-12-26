@@ -34,12 +34,18 @@
         <div class="auth-field">
           <label for="password">Password</label>
           <input id="password" type="password" minlength="10" autocomplete="new-password" required />
-          <small class="auth-field-help">At least 10 characters. Use a unique password.</small>
+          <small class="auth-field-help">At least 10 characters, including a letter and a digit. Use a unique password.</small>
         </div>
         <div class="auth-field">
           <label for="confirmPassword">Confirm password</label>
           <input id="confirmPassword" type="password" minlength="10" autocomplete="new-password" required />
         </div>
+        <fieldset class="auth-notifications">
+          <legend>Optional email updates</legend>
+          <label><input id="notifyNewGames" type="checkbox" /> Email me about new games and content</label>
+          <label><input id="notifyNewsletter" type="checkbox" /> Email me CCG newsletters</label>
+          <small class="auth-field-help">You can change these choices in your member settings or unsubscribe from an email. Account verification is required regardless of your choices.</small>
+        </fieldset>
         <button type="submit" class="auth-btn" disabled>Create account</button>
       </form>
       <div id="formMessage" class="auth-message" role="status" aria-live="polite">Loading secure registration…</div>
@@ -78,7 +84,12 @@
         if (password.length < 10) return setMessage(message, 'Password must be at least 10 characters.', 'error');
         if (password !== byId('confirmPassword').value) return setMessage(message, 'Passwords do not match.', 'error');
         setMessage(message, 'Creating account…', 'info');
-        const result = await registerUser(email, password, {}, username, displayName);
+        const preferences = {
+          notifyNewGames: byId('notifyNewGames').checked === true,
+          notifyNewsletter: byId('notifyNewsletter').checked === true,
+          choiceRecorded: true
+        };
+        const result = await registerUser(email, password, preferences, username, displayName);
         if (result?.error) return setMessage(message, result.error.message || 'Registration could not be completed. Please try again.', 'error');
         if (!result?.data?.user) return setMessage(message, 'Registration could not be confirmed. Please try again later.', 'error');
         complete = true;
