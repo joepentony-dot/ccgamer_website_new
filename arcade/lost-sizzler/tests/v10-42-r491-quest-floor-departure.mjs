@@ -81,9 +81,10 @@ assert.equal(completed.claimed,undefined);assert.equal(partial.claimed,undefined
 const failedBanner=q({title:"Banner failure",encounterTargets:["dead"]}),second=q({title:"Second",npcId:"r1",encounterTargets:["dead"]}),last=q({title:"Partial",npcId:"r2",goal:2,encounterTargets:["dead","live"]});
 const failedRun={...run,bankedXP:50,stats:{kills:0,secrets:0,chests:0},r349Contracts:{5:failedBanner},r383ResidentContracts:{"5:1":second,"5:2":last}};
 let warnings=0;
-exitContext.run=failedRun;exitContext.mode="playing";exitContext.r492NotifyQuestComplete=()=>{throw Error("synthetic banner failure")};exitContext.console={warn:(...args)=>{assert.match(String(args[1]),/synthetic banner failure/);warnings++}};
+exitContext.run=failedRun;exitContext.mode="playing";const remainingNotifications=[];
+exitContext.r492NotifyQuestComplete=q=>{if(q===failedBanner)throw Error("synthetic banner failure");remainingNotifications.push(q.title)};exitContext.console={warn:(...args)=>{assert.match(String(args[1]),/synthetic banner failure/);warnings++}};
 vm.runInContext("floorComplete('fixture with failed banner');",exitContext);
-assert.equal(warnings,1);assert.equal(failedRun.floorComplete,true);
+assert.equal(warnings,1);assert.deepEqual(remainingNotifications,["Second"]);assert.equal(failedRun.floorComplete,true);
 assert.equal(failedBanner.r492Completed,true);assert.equal(second.r492Completed,true);assert.equal(last.r492Progress,1);
 assert.match(UI.floorSummary.innerHTML,/Second/);
 console.log("R491 quest journal & floor departure: "+(Object.keys(tests).length+2)+" cases passed");

@@ -1271,7 +1271,7 @@ function r492CurrentContracts(runState){
 function r492NotifyQuestComplete(q,giverAvailable=true){
   if(typeof document==="undefined"||!document.createElement||!run)return;
   const detail=q.claimed===true?"Reward collected.":q.name?(giverAvailable?"Return to "+q.name+" to claim your reward.":"Questgiver unavailable. Your completed objective remains recorded."):q.detail||"Objective completed.";
-  showToast("QUEST COMPLETE",q.title+" — "+detail,"green",7000,{retain:true,dedupeKey:"quest-complete-"+run.floor+"-"+q.title,queueIfRetained:true});
+  try{showToast("QUEST COMPLETE",q.title+" — "+detail,"green",7000,{retain:true,dedupeKey:"quest-complete-"+run.floor+"-"+q.title,queueIfRetained:true})}catch(error){console.warn("[Dungeon Carnage] Quest completion toast failed safely",error)}
   // A separate, non-interactive banner cannot be displaced by XP or a
   // simultaneous pickup. Keep all completion names visible if simultaneous.
   const owner=run,floor=run.floor;
@@ -1300,7 +1300,9 @@ function r492TrackQuestCompletion(){
   }
   // Record every accepted objective before any advisory UI/audio work.
   // A failing banner must never erase another contract's final progress.
-  if(completed)for(const row of completed)r492NotifyQuestComplete(row.quest,r492QuestGiverPresent(run,host,row));
+  if(completed)for(const row of completed){
+    try{r492NotifyQuestComplete(row.quest,r492QuestGiverPresent(run,host,row))}catch(error){console.warn("[Dungeon Carnage] Quest completion notification failed safely",error)}
+  }
 }
 function r492QuestGivers(runState,hostState,worldState,{includePreview=true,reachable,exploredCells}={}){
   const rows=[],scope=r492ContractScope(runState);if(scope==="none")return rows;
