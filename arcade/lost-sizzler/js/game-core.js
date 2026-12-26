@@ -1107,13 +1107,29 @@ function trainingObjective(run,host,player){
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   return "COMBAT PRACTICE · Move "+(f.moved?"1":"0")+"/1 · Scout "+(f.defeated?"1":"0")+"/1 · Supplies "+count+"/"+f.itemIds.length+" · Firearm "+(f.firearmFired?"1":"0")+"/1";
 }
+// Base, campaign, and Warden owners compose their existing keyring text
+// inside the outermost installed sync wrapper. Publish only the final value.
+function r492KeyringText(node){return String(node?.r492KeyringStage?.value??node?.textContent??"")}
+function r492WriteKeyring(node,text){
+  if(!node)return false;const value=String(text);
+  if(node.r492KeyringStage){node.r492KeyringStage.value=value;return false}
+  if(node.textContent===value)return false;node.textContent=value;return true;
+}
+function r492WithKeyring(node,work){
+  if(!node||node.r492KeyringStage)return work();
+  const stage={value:r492KeyringText(node)};node.r492KeyringStage=stage;
+  try{
+    const result=work();delete node.r492KeyringStage;
+    r492WriteKeyring(node,stage.value);return result;
+  }finally{delete node.r492KeyringStage}
+}
 function sync(){
   if(!p1||!host||!run)return;const weapon=p1.weapon||baseWeapon(),explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100);
   UI.health.textContent=`${p1.health}/${p1.maxHealth}`;UI.p2.textContent=String(p1.armor||0);UI.mana.textContent=`${p1.mana}/${p1.maxMana}`;UI.keys.textContent=host.objective?.type==="keys"?`${host.keysCollected}/${C.keyTarget}`:`${host.objective?.complete?"DONE":"ACTIVE"}`;const weaponRaw=String(weapon.displayName||weapon.name||"Pulse"),tierMatch=weaponRaw.match(/TIER\s+(\d+)/i),weaponLevel=Math.max(1,Number(tierMatch?.[1]||p1.weaponEvolutionTier||p1.weaponLevel||weapon.evolutionTier||weapon.tier||weapon.rating||1)),weaponFamily=weaponRaw.replace(/^TIER\s+\d+\s*[·-]\s*/i,"").replace(/\s+BLASTER$/i,"").replace(/\s+[IVX]+$/i,"").trim()||"PULSE";UI.weapon.textContent=`L${weaponLevel} ${weaponFamily}`.toUpperCase().slice(0,18);UI.weapon.title=`Weapon Level ${weaponLevel} · ${weaponRaw}`;UI.score.textContent=pad(score);const goldNode=$("hud-gold");if(goldNode)goldNode.textContent=String(PGR.merchantGoldBalance(run));UI.room.textContent=`F${run.floor}`;if(UI.power)UI.power.textContent=String((weapon.power||1)+(p1.damageBonus||0));if(UI.kills)UI.kills.textContent=String(run.stats.kills||0);if(UI.time)UI.time.textContent=formatRunTime(run.elapsed);if(UI.alert)UI.alert.textContent=`${Math.round(run.alert||0)}%`;
   const root=document.documentElement;if(root?.style){root.style.setProperty("--health-pct",`${Math.max(0,Math.min(100,p1.health/Math.max(1,p1.maxHealth)*100))}%`);root.style.setProperty("--armour-pct",`${Math.max(0,Math.min(100,(p1.armor||0)/12*100))}%`);root.style.setProperty("--ammo-pct",`${Math.max(0,Math.min(100,p1.mana/Math.max(1,p1.maxMana)*100))}%`);root.style.setProperty("--alert-pct",`${Math.max(0,Math.min(100,run.alert||0))}%`)}
   const cap=PGR.floorLevelCap(run),atCap=p1.level>=cap,xpNeed=PGR.xpNeed(p1.level),xpPct=atCap?100:Math.max(0,Math.min(100,(p1.xp/Math.max(1,xpNeed))*100)),torches=PGR.inventoryKindCount(p1,"torch"),potions=PGR.inventoryKindCount(p1,"potion"),flasks=PGR.inventoryKindCount(p1,"banishment");
   if(UI.bronze)UI.bronze.textContent=`BRONZE ${p1.bronzeKeys||0}`;if(UI.bronzeHub)UI.bronzeHub.textContent=`BRONZE ×${p1.bronzeKeys||0}`;if(UI.quickPotion)UI.quickPotion.textContent=`${potions} HELD`;if(UI.quickLevel)UI.quickLevel.textContent=`LEVEL ${p1.level} / CAP ${cap}`;if(UI.quickXpText)UI.quickXpText.textContent=atCap?`FLOOR ${run.floor} CAP REACHED • XP STOPPED`:`EARNED XP ${p1.totalXp||0}`;if(UI.quickXpFill)UI.quickXpFill.style.width=`${xpPct}%`;if(UI.quickXpNext)UI.quickXpNext.textContent=atCap?`NO XP IS BANKED AT CAP — DESCEND TO RESUME`:`${Math.max(0,xpNeed-p1.xp)} TO NEXT • FLOOR CAP ${cap}`;const pendingUpgrades=pendingLevelCount(p1);if(UI.quickLevelUp){UI.quickLevelUp.classList.toggle("hidden",pendingUpgrades<=0);UI.quickLevelUp.textContent=pendingUpgrades===1?"LEVEL-UP AVAILABLE":`${pendingUpgrades} LEVEL-UPS AVAILABLE`;UI.quickLevelUp.setAttribute("aria-label",pendingUpgrades===1?"Choose your unused level-up":`Choose one of ${pendingUpgrades} unused level-ups`)};
-  if(UI.quickUtility){UI.quickUtility.textContent=p1.torchMs>0?`ACTIVE ${Math.ceil(p1.torchMs/1000)}s • ${torches} SPARE`:`${torches} HELD`;UI.quickUtility.closest?.(".critical-card")?.classList.toggle("available",torches>0||p1.torchMs>0)}if(UI.quickKeyring)UI.quickKeyring.textContent=`MAIN ${host.keysCollected||0}/${C.keyTarget}${host.exitSigilCollected?" • SIGIL 1":" • SIGIL 0"}`;
+  if(UI.quickUtility){UI.quickUtility.textContent=p1.torchMs>0?`ACTIVE ${Math.ceil(p1.torchMs/1000)}s • ${torches} SPARE`:`${torches} HELD`;UI.quickUtility.closest?.(".critical-card")?.classList.toggle("available",torches>0||p1.torchMs>0)}if(UI.quickKeyring)r492WriteKeyring(UI.quickKeyring,`MAIN ${host.keysCollected||0}/${C.keyTarget}${host.exitSigilCollected?" • SIGIL 1":" • SIGIL 0"}`);
   const useKeys={potion:"E",torch:"Q",teleport:"R",banishment:"B"};
   renderInventoryHudIfChanged(p1,useKeys);
   if(UI.quickSpecials){const badges=[];if(p1.torchMs>0)badges.push(`TORCH ${Math.ceil(p1.torchMs/1000)}s`);if(p1.rapidMs>0)badges.push(`RAPID ${Math.ceil(p1.rapidMs/1000)}s`);if(flasks)badges.push(`BANISH ×${flasks}`);if(p1.r314GuardianCharm===true)badges.push("GUARDIAN CHARM");if(p1.r315SmokeMs>0)badges.push(`SMOKE ${Math.ceil(p1.r315SmokeMs/1000)}s`);if(p1.r315ElixirMs>0)badges.push(`BERSERKER ${Math.ceil(p1.r315ElixirMs/1000)}s`);if(p1.r316CompassMs>0){const route=window.CCGLostSizzlerV142R115FloorTrials?.compassHint?.(world,host,p1,explored.get(p1.id),performance.now());badges.push(`COMPASS ${Math.ceil(p1.r316CompassMs/1000)}s${route?" · "+route:""}`)}UI.quickSpecials.textContent=badges.join(" · ")||"NO ACTIVE BUFFS"}

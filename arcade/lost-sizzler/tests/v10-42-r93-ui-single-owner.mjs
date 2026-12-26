@@ -42,4 +42,47 @@ for(const id of ["solo-btn","tutorial-zone-btn","continue-save-btn"]){
   assert.match(firstVisual,re,`${id} must have its final blended colour in blocking CSS before first paint`);
 }
 
-console.log("Dungeon Carnage R93 UI single-owner flicker contract passed.");
+// Execute the actual three keyring writers in their canonical wrapper order.
+// Minimal adapters supply game state, not replacement UI or ownership logic.
+const campaign=read("js/v10-42-five-depth-campaign.js"),warden=read("js/v10-42-warden-domain-progression.js");
+const baseLine=syncBody.match(/if\(UI\.quickKeyring\)[^\n]*?;/)?.[0];
+const campaignLine=campaign.match(/^      sync=function\(\.\.\.args\)\{[^\n]+$/m)?.[0];
+const wardenLine=warden.match(/^  if\(baseSync\)sync=function\(\.\.\.a\)\{[^\n]+$/m)?.[0];
+assert.ok(baseLine&&campaignLine&&wardenLine,"all keyring writers must be present");
+const begin=core.indexOf("function r492KeyringText("),end=core.indexOf("function sync(){",begin);
+const helper=begin<0?"":core.slice(begin,end);
+const make=new Function("UI","run","host","enabled",helper+`
+ const C={keyTarget:3},CFG={keyTarget:3,maxFloors:15},p1={};
+ const currentRun=()=>run,currentHost=()=>host,currentPlayer=()=>p1,ensureInterimExit=()=>{},globalKeyCount=r=>r.keys.length,floorNumber=r=>r.floor,floorConfig=()=>({}),claimedDomains=r=>r.keys,isSigilPractice=r=>r.trainingChamber==="sigil-basics";
+ const H=()=>host,fs=()=>run.warden,seals=()=>run.seals,MAX_SEALS=10;
+ let sync=()=>{${baseLine}return "base receipt"};
+ if(enabled.campaign){const baseSync=sync;${campaignLine}}
+ if(enabled.warden){const baseSync=sync;${wardenLine}}
+ return ()=>sync();
+`);
+const node={value:"",writes:0,get textContent(){return this.value},set textContent(value){this.writes++;this.value=String(value)}};
+const UI={quickKeyring:node},run={floor:2,keys:["iron"],seals:1,warden:{resolved:false}},host={keysCollected:1,exitSigilCollected:false};
+const invoke=make(UI,run,host,{campaign:true,warden:true});
+assert.equal(invoke(),"base receipt");
+assert.equal(node.value,"CAMPAIGN KEYS 1/3 • IRON • SEALS 1/10");const stable=node.writes;
+for(let i=0;i<25;i++)invoke();
+assert.equal(node.writes,stable,"unchanged final keyring must not receive intermediate text writes");
+run.keys.push("bone");run.seals=2;run.warden.resolved=true;
+assert.equal(invoke(),"base receipt");assert.equal(node.writes,stable+1,"one combined keyring change per sync");
+assert.equal(node.value,"CAMPAIGN KEYS 2/3 • IRON · BONE • SEALS 2/10 • CACHE FRAGMENT UNCLAIMED");
+run.warden.cacheFragmentAwarded=true;run.floor=15;host.exitSigilCollected=true;invoke();
+assert.equal(node.value,"CAMPAIGN KEYS 2/3 • IRON · BONE • SIGIL • SEALS 2/10");
+node.value="EXTERNAL EDIT";invoke();assert.equal(node.value,"CAMPAIGN KEYS 2/3 • IRON · BONE • SIGIL • SEALS 2/10");
+for(const enabled of [{},{campaign:true},{warden:true}]){
+ const call=make(UI,run,host,enabled);call();const initial=node.writes;call();
+ assert.equal(node.writes,initial,"partial bootstrap has a stable fallback");
+ const expected=enabled.campaign?"CAMPAIGN KEYS 2/3 • IRON · BONE • SIGIL":enabled.warden?"MAIN 1/3 • SIGIL 1 • SEALS 2/10":"MAIN 1/3 • SIGIL 1";
+ assert.equal(node.value,expected);
+}
+assert.equal(node.r492KeyringStage,undefined,"no transaction retained after sync");
+const txn=new Function(helper+"return {withKeyring:r492WithKeyring,write:r492WriteKeyring}")();
+const beforeFailure=node.value,writesBeforeFailure=node.writes;
+assert.throws(()=>txn.withKeyring(node,()=>{txn.write(node,"PARTIAL");throw Error("interrupted sync")}),/interrupted sync/);
+assert.equal(node.value,beforeFailure);assert.equal(node.writes,writesBeforeFailure);assert.equal(node.r492KeyringStage,undefined,"failed sync does not leave staged text or ownership");
+
+console.log("Dungeon Carnage R93 UI single-owner flicker and staged keyring contract passed.");

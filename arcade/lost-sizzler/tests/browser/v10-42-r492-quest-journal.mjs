@@ -121,6 +121,15 @@ try{
    }finally{observer.disconnect()}
  });
  assert.deepEqual(steadyHud,{sameFirst:true,sameHtml:true,mutations:0,warden:false});
+ // Native composed keyring retains its final text node through repeated
+ // syncs; base/campaign/Warden intermediate variants never reach the DOM.
+ const steadyKeyring=await page.evaluate(()=>{
+   sync();const node=UI.quickKeyring,first=node.firstChild,before=node.textContent;
+   const observer=new MutationObserver(()=>{});observer.observe(node,{childList:true,characterData:true,subtree:true});
+   try{for(let i=0;i<10;i++)sync();return {sameNode:node.firstChild===first,sameText:node.textContent===before,mutations:observer.takeRecords().length,stageReleased:node.r492KeyringStage===undefined}}
+   finally{observer.disconnect()}
+ });
+ assert.deepEqual(steadyKeyring,{sameNode:true,sameText:true,mutations:0,stageReleased:true});
  async function journal(){
    await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
    const button=page.locator("#r492-quest-journal-toggle");await button.waitFor();
