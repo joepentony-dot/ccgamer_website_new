@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge existing member-session binding (draft #3460)
+
+- Same draft; prior head `5ae93672c490256e31f3e31bf0ec7cfcb60fd458`, website main unchanged. Read-only backend main `8e22d34e586ef9cd109ae8f788724cd608579c05` inspection; synthetic adapter matches existing verifyExisting identity contract, re-verifies each operation and binds source session/security generation with no guest fallback. 52/52 combined Node tests. No live authentication, backend route, proof network, account migration, rank admission, audio, deployment or schedule. Existing CRT release restrictions retained. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge durable practice receipts (draft #3460)
 
 - Same draft; prior head `ea128fbc9f13bbf9ae848f4ec2f8ecfe8bc10442`, main unchanged. Opt-in local fixture-only SQLite receipt storage, atomic exact idempotency/conflict and terminal acknowledgement gate; 44/44 combined Node tests including actual preview and reopen persistence. No real identities, score admission, production DB, real audio, public routes or schedule. Active sessions remain volatile; independent review, browser and exact-head CI remain outstanding. See [workstream](ai-work/music-challenge.md).
