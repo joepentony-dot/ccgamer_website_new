@@ -23,7 +23,7 @@ function scoreBCD(ram){
 }
 export function createAztecFirstGauntletBoundary({localDiagnosticMediaSha256}={}){
  // The supplied D64 is not an admitted scoring profile. This exact opt-in is
- // reserved for offline qualification by a caller which has verified its bytes.
+ // reserved for local-only diagnostics by a caller which has verified its bytes.
  const ownerDiskDiagnostic=localDiagnosticMediaSha256==='f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94';
  let ownerDiskCardModeSeen=false;
  let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null,verminClear=null,hopaztecClear=null,piranhaClear=null;

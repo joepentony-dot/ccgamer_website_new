@@ -215,6 +215,28 @@ function observeArenaPreviewFrame(frameMeta) {
 // Visual-only cabinets are restricted again by their SHA-bound module.
 const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
+// The verified local disk uses the existing cabinet and first-final reader.
+// This path never carries a catalogue identity or ranked/pilot admission.
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v1")) {
+  if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
+      mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
+  const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
+  const gameKey = currentSessionGame.gameKey, bytes = mountedDisk.bytes;
+  const isCurrent = () => running && generation === arenaPreviewGeneration &&
+    machine === target && currentSessionGame.gameKey === gameKey && localDiskBoot.revision === revision &&
+    !mountedCartridge && !mountedTape && localDiskBoot.canRestart(target, gameKey);
+  try {
+    const module = await load();
+    if (!isCurrent()) return;
+    const controller = await module.mountFutureCabinet({
+      localDisk: true, entry: null, bytes, stage: screenStage, isCurrent, getMachine: () => target
+    });
+    if (!isCurrent()) { controller?.dispose(); return; }
+    if (controller) activeVisualArenaCabinet = controller;
+  } catch (error) {
+    console.warn("[ccg-arena] Verified local disk cabinet unavailable:", error);
+  }
+}
 async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false } = {}) {
   if (!screenStage) return;
   if (isDropzoneArenaEntry(entry)) {
@@ -247,7 +269,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_vermin_d6_v2");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -2048,9 +2070,10 @@ function resetMachine() {
   setControlState(vault.snapshot());
   // A cold reset of the same verified write-protected local disk restarts
   // its approved command sequence. Swaps, saves, other media and power cycles
-  // do not inherit it, and no ranking or Arena mount is created here.
+  // do not inherit it. Only the exact local-only cabinet is recreated.
   if (!mountedCartridge && !mountedTape && localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) {
     queueAutoStart(localDiskBoot.steps(true));
+    void mountVerifiedLocalDiskPreview();
     if (stageNote) stageNote.textContent = "Restarting verified local disk. Local play only; no leaderboard submission.";
   }
   // Only the exact compilation gets a new desktop selection observer after
@@ -2247,6 +2270,7 @@ finishSetup?.addEventListener("click", async () => {
       try {
         if (await openMediaBytes(media)) {
           currentSessionGame = sessionForMedia(media);
+          void mountVerifiedLocalDiskPreview();
           void refreshVaultGameList("__current__");
           if (typeof mountSelectedDesktopArtwork === "function" &&
               media.gameKey === "library:" + activeLibraryEntryId) {
@@ -2344,6 +2368,7 @@ function swapMountedDisk(media, key = null) {
   if (!disk) throw new Error("The replacement disk cannot be opened.");
 
   cancelAutoStart();
+  if (localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) clearArenaPreview();
   localDiskBoot.clear();
   machine.setD64(disk);
   machine.setTrueDrive(driveMode === "true" &&
@@ -2601,6 +2626,7 @@ async function queueMedia(media, { freshBoot = false } = {}) {
     const loaded = await openMediaBytes(queued);
     if (loaded) {
       currentSessionGame = sessionForMedia(queued);
+      void mountVerifiedLocalDiskPreview();
       void refreshVaultGameList("__current__");
     }
     if (loaded && typeof enterMobilePlayMode === "function") enterMobilePlayMode(queued.name);
@@ -3194,6 +3220,10 @@ driveModeButton?.addEventListener("click", () => {
     return;
   }
 
+  if (localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) {
+    clearArenaPreview();
+    localDiskBoot.clear();
+  }
   driveMode = driveMode === "true" ? "fast" : "true";
   localStorage.setItem("ccg.emulator.c64.driveMode", driveMode);
   machine.setTrueDrive(driveMode === "true");

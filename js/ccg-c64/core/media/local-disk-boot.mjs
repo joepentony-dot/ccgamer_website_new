@@ -2,7 +2,7 @@
 // from generic LOAD"*"/RUN. This does not identify any ranked media or grant
 // score eligibility. Do not persist this qualification to a saved game.
 const ACCEPTED_BYTES = 174848;
-const ACCEPTED_SHA256 = 'f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94';
+export const LOCAL_AZTEC_DISK_SHA256 = 'f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94';
 export function isLocalDirectoryBootCandidate(media) {
   return media?.type === 'd64' && media.freshBoot === true &&
     !media.sourceKey && !media.gameKey && media.bytes instanceof Uint8Array &&
@@ -16,7 +16,7 @@ export function createLocalDiskBootController({ subtle = globalThis.crypto?.subt
     if (!isLocalDirectoryBootCandidate(media) || !subtle) return false;
     try {
       const digest = await subtle.digest('SHA-256', media.bytes);
-      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('') === ACCEPTED_SHA256;
+      return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('') === LOCAL_AZTEC_DISK_SHA256;
     } catch { return false; }
   }
   function steps(directoryBoot = false) {

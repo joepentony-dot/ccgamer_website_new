@@ -79,18 +79,63 @@ test('actual fresh-file queue preserves intent through ROM setup; stale queued m
   const calls=[];let ready=false,finish;
   const ctx=createContext({Uint8Array,pendingMedia:null,running,machine:running?{}:null,vault:{snapshot:()=>({allRequiredReady:ready})},stageNote:{},
    hostedFirmwareReadyPromise:null,isLocalDirectoryBootCandidate,mediaTypeFromName:()=> 'd64',activeLibraryEntryId:null,onlineLibraryEntries:[],
-   currentSessionGame:{},clearArenaPreview(){},showSetup(){calls.push('setup');},hideSetup(){},
+   currentSessionGame:{},clearArenaPreview(){},mountVerifiedLocalDiskPreview(){calls.push('cabinet');},showSetup(){calls.push('setup');},hideSetup(){},
    clearMountedGameMedia(){calls.push('clear');},async powerOn(){calls.push('power');ctx.running=true;ctx.machine={};},
    async prepareFreshGameSession(){calls.push('fresh');},async openMediaBytes(media){calls.push('open');assert.equal(media.freshBoot,true);assert.notEqual(media.bytes,candidate.bytes);return true;},
    sessionForMedia:()=>({gameKey:'local:a'}),refreshVaultGameList(){},screen:{focus(){}},finishSetup:{addEventListener(type,cb){assert.equal(type,'click');finish=cb;}}
   });runInContext(app.slice(from,to)+'\n'+app.slice(setupFrom,setupTo)+'\nglobalThis.queue=queueMedia;',ctx);
   const {freshBoot,...file}=candidate;
   assert.equal(await ctx.queue(file,{freshBoot:true}),false);assert.equal(ctx.pendingMedia.freshBoot,true);assert.deepEqual(calls,['setup']);
-  ready=true;await finish();assert.deepEqual(calls,running?['setup','fresh','open']:['setup','clear','power','open']);assert.equal(ctx.pendingMedia,null);
+  ready=true;await finish();assert.deepEqual(calls,running?['setup','fresh','open','cabinet']:['setup','clear','power','open','cabinet']);assert.equal(ctx.pendingMedia,null);
   // A newer queue replacing the pending file during asynchronous preparation
   // must not be cleared and must not open the now-stale disk.
   calls.length=0;ctx.pendingMedia={...candidate};ctx.running=true;
   const newer={...candidate,name:'newer.d64'};ctx.prepareFreshGameSession=async()=>{calls.push('fresh');ctx.pendingMedia=newer;};
   await finish();assert.deepEqual(calls,['fresh']);assert.equal(ctx.pendingMedia,newer);
+ }
+});
+
+
+test('actual local cabinet mount requires the transient verified disk and survives no stale async result',async()=>{
+ const from=app.indexOf('async function mountVerifiedLocalDiskPreview('),to=app.indexOf('async function mountSelectedArenaPreview(',from);assert(from>=0&&to>from);
+ for(const mode of ['exact','unverified','wrong-kind','other-media','stale-import','stale-mount','wrong-session','dirty']){
+  const disk={writeProtected:true,dirty:false},machine={currentD64:disk,truedriveEnabled:false},boot=createLocalDiskBootController();
+  if(mode!=='unverified')boot.remember(machine,disk,'local:a');
+  const stage={},controller={disposed:false,dispose(){this.disposed=true;}};
+  const ctx=createContext({machine,running:true,screenStage:stage,mountedDisk:{kind:mode==='wrong-kind'?'d71':'d64',bytes:candidate.bytes},mountedTape:mode==='other-media'?{}:null,
+   mountedCartridge:null,currentSessionGame:{gameKey:mode==='wrong-session'?'local:b':'local:a'},arenaPreviewGeneration:0,localDiskBoot:boot,activeVisualArenaCabinet:null});
+  if(mode==='dirty')disk.dirty=true;
+  runInContext(app.slice(from,to)+'\nglobalThis.mount=mountVerifiedLocalDiskPreview;',ctx);
+  let imports=0,mounts=0;
+  await ctx.mount(async()=>{imports++;if(mode==='stale-import')ctx.arenaPreviewGeneration++;
+   return {async mountFutureCabinet(opts){mounts++;assert.equal(opts.localDisk,true);assert.equal(opts.entry,null);assert.equal(opts.bytes,candidate.bytes);assert.equal(opts.stage,stage);
+    assert.equal(opts.getMachine(),machine);assert.equal(opts.isCurrent(),true);assert(!('aztecFreshMachine' in opts));assert(!('aztecRankedEnabled' in opts));
+    if(mode==='stale-mount')boot.clear();return controller;}};
+  });
+  assert.equal(imports,['exact','stale-import','stale-mount'].includes(mode)?1:0,mode);
+  assert.equal(mounts,['exact','stale-mount'].includes(mode)?1:0,mode);
+  assert.equal(ctx.activeVisualArenaCabinet,mode==='exact'?controller:null,mode);
+  assert.equal(controller.disposed,mode==='stale-mount',mode);
+ }
+});
+
+test('actual SWAP DISK and drive-mode handlers revoke the local cabinet without touching ordinary game previews',()=>{
+ const swapFrom=app.indexOf('function swapMountedDisk(media,'),swapTo=app.indexOf('function onlineDiskSides(',swapFrom);
+ const driveFrom=app.indexOf('driveModeButton?.addEventListener("click",'),driveTo=app.indexOf('loadTapeButton?.addEventListener',driveFrom);
+ assert(swapFrom>=0&&swapTo>swapFrom&&driveFrom>=0&&driveTo>driveFrom);
+ for(const action of ['swap','drive'])for(const recognized of [true,false]){
+  const disk={writeProtected:true,dirty:false},machine={currentD64:disk,truedriveEnabled:false,setD64(d){this.currentD64=d;},setTrueDrive(v){this.truedriveEnabled=v;}};
+  const boot=createLocalDiskBootController(),events=[];if(recognized)boot.remember(machine,disk,'local:a');
+  let drive;
+  const ctx=createContext({machine,running:true,mountedDisk:{name:'old.d64',kind:'d64',bytes:candidate.bytes},mountedDiskKey:'local:old',currentSessionGame:{gameKey:'local:a'},
+   Uint8Array,localDiskBoot:boot,d64Variant,isG64:()=>false,diskSideCache:new Map(),cloneMedia:m=>m,createDiskFromMedia:()=>({writeProtected:true,dirty:false}),
+   captureMutableMedia(){},cancelAutoStart(){},clearArenaPreview(){events.push('clear');},driveMode:'fast',vault:{getBytes:()=>true,snapshot:()=>({})},
+   localStorage:{setItem(){}},updateMediaControls(){},updateDriveModeUi(){},diskSlotStatus:{},machineState:{},stageNote:{},screen:{focus(){}},
+   driveModeButton:{addEventListener(_type,cb){drive=cb;}}
+  });
+  runInContext(app.slice(swapFrom,swapTo)+'\n'+app.slice(driveFrom,driveTo)+'\nglobalThis.swap=swapMountedDisk;',ctx);
+  if(action==='swap'){assert.equal(ctx.swap({type:'d64',name:'new.d64',bytes:candidate.bytes}),true);assert.notEqual(machine.currentD64,disk);}
+  else {drive();assert.equal(machine.truedriveEnabled,true);drive();assert.equal(machine.truedriveEnabled,false);}
+  assert.deepEqual(events,recognized?['clear']:[]);assert.equal(boot.canRestart(machine,'local:a'),false);
  }
 });
