@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage fifteen-floor regression and exact integration (NOT live)
+
+- R491 reachable-guidance commit cb22cefd33cf250b53716da10672c3dfaf41171f preserved on the existing branch. Exact conflict-free R490/R491 merge-tree c509e243b7dca3f6fabac5a1df0c7f9f611a4292 matches the tested patched files; R87 fifteen-floor campaign and theme/scaling contracts both passed. This is Node regression evidence, not a native browser playthrough. R490 12/13 workflow families complete, final six Chromium shards pending. Master Control PR #3439 comment #8086912420 records reconciliation. No release, unlock or spend.
+
 ## 26 December 2026 — Dungeon Carnage reachable quest guidance (NOT live)
 
 - R491 filters map and dialogue/journal cues to reachable accepted alternatives; no misleading inaccessible target or undefeated Sigil guardian settlement. Ten R491 suites, five earlier qualification commands including all 21 training fixtures passed on the locally integrated R490/R491 candidate. R490 exact head 2ccb415: 12/13 hosted families successful; Full Qualification remains incomplete. Fresh-main Arena merge dry-run clean, no Dungeon or Arena path changes relative to their respective source heads. No unlock, release or expenditure.
