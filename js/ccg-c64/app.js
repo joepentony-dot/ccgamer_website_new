@@ -246,7 +246,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261221_aztec_private_pilot_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_vermin_d6_v2");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
