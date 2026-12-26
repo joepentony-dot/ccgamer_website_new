@@ -3,6 +3,7 @@
 import {auditMediaRights} from './media-rights.mjs';
 import {createTournament} from './engine.mjs';
 import {planMatch} from './production-plan.mjs';
+import {votingSourceReadiness} from './voting-source-readiness.mjs';
 const H=3600000,DAY=24*H;
 const fail=message=>{throw new Error(message);};
 const unique=a=>new Set(a).size===a.length;
@@ -57,5 +58,5 @@ export function inspectPilot({catalogue,ledger,proposal,at,through}){
   return {mode:'private-readiness-only',publishEnabled:false,scheduleEnabled:false,releaseQualified:false,id:proposal.id,
     genre:proposal.genre,system:proposal.system,catalogueCount:audit.catalogue.length,genreSystemCount:relevant.length,
     eligibleInGenreSystem:relevant.filter(e=>eligible.has(e.key)).length,selectedEligible:candidates.filter(e=>e.mediaMetadataEligible).length,
-    rightsFrom:new Date(at).toISOString(),rightsThrough:new Date(through).toISOString(),workload,candidates,firstRound,gates};
+    rightsFrom:new Date(at).toISOString(),rightsThrough:new Date(through).toISOString(),workload,candidates,firstRound,gates,voting:votingSourceReadiness()};
 }
