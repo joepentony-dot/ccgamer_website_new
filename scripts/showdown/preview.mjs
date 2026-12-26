@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s);
 if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   $('#blocked').hidden=false;
 }else{
-  let session,chosen,selected,sequence=0,history=[],seeds=[],predictions=[],relayRevision=null,relayBusy=false;
+  let session,chosen,selected,sequence=0,history=[],seeds=[],predictions=[],relayRevision=null,relayBusy=false,stagedSelection=null;
   const element=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;};
   function reset(){
     const n=Number($('#size').value);
@@ -16,7 +16,7 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
     resetView();
   }
   function resetView(){
-    selected='R1M1';seeds=[];
+    selected='R1M1';seeds=[];stagedSelection=null;
     chosen=matchMedia('(max-width:640px)').matches?'R1':'all';
     $('#round').replaceChildren();for(const [id,name] of [['all','All rounds'],...project().groups.map(g=>[g.id,g.name])]){
       const o=element('option','',name);o.value=id;$('#round').append(o);
@@ -97,8 +97,9 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
   }
   function relayControls(){
     const status=overlayProjection(session,selected).status;
+    const target=JSON.stringify([session.state.id,selected,overlayProjection(session,selected).attempt]);
     $('#broadcast-hold').disabled=relayBusy||relayRevision===null;
-    $('#broadcast-reveal').disabled=relayBusy||relayRevision===null||!['decided','rematch'].includes(status);
+    $('#broadcast-reveal').disabled=relayBusy||relayRevision===null||stagedSelection!==target||!['decided','rematch'].includes(status);
     $('#broadcast-clear').disabled=relayBusy||relayRevision===null;
     $('#broadcast-connect').disabled=relayBusy;
   }
@@ -110,17 +111,22 @@ if(!['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
         const response=await fetch('/snapshot',{cache:'no-store',signal:AbortSignal.timeout(2500)});
         if(!response.ok)throw new Error('Local relay not running');
         const data=await response.json();if(!Number.isSafeInteger(data.revision))throw new Error('Invalid relay state');
-        relayRevision=data.revision;
+        relayRevision=data.revision;stagedSelection=null;
         $('#broadcast-address').textContent=location.origin+'/overlay';
-        $('#broadcast-status').textContent='Connected to local rehearsal. Review selected match before sending.';
+        $('#broadcast-status').textContent='Connected to local rehearsal. Revision '+relayRevision+'. Review selected match before sending.';
       }else{
-        const cue=action==='clear'?null:makeBroadcastCue(session,selected,{reveal:action==='reveal'});
-        const response=await fetch('/cue',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('#broadcast-token').value},body:JSON.stringify({expectedRevision:relayRevision,cue}),signal:AbortSignal.timeout(2500)});
+        const card=overlayProjection(session,selected);
+        const stage=action==='hold'&&['decided','rematch'].includes(card.status);
+        const target=JSON.stringify([session.state.id,selected,card.attempt]);
+        const route=stage?'/stage':action==='reveal'?'/action':'/cue';
+        const command=stage?{result:makeBroadcastCue(session,selected,{reveal:true})}:action==='reveal'?{action:'reveal'}:{cue:action==='clear'?null:makeBroadcastCue(session,selected)};
+        const response=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('#broadcast-token').value},body:JSON.stringify({expectedRevision:relayRevision,...command}),signal:AbortSignal.timeout(2500)});
         if(!response.ok)throw new Error(response.status===409?'Relay changed: reconnect and review.':'Cue rejected: verify local operator token.');
         const data=await response.json();relayRevision=data.revision;
-        $('#broadcast-status').textContent='Local cue '+relayRevision+' accepted.';
+        stagedSelection=stage||action==='reveal'?target:null;
+        $('#broadcast-status').textContent=stage?'Result staged and hidden. Revision '+relayRevision+'. Ready for operator or Streamer.bot reveal.':'Local cue '+relayRevision+' accepted.';
       }
-    }catch(e){relayRevision=null;$('#broadcast-status').textContent=e.message;}
+    }catch(e){relayRevision=null;stagedSelection=null;$('#broadcast-status').textContent=e.message;}
     finally{relayBusy=false;relayControls();}
   }
   function render(revealed){
