@@ -112,6 +112,42 @@ test('default-off and wrong-origin overlays never access Supabase, even via old 
  const x=setup({drop:false}),c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl});
  assert(c);await turn();assert.deepEqual(actions(x),[]);assert.equal(button(x,'ARM NEXT GAME'),null);assert(!x.stage.before);c.dispose();
 });
+test('Dropzone closed boards agree without hiding genuine service unavailability',async t=>{
+ let unexpected=0;t.mock.method(globalThis,'fetch',async()=>{unexpected++;throw Error('unexpected default transport in isolated fixture');});
+ for(const [drop,expected] of [[false,'SCORING CLOSED'],[true,'LEADERBOARD UNAVAILABLE']]){
+  const x=setup({drop,guest:true});let reads=0;
+  const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:new Uint8Array(DROPZONE_CRT.bytes),stage:x.stage,doc:x.doc,subtle:{digest:async()=>Uint8Array.from(Buffer.from(DROPZONE_CRT.sha256,'hex')).buffer},websiteOrigin:ORIGIN,scoreFetchImpl:async()=>{reads++;throw Error('fixture unavailable');}});
+  assert(c);
+  try{
+   if(drop){await until(()=>reads===1,'enabled public read attempted');await turn();}
+   else await turn();
+   const cabinet=x.stage.find(el=>el.className==='ccg-arena-cabinet-board'),board=x.stage.after.find(el=>el.className==='ccg-arena-preview__board');
+   for(const surface of [cabinet,board]){
+    assert.equal(surface.find(el=>el.className==='ccg-arena-compact-status').textContent,expected);
+    assert.equal(surface.find(el=>el.tag==='ol').children.length,10);
+   }
+   assert.equal(reads,drop?1:0);assert.equal(unexpected,0);
+  }finally{c.dispose();}
+ }
+});
+test('Crossfire closed boards agree without hiding genuine service unavailability',async t=>{
+ let unexpected=0;t.mock.method(globalThis,'fetch',async()=>{unexpected++;throw Error('unexpected default transport in isolated fixture');});
+ for(const [enabled,expected] of [[false,'SCORING CLOSED'],[true,'LEADERBOARD UNAVAILABLE']]){
+  const x=setup({enabled,guest:true});let reads=0;
+  const c=await mountCrossfirePreview({...options(x),scoreFetchImpl:async()=>{reads++;throw Error('fixture unavailable');}});
+  assert(c);
+  try{
+   if(enabled){await until(()=>reads===1,'enabled public read attempted');await turn();}
+   else await turn();
+   const cabinet=x.stage.find(el=>el.className==='ccg-arena-cabinet-board'),board=x.stage.after.find(el=>el.className==='ccg-arena-preview__board');
+   for(const surface of [cabinet,board]){
+    assert.equal(surface.find(el=>el.className==='ccg-arena-compact-status').textContent,expected);
+    assert.equal(surface.find(el=>el.tag==='ol').children.length,10);
+   }
+   assert.equal(reads,enabled?1:0);assert.equal(unexpected,0);
+  }finally{c.dispose();}
+ }
+});
 test('standard CCG guest gets read-only Top 10 and cannot start a receipt',async()=>{
  const x=setup({guest:true}),c=await mountCrossfirePreview(options(x));assert(c);
  await until(()=>actions(x).length===1,'guest public board');

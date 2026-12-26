@@ -196,5 +196,12 @@ test('local disk release pins the complete emulator and Aztec import chain',()=>
   assert(!text.includes('20261226_aztec_vermin_d6_v2'),p);
   assert(!text.includes('20261226_aztec_owner_d64_local_v1'),p);
  }
+ // The already qualified Crossfire/Dropzone closure-message fix
+ // must replace the old browser-cached preview as well.
+ for(const path of ['./arena/games/dropzone/preview.mjs','./arena-preview.js']){
+  const appSource=src('js/ccg-c64/app.js');
+  assert.equal(appSource.split(path+'?ccg_rev=20261226_arena_closed_board_v1').length-1,1);
+  assert(!appSource.includes(path+'?ccg_rev=20261220_arena_membership_v1'));
+ }
  assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-26-public-code-v360";/);
 });

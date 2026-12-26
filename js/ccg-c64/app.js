@@ -243,7 +243,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261220_arena_membership_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261226_arena_closed_board_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -294,7 +294,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261220_arena_membership_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261226_arena_closed_board_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
