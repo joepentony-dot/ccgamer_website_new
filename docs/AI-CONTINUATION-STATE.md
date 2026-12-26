@@ -1,3 +1,7 @@
+## 26 December 2026 — Music Challenge private rank admission rehearsal (draft #3460)
+
+- Same draft, reconciled via merge parent with storage-qualified main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5`; all non-overlapping changes retained. Separate synthetic-only SQLite admission transaction, exact existing-member/qualification binding, atomic retry/evidence-replay protection and private best-score Top 10 with shared ties. 63/63 combined Node tests including independent worker race. No real rank, auth, audio, backend installation, public route or schedule. See [workstream](ai-work/music-challenge.md).
+
 ## 26 December 2026 — Music Challenge existing member-session binding (draft #3460)
 
 - Same draft; prior head `5ae93672c490256e31f3e31bf0ec7cfcb60fd458`, website main unchanged. Read-only backend main `8e22d34e586ef9cd109ae8f788724cd608579c05` inspection; synthetic adapter matches existing verifyExisting identity contract, re-verifies each operation and binds source session/security generation with no guest fallback. 52/52 combined Node tests. No live authentication, backend route, proof network, account migration, rank admission, audio, deployment or schedule. Existing CRT release restrictions retained. See [workstream](ai-work/music-challenge.md).
