@@ -269,3 +269,42 @@ test('unexpected authenticated signup fails closed before profile bootstrap, wit
     } finally { delete globalThis.window; }
   }
 });
+
+
+test('registration readiness checks explicit client session result rather than fail-open cached hydration', async () => {
+  const cases = [
+    ['signed out', () => ({data:{session:null},error:null}), null, false],
+    ['signed in', () => ({data:{session:{user:{id:'fixture'}}},error:null}), 'fixture', false],
+    ['returned provider error', () => ({data:{session:null},error:{message:'private fixture error'}}), null, true],
+    ['error plus session', () => ({data:{session:{user:{id:'fixture'}}},error:{message:'private fixture error'}}), null, true],
+    ['throw', () => {throw Error('private fixture error');}, null, true],
+    ['missing result', () => null, null, true],
+    ['missing session', () => ({data:{},error:null}), null, true],
+    ['undefined session', () => ({data:{session:undefined},error:null}), null, true],
+    ['false session', () => ({data:{session:false},error:null}), null, true],
+    ['no session user', () => ({data:{session:{}},error:null}), null, true],
+    ['empty user id', () => ({data:{session:{user:{id:''}}},error:null}), null, true],
+    ['blank user id', () => ({data:{session:{user:{id:' '}}},error:null}), null, true],
+    ['client unavailable', null, null, true]
+  ];
+  for (const [label, response, id, fails] of cases) {
+    let sessionCalls=0, cachedContextCalls=0, writes=0;
+    globalThis.window={ccgSupabase:{
+      getCurrentUserContext:async()=>{cachedContextCalls++;return {user:null};},
+      getClient:async()=>{if(!response) throw Error('private fixture error');return {
+        auth:{getSession:async()=>{sessionCalls++;return response();},signUp:async()=>{writes++;throw Error('unexpected signup');}},
+        from(){writes++;throw Error('unexpected profile access');}
+      };}
+    }};
+    try {
+      const result=await auth.getRegistrationReadiness();
+      assert.equal(Boolean(result.error),fails,label);
+      assert.equal(result.data?.user?.id||null,id,label);
+      assert.equal(result.data?.user===null,!fails&&id===null,label);
+      assert.equal(sessionCalls,response?1:0,label);
+      assert.equal(cachedContextCalls,0,label);
+      assert.equal(writes,0,label);
+      if(fails){assert.equal(result.data,null,label);assert.match(result.error.message,/currently unavailable/,label);assert.doesNotMatch(JSON.stringify(result.error),/private fixture error/,label);}
+    } finally {delete globalThis.window;}
+  }
+});

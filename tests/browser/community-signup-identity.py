@@ -342,7 +342,7 @@ def check_standalone_registration(browser, width, height):
             route.abort()
 
     ctx.route("**/*", intercept)
-    ctx.add_init_script(script="(" + STUB + ")(); window.ccgSupabase.getCurrentUserContext = async () => ({user:null});")
+    ctx.add_init_script(script="(" + STUB + ")(); window.ccgSupabase.getCurrentUserContext = async () => ({user:null}); const getClient = window.ccgSupabase.getClient; window.ccgSupabase.getClient = async () => { const client = await getClient(); client.auth.getSession = async () => ({data:{session:null},error:null}); return client; };")
     page = ctx.new_page()
     page.set_default_timeout(10000)
     try:

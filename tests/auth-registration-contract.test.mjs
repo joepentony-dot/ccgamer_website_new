@@ -87,16 +87,16 @@ test('shared auth core rejects short registration passwords with an explicit mes
 });
 
 
-async function checkRegistrationReadiness(page, getCurrentUser) {
+async function checkRegistrationReadiness(page, getRegistrationReadiness) {
   let submitHandler;
   let requests = 0;
   const button = {disabled:true};
   const form = {hidden:true, querySelector:()=>button, addEventListener:(_name,handler)=>{submitHandler=handler;}};
   const message = {text:'',kind:''};
   const module = page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].replace(/^\s*import .*;\s*$/gm,'');
-  const run = new Function('byId','setMessage','getCurrentUser','registerUser','validatePublicName','signupEmailIsAdmissible','logoutUser','return (async()=>{'+module+'})()');
+  const run = new Function('byId','setMessage','getRegistrationReadiness','registerUser','validatePublicName','signupEmailIsAdmissible','logoutUser','return (async()=>{'+module+'})()');
   const fields={email:{value:'member@fixture.invalid'},username:{value:'RetroFan64'},displayName:{value:''},password:{value:'fixture-password'},confirmPassword:{value:'fixture-password'}};
-  await run(id=>id==='registerForm'?form:id==='formMessage'?message:fields[id], (target,text,kind)=>{target.text=text;target.kind=kind;},getCurrentUser,async()=>{requests++;return {error:{message:'Fixture rejection'}};},()=>true,()=>true,async()=>{throw Error('unexpected logout');});
+  await run(id=>id==='registerForm'?form:id==='formMessage'?message:fields[id], (target,text,kind)=>{target.text=text;target.kind=kind;},getRegistrationReadiness,async()=>{requests++;return {error:{message:'Fixture rejection'}};},()=>true,()=>true,async()=>{throw Error('unexpected logout');});
   const state={hidden:form.hidden,disabled:button.disabled,text:message.text,kind:message.kind};
   await submitHandler({preventDefault(){}});
   return {...state,requests};

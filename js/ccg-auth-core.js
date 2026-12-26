@@ -384,6 +384,31 @@ export async function updatePassword(newPassword) {
   }
 }
 
+// Standalone signup needs an explicit session-read outcome. The shared
+// app hydration path deliberately falls back to null on bootstrap failures,
+// which is useful for browsing but not for enabling a registration form.
+// This local session probe gates UI only; it grants no authentication or
+// profile access and does not establish the provider's signup settings.
+export async function getRegistrationReadiness() {
+  const unavailable = () => ({ data: null, error: {
+    category: 'registration_readiness',
+    message: 'Registration is currently unavailable. Please try again later.'
+  } });
+  try {
+    const supabase = await getSupabaseClient();
+    const result = await supabase.auth.getSession();
+    if (result?.error) return unavailable();
+    if (result?.data?.session === null) return { data: { user: null }, error: null };
+    const user = result?.data?.session?.user;
+    if (typeof user?.id === 'string' && user.id.trim()) {
+      return { data: { user: { id: user.id } }, error: null };
+    }
+    return unavailable();
+  } catch (_error) {
+    return unavailable();
+  }
+}
+
 export async function getCurrentUser() {
   try {
     const api = await waitForSupabaseCore();
