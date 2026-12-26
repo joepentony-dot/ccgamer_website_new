@@ -1,3 +1,7 @@
+## 26 December 2026 — Dungeon Carnage native quest-recovery qualification (NOT live)
+
+- R491 protects required training guidance and extends existing desktop/mobile hosted browser qualification for orphan recovery. Fourteen targeted integrated suites passed, native Chromium absent locally. R490 #3439 12/13 hosted families passed, Full Qualification outstanding; #3461 Pages deployment success observed. No release or spend.
+
 ## 26 December 2026 — Dungeon Carnage orphaned optional contract recovery (NOT live)
 
 - R491 adds explicit no-reward journal withdrawal for unfinished missing-giver contracts, fourteen integrated targeted suites passed. R490 #3439 11/13 workflow families passed; fresh main advanced via Pages storage PR #3461, requiring coordination before protected merge. No release or spend.

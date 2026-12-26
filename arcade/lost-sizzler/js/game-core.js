@@ -1272,7 +1272,7 @@ function r492JournalEntryState(runState,hostState,worldState,row,reachable){
   if(q.r492Withdrawn===true)return {goal,progress,status:"withdrawn",label:"QUEST WITHDRAWN — NO REWARD",hint:"Archived; speak to the questgiver for other available work."};
   if(q.claimed)return {goal,progress,status:"claimed",label:"REWARD COLLECTED",hint:""};
   if(!current)return {goal,progress,status:progress>=goal?"left-ready":"left-incomplete",label:progress>=goal?"FLOOR LEFT — REWARD UNCLAIMED":"FLOOR LEFT — QUEST UNFINISHED",hint:"This quest belongs to a previous floor."};
-  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:progress>=goal?"The original questgiver is unavailable. Your completed objective remains recorded.":"The original questgiver is unavailable. You may withdraw this unfinished optional quest without a reward, or continue the campaign."};
+  if(!r492QuestGiverPresent(runState,hostState,row))return {goal,progress,status:"giver-missing",label:progress>=goal?"QUEST COMPLETE — GIVER UNAVAILABLE":"QUESTGIVER UNAVAILABLE",hint:progress>=goal?"The original questgiver is unavailable. Your completed objective remains recorded.":runState.tutorialSandbox||runState.tutorial?"The training questgiver is unavailable. Restart this practice lesson to restore the required objective.":"The original questgiver is unavailable. You may withdraw this unfinished optional quest without a reward, or continue the campaign."};
   if(progress>=goal)return {goal,progress,status:"ready",label:"QUEST COMPLETE — CLAIM REWARD",hint:"Speak to "+(q.name||"the questgiver")+" before leaving the floor."};
   if(r492ContractUnavailable(runState,q,hostState,worldState,reachable))return {goal,progress,status:"unavailable",label:"UNAVAILABLE",hint:"Required targets are no longer available. Speak to the questgiver to withdraw this quest, or continue the campaign."};
   return {goal,progress,status:"active",label:"IN PROGRESS",hint:""};
@@ -1382,7 +1382,7 @@ function r492RenderQuestJournal(){
     const giver=q.r492Giver||givers.find(g=>g.quest===q),location=giver&&current&&state.status!=="giver-missing"?" · "+roomName(giver.roomId):"";
     const targets=current&&state.status==="active"?r492ContractGuidance(q,host,world,currentRoom).map(line=>"<small>"+esc(line)+"</small>").join(""):"";
     const hint=state.hint?"<small>"+esc(state.hint)+"</small>":"";
-    const withdraw=state.status==="giver-missing"&&state.progress<state.goal&&!run.tutorialSandbox?'<button type="button" data-orphan-withdraw="'+index+'">Withdraw quest (no reward)</button>':"";
+    const withdraw=state.status==="giver-missing"&&state.progress<state.goal&&!run.tutorialSandbox&&!run.tutorial?'<button type="button" data-orphan-withdraw="'+index+'">Withdraw quest (no reward)</button>':"";
     return `<article class="r492-quest-card" data-quest-status="${state.status}"><strong>${esc(q.title)}</strong><span class="r492-quest-status">${esc(state.label)}</span><p>${esc(q.task)}</p><progress max="${state.goal}" value="${state.progress}" aria-label="Quest progress"></progress><small>${state.progress}/${state.goal} · Floor ${floor} · ${esc(q.name)} (${esc(kind)})${esc(location)}</small><small>${state.status==="withdrawn"?"No reward earned":"Reward: "+Math.max(0,Number(q.gold)||0)+" Gold"+(q.reward?.name?" · "+esc(q.reward.name):"")}</small>${targets}${hint}${withdraw}</article>`
   }).join("");
   const directory=givers.map(g=>{

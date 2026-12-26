@@ -114,6 +114,8 @@ try{
  const ownerBefore=await page.evaluate(()=>{const n=host.r349Questgiver,gold=run.gold,active=n.active;n.active=false;r492RenderQuestJournal();return {gold,active}});
  assert.equal(await j.locator('[data-quest-status="giver-missing"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  assert.match(await j.innerText(),/QUESTGIVER UNAVAILABLE/);
+ assert.match(await j.innerText(),/Restart this practice lesson/);
+ assert.equal(await j.locator("[data-orphan-withdraw]").count(),0,"authored training never offers withdrawal");
  assert.doesNotMatch(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);
  assert.equal(await page.evaluate(()=>run.gold),ownerBefore.gold);
  await page.evaluate(active=>{host.r349Questgiver.active=active;r492RenderQuestJournal()},ownerBefore.active);
@@ -149,5 +151,51 @@ try{
  assert.equal(await j.innerHTML(),"");
  await toggle.click();assert.match(await j.innerText(),/No quests accepted/i);
  assert.doesNotMatch(await j.innerText(),/QUEST COMPLETE — CLAIM REWARD/);
+ // Controlled progression to a generated campaign floor. No objective,
+ // reward or ledger is forged; an actual eligible offer must be accepted.
+ await page.evaluate(()=>quitToMenu());
+ const campaignOffer=await page.evaluate(()=>{
+   if(!beginRun({seed:"r491-orphan-journal-native"})||run.tutorialSandbox)return null;
+   for(let floor=2;floor<=5;floor++){
+     run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
+     startWorld(PGR.floorSeed(run),false,true,false);
+     const npc=host.r349Questgiver;if(!npc)continue;
+     const cell=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:npc.x+dx,y:npc.y+dy})).find(q=>W.playerWalkable(world.map,q.x,q.y,host));
+     if(!cell)continue;
+     p1.x=p1.rx=cell.x;p1.y=p1.ry=cell.y;
+     const plan=r418ContractPlan(p1,{npc,kind:"quest"});
+     if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1))continue;
+     return {floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold};
+   }
+   return null;
+ });
+ assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest");
+ await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
+ j=await journal();
+ const campaignCard=j.locator('[data-quest-status="active"]').filter({hasText:campaignOffer.title});
+ await campaignCard.waitFor();
+ const snapshot=await page.evaluate(()=>{
+   const npc=host.r349Questgiver,active=npc.active;
+   npc.active=false;r492RenderQuestJournal();
+   return {active,gold:run.gold,inventory:JSON.stringify(p1.inventory),revision:host.revision};
+ });
+ const missing=j.locator('[data-quest-status="giver-missing"]').filter({hasText:campaignOffer.title});
+ const withdraw=missing.getByRole("button",{name:"Withdraw quest (no reward)"});
+ await withdraw.waitFor();
+ // Recovery after render must invalidate the captured withdrawal action.
+ await page.evaluate(active=>{host.r349Questgiver.active=active},snapshot.active);
+ await withdraw.click();
+ assert.equal(await campaignCard.count(),1,"recovered giver cannot lose the contract");
+ assert.equal(await page.evaluate(()=>host.revision),snapshot.revision);
+ await page.evaluate(()=>{host.r349Questgiver.active=false;r492RenderQuestJournal()});
+ await withdraw.focus();await page.keyboard.press("Space");
+ const archived=j.locator('[data-quest-status="withdrawn"]').filter({hasText:campaignOffer.title});
+ await archived.waitFor();
+ assert.match(await archived.innerText(),/No reward earned/);
+ assert.deepEqual(await page.evaluate(()=>({gold:run.gold,inventory:JSON.stringify(p1.inventory),active:run.r349Contracts?.[String(run.floor)]??null,archive:run.r492WithdrawnContracts?.[String(run.floor)]?.length,mode,focus:document.activeElement?.id})),{gold:snapshot.gold,inventory:snapshot.inventory,active:null,archive:1,mode:"inventory",focus:"r492-quest-journal-body"});
+ await page.evaluate(()=>{host.r349Questgiver.active=true;r492RenderQuestJournal()});
+ const next=await page.evaluate(()=>{const plan=r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true});return {action:plan?.action,stat:plan?.quest?.stat}});
+ assert.notEqual(next?.stat,campaignOffer.stat,"withdrawn quest cannot be reissued");
+ console.log("native generated campaign missing-owner recovery, stale click, keyboard withdrawal, no reward, archive and replacement guard PASS");
  assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}
