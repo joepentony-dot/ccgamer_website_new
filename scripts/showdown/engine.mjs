@@ -79,10 +79,20 @@ export function tally(attempt, comments) {
 }
 
 export function settleMatch(state, id, { now, comments, snapshotComplete }) {
-  const next = structuredClone(state), m = getMatch(next, id), a = last(m);
+  const m=getMatch(state,id),a=last(m);
   if (!a || a.status !== 'open' || m.result) fail('No open attempt');
   if (!time(now) || now < a.deadline || snapshotComplete !== true) fail('Settlement not qualified');
-  const counts = tally(a, comments);
+  return expectedPreparedSettlement(state,id,{now,counts:tally(a,comments)});
+}
+
+// Structural validation helper only. Counts do not prove votes or authority;
+// only a trusted provider snapshot + server coordinator may settle a real match.
+export function expectedPreparedSettlement(state,id,{now,counts}){
+  const next=structuredClone(state),m=getMatch(next,id),a=last(m);
+  if(!a||a.status!=='open'||m.result||!time(now)||now<a.deadline||
+    !counts||Object.keys(counts).length!==2||!time(counts.A)||!time(counts.B)||
+    !Number.isSafeInteger(counts.A+counts.B))fail('Invalid prepared settlement');
+  counts={A:counts.A,B:counts.B};
   Object.assign(a, { counts, closedAt: now, status: counts.A === counts.B ? 'tie' : 'decided' });
   if (a.status === 'tie') return next;
   const i = counts.A > counts.B ? 0 : 1;
