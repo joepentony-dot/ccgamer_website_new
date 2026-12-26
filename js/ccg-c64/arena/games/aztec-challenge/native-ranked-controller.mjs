@@ -2,7 +2,7 @@
  * fresh-machine verification are required; never qualify a continuation.
  * Guest play and post-attempt native continuation are never held by the gate.
  */
-import {createAztecRankedObserverCandidate,isAztecFreshScorecard} from './ranked-observer.mjs';
+import {createAztecRankedObserverCandidate,isAztecFreshScorecard} from './ranked-observer.mjs?ccg_rev=20261226_aztec_vermin_d6_v2';
 import {createObservedArenaHost} from '../../client/arena-observed-host.mjs';
 import {createArenaNativeStartGate} from '../../client/arena-native-start-gate.mjs';
 import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs';
