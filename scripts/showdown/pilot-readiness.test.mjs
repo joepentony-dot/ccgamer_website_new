@@ -42,5 +42,6 @@ test('pilot never switches or combines sources from caller-supplied approval fla
  const r=run({...proposal,votingMode:'website-member',ownerApproved:true,releaseQualified:true});
  assert.equal(r.voting.requested,'youtube-comments');assert.equal(r.voting.active,null);
  assert.equal(r.voting.automaticFallback,false);assert.equal(r.voting.combineSources,false);
- assert.equal(r.voting.modes[1].status,'alternative-fixture-only');assert.equal(r.releaseQualified,false);
+ assert.deepEqual(r.voting.fallback,{mode:'website-member',approved:true,approvedOn:'2026-12-26',condition:'YouTube contest voting permission cannot be confirmed',activation:'separate qualified Master Control release'});
+ assert.equal(r.voting.modes[1].status,'approved-fallback-fixture-only');assert.equal(r.releaseQualified,false);
 });
