@@ -174,7 +174,7 @@ export async function mountDropzoneArenaPreview({
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
   const showRows=rows=>{
     if(disposed||!isCurrent()||(pilot&&!pilot.active&&rows!==null))return;
-    const ended=Boolean(pilot&&!pilot.active),closedNote=ended?"PRIVATE ACCESS ENDED":null;
+    const ended=Boolean(pilot&&!pilot.active),closedNote=ended?"PRIVATE ACCESS ENDED":!scoreRequested?"SCORING CLOSED":null;
     const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
     renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,privateBoard:Boolean(pilot)&&!ended,closedNote,refreshButton:!ended?boardRefresh?.button:null});
     cabinetBoard.update(model,{closedNote});

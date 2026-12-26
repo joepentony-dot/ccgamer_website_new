@@ -1,0 +1,634 @@
+{
+  "description": "Ordinary joystick continuation after the verified local D64 Gauntlet route; native Stairs clearance with three losses. No game state changes or ranked submission.",
+  "mediaSha256": "f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94",
+  "gauntletFixtureSha256": "069e4f46c3ac41379a1cfe8bbf0e108462dbd7a9480b943ec20ccb7927958e93",
+  "expected": {
+    "live": 5397,
+    "firstCard": 10899,
+    "frame": 10923,
+    "level": 3,
+    "phase": 1,
+    "score": 2300,
+    "deaths": 3,
+    "stableFrames": 25,
+    "endFrame": 10923
+  },
+  "inputs": [
+    {
+      "frame": 5368,
+      "mask": 16
+    },
+    {
+      "frame": 5468,
+      "mask": 0
+    },
+    {
+      "frame": 5793,
+      "mask": 4
+    },
+    {
+      "frame": 5837,
+      "mask": 0
+    },
+    {
+      "frame": 6205,
+      "mask": 4
+    },
+    {
+      "frame": 6207,
+      "mask": 8
+    },
+    {
+      "frame": 6235,
+      "mask": 0
+    },
+    {
+      "frame": 6284,
+      "mask": 4
+    },
+    {
+      "frame": 6294,
+      "mask": 0
+    },
+    {
+      "frame": 6301,
+      "mask": 4
+    },
+    {
+      "frame": 6302,
+      "mask": 0
+    },
+    {
+      "frame": 6335,
+      "mask": 4
+    },
+    {
+      "frame": 6339,
+      "mask": 8
+    },
+    {
+      "frame": 6360,
+      "mask": 0
+    },
+    {
+      "frame": 6366,
+      "mask": 8
+    },
+    {
+      "frame": 6371,
+      "mask": 0
+    },
+    {
+      "frame": 6380,
+      "mask": 4
+    },
+    {
+      "frame": 6425,
+      "mask": 8
+    },
+    {
+      "frame": 6471,
+      "mask": 0
+    },
+    {
+      "frame": 6813,
+      "mask": 4
+    },
+    {
+      "frame": 6816,
+      "mask": 8
+    },
+    {
+      "frame": 6847,
+      "mask": 0
+    },
+    {
+      "frame": 6892,
+      "mask": 4
+    },
+    {
+      "frame": 6903,
+      "mask": 0
+    },
+    {
+      "frame": 6909,
+      "mask": 4
+    },
+    {
+      "frame": 6910,
+      "mask": 0
+    },
+    {
+      "frame": 6943,
+      "mask": 4
+    },
+    {
+      "frame": 6947,
+      "mask": 8
+    },
+    {
+      "frame": 6968,
+      "mask": 0
+    },
+    {
+      "frame": 6974,
+      "mask": 8
+    },
+    {
+      "frame": 6980,
+      "mask": 0
+    },
+    {
+      "frame": 6988,
+      "mask": 4
+    },
+    {
+      "frame": 7079,
+      "mask": 0
+    },
+    {
+      "frame": 7420,
+      "mask": 4
+    },
+    {
+      "frame": 7422,
+      "mask": 8
+    },
+    {
+      "frame": 7450,
+      "mask": 0
+    },
+    {
+      "frame": 7499,
+      "mask": 4
+    },
+    {
+      "frame": 7509,
+      "mask": 0
+    },
+    {
+      "frame": 7516,
+      "mask": 4
+    },
+    {
+      "frame": 7517,
+      "mask": 0
+    },
+    {
+      "frame": 7518,
+      "mask": 4
+    },
+    {
+      "frame": 7539,
+      "mask": 0
+    },
+    {
+      "frame": 7550,
+      "mask": 4
+    },
+    {
+      "frame": 7559,
+      "mask": 0
+    },
+    {
+      "frame": 7678,
+      "mask": 8
+    },
+    {
+      "frame": 7695,
+      "mask": 0
+    },
+    {
+      "frame": 7699,
+      "mask": 8
+    },
+    {
+      "frame": 7700,
+      "mask": 0
+    },
+    {
+      "frame": 7716,
+      "mask": 8
+    },
+    {
+      "frame": 7723,
+      "mask": 0
+    },
+    {
+      "frame": 7733,
+      "mask": 8
+    },
+    {
+      "frame": 7734,
+      "mask": 0
+    },
+    {
+      "frame": 7800,
+      "mask": 4
+    },
+    {
+      "frame": 7822,
+      "mask": 0
+    },
+    {
+      "frame": 7831,
+      "mask": 4
+    },
+    {
+      "frame": 7832,
+      "mask": 0
+    },
+    {
+      "frame": 7922,
+      "mask": 8
+    },
+    {
+      "frame": 7942,
+      "mask": 0
+    },
+    {
+      "frame": 7944,
+      "mask": 8
+    },
+    {
+      "frame": 7945,
+      "mask": 0
+    },
+    {
+      "frame": 8002,
+      "mask": 4
+    },
+    {
+      "frame": 8011,
+      "mask": 0
+    },
+    {
+      "frame": 8050,
+      "mask": 4
+    },
+    {
+      "frame": 8065,
+      "mask": 0
+    },
+    {
+      "frame": 8071,
+      "mask": 4
+    },
+    {
+      "frame": 8072,
+      "mask": 0
+    },
+    {
+      "frame": 8102,
+      "mask": 4
+    },
+    {
+      "frame": 8110,
+      "mask": 0
+    },
+    {
+      "frame": 8119,
+      "mask": 8
+    },
+    {
+      "frame": 8145,
+      "mask": 0
+    },
+    {
+      "frame": 8174,
+      "mask": 4
+    },
+    {
+      "frame": 8187,
+      "mask": 0
+    },
+    {
+      "frame": 8198,
+      "mask": 4
+    },
+    {
+      "frame": 8199,
+      "mask": 0
+    },
+    {
+      "frame": 8296,
+      "mask": 4
+    },
+    {
+      "frame": 8308,
+      "mask": 0
+    },
+    {
+      "frame": 8359,
+      "mask": 8
+    },
+    {
+      "frame": 8383,
+      "mask": 0
+    },
+    {
+      "frame": 8421,
+      "mask": 4
+    },
+    {
+      "frame": 8438,
+      "mask": 0
+    },
+    {
+      "frame": 8549,
+      "mask": 8
+    },
+    {
+      "frame": 8566,
+      "mask": 0
+    },
+    {
+      "frame": 8569,
+      "mask": 8
+    },
+    {
+      "frame": 8574,
+      "mask": 0
+    },
+    {
+      "frame": 8673,
+      "mask": 8
+    },
+    {
+      "frame": 8693,
+      "mask": 0
+    },
+    {
+      "frame": 8767,
+      "mask": 4
+    },
+    {
+      "frame": 8773,
+      "mask": 0
+    },
+    {
+      "frame": 8779,
+      "mask": 4
+    },
+    {
+      "frame": 8780,
+      "mask": 0
+    },
+    {
+      "frame": 8794,
+      "mask": 4
+    },
+    {
+      "frame": 8807,
+      "mask": 0
+    },
+    {
+      "frame": 8815,
+      "mask": 4
+    },
+    {
+      "frame": 8817,
+      "mask": 0
+    },
+    {
+      "frame": 8922,
+      "mask": 4
+    },
+    {
+      "frame": 8938,
+      "mask": 0
+    },
+    {
+      "frame": 8972,
+      "mask": 4
+    },
+    {
+      "frame": 8973,
+      "mask": 0
+    },
+    {
+      "frame": 8989,
+      "mask": 4
+    },
+    {
+      "frame": 8992,
+      "mask": 0
+    },
+    {
+      "frame": 9068,
+      "mask": 8
+    },
+    {
+      "frame": 9069,
+      "mask": 0
+    },
+    {
+      "frame": 9085,
+      "mask": 8
+    },
+    {
+      "frame": 9088,
+      "mask": 0
+    },
+    {
+      "frame": 9169,
+      "mask": 8
+    },
+    {
+      "frame": 9185,
+      "mask": 0
+    },
+    {
+      "frame": 9190,
+      "mask": 8
+    },
+    {
+      "frame": 9193,
+      "mask": 0
+    },
+    {
+      "frame": 9262,
+      "mask": 4
+    },
+    {
+      "frame": 9263,
+      "mask": 0
+    },
+    {
+      "frame": 9293,
+      "mask": 4
+    },
+    {
+      "frame": 9306,
+      "mask": 0
+    },
+    {
+      "frame": 9317,
+      "mask": 4
+    },
+    {
+      "frame": 9318,
+      "mask": 0
+    },
+    {
+      "frame": 9418,
+      "mask": 4
+    },
+    {
+      "frame": 9430,
+      "mask": 0
+    },
+    {
+      "frame": 9440,
+      "mask": 8
+    },
+    {
+      "frame": 9466,
+      "mask": 0
+    },
+    {
+      "frame": 9543,
+      "mask": 4
+    },
+    {
+      "frame": 9557,
+      "mask": 8
+    },
+    {
+      "frame": 9562,
+      "mask": 4
+    },
+    {
+      "frame": 9582,
+      "mask": 0
+    },
+    {
+      "frame": 9649,
+      "mask": 8
+    },
+    {
+      "frame": 9668,
+      "mask": 0
+    },
+    {
+      "frame": 9794,
+      "mask": 4
+    },
+    {
+      "frame": 9810,
+      "mask": 0
+    },
+    {
+      "frame": 9813,
+      "mask": 4
+    },
+    {
+      "frame": 9814,
+      "mask": 0
+    },
+    {
+      "frame": 9917,
+      "mask": 8
+    },
+    {
+      "frame": 9936,
+      "mask": 0
+    },
+    {
+      "frame": 9942,
+      "mask": 8
+    },
+    {
+      "frame": 9958,
+      "mask": 0
+    },
+    {
+      "frame": 10042,
+      "mask": 4
+    },
+    {
+      "frame": 10074,
+      "mask": 0
+    },
+    {
+      "frame": 10293,
+      "mask": 4
+    },
+    {
+      "frame": 10298,
+      "mask": 0
+    },
+    {
+      "frame": 10300,
+      "mask": 8
+    },
+    {
+      "frame": 10324,
+      "mask": 0
+    },
+    {
+      "frame": 10418,
+      "mask": 4
+    },
+    {
+      "frame": 10434,
+      "mask": 0
+    },
+    {
+      "frame": 10520,
+      "mask": 8
+    },
+    {
+      "frame": 10524,
+      "mask": 0
+    },
+    {
+      "frame": 10537,
+      "mask": 8
+    },
+    {
+      "frame": 10551,
+      "mask": 0
+    },
+    {
+      "frame": 10559,
+      "mask": 8
+    },
+    {
+      "frame": 10561,
+      "mask": 0
+    },
+    {
+      "frame": 10665,
+      "mask": 4
+    },
+    {
+      "frame": 10680,
+      "mask": 0
+    },
+    {
+      "frame": 10686,
+      "mask": 4
+    },
+    {
+      "frame": 10688,
+      "mask": 0
+    },
+    {
+      "frame": 10789,
+      "mask": 8
+    },
+    {
+      "frame": 10807,
+      "mask": 0
+    },
+    {
+      "frame": 10873,
+      "mask": 4
+    },
+    {
+      "frame": 10876,
+      "mask": 0
+    }
+  ]
+}
