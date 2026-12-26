@@ -46,3 +46,5 @@ button#reveal{background:var(--cyan);color:#071b25;border-color:var(--cyan);font
 #prediction-stats .place span{font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums}
 #predict-a:not(:disabled){border-color:var(--cyan)}#predict-b:not(:disabled){border-color:var(--amber)}
 #prediction-milestones{color:#c5d5ee;font-size:.88rem;padding-left:22px}
+
+#broadcast-token{font:inherit;min-height:44px;max-width:100%;width:220px;padding:8px;border:1px solid #506181;border-radius:8px;background:#16233c;color:#edf3ff}#broadcast-address{overflow-wrap:anywhere}
