@@ -143,6 +143,7 @@ console.log("R477 new encounter-bound contracts PASS",{catalogue:28,fixtures:add
   assert.equal(offer({enemies:h.enemies.filter(e=>e.kind==="frostWeaver")}),null);
   assert.equal(offer({enemies:h.enemies.filter(e=>e.id!=="e3")}),null);
   assert.equal(offer({enemies:[...h.enemies,actor("e3","guard")]}),null);
+  assert.equal(offer({...h,sigilDefenderIds:["e3"]}),null,"legacy Sigil defender roster must exclude mandatory target");
   assert.equal(offer(h,layout,12,new Set()),null);
   assert.equal(api.progress({stats:{twilightHunt:999}},q,h),0);
   h.enemies[1].alive=false;assert.equal(api.progress(r,q,h),0);

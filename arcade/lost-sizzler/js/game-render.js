@@ -5650,6 +5650,16 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
       rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
       rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
       if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="aegisLattice"){
+      // Recessed copper-and-jade emitter, with a broken-shield charge cue.
+      rect("#202d30",.12,.12,.76,.76);rect("#70634d",.16,.16,.68,.68);
+      rect("#263b3c",.22,.22,.56,.56);
+      for(const x of [.21,.72]){rect("#b8a17c",x,.27,.055,.46);rect("#394a49",x,.36,.055,.28)}
+      const hue=active?"#a9f1d8":warning?"#f2cb80":"#629a90";
+      path(hue,.045,[[.32,.28],[.68,.28],[.66,.52],[.5,.72],[.34,.52],[.32,.28]],false);
+      path(active?"#e0fff4":"#557b74",.035,[[.51,.30],[.44,.46],[.56,.49],[.48,.68]]);
+      if(active){circle("#9de3cb",.50,.47,reduced?.30:.23+.12*progress,false);circle("#d7ffec",.50,.47,.055)}
+      rect(lamp,.15,.80,.10,.05);rect(lamp,.75,.80,.10,.05);
     }else if(hazard.type==="gloomPrism"){
       // Dark crystal set in a silver socket, with amber warning shutters.
       rect("#292737",.12,.12,.76,.76);rect("#83839b",.16,.16,.68,.68);
@@ -5704,7 +5714,7 @@ function drawDedicatedHazards(){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 

@@ -695,3 +695,10 @@ await import("./v10-42-r486-triggered-galleries.mjs");
 
 // R487: actual native quest dialogue and R49 frame ownership regression.
 await import("./v10-42-r487-dialogue-controller-owner.mjs");
+
+// R492: new gameplay contracts run inside the existing native qualification.
+await import("./v10-42-r492-hazard-feedback.mjs");
+await import("./v10-42-r492-late-gallery-mechanisms.mjs");
+await import("./v10-42-r492-gloom-prism.mjs");
+await import("./v10-42-r492-prism-survey.mjs");
+await import("./v10-42-r492-aegis-lattice.mjs");

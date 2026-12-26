@@ -569,9 +569,9 @@ function r382ContractTargets(hostState,stat){
   if(stat==="twilightHunt"){
     // Bind only original standard actors; mandatory, named or encounter-owned
     // enemies must never be repurposed. Reject ambiguous IDs across the host.
-    const enemies=hostState.enemies||[],counts=new Map();
+    const enemies=hostState.enemies||[],counts=new Map(),mandatory=new Set((hostState.sigilDefenderIds||[]).map(String));
     for(const e of enemies)if(e?.id!=null){const id=String(e.id);counts.set(id,(counts.get(id)||0)+1)}
-    return targets(enemies,e=>e.alive===false,e=>/^e\d+$/.test(String(e.id))&&counts.get(String(e.id))===1&&
+    return targets(enemies,e=>e.alive===false,e=>/^e\d+$/.test(String(e.id))&&counts.get(String(e.id))===1&&!mandatory.has(String(e.id))&&
       ["frostWeaver","lanternRevenant"].includes(e.kind)&&typeof e.alive==="boolean"&&
       !e.champion&&!e.guardian&&!e.follower&&!e.sigilDefender&&!e.exitWarden&&!e.r115TrialTarget&&!e.bridgeThief&&!e.spiderNestId&&!e.skeletonHordeId)
       .map(row=>{const kind=enemies.find(e=>String(e.id)===row.id).kind;return {...row,kind,label:kind==="frostWeaver"?"Frost Weaver":"Lantern Revenant"}});
@@ -1995,7 +1995,7 @@ function updateRoomMessage(p,force){
   else if(room?.sequenceTorchRoom&&!host.sequenceTorchPuzzle?.solved){showToast("TORCH SEQUENCE PUZZLE","Walk across the four N/E/S/W torch tiles in the correct order. Only your footsteps count — bullets and enemies cannot activate a torch. The faded blood clue from Floor 2 contains the sequence. A wrong step resets the flames; at most one punishment guardian can be active at a time.","gold",12000)}
   else if(room?.weightBridgeRoom&&host.weightBridge&&!host.weightBridge.crossed){host.weightBridge.discovered=true;updateQuests();showToast("ROTTEN BRIDGE — SOMETHING VALUABLE IS OVER THERE","A rare Trickster Cache is visible on the far side. The bridge will not carry inventory weight: use TAB to DROP your carried items on this side, cross empty-handed, then expect the dungeon to play dirty. A wall switch is mounted beyond the bridge; if the crossing fails, SHOOT that switch to deploy a replacement.","gold",12500)}
   else if(room?.skeletonHorde){host.skeletonHorde.revealed=true;showToast("THE BONE HORDE RISES",`${host.enemies.filter(e=>e.alive&&e.skeletonHordeId===host.skeletonHorde.id).length} low-HP skeletons have animated in this floor's single horde room.`,"red",9000)}
-  else if(room?.dedicatedHazard){const hazard=(host.hazardRooms||[]).find(h=>h.roomId===r);showToast(hazard?.title||"HAZARD CHAMBER",({crusher:"Paired overhead presses lower together. Step off the marked plates before they fall.",gasVent:"Gas erupts at each nozzle then spreads to its four adjacent marked tiles. Use the clear stone paths.",arcRune:"Current travels along short rune conduits, reversing on each bank's next cycle. Follow the amber arrows.",counterweight:"Stepping onto a bronze plate arms its two linked hammers. Amber is your warning; the plate itself is safe.",runeMine:"Entering an engraved rune square arms a one-use mine. Leave the four marked tiles before the countdown finishes.",siphonGrate:"Charged violet grates steal up to 3 ammunition, never health. They leave at least 4 shots if you have them.",echoSeal:"Echo seals strike twice. The quiet interval is brief; a second amber countdown warns of the returning strike.",flameJet:"Flame travels from the nozzle and holds the entire marked conduit hot. Wait for it to extinguish, then cross.",gloomPrism:"Paired prisms draw up to eight seconds from a lit torch once per charge. They leave at least five seconds of light, never consume spare torches or hurt you. Avoid the violet flash."})[hazard?.type]||"Amber floor signals warn which lane is about to activate; red means move now. Each hit costs 1 HP.","red",9500);try{window.CCGLostSizzlerVoice?.say?.("trapsNearby")}catch(_){}if(p===p1){const activeRun=run,hazardRoom=r;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&W.roomAt(world,p1.x,p1.y)===hazardRoom)window.CCGLostSizzlerVoice?.say?.("watchStep",{cooldown:0})}catch(_){}},2400)}}
+  else if(room?.dedicatedHazard){const hazard=(host.hazardRooms||[]).find(h=>h.roomId===r);showToast(hazard?.title||"HAZARD CHAMBER",({crusher:"Paired overhead presses lower together. Step off the marked plates before they fall.",gasVent:"Gas erupts at each nozzle then spreads to its four adjacent marked tiles. Use the clear stone paths.",arcRune:"Current travels along short rune conduits, reversing on each bank's next cycle. Follow the amber arrows.",counterweight:"Stepping onto a bronze plate arms its two linked hammers. Amber is your warning; the plate itself is safe.",runeMine:"Entering an engraved rune square arms a one-use mine. Leave the four marked tiles before the countdown finishes.",siphonGrate:"Charged violet grates steal up to 3 ammunition, never health. They leave at least 4 shots if you have them.",echoSeal:"Echo seals strike twice. The quiet interval is brief; a second amber countdown warns of the returning strike.",flameJet:"Flame travels from the nozzle and holds the entire marked conduit hot. Wait for it to extinguish, then cross.",aegisLattice:"Shield-draining emitters fire in turn; their order reverses on each bank’s next turn. Each bank drains up to two armour protection points once per charge, leaving at least one if you have it. Worn gear is unaffected.",gloomPrism:"Paired prisms draw up to eight seconds from a lit torch once per charge. They leave at least five seconds of light, never consume spare torches or hurt you. Avoid the violet flash."})[hazard?.type]||"Amber floor signals warn which lane is about to activate; red means move now. Each hit costs 1 HP.","red",9500);try{window.CCGLostSizzlerVoice?.say?.("trapsNearby")}catch(_){}if(p===p1){const activeRun=run,hazardRoom=r;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&W.roomAt(world,p1.x,p1.y)===hazardRoom)window.CCGLostSizzlerVoice?.say?.("watchStep",{cooldown:0})}catch(_){}},2400)}}
   else if(room?.dangerous)showToast(`DANGER — ${th.name}`,"This room contains an active hazard, challenge or major threat. Watch the floor before charging in.","red",8500);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onRoomEntered?.(p,r,room,{force:false})}catch(_){}
 }
@@ -2030,6 +2030,24 @@ function updateDedicatedHazards(dt){
       if(state.warning&&p._ccgHazardWarningKey!==warningKey){p._ccgHazardWarningKey=warningKey;try{S.sfx("hazardwarn")}catch(_){}try{window.CCGLostSizzlerVoice?.say?.("hazardWarning")}catch(_){}}
       const sweptCycle=!state.active&&prior?.host===host&&prior.x===p.x&&prior.y===p.y?r298SweptArrowCycle(hazard,p.x,p.y,prior.elapsed,elapsed):null;
       if(!state.active&&sweptCycle===null)continue;
+      if(hazard.type==="aegisLattice"){
+        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p))continue;
+        const playerId=String(p.id||p.name||"P1");
+        if(!Array.isArray(hazard.r492AegisContacts))hazard.r492AegisContacts=[];
+        let memo=hazard.r492AegisContacts.find(q=>q?.playerId===playerId);
+        if(memo?.cycle===cycle)break;
+        if(memo)memo.cycle=cycle;else hazard.r492AegisContacts.push({playerId,cycle});
+        // Drain only the protection pool; never change worn gear, capacity,
+        // health, damage counters or carried consumables.
+        const drain=Number.isFinite(p.armor)?Math.max(0,Math.min(2,Math.floor(p.armor-1))):0;
+        if(drain>0){
+          p.armor-=drain;
+          try{S.sfx("trap")}catch(_){}
+          try{burst(p.x,p.y,"#86c7bd",12,1);floatText(p.x,p.y,`ARMOUR -${drain}`,"#86c7bd")}catch(_){}
+          sync();
+        }
+        break;
+      }
       if(hazard.type==="gloomPrism"){
         if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y))continue;
         const playerId=String(p.id||p.name||"P1");
