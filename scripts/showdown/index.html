@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>CCG — Showdown design rehearsal</title>
+<link rel="stylesheet" href="./preview.css">
+<script type="module" src="./preview.mjs"></script>
+</head>
+<body>
+<main id="app" hidden>
+<header class="masthead">
+  <div class="brand"><span>CHEEKY COMMODORE GAMER</span><h1>RETRO GAMING<br><em>SHOWDOWN</em></h1><p>Knockout tournament · design rehearsal</p></div>
+  <div class="scoreboard"><span>DEMO PROGRESS</span><strong id="progress">0 / 16</strong><progress id="progressbar" value="0" max="16">0</progress></div>
+</header>
+<section class="controls" aria-label="Demo controls">
+  <label>Entrants <select id="size"><option value="16">16 games</option><option value="32">32 games</option><option value="64">64 games</option></select></label>
+  <label>Round <select id="round"></select></label>
+  <button id="reveal">Reveal next result</button><button id="tie">Simulate tie</button><button id="finish">Finish demo</button><button id="reset">Reset</button>
+</section>
+<p id="status" role="status" aria-live="polite">Synthetic rehearsal — no real games, votes or media.</p>
+<section id="podium" aria-label="Final standings" hidden></section>
+<section id="bracket" aria-label="Tournament bracket" tabindex="0"></section>
+<footer>Local fixture only · no uploads, rankings, accounts or live voting.</footer>
+</main>
+<noscript>This local preview requires JavaScript.</noscript>
+<p id="blocked" hidden>This design rehearsal is available on a local loopback host only.</p>
+</body></html>
