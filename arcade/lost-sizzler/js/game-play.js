@@ -864,7 +864,9 @@ function r418ContractPlan(p,target,options={}){
   if(!p||!target?.npc||!run||run.daily||run.specialMode||run.tutorial||(!options.journal&&md(p,target.npc)!==1))return null;
   const npc=target.npc,resident=target.kind==="resident",practice=Boolean(!resident&&run.tutorialSandbox&&run.trainingChamber==="quest-basics"&&host.trainingFixture?.id==="quest-basics"&&npc.id===host.trainingFixture.npcId);
   if(resident?(run.floor<1||run.tutorialSandbox||!(host.r414Residents||[host.r383Resident]).includes(npc)||!npc.active):(npc!==host.r349Questgiver||npc.active===false||(run.floor<2&&!practice)||(run.tutorialSandbox&&!practice)))return null;
-  const key=String(run.floor),ledgerKey=resident?(npc.contractKey||key):key,ledgerName=resident?"r383ResidentContracts":"r349Contracts",q=run[ledgerName]?.[ledgerKey],history=run.r382ContractHistory?.[key]||[],floor=resident?npc.contractFloor:practice?5:run.floor;
+  const key=String(run.floor),ledgerKey=resident?(npc.contractKey||key):key,ledgerName=resident?"r383ResidentContracts":"r349Contracts",q=run[ledgerName]?.[ledgerKey],history=practice?[]:run.r382ContractHistory?.[key]||[],floor=resident?npc.contractFloor:practice?5:run.floor;
+  // A training slot must never settle an unrelated campaign objective.
+  if(practice&&q&&q.stat!=="shrines")return null;
   if(q&&(resident&&String(q.npcId)!==String(npc.id)||q.r492Giver?.id&&String(q.r492Giver.id)!==String(npc.id)))return null;
   const followup=Boolean(!resident&&!practice&&q?.claimed&&q.r382Departed&&!history.length);
   const base={name:r349ContractSpec(floor).name,key,ledgerKey,ledgerName,npcId:npc.id,previous:q,followup,runRef:run,hostRef:host};
@@ -872,14 +874,17 @@ function r418ContractPlan(p,target,options={}){
     const progress=r349ContractProgress(run,q,host),ready=!q.claimed&&progress>=q.goal;
     return {...base,name:q.name,quest:q,progress,action:q.claimed?"done":ready?"claim":r492ContractUnavailable(run,q,host,world,options.reachable)?"unavailable":"progress"};
   }
-  const withdrawn=Array.isArray(run.r492WithdrawnContracts?.[key])?run.r492WithdrawnContracts[key]:[];
-  const existing=[...history,...withdrawn,...([run.r349Contracts?.[key]]),...r414FloorResidentContracts(run)].filter(Boolean);
-  // Recent floors only influence preference, never eligibility. An
-  // otherwise valid repeating quest is better than offering nothing.
-  const previousStats=[];
-  for(let f=Math.max(1,run.floor-2);f<run.floor;f++){
-    const k=String(f);
-    for(const old of [run.r349Contracts?.[k],...(run.r382ContractHistory?.[k]||[]),...Object.entries(run.r383ResidentContracts||{}).filter(([id])=>id===k||id.startsWith(k+":")).map(([,q])=>q)])if(old?.stat)previousStats.push(old.stat);
+  const existing=[],previousStats=[];
+  // The authored lesson has one fixed quest. Do not read campaign history,
+  // resident/withdrawn jobs or other floors just to preview or accept it.
+  if(!practice){
+    const withdrawn=Array.isArray(run.r492WithdrawnContracts?.[key])?run.r492WithdrawnContracts[key]:[];
+    existing.push(...[...history,...withdrawn,run.r349Contracts?.[key],...r414FloorResidentContracts(run)].filter(Boolean));
+    // Recent floors only influence preference, never eligibility.
+    for(let f=Math.max(1,run.floor-2);f<run.floor;f++){
+      const k=String(f);
+      for(const old of [run.r349Contracts?.[k],...(run.r382ContractHistory?.[k]||[]),...Object.entries(run.r383ResidentContracts||{}).filter(([id])=>id===k||id.startsWith(k+":")).map(([,q])=>q)])if(old?.stat)previousStats.push(old.stat);
+    }
   }
   const giverRoom=npc.roomId??W.roomAt(world,npc.x,npc.y);
   const practiceShrine=practice?r492PracticeShrine(host,null):null;
@@ -945,9 +950,11 @@ function r492ArchiveContract(ledgerName,ledgerKey,q){
 }
 // Keep departure bookkeeping separate from acceptance and reward ownership.
 function r418RecordQuestDeparture(p){
-  const q=run?.r349Contracts?.[String(run.floor)],npc=host?.r349Questgiver;
+  // Reject other modes before touching the campaign ledger.
+  if(!p||!run||run.tutorialSandbox||run.tutorial||run.daily||run.specialMode)return;
+  const q=run.r349Contracts?.[String(run.floor)],npc=host?.r349Questgiver;
   // Only the original active giver can establish departure for a follow-up.
-  if(!p||!npc||npc.active===false||!q?.claimed||run.tutorialSandbox||run.tutorial||run.daily||run.specialMode)return;
+  if(!npc||npc.active===false||!q?.claimed)return;
   if(q.r492Giver?.id!=null&&String(q.r492Giver.id)!==String(npc.id))return;
   if(md(p,npc)>1)q.r382Departed=true;
 }

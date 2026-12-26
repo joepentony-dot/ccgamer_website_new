@@ -729,7 +729,9 @@ function trainingSecretObjective(run,host,player){
 }
 function trainingQuestObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="quest-basics"||!player)return null;
-  const q=run.r349Contracts?.[String(run.floor)],shrine=r492PracticeShrine(host,q);
+  const q=run.r349Contracts?.[String(run.floor)];
+  if(q&&q.stat!=="shrines")return "QUEST PRACTICE · Quest record unavailable — restart this lesson";
+  const shrine=r492PracticeShrine(host,q);
   if(q?.claimed&&(q.r492PracticeShrineId!=null?q.r492PracticeActivated===true:shrine?.active===false))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   const npc=host.r349Questgiver;

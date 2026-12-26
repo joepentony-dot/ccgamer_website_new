@@ -180,6 +180,22 @@ try{
  assert.match(await j.innerText(),/SISTER ROWAN/i);assert.match(await j.innerText(),/No quests accepted/i);assert.match(await j.innerText(),/Available: Forgotten Blessings/i);
  assert.equal(await page.evaluate(()=>r492QuestNpcCue(run,host,host.r349Questgiver,"quest")),"!","authored shrine supplies the exact confirmed world cue");
  await page.evaluate(()=>toggleInventory());
+ // The actual authored offer and departure path do not read campaign history.
+ const practiceIsolation=await page.evaluate(()=>{
+   const names=["r382ContractHistory","r383ResidentContracts","r492WithdrawnContracts","r349Contracts"];
+   const descriptors=names.map(key=>[key,Object.getOwnPropertyDescriptor(run,key)]);
+   const restore=()=>{for(const [key,desc] of descriptors){if(desc)Object.defineProperty(run,key,desc);else delete run[key]}};
+   const forbid=key=>({configurable:true,get(){throw Error("practice read "+key)}});
+   const target={npc:host.r349Questgiver,kind:"quest"},gold=run.gold;
+   try{
+     for(const key of names.slice(0,3))Object.defineProperty(run,key,forbid(key));
+     const offer=r418ContractPlan(p1,target,{journal:true});
+     Object.defineProperty(run,"r349Contracts",forbid("departure ledger"));r418RecordQuestDeparture(p1);
+     Object.defineProperty(run,"r349Contracts",{configurable:true,writable:true,value:{[run.floor]:{stat:"generators",goal:1,claimed:false,title:"Foreign contract"}}});
+     return {offer:offer?.action,rejected:r418ContractPlan(p1,target,{journal:true})===null,hud:trainingObjective(run,host,p1),goldStable:gold===run.gold};
+   }finally{restore()}
+ });
+ assert.equal(practiceIsolation.offer,"accept");assert.equal(practiceIsolation.rejected,true);assert.match(practiceIsolation.hud,/restart this lesson/i);assert.equal(practiceIsolation.goldStable,true);
  // Native shrine refuses to consume an unaccepted training quest.
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});
  assert.equal(await page.evaluate(()=>host.shrines[0].active),true);

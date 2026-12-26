@@ -109,6 +109,10 @@ api.reset();const practiceRun=api.run(),practiceHost=api.host();
 practiceRun.tutorialSandbox=true;practiceRun.trainingChamber="quest-basics";practiceRun.stats.shrines=0;practiceRun.r349Contracts={};
 practiceHost.trainingFixture={id:"quest-basics",npcId:"giver",shrineId:"authored"};
 practiceHost.shrines=[{id:"authored",active:true,roomId:0}];
+// The authored lesson never consults unrelated campaign ledgers on preview/commit.
+const forbiddenRead=key=>({get(){throw Error("practice consulted campaign ledger "+key)}});
+for(const key of ["r382ContractHistory","r383ResidentContracts","r492WithdrawnContracts"])Object.defineProperty(practiceRun,key,forbiddenRead(key));
+Object.defineProperty(practiceRun.r349Contracts,"4",forbiddenRead("other floor primary"));
 let practiceOffer=api.plan();assert.equal(practiceOffer.action,"accept");assert.equal(practiceOffer.quest.r492PracticeShrineId,"authored");assert.deepEqual(practiceOffer.quest.encounterTargets,["authored"]);
 practiceHost.shrines.push({id:"authored",active:true,roomId:0});assert.equal(api.plan().action,"none");assert.equal(api.commit(practiceOffer),false);
 practiceHost.shrines.pop();assert.equal(api.commit(api.plan()),true);
@@ -125,6 +129,22 @@ assert.equal(bound.r492PracticeActivated,true);assert.equal(api.plan().action,"c
 practiceHost.shrines=[];assert.equal(api.plan().action,"claim","earned authored objective survives missing shrine after activation");
 assert.equal(api.state(api.journal()[0]).status,"ready");assert.match(api.trainingHud(),/Claim Reward/);
 assert.equal(practiceRun.gold,37);
+// A stale campaign quest in the authored slot must not be accepted or settled.
+api.reset();{
+ const r=api.run(),h=api.host(),q=r.r349Contracts[5];
+ r.tutorialSandbox=true;r.trainingChamber="quest-basics";r.stats.shrines=0;
+ h.trainingFixture={id:"quest-basics",npcId:"giver",shrineId:"authored"};
+ h.shrines=[{id:"authored",active:true}];h.generators[0].alive=false;
+ const before=JSON.stringify(r);assert.equal(api.plan(),null,"unrelated campaign quest cannot be settled in authored lesson");
+ assert.match(api.trainingHud(),/restart this lesson/i);assert.equal(JSON.stringify(r),before);
+ assert.equal(r.gold,37);assert.equal(q.claimed,false);assert.deepEqual(api.counts(),{changes:0,syncs:0});
+}
+// Disabled modes may not even read the campaign ledger during departure checks.
+for(const flags of [{daily:true},{specialMode:"horde"},{tutorial:true},{tutorialSandbox:true,trainingChamber:"quest-basics"}]){
+ api.reset();Object.assign(api.run(),flags);
+ Object.defineProperty(api.run(),"r349Contracts",forbiddenRead("departure primary"));
+ assert.doesNotThrow(()=>api.depart());assert.equal(api.run().gold,37);
+}
 // Follow-up eligibility belongs to the original active giver, not a replacement.
 for(const [name,runPatch,npcPatch,questPatch,expected] of [
  ["original",{}, {},{},true],
