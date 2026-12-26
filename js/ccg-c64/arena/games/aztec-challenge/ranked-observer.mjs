@@ -1,7 +1,7 @@
 // Isolated candidate for the shared observed-game host. NOT mounted, admitted,
 // or network-capable. A caller must create a new instance after exact-media
 // verification on a genuinely fresh machine, never a continued scorecard.
-import {createAztecFirstGauntletBoundary} from './first-gauntlet-boundary.mjs?ccg_rev=20261221_aztec_vermin_d6_v2';
+import {createAztecFirstGauntletBoundary} from './first-gauntlet-boundary.mjs?ccg_rev=20261226_aztec_vermin_d6_v2';
 import {readAztecScorecard,readAztecLocalScore} from '../../view/future-local-score.mjs';
 const KINDS=new Set(['aztec-first-gauntlet-evidence','aztec-second-challenge-evidence',
  'aztec-third-challenge-evidence','aztec-fourth-challenge-evidence',
