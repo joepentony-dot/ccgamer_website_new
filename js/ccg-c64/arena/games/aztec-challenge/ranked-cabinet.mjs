@@ -2,7 +2,7 @@
  * Must be explicitly admitted with exact verified media and a fresh machine.
  * Never attach a receipt to a later local continuation.
  */
-import {createAztecNativeControllerCandidate} from './native-ranked-controller.mjs?ccg_rev=20261226_aztec_vermin_d6_v2';
+import {createAztecNativeControllerCandidate} from './native-ranked-controller.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2';
 import {createArenaParticipation} from '../../client/arena-participation.mjs';
 import {createArenaSupabaseTransport} from '../../client/arena-supabase-transport.mjs';
 import {arenaRateLimitMessage} from '../../client/arena-rate-limit.mjs';

@@ -21,7 +21,11 @@ function scoreBCD(ram){
  for(let i=0;i<4;i++){const b=ram[0x60+i],hi=b>>>4,lo=b&15;if(hi>9||lo>9||ram[0x64+i]!==0)return null;total+=(hi*10+lo)*scale;scale*=100;}
  return total;
 }
-export function createAztecFirstGauntletBoundary(){
+export function createAztecFirstGauntletBoundary({localDiagnosticMediaSha256}={}){
+ // The supplied D64 is not an admitted scoring profile. This exact opt-in is
+ // reserved for local-only diagnostics by a caller which has verified its bytes.
+ const ownerDiskDiagnostic=localDiagnosticMediaSha256==='f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94';
+ let ownerDiskCardModeSeen=false;
  let phase="waiting",deaths=0,score=0,transition=0,streak=0,final=null,lastFrame=null,stageClear=null,stairsClear=null,templeClear=null,verminClear=null,hopaztecClear=null,piranhaClear=null;
  const fail=()=>{phase="invalid";streak=0;return null;};
  function observe({ram,screenBase,vic,ran,frame}={}){
@@ -62,6 +66,14 @@ export function createAztecFirstGauntletBoundary(){
   if(phase==="returning"){
    if(++transition>MAX_TRANSITION)return fail();
    if(!card){
+    // Owner D64 cold diagnostic: fifth loss, then one frame with the card
+    // display mode already selected but the loss counter not yet reset.
+    // No change to the default CRT path; later card/BCD/stability checks remain.
+    if(ownerDiskDiagnostic&&ram[2]===5&&ram[3]===0x31&&mode(screenBase,vic,0xc8,0x14)){
+     if(ownerDiskCardModeSeen)return fail();
+     ownerDiskCardModeSeen=true;return null;
+    }
+    if(ownerDiskCardModeSeen&&ram[2]===5)return fail();
     if(!((ram[2]===5&&mode(screenBase,vic,0xd8,0x14))||(ram[2]===0&&mode(screenBase,vic,0xc8,0x14))))return fail();
     return null;
    }
