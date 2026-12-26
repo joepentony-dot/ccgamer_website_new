@@ -124,7 +124,22 @@ try{
     let reads=0;
     Object.defineProperty(navigator,"getGamepads",{configurable:true,value:()=>{reads++;return [mock]}});
     try{
-      await frame();await frame();
+      // A RAF callback is not proof that the R49 polling callback has
+      // already consumed the neutral fixture. A resume/input.clear reset
+      // consumes one capture-barrier poll, then the neutral gate arms on
+      // the next completed poll. Track both real polling and its epoch;
+      // never bypass the controller's deliberate neutral-rearm boundary.
+      let epoch=controller.inputEpoch(),baseFrames=api.state.frames,baseReads=reads,neutralFrames=0;
+      while(neutralFrames<8){
+        await frame();neutralFrames++;
+        const nextEpoch=controller.inputEpoch();
+        if(nextEpoch!==epoch){epoch=nextEpoch;baseFrames=api.state.frames;baseReads=reads;}
+        if(api.state.frames-baseFrames>=2&&reads-baseReads>=2&&controller.isGameplayInputAllowed())break;
+      }
+      const neutralPolls=api.state.frames-baseFrames,neutralReads=reads-baseReads;
+      if(neutralPolls<2||neutralReads<2||!controller.isGameplayInputAllowed())throw Error("R55 neutral poll handoff did not settle: "+JSON.stringify({neutralFrames,neutralPolls,neutralReads,epoch,reserved:controller.runtime.reserved(),suspended:controller.isSuspended(),mode}));
+      const expectedIdentity=JSON.stringify([mock.index,mock.id,mock.mapping,mock.axes.length,mock.buttons.length]);
+      if(controller.runtime.reserved()[0]!==expectedIdentity)throw Error("R55 neutral fixture did not reserve P1: "+JSON.stringify(controller.runtime.reserved()));
       const neutral=!input.has("Space")&&!controller.runtime.padAttackHeld(0);
       buttons[0]={pressed:true,value:1,touched:true};
       const firstFrames=await waitShot(before.mana);
@@ -156,7 +171,7 @@ try{
       buttons[0]={pressed:false,value:0,touched:false};
       await frame();await frame();
       const released=!input.has("Space")&&!controller.runtime.padAttackHeld(0);
-      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads,firstSample,repeatedSample,heldSample,subCooldownStep};
+      return{before,afterFirst,afterHeld,afterCooldown,afterRepeatedSamples,cooldownAfterFirst,firstFrames,repeatFrames,neutral,held,released,reads,neutralFrames,neutralPolls,neutralReads,firstSample,repeatedSample,heldSample,subCooldownStep};
     }finally{
       buttons[0]={pressed:false,value:0,touched:false};
       api.releaseAll();
@@ -175,6 +190,7 @@ try{
   assert.equal(pad.afterHeld-pad.afterCooldown,1,"held joystick FIRE may repeat once the normal cooldown becomes ready");
   assert.equal(pad.neutral,true,"connected neutral joystick must not hold FIRE");
   assert.equal(pad.held,true,"managed joystick FIRE must hold canonical Space input");
+  assert.ok(pad.neutralPolls>=2&&pad.neutralReads>=2&&pad.neutralFrames<=8,"two completed neutral R49 polls must precede the tested press");
   assert.ok(pad.reads>0,"real adapter must poll the injected Gamepad API");
   assert.ok(pad.firstFrames<=8&&pad.repeatFrames<=8,"joystick FIRE must respond within eight browser frames");
   assert.ok(pad.cooldownAfterFirst>0,"the first shot must establish normal weapon cadence");

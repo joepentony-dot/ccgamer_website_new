@@ -201,8 +201,23 @@ async function verifyWindowsFloorFivePressure(page,{resumeCheckpoint=false}={}){
       return Number(saved?.floor)===5&&Boolean(button)&&!button.classList.contains("hidden");
     },null,{timeout:30000});
     await page.click("#continue-save-btn");
-  }else await page.click("#solo-btn");
+  }else{
+    // The pressure fixture is a main-campaign test, not a practice run.
+    // For fresh packaged profiles exercise the real first-run skip route,
+    // without writing onboarding storage or forcing gameplay mode.
+    const seen=await page.evaluate(()=>window.CCGLostSizzlerOnboardingV120?.isTutorialSeen?.()===true);
+    await page.click("#solo-btn");
+    if(!seen){
+      await page.waitForFunction(()=>mode==="questdialogue"&&run?.tutorialSandbox===true&&run?.trainingChamber==="combat-basics"&&Boolean(document.getElementById("r491-course-skip")),null,{timeout:30000});
+      await page.click("#r491-course-skip");
+      await page.waitForFunction(()=>mode==="menu"&&document.body.dataset.runActive!=="true",null,{timeout:30000});
+      assert.equal(await page.evaluate(()=>window.CCGLostSizzlerOnboardingV120?.isTutorialSeen?.()),true,"Explicit guided skip must persist first-run onboarding");
+      assert.equal(await page.evaluate(()=>window.CCGLostSizzlerOnboardingV120?.isTutorialComplete?.()),false,"Skipping fresh guided training must not award completion");
+      await page.click("#solo-btn");
+    }
+  }
   await page.waitForFunction(()=>mode==="playing"&&Boolean(p1&&host&&world),null,{timeout:30000});
+  assert.equal(await page.evaluate(()=>Boolean(run?.tutorialSandbox)),false,"Packaged Floor 5 pressure must use the campaign, never a training sandbox");
   // The menu click may still be completing deferred fullscreen/audio startup.
   // Settle the actual first run before deliberately constructing the fixture;
   // otherwise its pending start can replace our Floor 5 run mid-setup.
