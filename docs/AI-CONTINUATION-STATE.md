@@ -1,3 +1,7 @@
+## 26 December 2026 — Retro Gaming Showdown foundation (BRANCH ONLY)
+
+- Sole new candidate `feature/ccg-retro-gaming-showdown` on checked main `1dea45b702a99837c30379a5a1744283df3d1932`. Offline engine and 9/9 local Node regressions for 16/32/64, strict A/B dedupe, 48h/24h deadlines, repeated ties, podium and progression. Pinned 669-record catalogue audit: 15 genres, 30 feasible genre-size combinations before media rights. See [permanent Showdown register](ai-work/retro-gaming-showdown.md). No public or backend integration, PR, schedule, merge, deployment or expenditure; Master Control exclusive release coordination preserved. Next trusted snapshot/publish adapter and transactional settlement design; API, shared infrastructure, media rights, CI/review/live gates remain open.
+
 ## 21 December 2026 — About Me profile and gallery refresh (BRANCH ONLY)
 
 - Owner-requested dedicated About-page candidate `feature/about-profile-refresh-20261221` on main `05377a0633c8735de78bd6e41e02f4c532ac260e`; see [About profile workstream](ai-work/about-profile-20261221.md). Exact uploaded portrait; 16 archival photographs retained, per-photo presentation and AI-assisted studio restoration with original available. Native isolated Chromium at four viewport sizes and 3/3 source checks passed; no full-site/Lighthouse or production claim. Cache v352, exact-head CI/review/reconciliation and authorised guarded release pending. No other workstreams or expenditure changed.
