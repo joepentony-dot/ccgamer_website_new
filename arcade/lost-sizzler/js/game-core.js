@@ -219,7 +219,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="exit-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"EXIT CHAMBER",copy:"The practice map and Exit Sigil are already prepared. Defeat the Guardian, then step onto the unlocked portal."};
   if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Enter the lit Sanctuary. Rest on the green square for three seconds, even at full health, or drink your potion inside."};
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
-  if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
+  if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Keep the practice potion in your pack. Stand on the ember tile until you die. Confirm respawn, then recover your potion, XP and score from the death box."};
   if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
   if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Move towards Sister Rowan from beside her to open dialogue. Choose Accept Quest, activate the shrine, then return and choose Claim Reward."};
   if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Your demonstration torch stays lit until the draught extinguishes it. Cross the wind first, then collect the fresh torch beyond it."};
@@ -779,6 +779,14 @@ function noteTrainingRecoveryClaim(run,host,player,cache,recovered){
   const f=host?.trainingFixture;
   if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||f.failed||!f.confirmed||player?.id!=="P1"||cache?.id!==f.cacheId||cache.active!==false||Number(recovered?.recovered||0)<1||Number(recovered?.remaining||0)>0||PGR.inventoryKindCount(player,"potion")<1)return false;
   f.recoveryClaimed=true;return true;
+}
+// Retain the final potion for the authored death-cache recovery exercise.
+function r498RecoveryPotionReserved(runState,worldState,hostState,player,item){
+  const f=hostState?.trainingFixture;
+  return Boolean(r492TrainingHudMode(runState,worldState)&&runState.trainingChamber==="recovery-basics"&&
+    f?.id==="recovery-basics"&&!f.complete&&player?.id==="P1"&&item?.kind==="potion"&&
+    (hostState.hazardRooms||[]).some(h=>h.id===f.hazardId&&h.roomId===f.roomId&&h.id==="training-recovery-embers")&&
+    PGR.inventoryKindCount(player,"potion")<=1);
 }
 function trainingRecoveryObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="recovery-basics"||!player)return null;

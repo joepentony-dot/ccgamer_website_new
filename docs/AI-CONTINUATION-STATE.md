@@ -1,3 +1,9 @@
+## R498 · Preserve the Lesson 15 death-cache potion · 27 December 2026
+
+Cumulative branch parent dccf9e143e53a52cf0da660662bdbceb99707e9b. The actual base Potion owner consumed the sole practice potion at 1 HP, although completion requires recovering that potion. Reserve only the last potion during matching authored P1 recovery practice across base quick use, base inventory use, installed V10.25 quick/inventory use, direct drop and inventory controls. Normal campaign, surplus potions, P2 and stale-state transactions are unchanged. Briefing explains the reservation; no change to death/cache rewards or release markers.
+
+Actual-source isolated V8 RED on original sole-potion consumption and GREEN 76 cases using real config and progression, base and installed input owners and simulated inventory controls. Four full edited scripts syntax parsed. New native Node regression tests/v10-42-r498-recovery-potion.mjs; native Node and Chromium not executed on this pass. R493 remains sole active release. Preserve branch and qualify after R493 verified live; no public unlock or spend.
+
 ## R498 · Shared shop regression integrated · 27 December 2026
 
 Merged the R493 test correction 3cc58eb6574f060bdc62a6d80ce1e0db5cbb019f into the R498 development branch at b712673c88e928e139dcc5574c25d10a81847d0e. Only the shared shop browser test and these two records changed. R493 #3469 remains the active release and needs new checks and review. Recover the latest branch tip before further development. This development branch has no production approval yet.

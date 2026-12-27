@@ -478,6 +478,15 @@
     const button=objective.querySelector(".r493-practice-next");
     button.disabled=!target;button.onclick=()=>target?.click();
   }
+  function renderRecoveryPractice(player){
+    if(!player||typeof r498RecoveryPotionReserved!=="function")return;
+    document.getElementById("inventory-list")?.querySelectorAll("[data-use],[data-drop]").forEach(button=>{
+      const index=Number(button.dataset.use??button.dataset.drop);
+      if(r498RecoveryPotionReserved(run,world,host,player,player.inventory?.[index])){
+        button.disabled=true;button.title="Keep the last potion for death-cache recovery.";
+      }
+    });
+  }
   function renderLoadout(){
     const player=currentPlayer(),loadout=document.getElementById("inventory-loadout");if(!player||!loadout)return;
     const board=loadout.querySelector(".r71-equipment-board");if(!board)return;
@@ -544,7 +553,7 @@
       // the same equipment slot after an Enter-driven equip/swap/unequip.
       const focusedSlot=document.activeElement?.closest?.("#r80-wearable-strip [data-r80-slot]")?.dataset.r80Slot||null;
       const result=baseRender.apply(this,args);
-      renderLoadout();decorateInventory();renderEquipmentPractice(currentPlayer());renderBridgePractice(currentPlayer());
+      renderLoadout();decorateInventory();renderEquipmentPractice(currentPlayer());renderBridgePractice(currentPlayer());renderRecoveryPractice(currentPlayer());
       if(focusedSlot){
         const next=document.querySelector(`#r80-wearable-strip [data-r80-slot="${focusedSlot}"] button`)
           ||document.getElementById("inventory-close-top");
