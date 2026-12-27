@@ -31,6 +31,7 @@ try{
   const tap=async l=>{await l.scrollIntoViewIfNeeded();await l.tap()};
   const mission=page.locator("#mission-text");
   const status=()=>page.evaluate(()=>({torch:p1.torchMs,active:host.items.find(i=>i.id===host.trainingFixture.itemIds[0]).active,extinguished:host.spiderNest.extinguishedPlayers.includes("P1"),collected:host.trainingFixture.collectedIds.length,complete:host.trainingFixture.complete,score,gold:run.gold}));
+  let dashWindow;
   const walk=async(target,allowWind=false)=>{
     for(let i=0;i<70;i++){
       const move=await page.evaluate(({target,allowWind})=>{
@@ -39,7 +40,10 @@ try{
           for(const [dx,dy,key] of dirs){const x=p.x+dx,y=p.y+dy,k=x+","+y;if(seen.has(k)||!r417PlayerWalkable(world.map,x,y,host)||(!allowWind&&cells.has(k)))continue;seen.add(k);q.push({x,y,key:p.key||key})}}
         return null;
       },{target,allowWind});assert.ok(move,"legal route to "+target);if(!move.key)return;
-      await page.keyboard.press(move.key,{delay:45});await page.waitForTimeout(145);
+      // The planner advances one cell. Repeating a direction inside the
+      // actual dash window can jump past the detour and into the wind.
+      await page.keyboard.press(move.key,{delay:45});
+      await page.waitForTimeout(dashWindow+10);
       if(await page.evaluate(()=>mode!=="playing"))return;
     }assert.fail("route exceeded bound: "+target)
   };
@@ -48,6 +52,11 @@ try{
    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
    await page.evaluate(()=>{r491CourseRetryIndex=6});await tap(page.locator("#tutorial-zone-btn"));await page.waitForSelector("#r491-training-dialogue");assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 7 of 21/);
    await tap(page.getByRole("button",{name:"Begin practice",exact:true}));await page.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="wind-basics");
+   dashWindow=await page.evaluate(()=>{
+     window.addEventListener("ccg:direction-double-tap-dash",()=>{throw Error("Unexpected dash on walking route")});
+     return DOUBLE_TAP_DASH_MS;
+   });
+   assert.ok(Number.isFinite(dashWindow)&&dashWindow>0);
    const before=await status();assert.equal(before.active,true);assert.ok(before.torch>0);
    // An authentic route around the draught lets a learner approach from its
    // far side. The required fresh torch must not be spent on this early visit.

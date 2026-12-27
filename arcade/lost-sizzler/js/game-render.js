@@ -3241,18 +3241,25 @@ function r320DrawBombardierWarnings(){
 function r484DrawSpeciesWarnings(){
   const t=C.tile;
   for(const e of host.enemies||[]){
-    if(!e.alive||(!e.r492Bellkeeper&&!e.r492AshenDuelist&&!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver","lanternRevenant"].includes(e.kind)))continue;
+    if(!e.alive||(!e.r500Miniboss&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver","lanternRevenant"].includes(e.kind)))continue;
     const fire=e.kind==="ashSalamander"&&e.r484TrailMs>0,warning=e.r484WindupMs>0;if(!fire&&!warning)continue;
     const ward=e.kind==="wardingAcolyte"&&Array.isArray(e.r484WardTargets),siphon=e.kind==="runeSiphon",frost=e.kind==="frostWeaver",lantern=e.kind==="lanternRevenant";
-    const color=e.r492AshenDuelist?"#ffb896":lantern?"#ffe0a2":frost?"#a8edff":fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
+    const color=e.r500Miniboss==="briar"?"#b4f183":e.r500Miniboss==="tide"?"#75eaff":e.r500Miniboss==="reaper"?"#f2b0ff":e.r492AshenDuelist?"#ffb896":lantern?"#ffe0a2":frost?"#a8edff":fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
     const progress=Math.max(0,Math.min(1,fire?e.r484TrailMs/Math.max(1,e.r484TrailDuration):1-e.r484WindupMs/Math.max(1,e.r484WindupDuration)));
     for(const q of (fire?e.r484TrailCells:e.r484Cells)||[]){
       if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
       const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;ctx.save();try{
-        ctx.shadowBlur=0;ctx.fillStyle=e.r492AshenDuelist?"rgba(177,68,42,.37)":lantern?"rgba(169,111,42,.36)":frost?"rgba(49,139,192,.35)":fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
+        ctx.shadowBlur=0;ctx.fillStyle=e.r500Miniboss==="briar"?"rgba(72,150,55,.36)":e.r500Miniboss==="tide"?"rgba(30,126,202,.38)":e.r500Miniboss==="reaper"?"rgba(138,58,176,.4)":e.r492AshenDuelist?"rgba(177,68,42,.37)":lantern?"rgba(169,111,42,.36)":frost?"rgba(49,139,192,.35)":fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
         ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.lineWidth=fire?3:2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);
         ctx.beginPath();
-        if(ward){ctx.moveTo(cx-t*.2,cy-t*.16);ctx.lineTo(cx+t*.2,cy-t*.16);ctx.lineTo(cx+t*.17,cy+t*.04);ctx.lineTo(cx,cy+t*.21);ctx.lineTo(cx-t*.17,cy+t*.04);ctx.lineTo(cx-t*.2,cy-t*.16)}
+        if(e.r500Miniboss==="briar"){
+          ctx.moveTo(cx-t*.2,cy+t*.16);ctx.lineTo(cx-t*.11,cy-t*.16);ctx.lineTo(cx,cy+t*.09);ctx.lineTo(cx+t*.11,cy-t*.16);ctx.lineTo(cx+t*.2,cy+t*.16);
+        }else if(e.r500Miniboss==="tide"){
+          for(const dy of [-.09,.09]){ctx.moveTo(cx-t*.2,cy+t*dy);ctx.lineTo(cx-t*.08,cy+t*(dy-.07));ctx.lineTo(cx+t*.08,cy+t*(dy+.07));ctx.lineTo(cx+t*.2,cy+t*dy)}
+        }else if(e.r500Miniboss==="reaper"){
+          ctx.moveTo(cx-t*.2,cy+t*.2);ctx.lineTo(cx+t*.18,cy-t*.18);ctx.lineTo(cx-t*.08,cy-t*.18);
+          if(e.r500Return){ctx.moveTo(cx-t*.18,cy-t*.18);ctx.lineTo(cx+t*.18,cy+t*.18)}
+        }else if(ward){ctx.moveTo(cx-t*.2,cy-t*.16);ctx.lineTo(cx+t*.2,cy-t*.16);ctx.lineTo(cx+t*.17,cy+t*.04);ctx.lineTo(cx,cy+t*.21);ctx.lineTo(cx-t*.17,cy+t*.04);ctx.lineTo(cx-t*.2,cy-t*.16)}
         else if(fire){ctx.moveTo(cx-t*.21,cy+t*.15);ctx.lineTo(cx-t*.13,cy-t*.08);ctx.lineTo(cx-t*.03,cy+t*.05);ctx.lineTo(cx+t*.07,cy-t*.2);ctx.lineTo(cx+t*.21,cy+t*.15)}
         else if(siphon){ctx.moveTo(cx-t*.17,cy-t*.2);ctx.lineTo(cx+t*.17,cy-t*.2);ctx.lineTo(cx-t*.13,cy+t*.2);ctx.lineTo(cx+t*.17,cy+t*.2)}
         else if(lantern){const a=t*.19;ctx.moveTo(cx-a,cy-a);ctx.lineTo(cx+a,cy-a);ctx.lineTo(cx+a,cy+a);ctx.lineTo(cx-a,cy+a);ctx.lineTo(cx-a,cy-a);ctx.moveTo(cx,cy-a*.8);ctx.lineTo(cx,cy+a*.8)}
@@ -3372,8 +3379,124 @@ function r327DrawWraithCrest(e,cx,cy){
     ctx.fillStyle="#9275b5";ctx.fillRect(cx-t*.04,cy-t*.34,t*.08,t*.08);
   }finally{ctx.restore()}
 }
-// Original complete pixel silhouette: iron bell helm, bronze hammer and
-// layered dark plate. No armour overlay or dependency on a generic knight.
+// Hand-drawn silhouettes with separate weapon poses. Compile horizontal
+// colour runs once so the renderer does not parse sprite rows per frame.
+const r500ChampionArt=(()=>{
+  function sprite(palette,rows){
+    const bands=[];
+    rows.forEach((row,y)=>{
+      for(let x=0;x<row.length;){
+        const ink=row[x];let end=x+1;
+        while(row[end]===ink)end++;
+        if(ink!==".")bands.push([x-8,y-10,end-x,palette[ink]]);
+        x=end;
+      }
+    });
+    return bands;
+  }
+  return {
+    briar:sprite(["#141727","#293832","#346345","#65ab54","#c6e975","#804539","#ff698a","#ffe684"],[
+      "..0.....0.....0..",
+      ".030.0.040.0.030.",
+      ".023030343030320.",
+      "..0232326232320..",
+      "...01666766610...",
+      "....020000020....",
+      "...02107070120...",
+      "...02100000120...",
+      "..0322100012230..",
+      ".042301565103240.",
+      "..0301257521030..",
+      "..010213632010...",
+      "...00125552100...",
+      "....023171320....",
+      "...03221512230...",
+      "..0322133312230..",
+      ".032213272312230.",
+      "03221232023212230",
+      ".010230...032010.",
+      "..000.......000.."
+    ]),
+    tide:sprite(["#101527","#19305a","#246883","#39b7c3","#bffaff","#996331","#ffc266","#fff4ba"],[
+      ".......060.......",
+      "....00.070.00....",
+      "...03606760630...",
+      "...01365656310...",
+      "....026676620....",
+      "..0002006002000..",
+      ".036021464120630.",
+      "03660210601206630",
+      "03220611111602230",
+      "02110666566601120",
+      "00100223632200100",
+      ".010012373210010.",
+      ".060012343210060.",
+      ".030066555660030.",
+      "..0012266622100..",
+      "...02122122120...",
+      "...01021012010...",
+      "..0122000002210..",
+      "..05550...05550..",
+      "..00000...00000.."
+    ]),
+    reaper:sprite(["#140f27","#312345","#553379","#9465bf","#e8b6ff","#a49281","#eadabc","#fff7dc"],[
+      ".......000.......",
+      ".....0023200.....",
+      "....023333320....",
+      "...02320001220...",
+      "...03257776510...",
+      "...02260060610...",
+      "...01263030610...",
+      "....015606510....",
+      "..0001255521000..",
+      ".067502141205760.",
+      ".055010242010550.",
+      "..0101656561010..",
+      "...00105650100...",
+      "....023010320....",
+      "....016565610....",
+      "...02211011220...",
+      "..0232100012320..",
+      "..03210...01230..",
+      ".02100.....00120.",
+      ".00...........00."
+    ])
+  };
+})();
+function r500DrawChampion(e,cx,cy){
+  const type=e.r500Miniboss;if(!type)return false;
+  const bands=r500ChampionArt[type];if(!Array.isArray(bands))return false;
+  const t=C.tile/20,left=e.facing?.x<0,raised=e.r484WindupMs>0;
+  const px=(x,y,w,h,c)=>{
+    const a=left?1-x-w:x;
+    ctx.fillStyle=c;ctx.fillRect(Math.round(cx+a*t),Math.round(cy+y*t),Math.ceil(w*t),Math.ceil(h*t));
+  };
+  ctx.save();try{
+    ctx.shadowBlur=0;
+    for(const [x,y,width,ink] of bands)px(x,y,width,1,ink);
+    const lift=raised?-3:0;
+    if(type==="briar"){
+      // Thorned vines curl up on both sides as the row takes root.
+      for(const side of [-1,1]){
+        const x=side*7;
+        px(x,1+lift,1,5-lift,"#53904f");px(x+side,1+lift,1,2,"#a8da62");
+        px(x-1,lift,3,2,"#b73961");px(x,lift-1,1,2,raised?"#fffaa2":"#ff7999");
+      }
+    }else if(type==="tide"){
+      // A gilded trident and a round sea-glass shield.
+      px(8,-4+lift,1,12,"#ac7a42");px(6,-4+lift,5,1,"#ffc266");
+      for(const x of [6,8,10])px(x,(x===8?-8:-7)+lift,1,x===8?4:3,raised?"#e6ffff":"#57d6e5");
+      px(7,1+lift,3,2,"#c18b41");px(-9,-1,6,6,"#84603b");px(-8,-2,4,8,"#ffc266");
+      px(-8,0,4,4,"#19305a");px(-7,1,2,2,raised?"#ffffff":"#39b7c3");
+    }else{
+      const y=raised?-11:-9;
+      px(8,y+1,1,8-y,"#a49281");px(7,1,3,2,"#eadabc");
+      px(4,y,6,1,"#fff7dc");px(2,y+1,6,1,"#eadabc");px(1,y+2,3,1,"#a49281");
+      px(0,y+3,2,1,"#eadabc");px(7,y+1,2,2,raised?"#ffaffc":"#9465bf");
+    }
+  }finally{ctx.restore()}
+  return true;
+}
 function r492DrawDuelist(e,cx,cy){
   if(!e.r492AshenDuelist)return false;
   const t=C.tile/20,px=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(cx+x*t),Math.round(cy+y*t),Math.ceil(w*t),Math.ceil(h*t))};
@@ -3390,6 +3513,8 @@ function r492DrawDuelist(e,cx,cy){
     if(raised)px(-2,-10,4,1,"#ef976a");
   }finally{ctx.restore()}return true;
 }
+// Original complete pixel silhouette: iron bell helm, bronze hammer and
+// layered dark plate. No armour overlay or dependency on a generic knight.
 function r492DrawBellkeeper(e,cx,cy){
   if(!e.r492Bellkeeper)return false;
   const t=C.tile/20,px=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(cx+x*t),Math.round(cy+y*t),Math.ceil(w*t),Math.ceil(h*t))};
@@ -3411,7 +3536,7 @@ function drawEnemy(e){
       const aura=ctx.createRadialGradient(cx,cy+C.tile*.20,2,cx,cy+C.tile*.20,C.tile*.72);
       if(aura?.addColorStop){aura.addColorStop(0,"rgba("+rgb+",.19)");aura.addColorStop(.55,"rgba("+rgb+",.07)");aura.addColorStop(1,"rgba("+rgb+",0)");ctx.fillStyle=aura;ctx.fillRect(cx-C.tile,cy-C.tile,C.tile*2,C.tile*2)}
     }
-  }r291ActorContact(s,C.tile,Boolean(isDeathStalker||e.champion||e.guardian||e.exitWarden),e.kind==="ghost");if(!r492DrawDuelist(e,cx,cy)&&!r492DrawBellkeeper(e,cx,cy)&&!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);r327DrawWraithCrest(e,cx,cy);r302DrawShield(e,cx,cy);r335DrawRalliedEnemy(e,cx,cy);r334DrawAlarmWarning(e,cx,cy);r337DrawSkirmisherAim(e,cx,cy);r343DrawCookWarning(e,cx,cy);r303DrawMageWarning(e,cx,cy);r306DrawBerserkerWarning(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
+  }r291ActorContact(s,C.tile,Boolean(isDeathStalker||e.champion||e.guardian||e.exitWarden),e.kind==="ghost");if(!r500DrawChampion(e,cx,cy)&&!r492DrawDuelist(e,cx,cy)&&!r492DrawBellkeeper(e,cx,cy)&&!drawGrotesqueBossSprite(e,cx,cy)&&!drawPunyEnemySprite(e,cx,cy)&&!drawAuthoredDungeonEnemySprite(e,cx,cy))drawPixelEnemySprite(e,cx,cy);r327DrawWraithCrest(e,cx,cy);r302DrawShield(e,cx,cy);r335DrawRalliedEnemy(e,cx,cy);r334DrawAlarmWarning(e,cx,cy);r337DrawSkirmisherAim(e,cx,cy);r343DrawCookWarning(e,cx,cy);r303DrawMageWarning(e,cx,cy);r306DrawBerserkerWarning(e,cx,cy);drawEnemyChargeTelegraph(e,cx,cy);drawGuardianBurstWarning(e,cx,cy);
   const identityName=window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1),guardianName:"FLOOR GUARDIAN"});const name=e.r114BossName||(e.kind==="ranger"&&e.r299Role==="skirmisher"&&!e.follower?"SKIRMISHER":null)||(e.kind==="scout"&&e.r299Role==="alarm"&&!e.follower?"ALARM SCOUT":null)||(e.kind==="ghost"&&e.r299Role==="wraith"&&!e.follower?"WRAITH":null)||(e.kind==="bombardier"&&!e.follower?"BOMBARDIER":null)||(e.kind==="berserker"&&!e.follower?"BERSERKER":null)||(e.kind==="hexMage"&&!e.follower?"HEX MAGE":null)||(r302ShieldActor(e)?"SHIELD KNIGHT":null)||identityName||e.r114Archetype||(e.exitWarden?"SIGIL WARDEN":e.guardian?"FLOOR GUARDIAN":isDeathStalker?"DEATH STALKER":e.champion?e.championName:e.treasureGoblin?"TREASURE GOBLIN":f?.name||({spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Dungeon Scout",hunter:"Relic Hunter",ambusher:"Shadow Ambusher",guard:"Iron Guard",ghost:"Dungeon Wraith",charger:"Charger",ranger:"Ranger",root:"Root Crawler",cook:"Orc Scavenger",firebreather:"Firebreather"}[e.kind]||"Enemy"));
   if(e.r114GrotesqueBoss){r286DrawBossName(e,s,name,P.red);return}
   label(isDeathStalker?`${name} — ${wardBroken?"VULNERABLE":"INDESTRUCTIBLE"}`:name,s,isDeathStalker?(wardBroken?P.purple:P.red):e.exitWarden?P.gold:e.guardian?P.red:e.champion?P.cyan:f?P.gold:P.white);if(!isDeathStalker||wardBroken)drawTransientHealth(e,s,wardBroken?P.purple:f?P.gold:P.white);
