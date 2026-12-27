@@ -716,3 +716,52 @@ test('fullscreen unrelated to the game disarms; an in-dispatch transition aborts
   f.setFullscreen(null); f.bridge.start(0); f.poll(f.pad(0,0,[15])); assert.equal(f.events.length,4);
   f.poll(f.pad()); f.poll(f.pad(0,0,[15])); assert.equal(f.events.at(-1).type,'keydown');
 });
+
+test('inactive controller cannot inherit a prisoner selection from a replacement game surface',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5])); f.poll(f.pad());
+  assert.equal(f.sync.value,'1');
+  f.bridge.stop();
+  f.setSurface(f.surface('replacement'));
+  const n=f.events.length;
+  // Use actual Enable handler: it must not convert a stale dropdown into
+  // a new operator assertion for the replacement canvas.
+  f.controls.children[1].listeners.get('click')();
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'');
+  assert.equal(f.events.length,n);
+  assert.equal(f.controls.children.at(-1).textContent,'Controller active; select current prisoner');
+  f.poll(f.pad()); f.poll(f.pad(0.8)); // movement is still available
+  assert.equal(f.events.at(-1).code,'Numpad6');
+  assert.equal(f.targets.at(-1),'replacement');
+  f.poll(f.pad());
+  f.trustedKey('F3'); // explicit selection on the replacement canvas
+  f.controls.children[1].listeners.get('click')();
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'3');
+  assert.equal(f.events.at(-1).code,'F4');
+  assert.equal(f.targets.at(-1),'replacement');
+});
+
+test('inactive selection remains valid on the same surface, but not on a missing one',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad()); f.bridge.stop();
+  f.controls.children[1].listeners.get('click')();
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'1');
+  f.bridge.stop();
+  f.setSurface(null);
+  f.sync.value='2'; f.sync.listeners.get('change')();
+  assert.equal(f.sync.value,'');
+  f.setSurface(f.surface('replacement'));
+  f.controls.children[1].listeners.get('click')();
+  f.poll(f.pad()); const n=f.events.length;
+  f.poll(f.pad(0,0,[5])); assert.equal(f.events.length,n);
+  // A deliberate selector assertion on the currently visible replacement
+  // may establish a new baseline while the controller is off.
+  f.sync.value='2'; f.sync.listeners.get('change')();
+  f.controls.children[1].listeners.get('click')();
+  f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+  assert.equal(f.sync.value,'3');
+  assert.equal(f.events.at(-1).code,'F4');
+});

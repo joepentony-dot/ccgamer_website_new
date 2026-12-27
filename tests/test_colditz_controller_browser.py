@@ -677,5 +677,64 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_inactive_surface_replacement_requires_new_prisoner_assertion(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas id="game" tabindex="0"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                  window.edges=[];
+                  for(const type of ['keydown','keyup'])
+                    addEventListener(type,e=>{if(/^F[1-4]$/.test(e.code)&&!e.isTrusted)
+                      edges.push([e.type,e.code]);});
+                  ccgPrivateController.mount();
+                }""")
+                sync = page.get_by_label("Current prisoner (for shoulder cycling)")
+                enable = page.get_by_role("button", name="Enable controller")
+                disable = page.get_by_role("button", name="Disable controller")
+                status = page.get_by_role("status")
+                page.locator("#game").focus()
+                page.keyboard.press("F2")
+                expect(sync).to_have_value("1")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                disable.click()
+                expect(status).to_have_text("Controller off")
+                page.evaluate("""() => {
+                  const old = document.querySelector('#game');
+                  const replacement = old.cloneNode();
+                  old.replaceWith(replacement);
+                }""")
+                enable.click()
+                expect(status).to_have_text("Controller active; select current prisoner")
+                expect(sync).to_have_value("")
+                page.evaluate("() => testPad.buttons[5].pressed=true")
+                page.wait_for_timeout(200)
+                self.assertEqual(page.evaluate("edges"), [])
+                page.evaluate("() => testPad.buttons[5].pressed=false")
+                page.wait_for_timeout(100)
+                # Explicit resync on the replacement surface, not the old
+                # dropdown state, is sufficient for subsequent cycling.
+                sync.select_option("2")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("() => testPad.buttons[5].pressed=true")
+                expect(sync).to_have_value("3")
+                page.evaluate("() => testPad.buttons[5].pressed=false")
+                page.wait_for_function("edges.length===2")
+                self.assertEqual(page.evaluate("edges"), [["keydown","F4"], ["keyup","F4"]])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
 if __name__ == "__main__":
     unittest.main()

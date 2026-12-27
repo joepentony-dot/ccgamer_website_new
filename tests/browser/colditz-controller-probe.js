@@ -18,6 +18,7 @@
   const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0, surface = null;
+  let prisonerSurface = null;
   let fullscreen = null, inputEpoch = 0;
   let surfaceObserver = null, watchedSurfaceNodes = new Set();
   // Inventory pickup/drop and left/right selection are edge actions. Retain
@@ -48,7 +49,13 @@
     return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
   }
   function setPrisoner(value) {
-    prisoner = Number.isInteger(value) && value >= 0 && value <= 3 ? value : null;
+    // A selection is an assertion about one observed game surface, not a
+    // portable setting. In particular, a new canvas after polling stopped
+    // must not inherit the previous guest's displayed nation.
+    const selectedSurface = Number.isInteger(value) && value >= 0 && value <= 3
+      ? findSurface() : null;
+    prisoner = selectedSurface ? value : null;
+    prisonerSurface = selectedSurface;
     if (prisoner === null) shoulderKey = null;
     const sync = document.querySelector('select[aria-label="Current prisoner (for shoulder cycling)"]');
     if (sync) sync.value = prisoner === null ? "" : String(prisoner);
@@ -161,7 +168,10 @@
     }
     // Direct step is an explicit private test hook. Live polling binds the
     // current surface once on activation instead of following replacements.
-    if (!surface && timer === null) surface = findSurface();
+    if (!surface && timer === null) {
+      surface = findSurface();
+      if (prisonerSurface !== surface) setPrisoner(null);
+    }
     if (!checkSurface()) return [];
     if (transitionButton === null) {
       // A simultaneous fresh menu/pause chord preserves the existing
@@ -258,6 +268,7 @@
     const selected = navigator.getGamepads()[selectedIndex];
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
     surface = findSurface();
+    if (prisonerSurface !== surface) setPrisoner(null);
     if (!surface) throw Error('Game surface unavailable');
     index = selectedIndex; waitingNeutral = true; fullscreen = document.fullscreenElement ?? null;
     const selectedId = selected.id, selectedSession = session;
@@ -413,7 +424,9 @@
         status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
         return;
       }
-      setPrisoner(sync.value === '' ? null : Number(sync.value));
+      // A dropdown value left from the prior game surface is not a fresh
+      // explicit selection. Only its change handler or a valid selection
+      // input can establish a new baseline; start verifies the surface.
       try { start(pads[0].index); }
       catch {
         stop();
