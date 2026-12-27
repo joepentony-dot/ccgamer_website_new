@@ -3239,20 +3239,48 @@ function r320DrawBombardierWarnings(){
 // R484: green ward circles are non-damaging; the amber dash warning
 // becomes a clearly different red/orange fire zone, only on vacated cells.
 function r484DrawSpeciesWarnings(){
+  // Each warning has a shape as well as a colour. Never show cells beyond
+  // the normal visibility check, including the second pulse.
+  const marks=r484DrawSpeciesWarnings.marks||(r484DrawSpeciesWarnings.marks={
+    emberback:["#ffab53","rgba(203,61,26,.4)"],
+    glasswing:["#9affff","rgba(38,163,173,.4)"],
+    marshal:["#ff9288","rgba(161,52,35,.45)"],
+    oracle:["#caff6c","rgba(74,145,39,.44)"],
+    stormhart:["#ffe690","rgba(97,83,195,.48)"]
+  });
   const t=C.tile;
   for(const e of host.enemies||[]){
     if(!e.alive||(!e.r500Miniboss&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver","lanternRevenant"].includes(e.kind)))continue;
     const fire=e.kind==="ashSalamander"&&e.r484TrailMs>0,warning=e.r484WindupMs>0;if(!fire&&!warning)continue;
     const ward=e.kind==="wardingAcolyte"&&Array.isArray(e.r484WardTargets),siphon=e.kind==="runeSiphon",frost=e.kind==="frostWeaver",lantern=e.kind==="lanternRevenant";
-    const color=e.r500Miniboss==="briar"?"#b4f183":e.r500Miniboss==="tide"?"#75eaff":e.r500Miniboss==="reaper"?"#f2b0ff":e.r492AshenDuelist?"#ffb896":lantern?"#ffe0a2":frost?"#a8edff":fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
+    const cue=marks[e.r500Miniboss];
+    const color=cue?cue[0]:e.r500Miniboss==="briar"?"#b4f183":e.r500Miniboss==="tide"?"#75eaff":e.r500Miniboss==="reaper"?"#f2b0ff":e.r492AshenDuelist?"#ffb896":lantern?"#ffe0a2":frost?"#a8edff":fire?"#ffaf63":ward?"#c8efb0":siphon?"#d5b7f7":"#f3cd83";
     const progress=Math.max(0,Math.min(1,fire?e.r484TrailMs/Math.max(1,e.r484TrailDuration):1-e.r484WindupMs/Math.max(1,e.r484WindupDuration)));
     for(const q of (fire?e.r484TrailCells:e.r484Cells)||[]){
       if(!tileInRenderView(q.x,q.y,1)||!visibleTo(focus,q.x,q.y))continue;
       const p=ws(q.x,q.y),cx=p.x+t*.5,cy=p.y+t*.5;ctx.save();try{
-        ctx.shadowBlur=0;ctx.fillStyle=e.r500Miniboss==="briar"?"rgba(72,150,55,.36)":e.r500Miniboss==="tide"?"rgba(30,126,202,.38)":e.r500Miniboss==="reaper"?"rgba(138,58,176,.4)":e.r492AshenDuelist?"rgba(177,68,42,.37)":lantern?"rgba(169,111,42,.36)":frost?"rgba(49,139,192,.35)":fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
+        ctx.shadowBlur=0;ctx.fillStyle=cue?cue[1]:e.r500Miniboss==="briar"?"rgba(72,150,55,.36)":e.r500Miniboss==="tide"?"rgba(30,126,202,.38)":e.r500Miniboss==="reaper"?"rgba(138,58,176,.4)":e.r492AshenDuelist?"rgba(177,68,42,.37)":lantern?"rgba(169,111,42,.36)":frost?"rgba(49,139,192,.35)":fire?"rgba(201,80,30,.53)":ward?"rgba(87,143,74,.27)":siphon?"rgba(128,76,172,.35)":"rgba(166,107,48,.31)";
         ctx.fillRect(p.x+2,p.y+2,t-4,t-4);ctx.strokeStyle=color;ctx.lineWidth=fire?3:2;ctx.strokeRect(p.x+3,p.y+3,t-6,t-6);
         ctx.beginPath();
-        if(e.r500Miniboss==="briar"){
+        if(e.r500Miniboss==="emberback"){
+          for(const sign of [-1,1]){
+            ctx.moveTo(cx-t*.19,cy+sign*t*.19);ctx.lineTo(cx+t*.19,cy-sign*t*.19);
+          }
+        }else if(e.r500Miniboss==="glasswing"){
+          for(const sign of [-1,1]){
+            ctx.moveTo(cx+sign*t*.19,cy-t*.16);ctx.lineTo(cx+sign*t*.05,cy);ctx.lineTo(cx+sign*t*.19,cy+t*.16);
+          }
+        }else if(e.r500Miniboss==="marshal"){
+          const span=e.r500Return ? .22 : .12;
+          for(const offset of [-.08,.08]){
+            ctx.moveTo(cx-t*span,cy+t*offset);ctx.lineTo(cx,cy+t*(offset-.1));ctx.lineTo(cx+t*span,cy+t*offset);
+            ctx.lineTo(cx,cy+t*(offset+.1));ctx.lineTo(cx-t*span,cy+t*offset);
+          }
+        }else if(e.r500Miniboss==="oracle"){
+          ctx.fillStyle=color;ctx.fillRect(cx-t*.16,cy-t*.16,t*.16,t*.16);ctx.fillRect(cx,cy,t*.16,t*.16);
+        }else if(e.r500Miniboss==="stormhart"){
+          ctx.moveTo(cx+t*.09,cy-t*.22);ctx.lineTo(cx-t*.1,cy);ctx.lineTo(cx+t*.1,cy);ctx.lineTo(cx-t*.09,cy+t*.22);
+        }else if(e.r500Miniboss==="briar"){
           ctx.moveTo(cx-t*.2,cy+t*.16);ctx.lineTo(cx-t*.11,cy-t*.16);ctx.lineTo(cx,cy+t*.09);ctx.lineTo(cx+t*.11,cy-t*.16);ctx.lineTo(cx+t*.2,cy+t*.16);
         }else if(e.r500Miniboss==="tide"){
           for(const dy of [-.09,.09]){ctx.moveTo(cx-t*.2,cy+t*dy);ctx.lineTo(cx-t*.08,cy+t*(dy-.07));ctx.lineTo(cx+t*.08,cy+t*(dy+.07));ctx.lineTo(cx+t*.2,cy+t*dy)}
@@ -3395,6 +3423,116 @@ const r500ChampionArt=(()=>{
     return bands;
   }
   return {
+    emberback:sprite(["#160f1e","#352139","#56334a","#962e2e","#eb4b22","#ff9b30","#ffe676","#fffff1"],[
+      ".................",
+      ".................",
+      ".................",
+      "........0........",
+      "....0..050..0....",
+      "...04004660440...",
+      "..0154014414510..",
+      "..0421456541240..",
+      ".014510444015410.",
+      ".042241222142240.",
+      ".011114101411110.",
+      "01321000300012310",
+      "03100355455300130",
+      "01003362626330010",
+      ".002431111134200.",
+      ".010124444421010.",
+      "02320222222202320",
+      "02110100000101120",
+      "056510.....015650",
+      ".0000.......0000."
+    ]),
+    glasswing:sprite(["#10142d","#272650","#514b9d","#1693a7","#56c9d9","#b6ffff","#f576ca","#fff7d8"],[
+      ".......0.0.......",
+      "......04.40......",
+      ".00...02.20...00.",
+      ".0540..010..0450.",
+      ".04340.171.04340.",
+      ".043340020043340.",
+      ".034201555102430.",
+      "..0420167610240..",
+      "..0321026201230..",
+      "...01210701210...",
+      "....061020160....",
+      "...04201710240...",
+      "..0343016103430..",
+      "..0424012104240..",
+      "..0423015103240..",
+      "...03001210030...",
+      "...00..010..00...",
+      ".......060.......",
+      "........0........",
+      "................."
+    ]),
+    marshal:sprite(["#121522","#242335","#3e465c","#66788c","#b4c7d3","#e3eff6","#b9783d","#ff482b"],[
+      "........0........",
+      ".......060.......",
+      "....000030000....",
+      "...03444344330...",
+      "...04335543320...",
+      "..0322255522220..",
+      "..0443333333340..",
+      "..0217706077120..",
+      "...01306060310...",
+      ".000020313020000.",
+      "02443026662034420",
+      "04332401110423340",
+      "02221036463012220",
+      ".001234666432100.",
+      "..0121304031210..",
+      "...01236663210...",
+      "....034101430....",
+      "...02430.03420...",
+      "..034420.024430..",
+      "..000000.000000.."
+    ]),
+    oracle:sprite(["#0e1623","#232338","#493f6b","#25654f","#60ac50","#afe068","#ffdf72","#f7ffdb"],[
+      "........00.......",
+      "......02260......",
+      ".....021620......",
+      "....02221220.....",
+      "...0121121220....",
+      "...01000100010...",
+      "..0106760676010..",
+      "..0130603060310..",
+      "..0234445444320..",
+      "...03431113430...",
+      "....013444310....",
+      "...02601110620...",
+      "..0212615162120..",
+      "..0120167610210..",
+      ".012021050120210.",
+      ".011206010602110.",
+      ".021061222160120.",
+      "01201612221160210",
+      "01206121112160210",
+      ".000000000000000."
+    ]),
+    stormhart:sprite(["#100e22","#281f41","#423252","#80503e","#bd8055","#fac667","#fff3b7","#81f6ff"],[
+      ".................",
+      ".................",
+      ".................",
+      ".................",
+      ".....0.....0.....",
+      ".000054000450000.",
+      ".034405474504430.",
+      "..0034117114300..",
+      "....017313710....",
+      ".....0334330.....",
+      ".....0456540.....",
+      ".....0311130.....",
+      "....041272140....",
+      "...05421612450...",
+      "...04307170340...",
+      "..0343106013430..",
+      "..0430101010340..",
+      "..0510.000.0150..",
+      ".0430..010..0340.",
+      ".000...050...000."
+    ]),
     briar:sprite(["#141727","#293832","#346345","#65ab54","#c6e975","#804539","#ff698a","#ffe684"],[
       "..0.....0.....0..",
       ".030.0.040.0.030.",
@@ -3488,6 +3626,43 @@ function r500DrawChampion(e,cx,cy){
       for(const x of [6,8,10])px(x,(x===8?-8:-7)+lift,1,x===8?4:3,raised?"#e6ffff":"#57d6e5");
       px(7,1+lift,3,2,"#c18b41");px(-9,-1,6,6,"#84603b");px(-8,-2,4,8,"#ffc266");
       px(-8,0,4,4,"#19305a");px(-7,1,2,2,raised?"#ffffff":"#39b7c3");
+    }else if(type==="emberback"){
+      for(const side of [-1,1]){
+        px(side*5-1,-4,3,2,"#ea5027");px(side*5,-5+lift,1,2-lift,raised?"#fffca6":"#ff9b30");
+      }
+      if(raised){px(-2,-8,5,1,"#ffb52f");px(-1,-10,2,3,"#fff79b")}
+    }else if(type==="glasswing"){
+      for(const side of [-1,1]){
+        const x=7*side;
+        px(x-1,-6+lift,3,4-lift,"#1693a7");px(x,-7+lift,1,4,raised?"#faffff":"#56c9d9");
+        px(x-1,-3+lift,2,2,"#f576ca");px(side*5,3,1,2,raised?"#ffffff":"#b6ffff");
+      }
+    }else if(type==="marshal"){
+      for(const side of [-1,1]){
+        for(let j=0;j<4;j++){
+          const x=side*(7+(j%2)),y=2+j*2+lift;
+          px(x-1,y,3,2,"#546478");px(x,y,1,1,"#e3eff6");
+        }
+        px(side*8-2,6+lift,5,3,"#343143");px(side*8-1,5+lift,3,5,"#66788c");
+        px(side*8,6+lift,1,2,raised?"#ff482b":"#b4c7d3");
+      }
+    }else if(type==="oracle"){
+      const y=-4+lift;
+      px(7,y,1,9-y,"#cc915a");px(6,2,3,2,"#60ac50");
+      px(5,y-1,5,3,"#ffe898");px(6,y-2,3,5,"#60ac50");
+      px(6,y-1,3,3,"#25654f");px(7,y-1,1,2,raised?"#ffffff":"#afe068");
+      if(raised){px(-9,-2,3,3,"#37af62");px(-8,-1,1,1,"#f7ffdb")}
+    }else if(type==="stormhart"){
+      for(const side of [-1,1]){
+        const gold=raised?"#a9ffff":"#fac667";
+        px(side*3,-6,1,3,gold);px(side*5-2,-7,5,2,gold);
+        for(const x of [4,7,9]){
+          const top=(x===4?-10:-9)+(raised?-1:0);
+          px(side*x,top,1,-6-top,gold);px(side*x,top,1,1,"#fff3b7");
+        }
+        px(side*8,-8,1,2,gold);
+        if(raised)px(side*6,-10,1,1,"#fff3b7");
+      }
     }else{
       const y=raised?-11:-9;
       px(8,y+1,1,8-y,"#a49281");px(7,1,3,2,"#eadabc");
