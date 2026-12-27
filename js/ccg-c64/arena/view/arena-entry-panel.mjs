@@ -69,7 +69,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
 }
 
 /** Compact, persistent participation switch; no per-game name or compete input. */
-export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,startHint='Press F1 to play.',makeBestTransport=createArenaSupabaseTransport}){
+export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,startHint='Press F1 to play.',fetchImpl,makeBestTransport=createArenaSupabaseTransport}){
  const panel=doc.createElement('section');panel.className='ccg-arena-entry';
  panel.setAttribute('data-ccg-arena-entry',game);
  const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),register=doc.createElement('a'),guestControls=doc.createElement('div'),check=doc.createElement('button'),disclosure=doc.createElement('p');
@@ -104,7 +104,7 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
   const member=bestMember,epoch=++bestEpoch;
   bestTransport?.close();let transport;
   try{
-   transport=makeBestTransport({enabled:true,win,profile,paradroidAdmission:gameKey==='c64-paradroid'});
+   transport=makeBestTransport({enabled:true,win,profile,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid'});
    if(!transport)return;bestTransport=transport;
    const result=await transport.personalBest({expectedMemberId:member});
    if(disposed||epoch!==bestEpoch||participation.getState().memberId!==member)return;

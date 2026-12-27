@@ -60,7 +60,7 @@ const TRUST='community-unverified';
 const jwt=v=>'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture';
 const json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
 function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],finishBusy=false,deferFinish=null,deferStart=null,personalBest=false,refuseStart=false,rateLimit=null}={}){
- const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[];
+ const doc=fakeDocument(),stage=doc.createElement('div'),win=new EventTarget(),requests=[],bestReads=[];
  let current=guest?null:{user:{id:ID},access_token:jwt({sub:ID,session_id:SID,role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
  let recorded=null;const storage=new Map();
  Object.assign(win,{location:{origin},CCG_ARENA_TOP5_ENABLED:enabled,CCG_ARENA_TOP5_DROPZONE_ENABLED:drop,CCG_SUPABASE_URL:SOURCE,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture',ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:current}})}})},localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},ccgCommunityAuth:{getProfile:()=>({id:ID,display_name:'Fixture Player'})}});
@@ -68,6 +68,10 @@ function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],
  async function scoreFetchImpl(url,options){
   assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
   const body=JSON.parse(options.body),action=body.p_request?.action??'board';
+  if(url===SOURCE+'/rest/v1/rpc/ccg_arena_top5_personal_best'){
+   bestReads.push({body,memberBearer:Boolean(current)&&options.headers.Authorization==='Bearer '+current.access_token});
+   return json(recorded?{score:recorded.score,achievedAt:recorded.achievedAt}:null);
+  }
   assert.equal(url,SOURCE+'/rest/v1/rpc/'+(action==='board'?'ccg_arena_top5_board':'ccg_arena_top5_attempt'));
   requests.push({action,body,headers:options.headers});
   if(action==='board'){assert.equal(body.p_limit,10);assert.equal(options.headers.Authorization,undefined);return json(recorded?[recorded]:initialRows);}
@@ -81,7 +85,7 @@ function setup({enabled=true,drop=true,guest=false,origin=ORIGIN,initialRows=[],
   recorded={displayName:'Fixture Player',score:body.p_request.score,achievedAt:new Date().toISOString()};
   return json({status:'recorded',attemptId:AID,verification:TRUST,publicRankingUpdated:true});
  }
- return {doc,stage,win,requests,scoreFetchImpl,logout(){current=null;win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_OUT'}}));}};
+ return {doc,stage,win,requests,bestReads,scoreFetchImpl,logout(){current=null;win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_OUT'}}));}};
 }
 const options=x=>({entry,bytes,stage:x.stage,doc:x.doc,subtle,websiteOrigin:x.win.location.origin,scoreFetchImpl:x.scoreFetchImpl});
 const button=(x,label)=>x.stage.after.find(el=>el.tag==='button'&&el.textContent===label);
@@ -541,6 +545,7 @@ test('Crossfire consecutive ranked games keep personal best and retain latest lo
  }
  await play(150,0,'SCORE ACCEPTED · SEE TOP 10');
  await until(()=>actions(x).filter(a=>a==='board').length===2,'first saved score board');
+ await until(()=>entryControl(x,'PERSONAL BEST · 150 POINTS'),'best updated after first finish');
  // The actual emulator continues ticking after the asynchronous receipt.
  // Advance a genuine-shaped GAME OVER observation to update admission readiness.
  c.observe(ram(150,true),meta);
@@ -549,6 +554,8 @@ test('Crossfire consecutive ranked games keep personal best and retain latest lo
  assert.equal(actions(x).filter(a=>a==='start').length,2);
  await until(()=>actions(x).filter(a=>a==='board').length===3,'lower accepted score refreshes the existing best');
  assert(entryControl(x,'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED'));
+ await until(()=>entryControl(x,'PERSONAL BEST · 150 POINTS · UNCHANGED BY THIS GAME'),'lower score keeps private best');
+ assert.equal(x.bestReads.length,3);
  const number=x.stage.find(el=>el.className==='ccg-arena-cabinet-score').find(el=>el.tag==='strong');
  assert.equal(number.textContent,'000080');
  c.observe(ram(0,true),meta);assert.equal(number.textContent,'000080','attract score must not replace final');
@@ -611,6 +618,9 @@ test('Dropzone consecutive FIRE attempts preserve receipts across sign-in repeat
    await until(()=>actions(x).filter(a=>a==='board').length===i+2,'automatic board refresh');
    const best=Math.max(...scores.slice(0,i+1)).toLocaleString('en-GB');
    await until(()=>x.stage.find(el=>el.className==='ccg-arena-cabinet-board').find(el=>el.tag==='strong'&&el.textContent===best),'best displayed');
+   const suffix=i===1?' · UNCHANGED BY THIS GAME':'';
+   await until(()=>entryControl(x,'PERSONAL BEST · '+best+' POINTS'+suffix),'private best after FIRE attempt');
+   assert.equal(x.bestReads.length,i+2);
   }
   assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),scores);
   assert.equal(actions(x).filter(a=>a==='start').length,3);assert(!actions(x).includes('cancel'));
@@ -753,6 +763,28 @@ test('Crossfire guest repeated F1 starts one local run per boundary and keeps bo
   assert.equal(entryControl(x,'SIGN IN').hidden,false);
   assert.equal(entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS').hidden,true);
   assert.deepEqual(actions(x),['board']);
+  assert.deepEqual(x.bestReads,[]);
   previous=score;
  }
 });
+
+for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone']){
+ test(gameKey+' entry and focus use the injected member-only best reader, logout clears access',async t=>{
+  const x=setup();
+  const c=gameKey==='c64-dropzone'?await dropFixture(x).mount():await mountCrossfirePreview(options(x));
+  assert(c);
+  t.after(()=>c.dispose());
+  const expected={body:{p_game_key:gameKey},memberBearer:true};
+  await until(()=>x.bestReads.length===1,'initial member best read');
+  await turn();
+  x.win.dispatchEvent(new Event('focus'));
+  await until(()=>x.bestReads.length===2,'focus refresh');
+  await turn();
+  x.logout();
+  await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest after logout');
+  x.win.dispatchEvent(new Event('focus'));
+  await turn();await turn();
+  assert.deepEqual(x.bestReads,[expected,expected]);
+  assert(actions(x).every(action=>action==='board'));
+ });
+}

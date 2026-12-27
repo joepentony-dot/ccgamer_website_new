@@ -1,3 +1,9 @@
+## 27 December 2026 — isolate member best reads with the existing score client
+
+At `cf1ab7b73ea546a7fa25eb2e84c2994262307e7d`, 175/175 focused tests passed including the cache, staged cabinets, D64 and controller tests. The earlier `f1a7b3d15eee48ed0c0d67d04b799cddcab05c85` five-suite pass of 268 assertions was **not clean**. The offline guard blocked 28 global fetch calls and exited 1. Reproduced on both Crossfire and Dropzone. A trace identified the entry panel's private personal-best read outside the injected score client.
+
+Passed each preview's existing fetch implementation through the automatic panel. Preserve the normal default transport and the separate pilot factory. Added a private-best fixture separate from public board data, member-only initial and focus-read assertions, logout and guest checks, and checks of PB labels on consecutive higher and lower finishes. The two new reader tests failed before the change and passed afterwards. Both consecutive-game PB cases passed with the new assertions. Next run the modified mounted suite including original cartridges with global fetch denied, then reconcile before release. No live submissions, approvals, grants or flag changes.
+
 ## 27 December 2026 — complete the observed-game import chain
 
 On `f1a7b3d15eee48ed0c0d67d04b799cddcab05c85` the new offline session and guest cases passed 83/83. Extending the cache test then exposed nine stale or unversioned imports on the two staged routes (23/32 passed before repair). Pinned Paradroid and Aztec cabinet/controller paths through the shared observed host to the same result modules as Crossfire and Dropzone. All 32 cache cases now pass. No new eager dependency, scoring flag, media or admission changes. Next check the staged and local-only cabinets and controllers with the network denied.
