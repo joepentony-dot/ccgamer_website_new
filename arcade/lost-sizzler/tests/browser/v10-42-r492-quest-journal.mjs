@@ -388,5 +388,49 @@ try{
  const next=await page.evaluate(()=>{const plan=r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true});return {action:plan?.action,stat:plan?.quest?.stat}});
  assert.notEqual(next?.stat,campaignOffer.stat,"withdrawn quest cannot be reissued");
  console.log("native generated campaign missing-owner recovery, stale click, keyboard withdrawal, no reward, archive and replacement guard PASS");
+
+ // R492 actual installed startWorld owner, including later zone decorators.
+ // Controlled contact is not a natural movement or full campaign playthrough.
+ assert.equal(await page.evaluate(()=>{quitToMenu();return beginRun({seed:"R492-installed-gallery-browser"})}),true);
+ const galleryResults=await page.evaluate(()=>{
+   const result=[];
+   for(const [floor,type] of [[12,"aegisLattice"],[13,"echoSeal"],[14,"flameJet"],[15,"gloomPrism"]]){
+     run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
+     startWorld(PGR.floorSeed(run),false,true,false);
+     const h=host.hazardRooms.find(q=>q.type===type);
+     if(!h){result.push({floor,type,missing:true});continue}
+     const forbidden=SYS.lootForbiddenCells(host);
+     const row={floor,type,cells:h.cells.length,legal:h.cells.every(q=>world.map[q.y]?.[q.x]===0&&W.roomAt(world,q.x,q.y)===h.roomId&&!SYS.inSanctuary(world,q.x,q.y)&&forbidden.has(q.x+","+q.y))};
+     if(type==="aegisLattice"||type==="gloomPrism"){
+       let contact=null;
+       for(let t=0;t<h.period*2&&!contact;t+=10)for(const cell of h.cells){
+         if(SYS.hazardCellState(h,cell.x,cell.y,t).active){contact={cell,t};break}
+       }
+       if(contact){
+         p1.x=p1.rx=contact.cell.x;p1.y=p1.ry=contact.cell.y;
+         p1.armor=5;p1.torchMs=20000;host.floorElapsed=contact.t;
+         const health=p1.health,gear=JSON.stringify(p1.wearables),items=JSON.stringify(p1.inventory);
+         updateDedicatedHazards(16);
+         const first=[p1.armor,p1.torchMs];
+         updateDedicatedHazards(16);
+         row.contact={first,repeat:[p1.armor,p1.torchMs],healthStable:p1.health===health,gearStable:JSON.stringify(p1.wearables)===gear,itemsStable:JSON.stringify(p1.inventory)===items};
+       }
+     }
+     result.push(row);
+   }
+   return result;
+ });
+ assert.equal(galleryResults.length,4);
+ for(const row of galleryResults){
+   assert.ok(!row.missing&&row.cells>0&&row.legal,"installed gallery placement "+JSON.stringify(row));
+   if(row.type==="aegisLattice"||row.type==="gloomPrism"){
+     const expected=row.type==="aegisLattice"?[3,20000]:[5,12000];
+     assert.deepEqual(row.contact?.first,expected,row.type+" real contact");
+     assert.deepEqual(row.contact?.repeat,expected,row.type+" no duplicate drain");
+     assert.ok(row.contact.healthStable&&row.contact.gearStable&&row.contact.itemsStable,row.type+" protection invariants");
+   }
+ }
+ console.log("R492 native installed late-floor gallery generation and controlled actual resource-contact regression PASS",galleryResults);
+
  assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}
