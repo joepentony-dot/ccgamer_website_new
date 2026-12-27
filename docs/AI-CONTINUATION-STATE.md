@@ -1,3 +1,7 @@
+## 27 December 2026 — Arena delayed consent checks
+
+[Offline Arena evidence](ai-work/high-score-arena-crossfire.md) covers late opt-out before native input, game over and final dispatch. The detached change passed 369 shared checks, 94 UI and diagnostic checks, and four local CRT replays with in-memory responses. Paradroid positive game over and real member acceptance remain separate. No deployment, access changes or live submissions.
+
 ## 27 December 2026 — Arena offline session qualification
 
 [Offline Arena evidence](ai-work/high-score-arena-crossfire.md) covers session binding at native start across the four ordinary cabinet adapters, private transport preservation, retry safeguards, mounted sessions and overlapping local D64 resets. Detached development only. The newer website main and cache remain separate. Genuine member play and any production work remain outside this checkpoint.

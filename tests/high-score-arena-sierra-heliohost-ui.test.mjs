@@ -1242,6 +1242,12 @@ for(const game of ['Crossfire','Dropzone']){
    await turn();await turn();
    const expected=ambiguous?['board','start','finish']:sent?['board','start','finish','board']:['board','start','cancel'];
    assert.deepEqual(actions(x),expected);
+   if(!start){
+    const d=JSON.parse(x.stage.attributes['data-ccg-arena-result']);
+    assert.equal(d.observedScore,930);
+    assert.equal(d.submittedScore,sent?930:null);
+    assert.equal(d.receiptStatus,ambiguous?'submission-unknown':sent?'recorded':null);
+   }
    if(ambiguous)assert.equal(entryControl(x,'CHECK SCORE STATUS')?.hidden,false);
    if(!sent){
     const {action,attemptId,nonce}=x.requests.at(-1).body.p_request;
@@ -1251,6 +1257,32 @@ for(const game of ['Crossfire','Dropzone']){
    }
    x.win.dispatchEvent(Object.assign(new Event('storage'),{key}));await turn();
    assert.deepEqual(actions(x),expected,'delayed event cannot repeat cleanup');
+  });
+ }
+}
+
+for(const game of ['Crossfire','Dropzone']){
+ for(const replacement of ['member','session']){
+  test(game+' silent withdrawal never cancels via replacement '+replacement,async t=>{
+   const hold=Promise.withResolvers(),x=setup({deferStart:hold.promise});
+   const drop=game==='Dropzone'?dropFixture(x):null;
+   let presses=0,reads=0;
+   const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),startF1:()=>{presses++;return true;},releaseF1(){}});
+   t.after(()=>{hold.resolve();c.dispose();});
+   await until(()=>actions(x).includes('board'),'initial board');
+   const ready=()=>{if(drop)drop.title(c);else for(let i=0;i<33;i++)c.observe(ram(0,true),meta);};
+   ready();await startRanked(x,c);
+   await until(()=>actions(x).includes('start'),'original request sent');
+   x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');
+   const id=replacement==='member'?AID:ID;
+   const session={user:{id},access_token:jwt({sub:id,session_id:replacement==='session'?AID:SID,
+    role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
+   x.win.ccgSupabase.getClient=async()=>({auth:{async getSession(){reads++;return {data:{session}};}}});
+   hold.resolve();await turn();await turn();ready();
+   assert.equal(reads,1,'cleanup must revalidate session');
+   assert.equal(presses,0);
+   if(drop)assert.equal(c.filterNativeFire(255),255);
+   assert.deepEqual(actions(x),['board','start']);
   });
  }
 }
