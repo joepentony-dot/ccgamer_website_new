@@ -214,6 +214,31 @@ def _assert_export_directory(path, repository, directory_fd, preflight):
         raise ValueError("Checkpoint directory changed; choose a stable private directory") from exc
 
 
+def _verify_linked_checkpoint(path, directory_fd, staged, data):
+    """Read back the final private name, not just the temporary inode.
+
+    Fail closed on an observable replacement, alias, mode change, or content
+    change. This is a bounded verification of the observed destination, not
+    a guarantee that another process cannot change it after the receipt.
+    """
+    def valid(info):
+        return (os.path.samestat(staged, info) and stat.S_ISREG(info.st_mode) and
+                info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o600 and
+                info.st_size == SIZE)
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    fd = os.open(path.name, flags, dir_fd=directory_fd)
+    with os.fdopen(fd, "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if not valid(before) or stream.read(SIZE + 1) != data:
+            raise ValueError("Linked checkpoint identity, permissions or bytes changed")
+        after = os.fstat(stream.fileno())
+        named = os.stat(path.name, dir_fd=directory_fd, follow_symlinks=False)
+        if (not valid(after) or not valid(named) or
+                before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns or
+                after.st_mtime_ns != named.st_mtime_ns or after.st_ctime_ns != named.st_ctime_ns):
+            raise ValueError("Linked checkpoint changed during verification")
+
+
 def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, prepared=None):
     """Atomically create a new private checkpoint, never overwrite an older one.
 
@@ -245,19 +270,27 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, 
             stream.seek(0)
             if stream.read(SIZE + 1) != data:
                 raise ValueError("Private export readback mismatch")
+            staged = os.fstat(stream.fileno())
         # Atomic non-replacing link, including against concurrent exports
         # or a dangling symlink at the destination.
         _assert_export_directory(path, repository, directory_fd, preflight)
         os.link(temp, path.name, src_dir_fd=directory_fd, dst_dir_fd=directory_fd,
                 follow_symlinks=False)
-        os.fsync(directory_fd)
         try:
+            os.fsync(directory_fd)
             _assert_export_directory(path, repository, directory_fd, preflight)
-        except ValueError as exc:
-            # The link succeeded; never erase a genuine checkpoint to make
-            # the error disappear. Do not issue a success receipt for a path
-            # that no longer identifies the opened directory.
-            raise ValueError("Checkpoint directory changed; checkpoint may already exist in the relocated directory. Locate and verify before retrying") from exc
+            # Remove only our staging name. Verify the final name after
+            # cleanup and synchronize the directory entry before a receipt.
+            os.unlink(temp, dir_fd=directory_fd)
+            temp = None
+            os.fsync(directory_fd)
+            _verify_linked_checkpoint(path, directory_fd, staged, data)
+            _assert_export_directory(path, repository, directory_fd, preflight)
+        except (OSError, ValueError) as exc:
+            # The link succeeded; never erase the named checkpoint or issue
+            # a success receipt for a changed/unverified final destination.
+            # The caller retains the original verified snapshot in memory.
+            raise ValueError("Final private checkpoint could not be verified; checkpoint may already exist. Locate and verify before retrying") from exc
     finally:
         try:
             if temp is not None:

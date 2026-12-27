@@ -375,6 +375,56 @@ class SaveBoundary(unittest.TestCase):
             self.assertEqual(list(moved.iterdir()),[moved/target.name])
 
     @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_linked_checkpoint_must_still_identify_exact_private_bytes(self):
+        from unittest.mock import patch
+        for scenario in ("replace-identical", "rewrite", "symlink", "public-mode", "fifo"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                target=private/"checkpoint.sav"
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                original_link=MOD.os.link
+                outsider=private/"other.sav"; outsider.write_bytes(data)
+                def racing_link(src,dst,**kwargs):
+                    original_link(src,dst,**kwargs)
+                    if scenario=="rewrite":
+                        target.write_bytes(bytes(MOD.SIZE))
+                    elif scenario=="public-mode":
+                        target.chmod(0o644)
+                    else:
+                        target.unlink()
+                        if scenario=="replace-identical":
+                            target.write_bytes(data); target.chmod(0o600)
+                        elif scenario=="symlink":
+                            target.symlink_to(outsider)
+                        else:
+                            MOD.os.mkfifo(target,0o600)
+                with patch.object(MOD.os,"link",racing_link), self.assertRaisesRegex(ValueError,"checkpoint may already exist"):
+                    MOD.preserve_checkpoint(target,data,sha,repo)
+                # Do not remove or overwrite any named file on an uncertain result.
+                self.assertTrue(target.exists() or target.is_symlink())
+                self.assertEqual(outsider.read_bytes(),data)
+                self.assertFalse(any(entry.name.startswith(".colditz-checkpoint-") for entry in private.iterdir()))
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_post_link_sync_failure_preserves_named_checkpoint_without_receipt(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            original_fsync=MOD.os.fsync
+            def failing_sync(fd):
+                if target.exists():
+                    raise OSError("synthetic post-link sync failure")
+                return original_fsync(fd)
+            with patch.object(MOD.os,"fsync",failing_sync), self.assertRaisesRegex(ValueError,"checkpoint may already exist"):
+                MOD.preserve_checkpoint(target,data,sha,repo)
+            self.assertEqual(MOD.verify_generated_save(target,sha),data)
+            self.assertEqual(list(private.iterdir()),[target])
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
     def test_export_target_identity_survives_manual_session(self):
         with tempfile.TemporaryDirectory() as folder:
             root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
