@@ -144,35 +144,19 @@
     return normalized.startsWith('/auth/') || publicAuthRoutes.has(normalized);
   }
 
-  function sanitizeUsername(raw, fallback) {
-    const source = String(raw || fallback || '').toLowerCase();
-    const cleaned = source
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 24);
-    if (cleaned.length >= 3) return cleaned;
-    return ('player-' + Math.random().toString(36).slice(2, 8)).slice(0, 24);
+  async function loadAuthCore() {
+    try {
+      return await import('/js/ccg-auth-core.js');
+    } catch (error) {
+      console.error('[CCG-AUTH] profile identity validation unavailable', error);
+      return null;
+    }
   }
 
-  function safeProfileSeed(user) {
+  function safeProfileSeed(user, validatePublicName) {
     if (!user) return '';
-    const metadata = user.user_metadata || {};
-    const candidates = [
-      metadata.username,
-      metadata.display_name,
-      metadata.full_name,
-      metadata.name
-    ];
-
-    for (const candidate of candidates) {
-      const text = String(candidate || '').trim();
-      if (!text) continue;
-      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) continue;
-      return text;
-    }
-
-    return '';
+    // Only explicitly selected metadata may seed a public identity.
+    return validatePublicName(user.user_metadata?.username) || '';
   }
 
   function isLegacyIdFallback(value, user) {
@@ -209,12 +193,14 @@
     const details = { context: context || 'unknown', detail: raw, code: error && error.code ? String(error.code) : '', status: error && error.status ? Number(error.status) : null };
 
     let message = raw;
-    if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed')) {
+    if (details.status === 429 || /^(?:over_request_rate_limit|over_email_send_rate_limit|over_sms_send_rate_limit)$/.test(details.code) || lower.includes('rate limit')) {
+      message = 'Too many attempts. Please wait and try again.';
+    } else if (details.code === 'email_not_confirmed' || lower.includes('email not confirmed')) {
+      message = 'Please confirm your email before signing in. Check your inbox and spam folder for the confirmation link.';
+    } else if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed')) {
       message = 'Network/CORS issue while contacting auth service. Please try again.';
     } else if (lower.includes('invalid login credentials') || lower.includes('invalid_grant')) {
       message = 'Invalid email or password.';
-    } else if (lower.includes('rate limit') || details.status === 429) {
-      message = 'Too many attempts. Please wait and try again.';
     } else if (lower.includes('session') || lower.includes('token') || lower.includes('jwt')) {
       message = 'Session error detected. Please sign in again.';
     }
@@ -277,15 +263,24 @@
       '  </section>' +
       '  <section data-ccg-auth-view="signup" hidden>' +
       '    <form id="ccg-signup-form" class="ccg-community-form">' +
-      '      <label>Email<input type="email" name="email" required autocomplete="email"></label>' +
-      '      <label>Password<input type="password" name="password" required minlength="6" autocomplete="new-password"></label>' +
+      '      <label>Email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>' +
+      '      <label>Public username<input type="text" name="username" required minlength="2" maxlength="96" autocomplete="username"></label>' +
+      '      <label>Public display name (optional)<input type="text" name="display_name" minlength="2" maxlength="256" autocomplete="nickname"></label>' +
+      '      <p>Choose a public username (2–24 characters), not your email address. Leave the optional display name (2–64 characters) blank to use your username.</p>' +
+      '      <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"></label>' +
+      '      <p>Use at least 10 characters, including a letter and a digit.</p>' +
+      '      <fieldset class="ccg-signup-notifications"><legend>Optional email updates</legend>' +
+      '        <label><input type="checkbox" name="notify_new_games" value="yes"> Email me about new games and content</label>' +
+      '        <label><input type="checkbox" name="notify_newsletter" value="yes"> Email me CCG newsletters</label>' +
+      '        <p>You can change these choices in your member settings or unsubscribe. Account verification is still required.</p>' +
+      '      </fieldset>' +
       '      <button type="submit" class="ccg-community-btn">Create account</button>' +
       '    </form>' +
       '    <button type="button" class="ccg-community-link-btn" data-switch-view="signin">Already have an account? Log in</button>' +
       '  </section>' +
       '  <section data-ccg-auth-view="username" hidden>' +
       '    <form id="ccg-username-form" class="ccg-community-form">' +
-      '      <label>Choose a public username<input type="text" name="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_\-]+"></label>' +
+      '      <label>Choose a public username<input type="text" name="username" required minlength="2" maxlength="48" autocomplete="username"></label>' +
       '      <button type="submit" class="ccg-community-btn">Save profile</button>' +
       '    </form>' +
       '  </section>' +
@@ -300,62 +295,138 @@
     });
 
     const signinForm = wrap.querySelector('#ccg-signin-form');
+    let signinPending = false;
     signinForm.addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (signinPending) return;
+      // Prevent duplicate requests before client initialization as well as during sign-in.
+      signinPending = true;
+      const submit = signinForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
       setMessage('Signing in…');
-      const formData = new FormData(signinForm);
-      const email = String(formData.get('email') || '').trim();
-      const password = String(formData.get('password') || '');
-      const supabase = await safeGetClient();
-      if (!supabase) return;
-      const result = await supabase.auth.signInWithPassword({ email, password });
-      if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signin'), 'error');
-      setMessage('Welcome back!', 'success');
-      closeModal();
-      await refreshCurrentUser();
+      try {
+        const formData = new FormData(signinForm);
+        const email = String(formData.get('email') || '').trim();
+        const password = String(formData.get('password') || '');
+        const supabase = await safeGetClient();
+        if (!supabase) return;
+        const result = await supabase.auth.signInWithPassword({ email, password });
+        if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signin'), 'error');
+        setMessage('Welcome back!', 'success');
+        closeModal();
+        await refreshCurrentUser();
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'modal-signin'), 'error');
+      } finally {
+        signinPending = false;
+        if (submit) submit.disabled = false;
+      }
     });
 
     const signupForm = wrap.querySelector('#ccg-signup-form');
+    let signupPending = false;
     signupForm.addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (signupPending) return;
+      // Lock before the first await (including loading shared identity validation).
+      signupPending = true;
+      const submit = signupForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
       setMessage('Creating account…');
-      const formData = new FormData(signupForm);
-      const email = String(formData.get('email') || '').trim();
-      const password = String(formData.get('password') || '');
-      const supabase = await safeGetClient();
-      if (!supabase) return;
-      const result = await supabase.auth.signUp({ email, password });
-      if (result.error) return setMessage(normalizeAuthError(result.error, 'modal-signup'), 'error');
-      setMessage('Account created. Check your email if confirmation is enabled.', 'success');
-      toggleView('signin');
+      try {
+        const formData = new FormData(signupForm);
+        const email = String(formData.get('email') || '').trim();
+        const password = String(formData.get('password') || '');
+        const core = await loadAuthCore();
+        if (!core) return setMessage(communityUnavailableMessage(), 'error');
+        const username = formData.get('username');
+        const displayName = String(formData.get('display_name') || '').trim();
+        if (!core.validatePublicName(username)) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
+        if (displayName && !core.validatePublicName(displayName, 64)) return setMessage('Choose a meaningful public display name (2–64 characters).', 'error');
+        if (!core.signupEmailIsAdmissible(email)) return setMessage('Please use a valid, permanent email address.', 'error');
+        const preferences = {
+          notifyNewGames: formData.get('notify_new_games') === 'yes',
+          notifyNewsletter: formData.get('notify_newsletter') === 'yes',
+          choiceRecorded: true
+        };
+        const result = await core.registerUser(email, password, preferences, username, displayName);
+        if (result.error) return setMessage(result.error.message, 'error');
+        signupForm.reset();
+        if (result.data?.session) {
+          closeModal();
+          await refreshCurrentUser();
+        } else {
+          toggleView('signin');
+          setMessage('Check your email for the confirmation link before signing in.', 'success');
+        }
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'modal-signup'), 'error');
+      } finally {
+        signupPending = false;
+        if (submit) submit.disabled = false;
+      }
     });
 
     const usernameForm = wrap.querySelector('#ccg-username-form');
+    let usernamePending = false;
     usernameForm.addEventListener('submit', async function (event) {
       event.preventDefault();
-      if (!state.currentUser) return;
-      const formData = new FormData(usernameForm);
-      const username = String(formData.get('username') || '').trim();
-      if (!username) return setMessage('Please choose a username.', 'error');
-      const supabase = await safeGetClient();
-      if (!supabase) return;
+      if (!state.currentUser || usernamePending) return;
+      const user = state.currentUser;
+      const existingProfile = state.currentProfile?.id === user.id ? state.currentProfile : null;
+      usernamePending = true;
+      const submit = usernameForm.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      try {
+        const formData = new FormData(usernameForm);
+        const core = await loadAuthCore();
+        if (!core) return setMessage(communityUnavailableMessage(), 'error');
+        const username = core.validateProfileUsername(formData.get('username'), existingProfile?.username);
+        if (!username) return setMessage('Choose a meaningful public username (2–24 characters, not an email, ID or placeholder).', 'error');
+        const supabase = await safeGetClient();
+        if (!supabase || state.currentUser?.id !== user.id) return;
 
-      const currentDisplayName = state.currentProfile && state.currentProfile.display_name;
-      const displayName = shouldReplaceDisplayName(currentDisplayName, state.currentUser)
-        ? username
-        : String(currentDisplayName).trim();
+        const currentDisplayName = existingProfile?.display_name;
+        const displayName = shouldReplaceDisplayName(currentDisplayName, user)
+          ? username
+          : core.validatePublicName(currentDisplayName, 64) || username;
 
-      const { error } = await supabase
-        .from('profiles')
-        .upsert({ id: state.currentUser.id, username, display_name: displayName, avatar_url: null }, { onConflict: 'id' });
+        let error;
+        if (!core.validatePublicName(username)) {
+          // The server's BEFORE INSERT name check still rejects long handles.
+          // A confirmed unchanged legacy handle must use an owner-scoped
+          // display-only UPDATE, never upsert or recreate that username.
+          const result = await supabase
+            .from('profiles')
+            .update({ display_name: displayName })
+            .eq('id', user.id)
+            .eq('username', username)
+            .select('id')
+            .maybeSingle();
+          error = result.error;
+          if (!error && !result.data) {
+            return setMessage('Your profile changed. Reopen profile setup and try again.', 'error');
+          }
+        } else {
+          ({ error } = await supabase
+            .from('profiles')
+            .upsert({ id: user.id, username, display_name: displayName }, { onConflict: 'id' }));
+        }
 
-      if (error) {
-        if (isCommunityUnavailableError(error)) return setMessage(communityUnavailableMessage(), 'error');
-        return setMessage(error.message, 'error');
+        if (error) {
+          if (isCommunityUnavailableError(error)) return setMessage(communityUnavailableMessage(), 'error');
+          if (String(error.code || '') === '23505') return setMessage('That public username is already in use. Choose another username.', 'error');
+          return setMessage(error.message, 'error');
+        }
+        setMessage('Profile ready!', 'success');
+        await refreshCurrentUser();
+        closeModal();
+      } catch (error) {
+        setMessage(normalizeAuthError(error, 'profile-recovery'), 'error');
+      } finally {
+        usernamePending = false;
+        if (submit) submit.disabled = false;
       }
-      setMessage('Profile ready!', 'success');
-      await refreshCurrentUser();
-      closeModal();
     });
   }
 
@@ -382,34 +453,28 @@
     const supabase = await safeGetClient();
     if (!supabase) return null;
 
-    const fallbackUsername = sanitizeUsername(
-      user.user_metadata && user.user_metadata.username,
-      safeProfileSeed(user)
-    );
-
-    const metadataDisplayName = user.user_metadata && (
-      user.user_metadata.display_name
-      || user.user_metadata.full_name
-      || user.user_metadata.name
-    );
-
+    const core = await loadAuthCore();
+    if (!core) return null;
+    const selectedUsername = safeProfileSeed(user, core.validatePublicName);
+    // Do not invent an identity when no username was deliberately selected.
+    if (!selectedUsername) return null;
+    const selectedDisplayName = core.validatePublicName(user.user_metadata?.display_name, 64) || selectedUsername;
     const payload = {
       id: user.id,
-      username: fallbackUsername,
-      display_name: metadataDisplayName
-        ? String(metadataDisplayName).slice(0, 42)
-        : 'Member',
+      username: selectedUsername,
+      display_name: selectedDisplayName,
       bio: null,
       avatar_url: user.user_metadata && user.user_metadata.avatar_url ? String(user.user_metadata.avatar_url) : null
     };
 
     const { data, error } = await supabase
       .from('profiles')
-      .upsert(payload, { onConflict: 'id' })
+      .insert(payload)
       .select('id, username, avatar_url, role, created_at, display_name, bio')
       .maybeSingle();
 
     if (error) {
+      if (error.code === '23505') return fetchProfile(user.id);
       console.error('[CCG-AUTH] profile auto-create failed', error);
       return null;
     }
@@ -438,9 +503,22 @@
       if (state.currentUser) {
         const profile = await fetchProfile(state.currentUser.id);
         state.currentProfile = profile || await createFallbackProfile(state.currentUser);
-        if (!profile || !profile.username || isLegacyIdFallback(profile.username, state.currentUser)) {
-          openModal('username');
-          setMessage('Welcome! Please choose your public username.');
+        const core = await loadAuthCore();
+        const legacyRecovery = !state.currentProfile || !state.currentProfile.username || isLegacyIdFallback(state.currentProfile.username, state.currentUser);
+        const validUsername = core?.validateProfileUsername(state.currentProfile?.username, state.currentProfile?.username);
+        const invalidIdentity = core && (!validUsername || !core.validatePublicName(state.currentProfile?.display_name, 64));
+        if (legacyRecovery || invalidIdentity) {
+          // Recovery is voluntary; never rewrite identities on read or
+          // overwrite an in-progress recovery form. Preserve valid handles.
+          const recoveryPanel = state.modal?.querySelector('[data-ccg-auth-view="username"]');
+          if (!state.modal || state.modal.hidden || !recoveryPanel || recoveryPanel.hidden) {
+            openModal('username');
+            const field = state.modal.querySelector('#ccg-username-form input[name="username"]');
+            if (field) field.value = validUsername || '';
+            setMessage(validUsername
+              ? 'Confirm your existing public username to repair your display name, or choose another.'
+              : 'Welcome! Please choose your public username.');
+          }
         }
       } else {
         state.currentProfile = null;
