@@ -205,7 +205,7 @@ export async function mountDropzoneArenaPreview({
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
       if(disposed||!isCurrent()||(pilot&&!pilot.active))return;
-      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,...(pilot?{makeTransport:pilot.makeTransport}:{}),isCurrent:()=>isCurrent()&&(!pilot||pilot.active),onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
+      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,makeTransport:opts=>participation.makeTransport(opts,pilot?.makeTransport),isCurrent:()=>isCurrent()&&(!pilot||pilot.active),onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}

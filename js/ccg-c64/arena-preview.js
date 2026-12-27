@@ -183,7 +183,7 @@ export async function mountCrossfirePreview({
       if(!win.CCG_SUPABASE_URL)await import("../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../ccg-supabase-client.js");
       if(disposed||!isCurrent())return;
-      top5=createArenaTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,observer:localRun,isCurrent,prepareStart:async()=>{
+      top5=createArenaTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,makeTransport:participation.makeTransport,observer:localRun,isCurrent,prepareStart:async()=>{
         if(disposed||!isCurrent()||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase))return false;
         autoStarter?.cancel();rankedStarter?.cancel();
         rankedStarter=new SierraOneClickStarter({onArm:()=>localRun.armFromUserF1(),onPress:startF1,onRelease:releaseF1});return true;

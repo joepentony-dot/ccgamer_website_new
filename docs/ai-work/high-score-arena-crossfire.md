@@ -1,3 +1,11 @@
+## 27 December 2026 — session ownership at native start, before cartridge replay
+
+Detached from 67fc5138ef5dbb2e9531af003356e341582005e9. Compared 71325ee8 to d04bc7dcdf2e184a3b1431fab30fd35ec91653b6, two newer commits, no overlap in the six Arena runtime files or this UI suite. Main has independent cache, D64 test and documentation changes. Preserve them separately. No branch or access changes.
+
+The mounted Crossfire and Dropzone fixtures each lost a valid press to a repeat sign-in or refresh before getSession resolved. Each also sent an in-memory start request for a different account, replacement session, late sign-out or silent opt-out. No server acceptance implied. The four cabinets now capture participation at transport creation. The transport binds before waiting and rechecks before each start dispatch, keeping prior receipt cleanup and server admission intact. No credentials added to payloads, diagnostics or state.
+
+Node 24 with the fetch-denying preload, `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='pending membership' tests/high-score-arena-sierra-heliohost-ui.test.mjs` failed 12/12 on the prior code, then passed 12/12. Next test token rotation and replacement in mounted original CRTs and check lifecycle, private admission and settlement regressions. No production qualification, service worker version, pilot, score or signup changes.
+
 ## 27 December 2026 — interrupted FIRE and mounted cabinet results
 
 Detached candidate 2727b2c150cf93d69282164d75ea29f3073fe633 on the earlier offline consent work. No ref changes. Replayed the repository's verified original CRTs and ROMs through the actual emulator, automatic participation panel and controller with a minimal document, local fixture account and in-memory transport. No real authentication or native browser layout claim.

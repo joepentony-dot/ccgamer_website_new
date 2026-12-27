@@ -52,7 +52,7 @@ async function boundedJSON(response,cap){
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch{return null;}finally{reader.releaseLock();}
 }
-export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,aztecAdmission=false,pilotSession=null}={}){
+export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,aztecAdmission=false,pilotSession=null,startIdentity=null}={}){
  if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission,aztecAdmission})||typeof fetchImpl!=='function')return null;
  const pilot=pilotSession===null?null:Object.freeze({id:pilotSession?.id,sid:pilotSession?.sid});
  if(pilot&&(!['c64-dropzone','c64-paradroid','c64-aztec-challenge'].includes(profile.gameKey)||!UUID.test(pilot.id||'')||!UUID.test(pilot.sid||'')||
@@ -65,6 +65,12 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   try{
    const headers={'Content-Type':'application/json','apikey':key};
    if(auth){const shared=client??await win.ccgSupabase?.getClient?.();const result=await shared?.auth?.getSession?.();const s=!result?.error&&sessionBinding(result?.data?.session);if(!s||closed||controller.signal.aborted){if(!s&&binding)close();return null;}if(pilot&&(s.id!==pilot.id||s.sid!==pilot.sid)){close();return null;}if(expectedMemberId!==null&&s.id!==expectedMemberId)return null;if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}binding??={id:s.id,sid:s.sid};headers.Authorization='Bearer '+s.token;}else if(JWT.test(key)){headers.Authorization='Bearer '+key;}
+   // Invalidation may occur during getSession or the backoff after busy.
+   // Only guard new reservations. Already issued receipts retain their cleanup path.
+   if(body.p_request?.action==='start'&&startIdentity!==null){
+    const owner=startIdentity(body.p_request.publishName);
+    if(!owner||owner.id!==binding?.id||owner.sid!==binding?.sid)return null;
+   }
    if(closed||controller.signal.aborted)return null;
    const result=await fetchImpl(SOURCE+'/rest/v1/rpc/'+name,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers,body:raw,signal:controller.signal});
    const v=await boundedJSON(result,cap);return closed||controller.signal.aborted?null:v;
@@ -98,6 +104,13 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   },
   async start({publishName,consent=false,board='alltime',challengeSlug=null}={}){
    if(closed||requestInFlight||phase!=='idle'||consent!==true||!validName(publishName)||board!=='alltime'||challengeSlug!==null)return null;
+   if(startIdentity!==null){
+    const owner=startIdentity(publishName);
+    if(!owner||(binding&&(binding.id!==owner.id||binding.sid!==owner.sid)))return null;
+    // Establish continuity before awaiting the shared client. rpc still
+    // validates the actual session, pilot binding and fresh bearer each time.
+    binding??={id:owner.id,sid:owner.sid};
+   }
    phase='starting';const r=await attempt({action:'start',gameKey:p.gameKey,catalogId:p.catalogId,mediaSha256:p.mediaSha256,mediaBytes:p.mediaBytes,rulesVersion:1,board,publishName});
    if(closed)return null;
    const rateLimit=readArenaRateLimit(r);if(rateLimit){phase='unavailable';return rateLimit;}
@@ -226,9 +239,9 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,aztecP
  }
  win.addEventListener?.('ccg:auth-changed',authChanged);
  const profile=arenaScoreProfile(gameKey);
- function open(){
+ function open({startIdentity=null}={}){
   if(!current()||!session||!client)return null;
-  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,pilotSession:{id:session.id,sid:session.sid}});
+  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,startIdentity,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,pilotSession:{id:session.id,sid:session.sid}});
   if(!t)return null;
   transports.add(t);
   function close(){if(cleanup.has(t))return;if(transports.delete(t))t.close();}

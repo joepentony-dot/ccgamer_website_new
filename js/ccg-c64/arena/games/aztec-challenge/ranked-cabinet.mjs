@@ -47,7 +47,7 @@ export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,low
   entry?.status(s,text??words[s]??'LOCAL PLAY ONLY',score,personalBest);
  }
  controller=makeController({enabled:true,aztecAdmission,mediaVerified,freshMachine,win,isCurrent:current,
-  getParticipation:()=>participation.getState(),makeTransport:transport,onBoard:showRows,
+  getParticipation:()=>participation.getState(),makeTransport:opts=>participation.makeTransport(opts,transport),onBoard:showRows,
   onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},
   onStatus:s=>{if(s.phase!=='local-only'||s.reason)rateLimitWords=s.phase==='local-only'&&s.reason==='rate-limited'?arenaRateLimitMessage(s.retryAfterSeconds):null;
    // The receipt can be running while the cartridge is still on its card.

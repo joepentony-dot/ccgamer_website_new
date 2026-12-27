@@ -1151,3 +1151,38 @@ test('compact cabinet drops its public projection on private and closed transiti
  }
  assert.equal(paint.boards.length,6);
 });
+
+for(const game of ['Crossfire','Dropzone']){
+ for(const change of ['TOKEN_REFRESHED','SIGNED_IN','new session','new account','consent withdrawn','sign out']){
+  test(game+' pending membership read at native start / '+change,async()=>{
+   const x=setup(),f=game==='Dropzone'?dropFixture(x):null;
+   const c=f?await f.mount():await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});
+   const wait=Promise.withResolvers();
+   try{
+    await until(()=>actions(x).length===1,'board');
+    if(f)f.title(c);else for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+    await enableRanked(x);await turn();
+    const client=await x.win.ccgSupabase.getClient(),{data:{session}}=await client.auth.getSession();
+    let blocked=false;
+    x.win.ccgSupabase.getClient=async()=>({auth:{getSession:()=>{
+     if(blocked)return client.auth.getSession();
+     blocked=true;return wait.promise;
+    }}});
+    await startRanked(x,c);await until(()=>blocked,'awaiting original session read');
+    const repeat=['TOKEN_REFRESHED','SIGNED_IN'].includes(change);
+    if(repeat)x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:change,session}}));
+    if(change==='consent withdrawn')x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');
+    if(change==='sign out')x.logout();
+    // A different auth read can precede the browser event, or an old read can resolve after sign-out.
+    const id=change==='new account'?AID:ID;
+    const other={user:{id},access_token:jwt({sub:id,session_id:change==='new account'?SID:AID,
+     role:'authenticated',aud:'authenticated',iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})};
+    wait.resolve({data:{session:change.startsWith('new ')?other:session}});
+    await turn();await turn();
+    assert.deepEqual(actions(x),repeat?['board','start']:['board']);
+    if(repeat)assert(status(x,f?'STARTING GAME':'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'));
+    if(f)assert.equal(c.filterNativeFire(255),repeat?239:255);
+   }finally{wait.resolve({data:{session:null}});c.dispose();}
+  });
+ }
+}
