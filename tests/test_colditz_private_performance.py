@@ -1179,6 +1179,12 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                         GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
                     self.assertEqual(page.evaluate("syntheticWrites()"), 0)
                     page.evaluate("awaitingStart=true")
+                    # The driver must never receive mutable backing storage,
+                    # even while the native Start boundary is otherwise ready.
+                    for mutable in (bytearray(data), memoryview(data)):
+                        with self.assertRaisesRegex(ValueError, "immutable exact bytes"):
+                            GAMEPLAY.save_transfer.preload_first_slot(page, mutable, digest)
+                        self.assertEqual(page.evaluate("syntheticWrites()"), 0)
                     receipt = GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
                     self.assertEqual(receipt, {"slot":"colditz_01.sav","size":len(data),"sha":digest})
                     with self.assertRaisesRegex(Exception, "overwrite"):

@@ -176,6 +176,45 @@ class SaveBoundary(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             MOD.preload_first_slot(None, b"invalid", "a"*64)
 
+    def test_preload_requires_immutable_exact_snapshot_before_browser(self):
+        from unittest.mock import Mock
+        data = bytes(MOD.SIZE)
+        sha = hashlib.sha256(data).hexdigest()
+        for candidate, digest in ((bytearray(data), sha), (memoryview(data), sha),
+                                  (data, None), (data, sha.upper())):
+            with self.subTest(kind=type(candidate).__name__, digest_type=type(digest).__name__):
+                page = Mock()
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    MOD.preload_first_slot(page, candidate, digest)
+                page.evaluate.assert_not_called()
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_mutable_snapshot_must_not_issue_receipt_for_changed_bytes(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            baseline=private/"previous.sav"
+            baseline.write_bytes(b"previous checkpoint")
+            data=bytearray(MOD.SIZE); sha=hashlib.sha256(data).hexdigest()
+            actual_validate=MOD._validated_export_target
+            def mutate_after_initial_hash(*args):
+                prepared=actual_validate(*args)
+                data[-1]=1
+                return prepared
+            # The preceding implementation accepted the modified bytearray
+            # for write, readback and final comparison under the old SHA.
+            # Reject mutable caller storage before target validation or I/O.
+            with patch.object(MOD, "_validated_export_target", side_effect=mutate_after_initial_hash) as validate:
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    MOD.preserve_checkpoint(target, data, sha, repo)
+                validate.assert_not_called()
+            self.assertFalse(target.exists())
+            self.assertEqual(baseline.read_bytes(), b"previous checkpoint")
+            self.assertEqual(list(private.iterdir()), [baseline])
+            self.assertEqual(data[-1], 0)
+
     def run_browser_case(self, scenario):
         class SyntheticPage:
             def evaluate(self, source, args):

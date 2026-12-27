@@ -40,10 +40,20 @@ def verify_generated_save(path: Path, expected_sha: str) -> bytes:
     return data
 
 
+def _require_verified_snapshot(data: bytes, expected_sha: str):
+    # The regular-file reader and browser export both return immutable bytes.
+    # Require that exact type: a caller-owned bytearray/memoryview can change
+    # between hashing, disk/driver transfer and final readback comparison.
+    # Do not copy or silently accept a different snapshot after verification.
+    if (type(data) is not bytes or not isinstance(expected_sha, str) or
+            not SHA.fullmatch(expected_sha) or len(data) != SIZE or
+            hashlib.sha256(data).hexdigest() != expected_sha):
+        raise ValueError("Generated save checksum mismatch; immutable exact bytes required")
+
+
 def preload_first_slot(page, data: bytes, expected_sha: str):
     """Only before Start. No runtime/guest disk injection after launch."""
-    if len(data) != SIZE or hashlib.sha256(data).hexdigest() != expected_sha:
-        raise ValueError("Generated save checksum mismatch")
+    _require_verified_snapshot(data, expected_sha)
     return page.evaluate("""async ({data,sha}) => {
       if (typeof ROOT !== 'string' || ROOT !== '/root/app/ccg-colditz-private.zip')
         throw Error('Unexpected private root');
@@ -258,8 +268,7 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, 
     POSIX local rehearsal only; explicit existing private directory, no upload.
     """
     import secrets
-    if not isinstance(sha, str) or not SHA.fullmatch(sha) or len(data) != SIZE or hashlib.sha256(data).hexdigest() != sha:
-        raise ValueError("Export checksum mismatch")
+    _require_verified_snapshot(data, sha)
     path, preflight = _validated_export_target(path, repository)
     if prepared is not None:
         intended_path, intended_directory = prepared
