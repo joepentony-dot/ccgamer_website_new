@@ -1,3 +1,7 @@
+## R499 · Align both visible release notes · 27 December 2026
+
+#3471 runs 52147215169 and 52147215117 stopped in the public route test before browser execution. Both menu labels still read R494 despite R499 release metadata. Reproduced locally with the unchanged repository route contract. Updated the two labels on each entry point and replaced obsolete four-action guidance with the single jacket objective. Both tests/dungeon-carnage-public-route.test.mjs and arcade/lost-sizzler/tests/v10-42-version-check-static-contract.mjs passed locally. No gameplay, workflow or test expectation changed. Requalify and retain #3470 release priority.
+
 ## R499 · Explain the jacket's real effect · 27 December 2026
 
 Follow-up to 4c97e45ee8871953504c46664d0d74ebbce27973. The jacket raises the armour limit by two and does not grant a repair. Both instructions now say so. The five real instructor and transaction scenarios check the actual armour cap and current armour. All five passed, as did R80, R197 and the full V10.6 local regression with all five original audio files verified by Git blob. R353, R453 (all 21 authored launches), R47, the three R498 contracts and release marker checks also passed on the preceding change. Phone and desktop browser qualification and protected live verification remain outstanding.
