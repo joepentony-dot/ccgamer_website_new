@@ -129,8 +129,15 @@ const bundleError = () => Error('An exact recorded browser-local runtime bundle 
 const orderedEntries = entries => [...entries].sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 async function assertRecordedBrowserManifest(manifest) {
-  if (!Array.isArray(manifest?.files) || !manifest.files.every(entry => entry && typeof entry.path === 'string')) throw bundleError();
-  const ordered = {...manifest, files:orderedEntries(manifest.files)};
+  const {files:supplied, ...metadata} = manifest || {};
+  if (!Array.isArray(supplied) || supplied.length > 200 ||
+      !supplied.every(entry => entry && Object.getPrototypeOf(entry) === Object.prototype &&
+        typeof entry.path === 'string' && typeof entry.sha256 === 'string' &&
+        Number.isSafeInteger(entry.size))) throw bundleError();
+  // The candidate records load asynchronously. Snapshot each entry, not
+  // just the sorted array, so a caller cannot replace an initially chosen
+  // pin or cause a spurious mismatch while those records are being read.
+  const ordered = {...metadata, files:orderedEntries(supplied.map(entry=>({...entry})))};
   const candidates = await recordedBrowserCandidates();
   const recorded = candidates.find(candidate => isDeepStrictEqual(ordered,
       {...candidate, files:orderedEntries(candidate.files)}));
@@ -195,30 +202,41 @@ export async function auditRecordedBrowserRuntime(runtimeFolder, manifest) {
 // An independently reviewed exact upstream build must have its revision and file
 // digests pinned separately. Pinning bytes alone does not prove trust or compatibility.
 export async function readPinnedRuntime(runtimeFolder, manifest, { browserLocalFolder = false } = {}) {
-  if (manifest?.schema !== 1 || manifest.mode !== 'single-threaded-non-jit' || manifest.source !== 'https://github.com/danoon2/Boxedwine' ||
-      !/^[a-f0-9]{40}$/.test(manifest.revision || '') ||
-      !NAME.test(manifest.root || '') || !manifest.root.endsWith('.zip') ||
+  // Read the outer manifest once as well, including a programmatic getter
+  // for files; never validate one list and then read another.
+  manifest = {...manifest};
+  if (manifest.schema !== 1 || manifest.mode !== 'single-threaded-non-jit' || manifest.source !== 'https://github.com/danoon2/Boxedwine' ||
+      typeof manifest.revision !== 'string' || !/^[a-f0-9]{40}$/.test(manifest.revision) ||
+      typeof manifest.root !== 'string' || !NAME.test(manifest.root) || !manifest.root.endsWith('.zip') ||
       !Array.isArray(manifest.files) || !manifest.files.length || manifest.files.length > 200) {
     throw Error('An exact reviewed Boxedwine Web runtime manifest is required');
   }
   // Reject unrecorded browser-local manifests before opening any runtime file.
   if (browserLocalFolder) manifest = await assertRecordedBrowserManifest(manifest);
-  const root = await realpath(runtimeFolder);
-  const files = new Map();
+  // Capture all validated primitive pins before any filesystem await. The
+  // developer-mode caller may mutate its own manifest between realpath,
+  // open and hash; only the initially selected identity is a valid receipt.
+  // Browser-local mode uses the independently recorded manifest above.
+  const rootName = manifest.root;
+  const entries = new Map();
   let total = 0;
   for (const entry of manifest.files) {
-    if (!entry || !safePath(entry.path) || !MIME.has(ext(entry.path)) ||
-        (entry.path === PRIVATE_APP || entry.path === workletName) || files.has(entry.path) ||
-        !Number.isSafeInteger(entry.size) || entry.size < 1 ||
-        !SHA.test(entry.sha256 || '')) throw Error('Invalid runtime file entry');
-    total += entry.size;
+    const {path,size,sha256} = entry || {};
+    if (!safePath(path) || !MIME.has(ext(path)) ||
+        path === PRIVATE_APP || path === workletName || entries.has(path) ||
+        !Number.isSafeInteger(size) || size < 1 ||
+        typeof sha256 !== 'string' || !SHA.test(sha256)) throw Error('Invalid runtime file entry');
+    total += size;
     if (total > MAX_RUNTIME_BYTES) throw Error('Runtime exceeds private rehearsal memory budget');
-    files.set(entry.path, await verifyRuntimeEntry(root, entry));
+    entries.set(path,{path,size,sha256});
   }
-  if (!files.has('boxedwine.html') || !files.has(manifest.root) ||
-      ![...files.keys()].some(n => ext(n) === 'wasm') ||
-      ![...files.keys()].some(n => ext(n) === 'js')) throw Error('Incomplete Boxedwine Web build');
-  return { files, rootName: manifest.root };
+  if (!entries.has('boxedwine.html') || !entries.has(rootName) ||
+      ![...entries.keys()].some(n => ext(n) === 'wasm') ||
+      ![...entries.keys()].some(n => ext(n) === 'js')) throw Error('Incomplete Boxedwine Web build');
+  const root = await realpath(runtimeFolder);
+  const files = new Map();
+  for (const [path,entry] of entries) files.set(path,await verifyRuntimeEntry(root,entry));
+  return { files, rootName };
 }
 
 const headers = {

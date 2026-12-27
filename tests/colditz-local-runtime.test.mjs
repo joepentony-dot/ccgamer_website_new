@@ -44,6 +44,34 @@ test('exact runtime manifest rejects tampering, unpinned and reserved files',asy
   await assert.rejects(readPinnedRuntime(dir,manifest),/digest mismatch/);
 });
 
+test('the developer runtime reader retains the initially selected manifest across asynchronous file reads', async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const replacement=Buffer.from('alternative synthetic fixture, not the selected runtime');
+  await writeFile(join(dir,'other.js'),replacement);
+  await writeFile(join(dir,'other.zip'),replacement);
+  const expectedRoot=manifest.root;
+  // The selected digest/filename must not change while realpath/open/read
+  // are pending. A mutable programmatic manifest is not a new approval.
+  const pending=readPinnedRuntime(dir,manifest);
+  const js=manifest.files.find(entry=>entry.path==='boxedwine.js');
+  Object.assign(js,{path:'other.js',size:replacement.length,sha256:sha(replacement)});
+  manifest.files=manifest.files.filter(entry=>entry.path!==expectedRoot);
+  manifest.files.push({path:'other.zip',size:replacement.length,sha256:sha(replacement)});
+  manifest.root='other.zip';
+  const result=await pending;
+  assert.equal(result.rootName,expectedRoot);
+  assert.deepEqual([...result.files.keys()],Object.keys(fixture));
+  for(const [name,bytes] of Object.entries(fixture))assert.deepEqual(result.files.get(name),bytes);
+});
+
+test('the manifest is fully bounded and validated before opening any runtime member', async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const missing={...manifest.files[0],path:'absent.html'};
+  const oversized={path:'too-large.js',size:400*1024*1024,sha256:'0'.repeat(64)};
+  await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[missing,...manifest.files.slice(1),oversized]}),/budget/);
+  await assert.rejects(readPinnedRuntime(dir,{...manifest,files:[missing,...manifest.files.slice(1),{...manifest.files[1]}]}),/Invalid runtime file entry/);
+});
+
 test('browser-local manifest rejects a self-pinned substitute before any runtime read', async t=>{
   const {dir,manifest}=await makeFixture(t);
   // The generic developer reader deliberately supports synthetic manifests;
@@ -52,6 +80,29 @@ test('browser-local manifest rejects a self-pinned substitute before any runtime
   assert.equal((await readPinnedRuntime(dir,manifest)).files.size,4);
   await assert.rejects(readPinnedRuntime(dir,manifest,{browserLocalFolder:true}),
     /exact recorded browser-local runtime/);
+});
+
+test('browser-local candidate comparison snapshots each independently recorded pin', async t=>{
+  const {dir}=await makeFixture(t);
+  const candidate=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  // The runtime files are intentionally synthetic. Reaching the actual
+  // file verifier rather than failing record comparison proves this exact
+  // candidate was selected; it is not a positive real-runtime launch.
+  const pending=readPinnedRuntime(dir,candidate,{browserLocalFolder:true});
+  candidate.files[0].sha256='0'.repeat(64);
+  candidate.files[0].size=1;
+  await assert.rejects(pending,/Local file size\/type mismatch|ENOENT/);
+
+  // Conversely, an initially substituted pin must not be legitimised by
+  // restoring it while the trusted candidate records load.
+  const original=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  const saved=original.files[0].sha256;
+  original.files[0].sha256='0'.repeat(64);
+  const rejected=readPinnedRuntime(dir,original,{browserLocalFolder:true});
+  original.files[0].sha256=saved;
+  await assert.rejects(rejected,/exact recorded browser-local runtime/);
 });
 
 test('browser-local CLI refuses substitute manifests without a listening URL', async t=>{
