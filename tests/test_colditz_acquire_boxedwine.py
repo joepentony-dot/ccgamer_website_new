@@ -154,6 +154,97 @@ class AcquisitionBoundary(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "hash/size mismatch"):
                 MOD.acquire_core(stage, runtime, identity, local_build=bad)
 
+    def test_explicit_local_core_recovers_only_exact_members_without_network(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            core = parent / "old-runtime"
+            core.mkdir()
+            payloads = {name: ("synthetic " + name).encode() for name in MOD.CORE}
+            payloads["boxedwine.html"] = (
+                b"<link rel=stylesheet href=boxedwine.css>"
+                b"<script src=boxedwine-shell.js></script>"
+                b"<script src=boxedwine.js></script><script src=fsfs.js></script>"
+            )
+            specs = {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                     for name, data in payloads.items()}
+            for name, data in payloads.items():
+                (core / name).write_bytes(data)
+            (core / "unrelated.bin").write_bytes(b"never copied")
+            aux = parent / "fsfs.js"
+            aux.write_bytes(b"synthetic auxiliary")
+            aux_spec = MOD.digest(aux)
+            root = parent / MOD.ROOT_NAME
+            root.write_bytes(b"synthetic root")
+            root_spec = MOD.digest(root)
+            out = parent / "recovered"
+            # Only this synthetic fixture substitutes the exact byte spec;
+            # production continues to validate the published identity.
+            identity = {"id": MOD.CONTENT_ID, "runtime": specs}
+            with patch.object(MOD, "validate_identity", return_value=identity) as validate, \
+                    patch.object(MOD, "AUX", aux_spec), patch.object(MOD, "ROOT", root_spec), \
+                    patch.object(MOD, "verify_root") as verify, patch.object(MOD, "receive") as get:
+                MOD.acquire(out, root, local_fsfs=aux, local_core=core)
+                get.assert_not_called()
+                self.assertGreaterEqual(validate.call_count, 1)
+                self.assertEqual(verify.call_count, 2)
+            runtime = out / "runtime"
+            self.assertEqual({p.name for p in runtime.iterdir()},
+                             set(MOD.CORE) | {"fsfs.js", MOD.ROOT_NAME})
+            for name, data in payloads.items():
+                self.assertEqual((runtime / name).read_bytes(), data)
+                self.assertEqual((core / name).read_bytes(), data)
+            self.assertEqual((runtime / "fsfs.js").read_bytes(), aux.read_bytes())
+            self.assertEqual((runtime / MOD.ROOT_NAME).read_bytes(), root.read_bytes())
+
+    def test_local_core_missing_mismatched_or_linked_member_fails_closed(self):
+        for problem in ("missing", "wrong-size", "wrong-hash", "symlink", "directory"):
+            with self.subTest(problem=problem), tempfile.TemporaryDirectory() as temp:
+                parent = Path(temp)
+                core = parent / "old-runtime"
+                core.mkdir()
+                payloads = {name: ("synthetic " + name).encode() for name in MOD.CORE}
+                specs = {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                         for name, data in payloads.items()}
+                for name, data in payloads.items():
+                    (core / name).write_bytes(data)
+                target = core / "boxedwine.wasm"
+                original = target.read_bytes()
+                target.unlink()
+                if problem == "wrong-size":
+                    target.write_bytes(original + b"x")
+                elif problem == "wrong-hash":
+                    target.write_bytes(b"x" * len(original))
+                elif problem == "symlink":
+                    external = parent / "outside.wasm"
+                    external.write_bytes(original)
+                    target.symlink_to(external)
+                elif problem == "directory":
+                    target.mkdir()
+                out = parent / "new-runtime"
+                with patch.object(MOD, "validate_identity", return_value={"runtime": specs}), \
+                        patch.object(MOD, "receive") as get:
+                    with self.assertRaises((ValueError, FileNotFoundError)):
+                        MOD.acquire(out, None, local_core=core)
+                get.assert_not_called()
+                self.assertFalse(out.exists())
+                self.assertFalse(list(parent.glob("ccg-boxedwine-*")))
+
+    def test_local_core_still_requires_exact_production_identity_and_is_exclusive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            local = parent / "old-runtime"
+            local.mkdir()
+            for name in MOD.CORE:
+                (local / name).write_bytes(b"not the pinned file")
+            out = parent / "new-runtime"
+            with patch.object(MOD, "receive") as get:
+                with self.assertRaisesRegex(ValueError, "hash/size mismatch"):
+                    MOD.acquire(out, None, local_core=local)
+                with self.assertRaisesRegex(ValueError, "mutually exclusive"):
+                    MOD.acquire(out, None, local_build=parent / "build.zip", local_core=local)
+                get.assert_not_called()
+            self.assertFalse(out.exists())
+
     def test_both_official_paths_missing_fails_closed_without_output(self):
         with tempfile.TemporaryDirectory() as temp:
             parent = Path(temp)

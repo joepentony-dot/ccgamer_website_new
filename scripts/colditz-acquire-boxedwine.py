@@ -4,14 +4,17 @@
 Downloads and verifies runtime bytes; never executes them, downloads games,
 uploads artifacts, or reads an original game directory. The resulting manifest
 is a byte-identity record, not an independent security/licence/gameplay review.
-Run outside the repository. A previously acquired Wine root may be reused.
+Run outside the repository. A previously acquired Wine root, exact official
+archive or explicitly selected verified individual core files may be reused.
 """
 import argparse
 import hashlib
 import http.client
 import json
+import os
 import re
 import shutil
+import stat
 import tempfile
 import time
 import urllib.error
@@ -204,11 +207,37 @@ def runtime_dependencies(html):
 
 
 def copy_verified(source, destination, expected):
-    if source.stat().st_size != expected["bytes"] or digest(source) != expected:
+    # Only explicit regular local files, copied to an exclusive staging path;
+    # never follow a leaf symlink or read an unbounded changing file.
+    initial = source.lstat()
+    if not stat.S_ISREG(initial.st_mode):
+        raise ValueError("Expected a regular local runtime file: " + destination.name)
+    if initial.st_size != expected["bytes"]:
         raise ValueError("Local file hash/size mismatch: " + destination.name)
-    shutil.copyfile(source, destination)
-    if digest(destination) != expected:
-        raise ValueError("Copied file hash/size mismatch: " + destination.name)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(source, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(opened.st_mode) or opened.st_size != expected["bytes"]
+                or (opened.st_dev, opened.st_ino) != (initial.st_dev, initial.st_ino)):
+            raise ValueError("Local file changed during open: " + destination.name)
+        output = destination.open("xb")
+        complete = False
+        try:
+            h = hashlib.sha256()
+            size = 0
+            with output:
+                while chunk := stream.read(min(1024 * 1024, expected["bytes"] - size + 1)):
+                    size += len(chunk)
+                    if size > expected["bytes"]:
+                        raise ValueError("Local file exceeded pinned size: " + destination.name)
+                    h.update(chunk)
+                    output.write(chunk)
+            if {"bytes": size, "sha256": h.hexdigest()} != expected or digest(destination) != expected:
+                raise ValueError("Local file hash/size mismatch: " + destination.name)
+            complete = True
+        finally:
+            if not complete:
+                destination.unlink(missing_ok=True)
 
 
 def extract_verified(archive, destination, expected):
@@ -247,12 +276,23 @@ def acquire_identity(destination, local_identity=None, *, use_local_build=False)
     return validate_identity(json.loads(destination.read_text(encoding="utf-8")))
 
 
-def acquire_core(stage, runtime, identity, local_build=None):
+def acquire_core(stage, runtime, identity, local_build=None, local_core=None):
     def from_archive(path):
         with zipfile.ZipFile(path) as archive:
             for name in CORE:
                 extract_verified(archive, runtime / name, identity["runtime"][name])
 
+    if local_build is not None and local_core is not None:
+        raise ValueError("Local build archive and local core directory are mutually exclusive")
+    if local_core is not None:
+        if not stat.S_ISDIR(local_core.lstat().st_mode):
+            raise ValueError("Local core must be an explicit regular directory, not a symlink")
+        # The caller deliberately selected a previously acquired directory.
+        # Never search the disk or accept a partial directory by downloading
+        # replacements. Only the five official pinned files are copied.
+        for name in CORE:
+            copy_verified(local_core / name, runtime / name, identity["runtime"][name])
+        return
     if local_build:
         from_archive(local_build)
         return
@@ -276,7 +316,7 @@ def acquire_core(stage, runtime, identity, local_build=None):
                 except urllib.error.HTTPError as archive_error:
                     if not exact_endpoint_missing(archive_error, BUILD_URL):
                         raise
-                    raise RuntimeError("Exact official build #164 files and archive are unavailable; restore the previously acquired local --local-build archive. No alternative runtime accepted.") from archive_error
+                    raise RuntimeError("Exact official build #164 files and archive are unavailable; restore the previously acquired local --local-build archive or exact --local-core directory. No alternative runtime accepted.") from archive_error
                 if archive_path.stat().st_size != BUILD_BYTES:
                     raise ValueError("Official build archive size differs from previous receipt")
                 from_archive(archive_path)
@@ -285,7 +325,9 @@ def acquire_core(stage, runtime, identity, local_build=None):
             return
 
 
-def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=None):
+def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=None, *, local_core=None):
+    if local_build is not None and local_core is not None:
+        raise ValueError("Local build archive and local core directory are mutually exclusive")
     out = out.resolve()
     if out.exists():
         raise ValueError("Choose a new output directory outside the repository")
@@ -295,9 +337,9 @@ def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=N
         runtime = stage / "runtime"
         runtime.mkdir()
         identity = acquire_identity(stage / "upstream-identity.json", local_identity,
-                                    use_local_build=local_build is not None)
+                                    use_local_build=local_build is not None or local_core is not None)
         entries = []
-        acquire_core(stage, runtime, identity, local_build)
+        acquire_core(stage, runtime, identity, local_build, local_core)
         for name in CORE:
             spec = identity["runtime"][name]
             entries.append({"path": name, "size": spec["bytes"], "sha256": spec["sha256"]})
@@ -331,7 +373,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--local-root", type=Path)
-    parser.add_argument("--local-build", type=Path)
+    core_sources = parser.add_mutually_exclusive_group()
+    core_sources.add_argument("--local-build", type=Path)
+    core_sources.add_argument("--local-core", type=Path,
+                              help="Previously acquired directory containing all five exact official core files; no core network requests")
     parser.add_argument("--local-identity", type=Path)
     parser.add_argument("--local-fsfs", type=Path)
     args = parser.parse_args()
@@ -339,7 +384,7 @@ def main():
     repo = Path(__file__).resolve().parents[1]
     if args.output.resolve().is_relative_to(repo):
         parser.error("Choose an output outside the CCG repository")
-    acquire(args.output, args.local_root, args.local_build, args.local_identity, args.local_fsfs)
+    acquire(args.output, args.local_root, args.local_build, args.local_identity, args.local_fsfs, local_core=args.local_core)
 
 
 if __name__ == "__main__":
