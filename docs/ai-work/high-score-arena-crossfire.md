@@ -1,3 +1,9 @@
+## 27 December 2026 — native short FIRE result and explicit retry probe
+
+e9330aa4df2bf5390db5c6ae362cb098f8983ddb passed 125/125 Node tests across nine suites for the shared observed host and its adapters. Original Paradroid passed, reaching GAME ON zero at frame 986 on the new request. A second opt-out during play cancelled the new receipt, leaving 90 frames free of automatic restart. The first delayed reply had already been cancelled exactly once.
+
+The Aztec CRT rejected the same short tap sequence. The native observer armed but the cartridge stayed on its zero card from PAL 1028 through timeout at 1628. The receipt cancelled, no finish. An isolated diagnostic replay reproduced this, trace SHA-256 ec15e61657ecb81a8aed96d9d303bcbcd6d58ae11554b9620e2477691da99d0e. Next test a deliberate second physical hold after 60 neutral frames with no automatic pulse or new reservation. Keep the eight-frame failure visible and preserve disabled scoring. No hosted activity.
+
 ## 27 December 2026 — pending FIRE correction before native runs
 
 Detached follow-up to cd14aaba6f5e15ce26041e749def7f95e2139a4d. The shared Paradroid and Aztec host now invalidates a starting or booting reservation if the observer ceases to be ready before arming. The original four failing tests now pass 4/4. Each checks a single cancel, no injected FIRE and a fresh start on a new press. Acknowledged finishes are outside this change. No hosted or account actions.

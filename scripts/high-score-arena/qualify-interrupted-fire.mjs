@@ -112,7 +112,15 @@ try{
  await turn();
  assert.equal(controller.observerPhase,'armed');
  for(let i=0;i<8;i++)assert.equal(tick(),239,'fresh start pulse');
- assert.equal(tick(),255);
+ if(aztec){
+  // An eight-frame pulse on the original ready card may leave it unchanged.
+  // A deliberate second press is physical input, never an automatic retry.
+  for(let i=0;i<60;i++)assert.equal(tick(),255);
+  assert.equal(controller.observerPhase,'armed');
+  assert.equal(observed?.kind,'scorecard');
+  assert.deepEqual(calls,['start 1','cancel 1','start 2']);
+  for(let i=0;i<60;i++)assert.equal(tick(239),239);
+ }else assert.equal(tick(),255);
  while(frame<1700&&controller.observerPhase==='armed')tick();
  assert.equal(controller.observerPhase,'running');
  const firstRunning=frame;
