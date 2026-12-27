@@ -110,6 +110,13 @@ try{
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ const practiceMission=await page.evaluate(()=>{
+   const fixture=host.trainingFixture;
+   sync();const ready=UI.mission.textContent;
+   try{delete host.trainingFixture;sync();return {ready,missing:UI.mission.textContent,authored:world.r413Training===true}}
+   finally{host.trainingFixture=fixture;sync()}
+ });
+ assert.equal(practiceMission.authored,true);assert.match(practiceMission.ready,/QUEST PRACTICE/);assert.equal(practiceMission.missing,"TRAINING UNAVAILABLE · Return to menu to retry");
  // Actual native practice HUD should not display unrelated Warden work
  // or replace unchanged nodes on repeated synchronous quest updates.
  const steadyHud=await page.evaluate(()=>{
@@ -322,6 +329,24 @@ try{
    return {started,seenBefore,completeBefore,completeAfter:api.isTutorialComplete(),mode,seed:run?.seed,sandbox:Boolean(run?.tutorialSandbox)};
  });
  assert.deepEqual(campaignLaunch,{started:true,seenBefore:false,completeBefore:false,completeAfter:false,mode:"playing",seed:"r491-orphan-journal-native",sandbox:false},"practice must not complete onboarding; the seeded campaign must really start");
+ // Desktop and portrait both use the actual mission node. A campaign with
+ // accidentally retained lesson metadata must never show a training error
+ // or an available restart-practice action.
+ const missionIsolation=await page.evaluate(()=>{
+   sync();const normal=UI.mission.textContent,authored=world.r413Training===true;
+   const snapshot={floor:run.floor,score,gold:run.gold,health:p1.health},lessonKeys=["tutorialSandbox","trainingChamber"],old=lessonKeys.map(key=>[key,Object.getOwnPropertyDescriptor(run,key)]);
+   try{
+     UI.mission.textContent="TRAINING UNAVAILABLE · Return to menu to retry";sync();const recovered=UI.mission.textContent;
+     run.tutorialSandbox=true;run.trainingChamber="combat-basics";sync();
+     const stale=UI.mission.textContent,restart=document.getElementById("training-restart-btn"),restartHidden=!restart||restart.classList.contains("hidden")&&restart.disabled;
+     return {normal,recovered,stale,authored,restartHidden,unchanged:JSON.stringify(snapshot)===JSON.stringify({floor:run.floor,score,gold:run.gold,health:p1.health})};
+   }finally{for(const [key,descriptor] of old){if(descriptor)Object.defineProperty(run,key,descriptor);else delete run[key]}sync()}
+ });
+ assert.equal(missionIsolation.authored,false);assert.ok(missionIsolation.normal);assert.doesNotMatch(missionIsolation.normal,/TRAINING|PRACTICE/i);
+ assert.equal(missionIsolation.recovered,missionIsolation.normal);assert.doesNotMatch(missionIsolation.stale,/TRAINING|PRACTICE/i);
+ assert.equal(missionIsolation.stale,missionIsolation.normal,"stale metadata retains the exact current campaign objective");
+ assert.equal(missionIsolation.restartHidden,true);assert.equal(missionIsolation.unchanged,true);
+ console.log("native campaign/training mission and practice-action isolation PASS");
  const campaignSearch=await page.evaluate(()=>{
    const trace=[];
    for(let floor=2;floor<=5;floor++){

@@ -121,7 +121,7 @@ async function quitToMenu(){
 function syncTrainingRestartButton(){
   const quit=$("pause-quit-btn");if(!quit)return;
   let button=$("training-restart-btn");
-  const available=Boolean(run?.tutorialSandbox&&trainingChamberPlan(run.trainingChamber));
+  const available=Boolean(r492TrainingHudMode(run,world)&&trainingChamberPlan(run.trainingChamber));
   if(!button&&available){
     button=document.createElement("button");button.id="training-restart-btn";button.type="button";button.textContent="Restart Practice";
     button.addEventListener("click",()=>{void restartTrainingChamber()});
@@ -140,7 +140,7 @@ function syncTrainingRestartButton(){
 let trainingRestartPending=false;
 async function restartTrainingChamber(){
   const previousRun=run,chamber=run?.trainingChamber,course=r491Course;
-  if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
+  if(trainingRestartPending||mode!=="paused"||!r492TrainingHudMode(run,world)||!trainingChamberPlan(chamber))return false;
   trainingRestartPending=true;
   try{
     const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();

@@ -1188,6 +1188,10 @@ function r492WithHudText(nodes,work){
   }finally{for(const node of staged)delete node.r492HudStage}
 }
 function r492WithHudReadouts(ui,work){return r492WithHudText([ui?.keys,ui?.room,ui?.mission,ui?.quickKeyring,ui?.quickSpecials,ui?.weapon,ui?.power],work)}
+// The authored world, not residual run metadata, owns the training HUD.
+function r492TrainingHudMode(runState,worldState){
+  return worldState?.r413Training===true&&runState?.tutorialSandbox===true&&typeof runState.trainingChamber==="string"&&runState.trainingChamber.length>0;
+}
 function sync(){
   if(!p1||!host||!run)return;const weapon=p1.weapon||baseWeapon(),explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100);
   r492WriteHudText(UI.health,`${p1.health}/${p1.maxHealth}`);r492WriteHudText(UI.p2,String(p1.armor||0));r492WriteHudText(UI.mana,`${p1.mana}/${p1.maxMana}`);r492WriteHudText(UI.keys,host.objective?.type==="keys"?`${host.keysCollected}/${C.keyTarget}`:`${host.objective?.complete?"DONE":"ACTIVE"}`);const weaponRaw=String(weapon.displayName||weapon.name||"Pulse"),tierMatch=weaponRaw.match(/TIER\s+(\d+)/i),weaponLevel=Math.max(1,Number(tierMatch?.[1]||p1.weaponEvolutionTier||p1.weaponLevel||weapon.evolutionTier||weapon.tier||weapon.rating||1)),weaponFamily=weaponRaw.replace(/^TIER\s+\d+\s*[·-]\s*/i,"").replace(/\s+BLASTER$/i,"").replace(/\s+[IVX]+$/i,"").trim()||"PULSE";r492WriteHudText(UI.weapon,`L${weaponLevel} ${weaponFamily}`.toUpperCase().slice(0,18));r492WriteHudTitle(UI.weapon,`Weapon Level ${weaponLevel} · ${weaponRaw}`);r492WriteHudText(UI.score,pad(score));const goldNode=$("hud-gold");if(goldNode)r492WriteHudText(goldNode,String(PGR.merchantGoldBalance(run)));r492WriteHudText(UI.room,`F${run.floor}`);if(UI.power)r492WriteHudText(UI.power,String((weapon.power||1)+(p1.damageBonus||0)));if(UI.kills)r492WriteHudText(UI.kills,String(run.stats.kills||0));if(UI.time)r492WriteHudText(UI.time,formatRunTime(run.elapsed));if(UI.alert)r492WriteHudText(UI.alert,`${Math.round(run.alert||0)}%`);
@@ -1200,8 +1204,9 @@ function sync(){
   if(UI.quickSpecials){const badges=[];if(p1.torchMs>0)badges.push(`TORCH ${Math.ceil(p1.torchMs/1000)}s`);if(p1.rapidMs>0)badges.push(`RAPID ${Math.ceil(p1.rapidMs/1000)}s`);if(flasks)badges.push(`BANISH ×${flasks}`);if(p1.r314GuardianCharm===true)badges.push("GUARDIAN CHARM");if(p1.r315SmokeMs>0)badges.push(`SMOKE ${Math.ceil(p1.r315SmokeMs/1000)}s`);if(p1.r315ElixirMs>0)badges.push(`BERSERKER ${Math.ceil(p1.r315ElixirMs/1000)}s`);if(p1.r316CompassMs>0){const route=window.CCGLostSizzlerV142R115FloorTrials?.compassHint?.(world,host,p1,explored.get(p1.id),performance.now());badges.push(`COMPASS ${Math.ceil(p1.r316CompassMs/1000)}s${route?" · "+route:""}`)}r492WriteHudText(UI.quickSpecials,badges.join(" · ")||"NO ACTIVE BUFFS")}
   const bs=typeof banishmentState==="function"?banishmentState(p1):{ready:false};document.querySelector(".ccg-game")?.classList.toggle("banish-ready",Boolean(bs.ready));if(UI.banishAlert){UI.banishAlert.classList.toggle("hidden",!bs.ready);if(bs.ready&&UI.banishAlertText){const threat=bs.nearest===host.stalker?C.stalker.name:"DEATH STALKER",dist=Math.max(0,Math.round(md(bs.nearest,p1)));UI.banishAlertText.textContent=`${threat.toUpperCase()} ${dist} TILE${dist===1?"":"S"} AWAY — PRESS B`}}
   r492WriteHudText(UI.net,"READY");UI.net.classList.remove("online");r492WriteHudText(UI.sound,S.isEnabled()?"SOUND ON":"SOUND OFF");
-  const trainingText=trainingObjective(run,host,p1);
-  if(run.tutorialSandbox&&host.trainingFixture?.complete&&typeof r491ScheduleTrainingCompletion==="function")r491ScheduleTrainingCompletion(run,host);
+  const trainingMode=r492TrainingHudMode(run,world),trainingFixture=trainingMode&&host.trainingFixture?.id===run.trainingChamber?host.trainingFixture:null;
+  const trainingText=trainingMode?(trainingFixture?trainingObjective(run,host,p1):"TRAINING UNAVAILABLE · Return to menu to retry"):null;
+  if(trainingFixture?.complete&&typeof r491ScheduleTrainingCompletion==="function")r491ScheduleTrainingCompletion(run,host);
   r492WriteHudText(UI.mission,trainingText||`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`);
   if(typeof syncTrainingRestartButton==="function")syncTrainingRestartButton();
   UI.loadout.innerHTML=`<b>${esc(weapon.displayName||weapon.name)}</b><br>LV ${p1.level}/${cap} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana}<br>${inventoryText(p1)}`;
