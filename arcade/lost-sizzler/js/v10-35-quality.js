@@ -75,7 +75,8 @@
   function safeEnemyCell(enemy){
     const cells=[];
     for(const room of world?.rooms||[]){
-      if(room.sanctuary)continue;
+      // Reserved challenge chambers must never absorb sanctuary overflow.
+      if(room.sanctuary||room.r500Challenge)continue;
       for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++){
         if(!W.walkable(world.map,x,y,host))continue;
         if((host.enemies||[]).some(e=>e!==enemy&&e.alive&&e.x===x&&e.y===y))continue;

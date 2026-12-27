@@ -5,14 +5,15 @@ const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const box={window:{},Math,Date,console,performance};vm.createContext(box);
 for(const n of ["config.js","progression.js","world.js","systems.js","ai.js"])vm.runInContext(read(n),box);
 const {CCGWorld:W,CCGAI:AI,CCG_CONFIG:C,CCGSystems:SYS,CCGProgression:PGR}=box.window;
-const plans=[[4,"briar","Briar Matron"],[7,"tide","Tidebreaker"],[13,"reaper","Ivory Reaper"]];
+const additions=[[3,"emberback","Emberback"],[6,"glasswing","Glasswing"],[8,"marshal","Chain Marshal"],[11,"oracle","Mire Oracle"],[14,"stormhart","Stormhart"]];
+const plans=[...additions,[4,"briar","Briar Matron"],[7,"tide","Tidebreaker"],[13,"reaper","Ivory Reaper"]];
 const spawn=SYS.r500PrepareMiniboss;
-const sample={};let annexes=0;
+const sample={};let annexes=0,retained=0;
 for(let floor=1;floor<=15;floor++)if(!plans.some(([n])=>n===floor))assert.equal(spawn(null,null,{floor}),null);
 for(const [floor,kind,name] of plans){
- let count=0;
+ let count=0;const addedFight=additions.some(([n])=>n===floor);
  for(let i=0;i<12;i++){
-  const run=PGR.makeRun({seed:"R500-"+i,difficulty:"ARCADE"});run.floor=floor;
+  const run=PGR.makeRun({seed:(addedFight?"R502-":"R500-")+i,difficulty:"ARCADE"});run.floor=floor;
   const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);
   SYS.decorate(w,h,run);W.reconcileSolidFurniture(w,h);W.placeWoodenObjectives(w,h);
   SYS.prepareSanctuaryPads(w,h);SYS.prepareSanctuaryResident(w,h,run);
@@ -22,6 +23,15 @@ for(const [floor,kind,name] of plans){
   assert.equal(spawn(w,{...h,trainingFixture:{}},run),null);
   assert.equal(spawn(w,{...h,enemies:[...enemies,{r492Bellkeeper:true}]},run),null);
   assert.equal(spawn({...w,rooms:w.rooms.map(r=>({...r,optional:true}))},h,run),null);
+  if(addedFight){
+    const veteran=SYS.r492PrepareBellkeeper(w,h,run)||SYS.r492PrepareDuelist(w,h,run);
+    if(veteran){
+      const old=JSON.stringify([veteran,w.map,w.rooms,h.enemies.length]);
+      assert.equal(spawn(w,h,run),null);
+      assert.equal(JSON.stringify([veteran,w.map,w.rooms,h.enemies.length]),old);
+      retained++;continue;
+    }
+  }
   const before=w.map.map(row=>row.slice()),roomCount=w.rooms.length,edgeCount=w.edges.length;
   const originalRooms=JSON.stringify(w.rooms),originalEdges=JSON.stringify(w.edges);
   const surveyed=new Set(w.rooms.map(r=>Math.floor(r.x+r.w/2)+","+Math.floor(r.y+r.h/2)));
@@ -54,6 +64,7 @@ for(const [floor,kind,name] of plans){
   assert(enemies.every((o,i)=>h.enemies[i]===o));
   assert.equal(h.enemies.length,enemies.length+Number(Boolean(e)));
   if(!e)continue;
+  if(addedFight)assert.equal(added.size,50,"annex only");
   assert.equal(e.r500Miniboss,kind);assert.equal(e.championName,name);assert(e.hp===e.maxHp&&e.armor===e.maxArmor);
   const room=w.rooms[e.r500Room];assert(room.depth>2&&!room.sanctuary&&!room.sigilRoom&&!room.dedicatedHazard);
   assert(!h.hazardRooms.some(r=>r.roomId===room.id));
@@ -68,6 +79,7 @@ for(const [floor,kind,name] of plans){
  }
  console.log(name,"safe placements",count,"of 12");assert(count>=2);
 }
+assert(retained>0);console.log("R502 existing encounters preserved",retained);
 assert(annexes>0);console.log("Single-entry optional chambers with unchanged survey and original topology PASS",annexes);
 function fixture(kind){
  const map=Array.from({length:C.worldHeight},(_,y)=>Array.from({length:C.worldWidth},(_,x)=>x>=2&&x<=18&&y>=2&&y<=15?0:1));
@@ -82,7 +94,8 @@ const player=(x,y,id="P1")=>({x,y,id,health:8,maxHealth:8});
 const render=read("game-render.js");
 const warning=render.slice(render.indexOf("function r484DrawSpeciesWarnings("),render.indexOf("function r483DrawSpeciesWarnings("));
 const drawWarning=new Function("C","host","ctx","tileInRenderView","visibleTo","focus","ws",warning+"r484DrawSpeciesWarnings()");
-for(const [type,ms,length,power] of [["briar",1800,3,1],["tide",1950,16,2],["reaper",1650,8,2]]){
+for(const [type,ms,length,power] of [["briar",1800,3,1],["tide",1950,16,2],["reaper",1650,8,2],
+ ["emberback",2050,5,1],["glasswing",1850,14,1],["marshal",1750,4,2],["oracle",1900,12,2],["stormhart",1700,3,2]]){
  const f=fixture(type),p=player(10,8);f.tick([p],1);
  assert.equal(f.e.r484WindupMs,ms);assert.equal(f.e.r484Cells.length,length);
  const cells=f.e.r484Cells.map(c=>[c.x,c.y]);
@@ -95,10 +108,19 @@ for(const [type,ms,length,power] of [["briar",1800,3,1],["tide",1950,16,2],["rea
    assert(f.e.r484Cells.every(q=>q.y>8));p.x=8;p.y=10;
    f.tick([p],1349);assert.equal(f.hits.length,1);f.tick([p],1);assert.equal(f.hits.length,2);
  }
+ if(type==="marshal"||type==="stormhart"){
+   assert.equal(f.e.r484WindupMs,1550);assert.equal(f.notices.length,2);
+   const second=f.e.r484Cells;
+   assert(second.every(q=>!cells.some(([x,y])=>x===q.x&&y===q.y)));
+   assert.equal(new Set(second.map(q=>q.x+","+q.y)).size,second.length);
+   assert(second.some(q=>q.x===10&&q.y===9));
+   p.y=9;f.tick([p],1549);assert.equal(f.hits.length,1);
+   f.tick([p],1);assert.equal(f.hits.length,2);
+ }
  assert.equal(f.e.r484Cells,null);assert(f.e.attackCooldown>=2000);
  for(const block of ["dodge","door","wall","origin moved","hazard","sanctuary","stun","death","other enemy","furniture"]){
    const g=fixture(type),a=player(10,8);g.tick([a],1);
-   if(block==="dodge")a.x=11;
+   if(block==="dodge"){if(type==="marshal")a.y=9;else a.x=11}
    if(block==="door")g.h.doors.push({x:9,y:8,open:true});
    if(block==="wall")g.w.map[8][9]=1;
    if(block==="origin moved")g.e.y=7;
@@ -116,10 +138,11 @@ for(const [type,ms,length,power] of [["briar",1800,3,1],["tide",1950,16,2],["rea
  const approach=fixture(type),target=player(10,8);
  approach.e.attackCooldown=1600;approach.e.moveCooldown=950;
  for(let i=0;i<32;i++)approach.tick([target],50);
- assert.equal(approach.e.x,9);assert.equal(approach.e.r484WindupMs,ms,type+" after pursuit");
+ assert.equal(approach.e.x,["oracle","stormhart","glasswing"].includes(type)?8:9);assert.equal(approach.e.r484WindupMs,ms,type+" after pursuit");
  assert(approach.e.r484Cells.some(q=>q.x===10&&q.y===8));
- assert(!approach.e.r484Cells.some(q=>q.x===11&&q.y===8));
- target.x=11;approach.tick([target],ms);assert.deepEqual(approach.hits,[]);
+ if(type==="marshal")target.y=9;else target.x=11;
+ assert(!approach.e.r484Cells.some(q=>q.x===target.x&&q.y===target.y));
+ approach.tick([target],ms);assert.deepEqual(approach.hits,[]);
  if(type==="reaper")assert.equal(approach.e.r484WindupMs,1350);
  const trapped=fixture(type),a=player(9,8);
  trapped.h.blockingDecor=[{x:9,y:7},{x:9,y:9},{x:10,y:8}];
@@ -131,6 +154,25 @@ for(const [type,ms,length,power] of [["briar",1800,3,1],["tide",1950,16,2],["rea
  const follow=fixture(type);follow.tick([player(14,11)],1);
  assert.equal(Math.abs(follow.e.x-8)+Math.abs(follow.e.y-8),1,"only a cardinal step is allowed");
 }
+// Sanctuary overflow previously populated a new optional chamber after placement.
+const quality=read("v10-35-quality.js");
+const expel=new Function("W","world","host","inSanctuary","allPlayers",
+ quality.slice(quality.indexOf("  function safeEnemyCell("),quality.indexOf("  function regenCellOccupied("))+";return expelSanctuaryEnemies()");
+const rooms=[{id:0,x:2,y:2,w:4,h:4,sanctuary:true},{id:1,x:7,y:2,w:4,h:4,optional:true,r500Challenge:true},{id:2,x:15,y:2,w:4,h:4}];
+const world={rooms,map:Array.from({length:22},()=>Array(25).fill(0))};
+const displaced={alive:true,x:5,y:4};
+assert.equal(expel(W,world,{enemies:[displaced]},e=>e.x===5,()=>[]),1);
+assert.equal(W.roomAt(world,displaced.x,displaced.y),2);
+const art=render.slice(render.indexOf("const r500ChampionArt="),render.indexOf("function r492DrawDuelist("));
+const renderBoss=new Function("ctx","e","const C={tile:40};"+art+";return r500DrawChampion(e,20,20)");
+const designs=new Set();
+for(const [,kind] of additions)for(const raised of [0,1]){
+ const pixels=[],ctx={save(){},restore(){},fillRect(...args){assert.match(this.fillStyle,/^#[a-f0-9]{6}$/i);pixels.push([...args,this.fillStyle])}};
+ assert(renderBoss(ctx,{r500Miniboss:kind,r484WindupMs:raised,facing:{x:1}}));
+ assert(pixels.length>40);designs.add(JSON.stringify(pixels));
+}
+assert.equal(designs.size,10,"five distinct sprites with visible attack cues");
+console.log("R502 sanctuary relocation and five two-pose designs PASS");
 console.log("Warned attacks, fixed tiles, independent second sweep, legal escapes, interruptions and co-op room boundaries PASS");
 const runtime=read("game-local-runtime.js");
 const damageSource=runtime.slice(runtime.indexOf("function damageEnemy("),runtime.indexOf("function r290FurnitureBurst("));

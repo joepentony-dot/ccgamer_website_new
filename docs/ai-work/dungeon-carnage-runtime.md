@@ -1,3 +1,15 @@
+## 27 December 2026 · R502 optional side chambers
+
+#3475 passed all nine PR and five push workflows. Pages 52180986428 and smoke 52180986272 confirmed d13a07e6cdd3f629eceae1816be78ee27c090807, V10.42 r501 / 20261227r501 and the closed Round 2 gate. Keep R499's single jacket, R500's encounters, R501's player art and the integrated cabinet fix.
+
+Five new fights use the existing campaign placement, windup, rendering and reward systems. Emberback (3) casts diagonal cracks around the player, Glasswing (6) calls mirrored curtains, Chain Marshal (8) strikes a lane then the flanks, Mire Oracle (11) casts a checkerboard and Stormhart (14) spreads lightning from fixed strike points. New fights require a legal single-entry annex. Earlier Bellkeeper or Duelist spawns take priority. Skip if unsafe. No new external assets.
+
+An installed-runtime paired sample (12 R502 seeds on ten floors, identical initial scatter) first exposed a difference on seed 4, floor 14. The V10.35 sanctuary safety pass sent ordinary enemies into Stormhart's annex. Excluding reserved challenge rooms restored the ordinary roster. After correction all 120 pairs matched on prior room geometry, connections, door locations and locks, galleries, trial nodes, shops, ordinary enemy positions and the 41 previous encounters. The sample added 38 fights. This is controlled generation evidence, not a spawn guarantee.
+
+Local Node passed v10-42-r500-minibosses (96 generated maps, 58 annexes, 16 retained older encounters, attack timings, interruptions, legal dodges, co-op, distinct sprites, relocation and single rewards), both R492 fights, R492 generator reservations, R484 species, R501 artwork, visual foundation, v10-6-regression, version and public-route checks. Local Chrome passed r490-generated-floor-census (30 worlds, 1,256 doors, 80 galleries, plus 16 desktop and compact encounter checks), r490-assisted-campaign through floor 15 with three keys and 55,170 points, and r491-full-course 21/21. No manual hardware claim.
+
+Owner approved R502 after all checks and independent review. Verify deployment and closed gate after merge. Keep itch publishing deferred. Next assess trap variety and room events without repeating the five new encounters. Physical controls and live difficulty tuning still need player testing.
+
 ## 27 December 2026 · R501 adventurer artwork
 
 #3474 passed all ten workflows and two clean independent reviews of fb8ec53326b7dcd7b14db257adee820702e7b6e8. Squash d04bc7dcdf2e184a3b1431fab30fd35ec91653b6 preserved all 16 files byte for byte. Pages 52176582146 verified the exact release on the production domain. Smoke 52176582000 confirmed V10.42 r500 / 20261227r500 and closed Round 2 access. Preserve the live R500 build and its post-merge qualification 52176581972 while testing R501.
