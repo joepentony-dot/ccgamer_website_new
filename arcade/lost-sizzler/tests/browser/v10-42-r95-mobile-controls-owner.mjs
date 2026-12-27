@@ -262,12 +262,17 @@ try{
   await waitInventory();
   const keyboardFocus=await page.evaluate(()=>{
     const overlay=document.getElementById("inventory-panel");
-    const first=["#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"]
-      .map(selector=>overlay.querySelector(selector))
-      .find(button=>button&&!button.disabled&&button.getClientRects().length);
-    return Boolean(first&&document.activeElement===first);
+    const selectors=["#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"];
+    const candidates=selectors.map(selector=>overlay.querySelector(selector));
+    const first=candidates.find(button=>button&&!button.disabled&&button.getClientRects().length);
+    const describe=node=>node?{tag:node.tagName,id:node.id,action:node.dataset?.r80EquipSlot||node.dataset?.r80Unequip||node.dataset?.r80Equip||null,
+      label:node.getAttribute("aria-label")||node.textContent?.trim().slice(0,100),disabled:!!node.disabled,rects:node.getClientRects().length,
+      connected:node.isConnected,visibility:getComputedStyle(node).visibility}:null;
+    return {ok:Boolean(first&&document.activeElement===first),actual:describe(document.activeElement),expected:describe(first),
+      candidates:candidates.map(describe),mode,viewport:[innerWidth,innerHeight],view:overlay.querySelector(".inventory-panel")?.dataset.r492JournalView,
+      hidden:overlay.classList.contains("hidden"),owner:toggleInventory.name};
   });
-  assert.ok(keyboardFocus,"R214 must preserve the canonical keyboard inventory action focus");
+  assert.ok(keyboardFocus.ok,"R214 must preserve the canonical keyboard inventory action focus: "+JSON.stringify(keyboardFocus));
   await closeInventory("keyboard-opened inventory");
   console.log("PASS R214 keyboard inventory focus retained");
 
