@@ -268,3 +268,39 @@ test('bounded rate-limit reply is a definitive start refusal with no receipt or 
   const y=setup();y.replies.push(reply,started());assert.equal(await y.t.start(consent),null);assert.equal(y.calls.length,1);
  }
 });
+
+for(const outcome of ['recorded','not-ranked']){
+ for(const first of ['board','personalBest']){
+  for(const close of [false,true]){
+   test(outcome+' concurrent reads, '+first+' first, '+(close?'teardown':'success'),async()=>{
+    const x=setup();
+    await start(x);
+    await finish(x,outcome);
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    const best={score:930,achievedAt:'2026-12-26T10:00:00Z'};
+    const second=first==='board'?'personalBest':'board';
+    for(const key of [first,second])x.replies.push(async()=>{await gate;return json(key==='board'?[]:best);});
+    const a=x.t[first]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const b=x.t[second]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const reads=x.calls.slice(2);
+    try{
+     assert.equal(reads.length,2);
+     assert.notEqual(reads[0].init.signal,reads[1].init.signal);
+     assert.equal(reads.find(c=>c.url.endsWith('_board')).init.headers.Authorization,'Bearer '+x.args.win.CCG_SUPABASE_ANON_KEY);
+     assert.equal(reads.find(c=>c.url.endsWith('_personal_best')).init.headers.Authorization,'Bearer '+(await x.args.client.auth.getSession()).data.session.access_token);
+     assert.equal(await x.t.board(),null);
+     assert.equal(await x.t.personalBest(),null);
+     assert.equal(await x.t.finish(final()),null);
+     assert.equal(x.calls.length,4);
+     if(close)x.t.close();
+     assert(reads.every(c=>c.init.signal.aborted===close));
+    }finally{release();}
+    assert.deepEqual(await Promise.all([a,b]),[first,second].map(key=>close?null:key==='board'?[]:best));
+    x.t.close();
+   });
+  }
+ }
+}
