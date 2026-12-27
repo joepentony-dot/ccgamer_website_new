@@ -1152,6 +1152,8 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                     page.goto(origin + "/", timeout=5000)
                     page.evaluate("""() => {
                       globalThis.ROOT = '/root/app/ccg-colditz-private.zip';
+                      globalThis.isRunning = false;
+                      globalThis.awaitingStart = false;
                       const slot = ROOT + '/home/username/.wine/drive_c/files/colditz_01.sav';
                       let contents = null, writes = 0;
                       globalThis.syntheticWrites = () => writes;
@@ -1171,12 +1173,26 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                         close: () => {}
                       };
                     }""")
+                    # The runtime has not made Start ready, even if the
+                    # synthetic button looks enabled. No guest write is allowed.
+                    with self.assertRaisesRegex(Exception, "before Start"):
+                        GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
+                    self.assertEqual(page.evaluate("syntheticWrites()"), 0)
+                    page.evaluate("awaitingStart=true")
                     receipt = GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
                     self.assertEqual(receipt, {"slot":"colditz_01.sav","size":len(data),"sha":digest})
                     with self.assertRaisesRegex(Exception, "overwrite"):
                         GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
                     self.assertEqual(page.evaluate("syntheticWrites()"), 1)
+                    # Loading/failed startup may disable or hide Start
+                    # without ever accepting it. Neither proves launch.
+                    page.evaluate("document.getElementById('startbtn').disabled = true")
+                    with self.assertRaisesRegex(Exception, "completed Start"):
+                        GAMEPLAY.save_transfer.read_first_slot(page)
                     page.evaluate("document.getElementById('startbtn').hidden = true")
+                    with self.assertRaisesRegex(Exception, "completed Start"):
+                        GAMEPLAY.save_transfer.read_first_slot(page)
+                    page.evaluate("() => {isRunning=true; awaitingStart=false}")
                     self.assertEqual(GAMEPLAY.save_transfer.read_first_slot(page), (data,digest))
                     with self.assertRaisesRegex(ValueError, "imported checkpoint"):
                         GAMEPLAY.save_transfer.read_first_slot(page, digest)

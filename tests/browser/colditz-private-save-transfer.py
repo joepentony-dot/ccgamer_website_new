@@ -53,7 +53,13 @@ def preload_first_slot(page, data: bytes, expected_sha: str):
       let started = false;
       const markStarted = () => { started = true; };
       function assertSafeSlot() {
-        if (started || !start || start !== document.getElementById('startbtn') ||
+        // The pinned shell sets awaitingStart only after filesystem setup,
+        // and sets isRunning before hiding Start. An enabled/visible button
+        // by itself is not a runtime readiness receipt. Missing or
+        // contradictory flags fail closed, including after the async digest.
+        if (typeof isRunning !== 'boolean' || isRunning ||
+            typeof awaitingStart !== 'boolean' || !awaitingStart ||
+            started || !start || start !== document.getElementById('startbtn') ||
             !start.isConnected || start.disabled || start.hidden ||
             start.style.display === 'none' || !start.getClientRects().length ||
             ROOT !== '/root/app/ccg-colditz-private.zip')
@@ -108,7 +114,14 @@ def read_first_slot(page, imported_sha=None):
         if (typeof ROOT !== 'string' || ROOT !== root)
           throw Error('Unexpected private root');
         const start = document.getElementById('startbtn');
-        if (!start || (start.getClientRects().length && !start.disabled &&
+        // A loading or failed archive setup can disable/hide Start without
+        // launching the emulator. Require the pinned shell's positive
+        // accepted-Start state on both reads, not merely UI ineligibility.
+        // This does not prove a guest Save: the manual caller still verifies
+        // the game window, ordinary Save and isolation separately.
+        if (typeof isRunning !== 'boolean' || !isRunning ||
+            typeof awaitingStart !== 'boolean' || awaitingStart ||
+            !start || (start.getClientRects().length && !start.disabled &&
                         !start.hidden && start.style.display !== 'none'))
           throw Error('Export requires completed Start');
         const info = FS.lstat(path);

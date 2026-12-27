@@ -25,6 +25,8 @@ import {webcrypto} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const {source,args,scenario} = JSON.parse(readFileSync(0,'utf8'));
 let ROOT = '/root/app/ccg-colditz-private.zip';
+let isRunning = scenario==='already-running'?true:scenario==='running-unknown'?undefined:false;
+let awaitingStart = scenario==='not-ready'?false:true;
 const listeners = new Set(), saved = new Map(), writes = [];
 const start = {
   isConnected:true, disabled:false, hidden:false, style:{display:'block'},
@@ -61,6 +63,8 @@ const settled=Promise.allSettled([first,
   ...(scenario==='concurrent' ? [preload(args)] : [])]);
 if (scenario==='clicked') for (const listener of listeners) listener();
 if (scenario==='hidden') start.style.display='none';
+if (scenario==='runtime-started') {isRunning=true; awaitingStart=false;}
+if (scenario==='runtime-not-ready') awaitingStart=false;
 if (scenario==='replace-button') currentStart={...start};
 if (scenario==='root-changed') ROOT='/wrong';
 if (scenario==='new-slot') saved.set(path,existing);
@@ -96,9 +100,11 @@ import {webcrypto} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const {source,scenario} = JSON.parse(readFileSync(0,'utf8'));
 let ROOT='/root/app/ccg-colditz-private.zip';
+let isRunning = scenario==='running-unknown'?undefined:!['pre-start','disabled-before-start','hidden-before-start'].includes(scenario);
+let awaitingStart = scenario==='still-awaiting-start'||scenario==='disabled-before-start'||scenario==='pre-start';
 const path=ROOT+'/home/username/.wine/drive_c/files/colditz_01.sav';
-const start={hidden:scenario!=='pre-start',disabled:false,style:{},
-  getClientRects:()=>scenario==='pre-start'?[{}]:[]};
+const start={hidden:!['pre-start','disabled-before-start'].includes(scenario),disabled:scenario==='disabled-before-start',style:{},
+  getClientRects:()=>['pre-start','disabled-before-start'].includes(scenario)?[{}]:[]};
 const document={getElementById:()=>start};
 let content=Uint8Array.from({length:100202},(_,i)=>i%256);content[100201]=117;
 let opened=0, closed=0;
@@ -118,17 +124,26 @@ const crypto={subtle:{digest:async (...params)=>{
   const result=await webcrypto.subtle.digest(...params);
   if(scenario==='changed')content[0]=99;
   if(scenario==='root')ROOT='/wrong';
+  if(scenario==='runtime-stopped')isRunning=false;
+  if(scenario==='runtime-awaiting')awaitingStart=true;
   return result;
 }}};
-try{
- const result=await eval('('+source+')')();
- assert.equal(scenario,'valid');
+let result, failure;
+try { result=await eval('('+source+')')(); }
+catch(error) {failure=error;}
+assert.equal(opened,closed);
+if (scenario==='valid') {
+ assert.equal(failure,undefined);
  assert.equal(opened,2);
  process.stdout.write(JSON.stringify(result));
-}catch(error){
- assert.notEqual(scenario,'valid');
- process.stdout.write(JSON.stringify({error:error.message}));
-}finally{assert.equal(opened,closed);}
+} else {
+ assert(failure, 'unexpected export success: '+scenario);
+ if (['pre-start','disabled-before-start','hidden-before-start','running-unknown','still-awaiting-start'].includes(scenario))
+   assert.equal(opened,0,'must reject before reading any bytes');
+ if (['runtime-stopped','runtime-awaiting'].includes(scenario))
+   assert.equal(opened,1,'must reject before second read');
+ process.stdout.write(JSON.stringify({error:failure.message}));
+}
 """
 
 
@@ -216,7 +231,7 @@ class SaveBoundary(unittest.TestCase):
                 self.run_browser_case(scenario)
 
     def test_browser_never_writes_after_start_or_replacement(self):
-        for scenario in ("already-started", "clicked", "hidden", "replace-button", "root-changed"):
+        for scenario in ("already-started", "clicked", "hidden", "replace-button", "root-changed", "already-running", "running-unknown", "not-ready", "runtime-started", "runtime-not-ready"):
             with self.subTest(scenario=scenario):
                 self.run_browser_case(scenario)
 
@@ -226,7 +241,7 @@ class SaveBoundary(unittest.TestCase):
                 self.run_browser_case(scenario)
 
     def test_browser_export_stable_read_only_and_bounded(self):
-        for scenario in ("valid", "pre-start", "missing", "symlink", "size", "short", "changed", "root"):
+        for scenario in ("valid", "pre-start", "missing", "symlink", "size", "short", "changed", "root", "disabled-before-start", "hidden-before-start", "running-unknown", "still-awaiting-start", "runtime-stopped", "runtime-awaiting"):
             class SyntheticPage:
                 def evaluate(self, source):
                     result = subprocess.run(
