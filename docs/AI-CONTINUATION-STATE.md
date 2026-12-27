@@ -1,6 +1,10 @@
 ## 27 December 2026 · Dungeon Carnage R500
 
-R499 #3471 is live at 71325ee89ac392f8eccef89e1ea6a53b643f2409. R500 adds optional minibosses on floors 4, 7 and 13 and keeps the tutorial equipment button at least 44 px tall during panel entry. Owner authorised merging R500 after final checks, independent review and coordination with the cabinet correction #3473. Verify production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
+R499 #3471 is live at 71325ee89ac392f8eccef89e1ea6a53b643f2409. R500 adds optional minibosses on floors 4, 7 and 13 and keeps the tutorial equipment button at least 44 px tall during panel entry. Owner authorised merging R500 after final checks, independent review and coordination with the cabinet correction #3473. #3473 has now merged and is included in the R500 branch. Verify production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
+
+## 27 December 2026 · Fractional portrait bezel correction
+
+#3453 passed 448/448 on the published desktop and 390 × 844 layouts. An installed-app Uridium report exposed missing bands at fractional scaling. Reproduced at 360 × 703 with Chrome forced to 2.625×. The follow-up is separate from #3471 and must follow it through coordinated review, CI and live verification. See [emulator](ai-work/browser-c64-emulator.md).
 
 ## 27 December 2026 · Dungeon Carnage R499 after cabinet release #3453
 

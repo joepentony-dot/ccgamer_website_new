@@ -10,7 +10,7 @@ Local Chromium passed r490-generated-floor-census (30 worlds, 1,256 doors, 80 ga
 
 Both desktop and mobile r492-quest-journal passed unchanged. In #3473 full run 52166276758 shard 5, the r496-wind-guidance walking route reached the draught early. Tracing showed a single input travelling up to three cells. A 45 ms press plus a 145 ms gap allowed a second press within the 280 ms dash window. The browser test now waits out DOUBLE_TAP_DASH_MS between walks and reports any unexpected dash. All existing assertions remain. Passed 390×844 and 320×568. No dash or wind runtime change.
 
-Owner approved R500 subject to final checks and independent review. Coordinate with #3473 and verify the exact production version and closed gate after merge. Keep itch packaging deferred. The wider roster, balance, artwork and physical controls still require work. Preserve the prior entries below.
+Owner approved R500 subject to final checks and independent review. #3473 merged to fc39ffa6861e9da7675432c535a54379ac3773ed. Preserve all seven files. Only the shared continuation record overlapped. Rechecked service-worker.js syntax and tests/dungeon-carnage-public-route.test.mjs on the integrated copy. Both passed. Verify the exact production version and closed gate after merge. Keep itch packaging deferred. The wider roster, balance, artwork and physical controls still require work. Preserve the prior entries below.
 
 ## 27 December 2026 · R499 integration with #3453
 
