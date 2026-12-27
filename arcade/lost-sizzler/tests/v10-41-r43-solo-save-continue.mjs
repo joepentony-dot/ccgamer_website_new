@@ -66,4 +66,28 @@ assert.match(source,/if\(soloSaveOwner\(\)\)[\s\S]*clearSoloSave\(\)[\s\S]*retur
 assert.match(source,/Continue — Floor/,"Continue button must expose the saved floor without retired mode wording");
 assert.match(source,/Saved run: Floor/,"menu must expose save metadata");
 
+// R492: execute both DOM placement owners in either boot order. The save
+// summary cannot split the mode grid from its own optional lesson replay.
+{
+  const guidance=fs.readFileSync(path.join(root,"js/v10-23-tutorial-guidance.js"),"utf8");
+  const a=source.indexOf("  function ensureSummaryNode("),b=source.indexOf("  function updateMenu(",a);
+  const c=guidance.indexOf("  function ensureReplaySection("),d=guidance.indexOf("  // R492: one guided Tutorial",c);
+  assert.ok(a>=0&&b>a&&c>=0&&d>c);
+  const owners=new Function("document","state",source.slice(a,b)+guidance.slice(c,d)+"return {ensureSummaryNode,ensureReplaySection}") ;
+  for(const order of ["save-first","replay-first"]){
+    const parent={children:[]};let moves=0;
+    const node=tag=>({tag,id:"",parentElement:null,get isConnected(){return this.parentElement===parent},get previousElementSibling(){return this.parentElement?.children[this.parentElement.children.indexOf(this)-1]||null},setAttribute(){},insertAdjacentElement(where,element){
+      assert.equal(where,"afterend");if(element.parentElement){const siblings=element.parentElement.children;siblings.splice(siblings.indexOf(element),1)}
+      parent.children.splice(parent.children.indexOf(this)+1,0,element);element.parentElement=parent;moves++;
+    }});
+    const grid=node("div");grid.id="primary";grid.parentElement=parent;parent.children.push(grid);
+    const document={querySelector:s=>s==="#menu .game-mode-buttons"?grid:null,getElementById:id=>parent.children.find(n=>n.id===id)||null,createElement:node};
+    const api=owners(document,{summaryNode:null});
+    if(order==="save-first"){api.ensureSummaryNode();api.ensureReplaySection(grid)}
+    else{api.ensureReplaySection(grid);api.ensureSummaryNode()}
+    assert.deepEqual(parent.children.map(n=>n.id),["primary","training-replay-section","solo-save-summary"]);
+    const placed=moves;api.ensureSummaryNode();api.ensureReplaySection(grid);assert.equal(moves,placed,"stable menu must not move nodes every tick");
+  }
+}
+
 console.log("V10.41 r43 Solo save/continue and deterministic automatic floor-prompt ownership contract passed.");

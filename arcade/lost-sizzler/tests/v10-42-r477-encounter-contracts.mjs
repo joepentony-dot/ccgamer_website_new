@@ -67,8 +67,8 @@ function complete(stat,h,quest,w){
  assert.equal(api.progress(r,clone(quest),clone(h)),quest.goal,stat+" JSON round trip");
  assert.equal(only(stat,h,w||layout),null,stat+" completed encounter must not reoffer");
 }
-assert.equal(api.catalogue(8).length,26);
-assert.equal(new Set(api.catalogue(8).map(q=>q.title)).size,26);
+assert.equal(api.catalogue(8).length,28);
+assert.equal(new Set(api.catalogue(8).map(q=>q.title)).size,28);
 for(const stat of added){
  assert.equal(only(stat,{}),null,stat+" absent");
  const h=fixture(stat),q=only(stat,h);
@@ -130,4 +130,49 @@ for(let seed=0;seed<2;seed++)for(let floor=2;floor<=15;floor++){
 }
 assert.equal(seen.size,added.length,"All eight new types must appear in the real sampled encounters");
 assert.equal([...natural].filter(x=>added.includes(x)).length,added.length,"All eight new contracts must surface naturally");
-console.log("R477 new encounter-bound contracts PASS",{catalogue:26,fixtures:added.length,generated,counts,natural:[...natural]});
+console.log("R477 new encounter-bound contracts PASS",{catalogue:28,fixtures:added.length,generated,counts,natural:[...natural]});
+
+ // R492: a paired species hunt is a floor-local, exact-ID optional contract.
+ {
+  const stat="twilightHunt",floor=12,prior=api.catalogue(floor).filter(q=>q.stat!==stat);
+  const offer=(h,w=layout,f=floor,reach)=>api.offer(f,h,w,prior,w.startRoomId,[],reach);
+  const actor=(id,kind,more={})=>({id,kind,x:4,y:4,roomId:1,alive:true,...more});
+  const h={enemies:[actor("e1","frostWeaver"),actor("e2","frostWeaver"),actor("e3","lanternRevenant"),actor("e4","lanternRevenant",{champion:true}),actor("e5","lanternRevenant",{r115TrialTarget:true})]};
+  const q=offer(h);assert(q&&q.stat===stat);assert.equal(q.goal,2);assert.equal(q.encounterTargets.join(","),"e1,e3");assert.equal(q.targetHints.join(","),"Frost Weaver,Lantern Revenant");
+  assert.equal(offer(h,layout,11),null);assert.equal(offer(h,layout,13),null);
+  assert.equal(offer({enemies:h.enemies.filter(e=>e.kind==="frostWeaver")}),null);
+  assert.equal(offer({enemies:h.enemies.filter(e=>e.id!=="e3")}),null);
+  assert.equal(offer({enemies:[...h.enemies,actor("e3","guard")]}),null);
+  assert.equal(offer({...h,sigilDefenderIds:["e3"]}),null,"legacy Sigil defender roster must exclude mandatory target");
+  assert.equal(offer(h,layout,12,new Set()),null);
+  assert.equal(api.progress({stats:{twilightHunt:999}},q,h),0);
+  h.enemies[1].alive=false;assert.equal(api.progress(r,q,h),0);
+  h.enemies[0].alive=false;assert.equal(api.progress(r,q,h),1);
+  h.enemies[2].alive=false;assert.equal(api.progress(r,q,h),2);
+  assert.equal(api.progress(r,clone(q),clone(h)),2);assert.equal(offer(h),null);
+  const live={enemies:[actor("e1","frostWeaver"),actor("e3","lanternRevenant")],r349Questgiver:{id:"npc",x:2,y:2},revision:0};
+  const run=PGR.makeRun({difficulty:"ARCADE",seed:"R492-twilight-claim"});run.floor=12;
+  const player={x:1,y:2,health:5,inventory:[],inventorySlots:5,inventoryCapacityVersion:2};
+  api.set(layout,live,run);const preview=api.plan(player);assert.equal(preview.quest.stat,stat);assert(api.commit(player,preview));
+  const accepted=run.r349Contracts["12"],gold=run.gold;assert(!api.commit(player,preview));
+  live.enemies.forEach(e=>e.alive=false);assert.equal(api.plan(player).action,"claim");
+  player.inventory=Array.from({length:5},(_,i)=>({kind:"wearable",slot:"head",name:"Existing "+i,qty:1}));
+  assert(!api.commit(player,api.plan(player)));assert.equal(run.gold,gold);assert(!accepted.claimed);
+  player.inventory=[];assert(api.commit(player,api.plan(player)));assert.equal(run.gold,gold+9);
+  assert.equal(player.inventory[0].name,"Twilight Hunter Circlet");assert(!api.commit(player,api.plan(player)));
+  assert.equal(run.gold,gold+9);
+  let available=0,natural=0;
+  for(let seed=0;seed<12;seed++){
+    const rr=PGR.makeRun({difficulty:"ARCADE",seed:"R492-twilight-"+seed});rr.floor=12;
+    const w=W.generate(PGR.floorSeed(rr));w.floor=12;const hh=W.createHostState(w);SYS.decorate(w,hh,rr);
+    const pair=offer(hh,w);if(!pair)continue;available++;
+    const targets=pair.encounterTargets.map(id=>hh.enemies.find(e=>e.id===id));
+    assert.equal(targets.map(e=>e.kind).join(","),"frostWeaver,lanternRevenant");
+    assert(targets.every(e=>e.alive&&!SYS.inSanctuary(w,e.x,e.y)));
+    assert.equal(api.progress(rr,pair,hh),0);
+    if(api.offer(12,hh,w,[],w.startRoomId)?.stat===stat)natural++;
+  }
+  assert(available>0,"paired hunt available on generated floor");
+  assert(natural>0,"paired hunt surfaces naturally");
+  console.log("R492 Twilight Hunters PASS",{available,natural,seeds:12});
+ }

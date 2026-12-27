@@ -7,7 +7,7 @@
   let storage;try{storage=window.localStorage}catch(_){}
   const eligible=()=>document.body?.dataset?.runActive==='true'&&Boolean(p1)&&
     (playMode==='solo'||playMode==='split')&&!document.body?.dataset?.specialMode&&!run?.specialMode;
-  runtime.installGameController({window,document,input,storage,
+  runtime.installGameController({window,document,input,storage,singlePlayerSettings:true,
     mode:()=>mode,player:slot=>slot===1?p2:p1,direction:slot=>slot===1?d2():d1(),
     runIdentity:()=>run,eligible,split:()=>playMode==='split'&&Boolean(p2),
     setAttackHeldInput:(p,held)=>setAttackHeldInput(p,held),

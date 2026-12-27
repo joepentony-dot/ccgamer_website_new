@@ -508,7 +508,9 @@ try{
     await state.page.waitForFunction(()=>mode==="playing"&&fire1<=0&&!(p1.hitStunMs>0));
     await state.page.keyboard.press("Space",{delay:45});
     await state.page.waitForSelector("#r491-training-complete",{timeout:12000});
-    assert.match(await state.page.locator("#r491-training-complete").innerText(),/Lesson complete/i);
+    const completion=state.page.locator("#r491-training-complete");
+    assert.equal(await completion.locator("h2").innerText(),"Lesson 1 of 21 complete");
+    assert.equal(await completion.locator("p").innerText(),"Combat and movement. Up next: EQUIPMENT TRAINING. Starting automatically.");
     assert.equal(await state.page.evaluate(()=>host.trainingFixture.firearmFired),true);
     assert.equal(await state.page.evaluate(()=>p1.mana),combat.ammo-1);
     await state.page.waitForFunction(()=>r491CourseOwnsRun()&&r491Course.index===1&&run.trainingChamber==="equipment-basics"&&mode==="questdialogue",null,{timeout:20000});

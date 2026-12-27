@@ -29,6 +29,36 @@ await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentT
 try{
  await page.goto(origin+(mobile?"/arcade/c64-dungeon-carnage/":"/arcade/lost-sizzler/"),{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+ // Reproduce the reported portrait menu regression on the real public route.
+ const menuState=await page.evaluate(()=>{
+   const grid=document.querySelector("#menu .game-mode-buttons"),section=document.querySelector("#training-replay-section"),toggle=document.querySelector("#training-grounds-toggle"),panel=document.querySelector("#training-grounds-chambers");
+   return {primary:[...grid.querySelectorAll(":scope > button")].map(b=>b.id),contained:section.parentElement===grid.parentElement&&section.previousElementSibling===grid&&section.contains(toggle)&&section.contains(panel),collapsed:panel.classList.contains("hidden"),expanded:toggle.getAttribute("aria-expanded")};
+ });
+ assert.deepEqual(menuState,{primary:["continue-save-btn","solo-btn","tutorial-zone-btn"],contained:true,collapsed:true,expanded:"false"});
+ await page.locator("#training-grounds-toggle").click();
+ const replayLayout=await page.evaluate(()=>{
+   const panel=document.querySelector("#training-grounds-chambers"),toggle=document.querySelector("#training-grounds-toggle"),section=document.querySelector("#training-replay-section"),b=section.getBoundingClientRect(),nodes=[toggle,panel,...panel.querySelectorAll("button")];
+   const menuPanel=section.closest(".panel"),grid=document.querySelector("#menu .game-mode-buttons"),frame=menuPanel.getBoundingClientRect();
+   const bounds=n=>{const r=n.getBoundingClientRect();return {id:n.id,left:r.left,right:r.right,width:r.width,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth}};
+   const replayNodes=nodes.map(bounds),primaryNodes=[grid,...grid.querySelectorAll(":scope > button")].filter(n=>n.getClientRects().length).map(bounds);
+   const inside=(n,r)=>n.width>0&&n.left>=r.left-1&&n.right<=r.right+1&&n.scrollWidth<=n.clientWidth+1;
+   return {expanded:toggle.getAttribute("aria-expanded"),count:panel.querySelectorAll("button").length,first:panel.firstElementChild.id,last:panel.lastElementChild.id,fits:replayNodes.every(n=>inside(n,b)),menuFits:[bounds(section),...primaryNodes].every(n=>inside(n,frame)),horizontalOverflow:menuPanel.scrollWidth-menuPanel.clientWidth,menuFrame:{left:frame.left,right:frame.right},replayNodes,primaryNodes,pseudo:getComputedStyle(toggle,"::before").content,columns:getComputedStyle(panel).gridTemplateColumns.split(" ").length};
+ });
+ assert.equal(replayLayout.expanded,"true");assert.equal(replayLayout.count,21);assert.equal(replayLayout.first,"training-combat-btn");assert.equal(replayLayout.last,"training-sigil-btn");
+ assert.equal(replayLayout.fits,true,JSON.stringify(replayLayout));assert.equal(replayLayout.menuFits,true,JSON.stringify(replayLayout));assert.ok(replayLayout.horizontalOverflow<=1,JSON.stringify(replayLayout));
+ assert.equal(replayLayout.pseudo,"none");if(mobile)assert.equal(replayLayout.columns,1);
+ await page.locator("#training-grounds-toggle").click();
+ // Keyboard shortcuts remain usable without a connected controller, and the
+ // solo game must never show a second-player selector.
+ await page.locator("#controller-settings-menu-btn").click();
+ await page.waitForSelector("dialog.ccg-pad-settings[open]");
+ assert.equal(await page.getByLabel("Player",{exact:true}).isVisible(),false);
+ await page.locator("dialog.ccg-pad-settings summary").click();
+ await page.getByLabel("Extra key for Move up",{exact:true}).selectOption("KeyN");
+ assert.equal(await page.getByLabel("Extra key for Move up",{exact:true}).inputValue(),"KeyN");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ccg-dungeon-keyboard-shortcuts-v1")).bindings["Move up"]),"KeyN");
+ await page.getByRole("button",{name:"Done",exact:true}).click();
+ console.log("primary menu, bounded optional lesson replay and controller-independent keyboard settings PASS (desktop/portrait)");
  const manifest=JSON.parse(fs.readFileSync(path.join(repo,"arcade/lost-sizzler/version.json"),"utf8"));
  const identity=await page.evaluate(()=>({
   build:window.CCGLostSizzlerV142Bootstrap?.build,
@@ -110,6 +140,30 @@ try{
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ // Real keyboard event uses the canonical gameplay broker; releasing the
+ // configured extra key must release its movement rather than leave it held.
+ const lessonStart=await page.evaluate(()=>({x:p1.x,y:p1.y}));
+ await page.keyboard.down("n");
+ try{
+   assert.equal(await page.evaluate(()=>input.has("KeyW")),true);
+   await page.waitForFunction(start=>mode==="playing"&&p1.y<start.y&&p1.x===start.x,lessonStart,{timeout:5000});
+   assert.equal(await page.locator("#r491-training-dialogue").count(),0,"movement must not immediately reopen the briefing");
+ }finally{await page.keyboard.up("n")}
+ assert.equal(await page.evaluate(()=>input.has("KeyW")),false);
+ // The instructor remains solid and a deliberate adjacent bump still opens
+ // the reminder; merely walking in the free starting lane does not.
+ await page.evaluate(()=>{const n=host.r413Instructor;p1.x=p1.rx=n.x+1;p1.y=p1.ry=n.y;});
+ await page.keyboard.down("a");
+ try{await page.waitForSelector("#r491-training-dialogue",{timeout:5000})}finally{await page.keyboard.up("a")}
+ await page.click("#r491-training-dialogue button");
+
+ const practiceMission=await page.evaluate(()=>{
+   const fixture=host.trainingFixture;
+   sync();const ready=UI.mission.textContent;
+   try{delete host.trainingFixture;sync();return {ready,missing:UI.mission.textContent,authored:world.r413Training===true}}
+   finally{host.trainingFixture=fixture;sync()}
+ });
+ assert.equal(practiceMission.authored,true);assert.match(practiceMission.ready,/QUEST PRACTICE/);assert.equal(practiceMission.missing,"TRAINING UNAVAILABLE · Return to menu to retry");
  // Actual native practice HUD should not display unrelated Warden work
  // or replace unchanged nodes on repeated synchronous quest updates.
  const steadyHud=await page.evaluate(()=>{
@@ -322,6 +376,24 @@ try{
    return {started,seenBefore,completeBefore,completeAfter:api.isTutorialComplete(),mode,seed:run?.seed,sandbox:Boolean(run?.tutorialSandbox)};
  });
  assert.deepEqual(campaignLaunch,{started:true,seenBefore:false,completeBefore:false,completeAfter:false,mode:"playing",seed:"r491-orphan-journal-native",sandbox:false},"practice must not complete onboarding; the seeded campaign must really start");
+ // Desktop and portrait both use the actual mission node. A campaign with
+ // accidentally retained lesson metadata must never show a training error
+ // or an available restart-practice action.
+ const missionIsolation=await page.evaluate(()=>{
+   sync();const normal=UI.mission.textContent,authored=world.r413Training===true;
+   const snapshot={floor:run.floor,score,gold:run.gold,health:p1.health},lessonKeys=["tutorialSandbox","trainingChamber"],old=lessonKeys.map(key=>[key,Object.getOwnPropertyDescriptor(run,key)]);
+   try{
+     UI.mission.textContent="TRAINING UNAVAILABLE · Return to menu to retry";sync();const recovered=UI.mission.textContent;
+     run.tutorialSandbox=true;run.trainingChamber="combat-basics";sync();
+     const stale=UI.mission.textContent,restart=document.getElementById("training-restart-btn"),restartHidden=!restart||restart.classList.contains("hidden")&&restart.disabled;
+     return {normal,recovered,stale,authored,restartHidden,unchanged:JSON.stringify(snapshot)===JSON.stringify({floor:run.floor,score,gold:run.gold,health:p1.health})};
+   }finally{for(const [key,descriptor] of old){if(descriptor)Object.defineProperty(run,key,descriptor);else delete run[key]}sync()}
+ });
+ assert.equal(missionIsolation.authored,false);assert.ok(missionIsolation.normal);assert.doesNotMatch(missionIsolation.normal,/TRAINING|PRACTICE/i);
+ assert.equal(missionIsolation.recovered,missionIsolation.normal);assert.doesNotMatch(missionIsolation.stale,/TRAINING|PRACTICE/i);
+ assert.equal(missionIsolation.stale,missionIsolation.normal,"stale metadata retains the exact current campaign objective");
+ assert.equal(missionIsolation.restartHidden,true);assert.equal(missionIsolation.unchanged,true);
+ console.log("native campaign/training mission and practice-action isolation PASS");
  const campaignSearch=await page.evaluate(()=>{
    const trace=[];
    for(let floor=2;floor<=5;floor++){
@@ -388,5 +460,49 @@ try{
  const next=await page.evaluate(()=>{const plan=r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true});return {action:plan?.action,stat:plan?.quest?.stat}});
  assert.notEqual(next?.stat,campaignOffer.stat,"withdrawn quest cannot be reissued");
  console.log("native generated campaign missing-owner recovery, stale click, keyboard withdrawal, no reward, archive and replacement guard PASS");
+
+ // R492 actual installed startWorld owner, including later zone decorators.
+ // Controlled contact is not a natural movement or full campaign playthrough.
+ assert.equal(await page.evaluate(()=>{quitToMenu();return beginRun({seed:"R492-installed-gallery-browser"})}),true);
+ const galleryResults=await page.evaluate(()=>{
+   const result=[];
+   for(const [floor,type] of [[12,"aegisLattice"],[13,"echoSeal"],[14,"flameJet"],[15,"gloomPrism"]]){
+     run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
+     startWorld(PGR.floorSeed(run),false,true,false);
+     const h=host.hazardRooms.find(q=>q.type===type);
+     if(!h){result.push({floor,type,missing:true});continue}
+     const forbidden=SYS.lootForbiddenCells(host);
+     const row={floor,type,cells:h.cells.length,legal:h.cells.every(q=>world.map[q.y]?.[q.x]===0&&W.roomAt(world,q.x,q.y)===h.roomId&&!SYS.inSanctuary(world,q.x,q.y)&&forbidden.has(q.x+","+q.y))};
+     if(type==="aegisLattice"||type==="gloomPrism"){
+       let contact=null;
+       for(let t=0;t<h.period*2&&!contact;t+=10)for(const cell of h.cells){
+         if(SYS.hazardCellState(h,cell.x,cell.y,t).active){contact={cell,t};break}
+       }
+       if(contact){
+         p1.x=p1.rx=contact.cell.x;p1.y=p1.ry=contact.cell.y;
+         p1.armor=5;p1.torchMs=20000;host.floorElapsed=contact.t;
+         const health=p1.health,gear=JSON.stringify(p1.wearables),items=JSON.stringify(p1.inventory);
+         updateDedicatedHazards(16);
+         const first=[p1.armor,p1.torchMs];
+         updateDedicatedHazards(16);
+         row.contact={first,repeat:[p1.armor,p1.torchMs],healthStable:p1.health===health,gearStable:JSON.stringify(p1.wearables)===gear,itemsStable:JSON.stringify(p1.inventory)===items};
+       }
+     }
+     result.push(row);
+   }
+   return result;
+ });
+ assert.equal(galleryResults.length,4);
+ for(const row of galleryResults){
+   assert.ok(!row.missing&&row.cells>0&&row.legal,"installed gallery placement "+JSON.stringify(row));
+   if(row.type==="aegisLattice"||row.type==="gloomPrism"){
+     const expected=row.type==="aegisLattice"?[3,20000]:[5,12000];
+     assert.deepEqual(row.contact?.first,expected,row.type+" real contact");
+     assert.deepEqual(row.contact?.repeat,expected,row.type+" no duplicate drain");
+     assert.ok(row.contact.healthStable&&row.contact.gearStable&&row.contact.itemsStable,row.type+" protection invariants");
+   }
+ }
+ console.log("R492 native installed late-floor gallery generation and controlled actual resource-contact regression PASS",galleryResults);
+
  assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

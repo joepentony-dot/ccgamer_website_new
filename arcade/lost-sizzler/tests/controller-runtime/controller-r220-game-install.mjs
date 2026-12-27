@@ -3,7 +3,7 @@
  * No new polling loop, permission changes, gameplay simulation or global Set patches. */
 import {createControllerHost} from './controller-r219-host.mjs';
 const EDITABLE="input,textarea,select,[contenteditable='true'],[contenteditable='']";
-export function installGameController({window:win,document:doc,input,storage,mode,player,direction,runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,settingsFactory}={}){
+export function installGameController({window:win,document:doc,input,storage,mode,player,direction,runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,settingsFactory,singlePlayerSettings=false}={}){
  if(win?.CCGDungeonControllerHost)throw new Error('Controller host already installed');
  if(!doc||!input?.clear||!input?.add||!input?.delete||!input?.has||typeof runIdentity!=='function'||typeof eligible!=='function')throw new TypeError('Missing canonical game owner');
  const launchers=['controller-settings-menu-btn','controller-settings-pause-btn'].map(id=>doc.getElementById(id));
@@ -24,7 +24,7 @@ export function installGameController({window:win,document:doc,input,storage,mod
   if(button?.isConnected&&!button.disabled&&button.getClientRects().length)button.focus({preventScroll:true});
  }
  function blocked(){const el=doc.activeElement;return Boolean(el?.matches?.(EDITABLE)||el?.closest?.(EDITABLE));}
- controller=createControllerHost({storage,document:doc,input:brokerInput,mode,player,direction,context:runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,inputBlocked:blocked,legacyRouting:true,settingsFactory,onModalChange});
+ controller=createControllerHost({storage,document:doc,input:brokerInput,mode,player,direction,context:runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,inputBlocked:blocked,legacyRouting:true,settingsFactory,onModalChange,singlePlayerSettings});
  const dialog=controller.settings.element;
  if(!dialog){controller.destroy();throw new Error('Missing controller settings dialog');}
  function open(event){
@@ -57,7 +57,7 @@ export function installGameController({window:win,document:doc,input,storage,mod
   doc.addEventListener('fullscreenchange',onFullscreen);
   for(const button of launchers)button.addEventListener('click',open);
   Object.defineProperty(win,'CCGDungeonControllerHost',{value:api,writable:false,configurable:false});
-  for(const button of launchers)button.disabled=false;
+  for(const button of launchers){button.disabled=false;if(singlePlayerSettings)button.textContent="Controls & Keymap";}
  }catch(error){destroy();throw error;}
  return api;
 }
