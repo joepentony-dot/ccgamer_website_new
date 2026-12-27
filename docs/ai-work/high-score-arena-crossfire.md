@@ -1,3 +1,7 @@
+## 27 December 2026 — delayed consent replay for Paradroid and Aztec
+
+Added --withdraw to the pinned mounted CRT replay. Use separate in-memory receipt identifiers for late admission, fresh FIRE and cleanup. The first attempted start silently loses consent before its reply. Check that the old press is discarded, the controls return to local play and only a new press can start a game. Check Aztec through a native first final with participation switched off and exercise focus cleanup during active Paradroid play. No real accounts, disk image, new access paths or score storage. Node syntax passed. Next run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --withdraw` and the equivalent aztec-challenge case. Crossfire and Dropzone silent withdrawal runs use the preceding temporary test copy with each game selected separately.
+
 ## 27 December 2026 — before native withdrawal checks
 
 At f0713b3b4973ac123dfa506325de136ce662c4db the 16 shared suites passed 369/369 and the mounted Crossfire/Dropzone cases passed 88/88 including the 16 targeted tests. Commands with Node 24 and a local fetch-denying preload:

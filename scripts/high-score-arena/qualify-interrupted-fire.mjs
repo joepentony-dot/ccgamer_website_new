@@ -15,7 +15,8 @@ import {createLocalScoreReader} from '../../js/ccg-c64/arena/view/future-local-s
 
 import {createArenaSupabaseTransport} from '../../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
 const game=process.argv[2];
-assert(process.argv[3]===undefined||process.argv[3]==='--session');
+const withdraw=process.argv[3]==='--withdraw';
+assert(process.argv[3]===undefined||process.argv[3]==='--session'||withdraw);
 const sessionMode=process.argv[3]==='--session';
 assert(['paradroid','aztec-challenge'].includes(game),'Choose paradroid or aztec-challenge');
 const aztec=game==='aztec-challenge';
@@ -60,14 +61,16 @@ function fixture(session_id=sid,revision=0){
 }
 let current=fixture(),pause=null;
 const notify=event=>win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event,session:current}}));
-if(sessionMode)Object.assign(win,{
+if(sessionMode||withdraw)Object.assign(win,{
  CCG_SUPABASE_URL:source,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture',
  ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>{
   if(!pause)return {data:{session:current}};
   const pending=pause;pause=null;return pending.promise;
  }}})}
 });
-const wire=[];
+const wire=[],cancelled=[];
+const attemptId=n=>n===1?'44444444-4444-4444-8444-444444444444':'55555555-5555-4555-8555-555555555555';
+let issued=0;
 function sessionTransport(opts){
  return createArenaSupabaseTransport({...opts,fetchImpl:async(url,init)=>{
   const json=v=>new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}});
@@ -77,7 +80,17 @@ function sessionTransport(opts){
   const request=body.p_request;
   wire.push({action:request?.action,current:init.headers.Authorization==='Bearer '+current.access_token,
    name:request?.publishName===name,fields:Object.keys(request??{}).length});
+  if(withdraw&&request?.action==='cancel'){
+   cancelled.push(request.attemptId===attemptId(issued)&&request.nonce===String(issued).repeat(64)?issued:null);
+   return json({status:'cancelled',publicRankingUpdated:false});
+  }
   if(request?.action!=='start')return json(null);
+  if(withdraw){
+   const n=++issued;
+   if(n===1)await deferred;
+   return json({...receipt('started'),attemptId:attemptId(n),nonce:String(n).repeat(64),
+    expiresAt:new Date(Date.now()+60000).toISOString()});
+  }
   await deferred;
   return json({...receipt('started'),attemptId:'44444444-4444-4444-8444-444444444444',
    nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+60000).toISOString()});
@@ -127,7 +140,7 @@ const mount=aztec?mountAztecRankedCabinetCandidate:mountParadroidRankedCabinet;
 const board=element(),phoneBoard=element(),lowerBoard=element();
 const cabinet=mount({doc,stage:element(),board,phoneBoard,lowerBoard,mediaVerified:true,
  ...(aztec?{freshMachine:true,aztecAdmission:true,getMachine:()=>m}:{}),
- makeTransport:sessionMode?sessionTransport:makeTransport,makeController:opts=>{
+ makeTransport:sessionMode||withdraw?sessionTransport:makeTransport,makeController:opts=>{
   controller=create({...opts,
    onStartStatus:s=>{starts.push(s);opts.onStartStatus(s);},
    onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);opts.onStatus(s);},
@@ -188,10 +201,52 @@ async function replaySessions(){
  assert.equal(starts.filter(v=>v==='ranked-started').length,1);
  console.log(JSON.stringify({game,frame,firstRunning,starts,wire,afterReplacement:controller.phase,network:false}));
 }
+async function replayWithdrawal(){
+ const actions=()=>wire.map(r=>r.action);
+ assert.equal(tick(239),255);await turn();assert.deepEqual(actions(),['start']);
+ // No focus or storage event. A late positive reply must release no input.
+ consent=false;
+ for(let i=0;i<12;i++)assert.equal(tick(),255);
+ release();await turn();
+ assert.deepEqual(actions(),['start','cancel']);assert.deepEqual(cancelled,[1]);
+ assert(shows('ENABLE AUTOMATIC LEADERBOARDS'));
+ assert(!starts.includes('ranked-started'));
+ for(let i=0;i<30;i++)assert.equal(tick(),255);
+ assert(controller.canArm);await change(true);assert.equal(controller.canArm,true);
+ assert.deepEqual(actions(),['start','cancel']);
+ assert.equal(cabinet.filterNativeFire(239),255);await turn();
+ assert.equal(controller.observerPhase,'armed');
+ for(let i=0;i<8;i++)assert.equal(tick(),239);
+ if(aztec){
+  for(let i=0;i<60;i++)tick();
+  if(controller.observerPhase==='armed')for(let i=0;i<60;i++)tick(239);
+ }
+ while(frame<1700&&controller.observerPhase==='armed')tick();
+ assert.equal(controller.observerPhase,'running');
+ const firstRunning=frame;
+ assert.equal(starts.filter(v=>v==='ranked-started').length,1);
+ assert.deepEqual(actions(),['start','cancel','start']);
+ consent=false;
+ if(aztec){
+  while(frame<2200&&!final)tick();
+  assert(final?.score>0&&final.stableFrames===25&&final.eligibleForSubmission===false);
+  await turn();assert(shows('ENABLE AUTOMATIC LEADERBOARDS'));
+ }else{
+  assert.equal(observed.score,0);
+  for(let i=0;i<50;i++)tick();
+  // The second Paradroid attempt is still active. End it via ordinary focus.
+  await change(false);
+ }
+ assert.deepEqual(actions(),['start','cancel','start','cancel']);
+ assert.deepEqual(cancelled,[1,2]);assert(wire.every(r=>r.current));
+ assert.deepEqual(boards,[]);assert.deepEqual(bests,[]);
+ console.log(JSON.stringify({game,frame,firstRunning,firstFinal:final?.score,starts,actions:actions(),cancelled,network:false}));
+}
 async function replay(){
  await turn();assert(shows('AUTOMATIC LEADERBOARDS: ON'));
  while(frame<(aztec?999:949))assert.equal(tick(),255);
  assert(controller.canArm,'expected original ready screen');
+ if(withdraw)return replayWithdrawal();
  if(sessionMode)return replaySessions();
  assert.equal(tick(239),255);assert.deepEqual(calls,['start 1']);
  await change(false);await change(true);
