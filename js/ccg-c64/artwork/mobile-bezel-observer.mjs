@@ -17,9 +17,24 @@ export function observeMobileBezel({stage,screen,upper,lower,controls=[],onSlots
       .map(el=>el.getBoundingClientRect()).filter(r=>r.width>0 && r.height>0);
     // Absolute children are positioned from the inner border edge, not the outer DOMRect.
     const rect=stage.getBoundingClientRect();
-    const left=rect.left+stage.clientLeft,top=rect.top+stage.clientTop;
-    const bounds={left,top,right:left+stage.clientWidth,bottom:top+stage.clientHeight};
-    const slots=mobileBezelSlots(bounds,screen.getBoundingClientRect(),{exclusions,minHeight:12});
+    // clientLeft and clientWidth round independently. At 2.625x a two-device-
+    // pixel border is 0.762 CSS px, so a flush screen looked out of bounds.
+    const css=win.getComputedStyle(stage);
+    const bounds={
+      left:rect.left+parseFloat(css.borderLeftWidth),
+      top:rect.top+parseFloat(css.borderTopWidth),
+      right:rect.right-parseFloat(css.borderRightWidth),
+      bottom:rect.bottom-parseFloat(css.borderBottomWidth)
+    };
+    const box=screen.getBoundingClientRect();
+    // FIT sizes the screen from rounded clientWidth. Account only for that
+    // rounding plus one layout unit. Never expand panels or trim vertical gaps.
+    const rounding=Math.max(0,Math.min(0.5,stage.clientWidth-(bounds.right-bounds.left)));
+    const flush=(edge,limit)=>Math.abs(edge-limit)<=rounding+1/64 ? limit : edge;
+    const slots=mobileBezelSlots(bounds,{
+      left:flush(box.left,bounds.left),right:flush(box.right,bounds.right),
+      top:box.top,bottom:box.bottom
+    },{exclusions,minHeight:12});
     apply(upper,slots?.upper);apply(lower,slots?.lower);
     onSlots(Boolean(slots?.upper || slots?.lower));
   }

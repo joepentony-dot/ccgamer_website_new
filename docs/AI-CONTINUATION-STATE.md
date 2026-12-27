@@ -1,3 +1,7 @@
+## 27 December 2026 · Fractional portrait bezel correction
+
+#3453 passed 448/448 on the published desktop and 390 × 844 layouts. An installed-app Uridium report exposed missing bands at fractional scaling. Reproduced at 360 × 703 with Chrome forced to 2.625×. The follow-up is separate from #3471 and must follow it through coordinated review, CI and live verification. See [emulator](ai-work/browser-c64-emulator.md).
+
 ## 27 December 2026 · Dungeon Carnage R499 after cabinet release #3453
 
 #3471 brings the one-jacket lesson onto main 80f59dc057c0ebe40e0bec683acf0dda163cb021. The only shared edit was this document. Preserve the cabinet release and all R494–R499 changes. Owner approved merging #3471 once all checks and independent review pass on the final revision, then verifying production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md) for the browser results and pending checks.
