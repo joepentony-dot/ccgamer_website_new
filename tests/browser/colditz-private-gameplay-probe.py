@@ -203,12 +203,14 @@ class SessionEvidence:
         "starving for",
     )
     FAILURE_TYPES = ("disallowed", "request-failed", "http-status", "javascript",
-                     "popup", "crash", "websocket", "navigation", "page-closed", "storage")
+                     "popup", "crash", "websocket", "navigation", "page-closed", "storage", "cookie")
 
     def __init__(self):
         self.markers = dict.fromkeys(self.MARKERS, 0)
         self.failures = dict.fromkeys(self.FAILURE_TYPES, 0)
         self._document_boundary = None
+        self._cookie_boundary = None
+        self._cookie_response_checks = 0
 
     def console(self, event):
         for marker in self.markers:
@@ -223,6 +225,17 @@ class SessionEvidence:
         # loopback server. Partial range responses (206) are legitimate.
         if not 200 <= response.status < 300:
             self.fail("http-status")
+        # No cookies are required by the pinned loopback runtime. Even an
+        # expiring Set-Cookie can be absent at the next jar observation.
+        # Examine presence only, not header text, and never retain values.
+        self._cookie_response_checks += 1
+        try:
+            if response.header_value("set-cookie") is not None:
+                self.fail("cookie")
+        except Exception:
+            self.fail("cookie")
+        finally:
+            self._cookie_response_checks -= 1
 
     def assert_clean(self):
         failed = {k: v for k, v in self.failures.items() if v}
@@ -247,7 +260,14 @@ class SessionEvidence:
             # A later empty snapshot cannot erase an observed violation.
             self.fail("storage")
             raise RuntimeError("Private session unexpectedly used browser storage: " + ", ".join(occupied))
-        # Browser events may arrive while the async storage check dispatches.
+        if self._cookie_boundary is not None:
+            self._cookie_boundary()
+        # Browser events may arrive while the async storage checks dispatch.
+        # An observed response with unresolved header metadata isn't clean
+        # evidence yet. Do not let a checkpoint cross that open boundary.
+        if self._cookie_response_checks:
+            self.fail("cookie")
+            raise RuntimeError("Private browser cookie response observation incomplete")
         self.assert_clean()
         if self._document_boundary is not None:
             self._document_boundary(page)
@@ -278,6 +298,22 @@ class SessionEvidence:
 
         self._document_boundary = document_boundary
 
+        def cookie_boundary():
+            # document.cookie cannot see HttpOnly or path-scoped cookies.
+            # Inspect the whole ephemeral context, not just the launch URL.
+            # Playwright returns cookie records transiently; keep only the
+            # empty/nonempty result and never log or retain records/values.
+            try:
+                jar = ctx.cookies()
+            except Exception:
+                self.fail("cookie")
+                raise RuntimeError("Private browser cookie observation unavailable") from None
+            if not isinstance(jar, list) or jar:
+                self.fail("cookie")
+                raise RuntimeError("Private browser cookie jar is occupied or unobservable")
+
+        self._cookie_boundary = cookie_boundary
+
         def navigated(frame):
             nonlocal committed
             # The runtime has no permitted subframe or second navigation.
@@ -305,11 +341,30 @@ class SessionEvidence:
                     route.abort()
                     return
                 requested = True
-            if request_allowed(request.url, request.method, origin, browser_local_folder):
-                route.continue_()
-            else:
+            if not request_allowed(request.url, request.method, origin, browser_local_folder):
                 self.fail("disallowed")
                 route.abort()
+                return
+            try:
+                # Check actual request header presence plus the context jar
+                # before allowing transport. The browser may attach cookies
+                # after the last sampled boundary; fail closed rather than
+                # attempting to strip them or continue an altered request.
+                header_present = request.header_value("cookie") is not None
+            except Exception:
+                self.fail("cookie")
+                route.abort()
+                return
+            if header_present:
+                self.fail("cookie")
+                route.abort()
+                return
+            try:
+                cookie_boundary()
+            except RuntimeError:
+                route.abort()
+                return
+            route.continue_()
 
         def reject_socket(socket):
             # route_web_socket does not connect upstream until explicitly
@@ -630,7 +685,7 @@ def run(args):
                         print("Total guest starvation warnings:", evidence.markers["starving for"])
                         print("Numeric counters do not establish continuous audible playback or physical latency.")
                     evidence.verify_boundary(page)
-                    print("End-of-session safety: no observed browser transport/document-continuity/isolation/JavaScript failures or occupied IndexedDB/localStorage/sessionStorage/CacheStorage at sampled boundaries. "
+                    print("End-of-session safety: no observed browser transport/document-continuity/isolation/JavaScript failures or cookie use (headers/occupied context) or occupied IndexedDB/localStorage/sessionStorage/CacheStorage at sampled boundaries. "
                           "Visual acceptance must be recorded separately.")
                 return 3
             finally:

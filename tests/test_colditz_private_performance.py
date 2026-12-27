@@ -251,9 +251,9 @@ class PrivateSessionEvidence(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, reason):
                     evidence.assert_clean()
         evidence = GAMEPLAY.SessionEvidence()
-        evidence.response(SimpleNamespace(status=206))
+        evidence.response(SimpleNamespace(status=206, header_value=lambda _: None))
         evidence.assert_clean()
-        evidence.response(SimpleNamespace(status=302))
+        evidence.response(SimpleNamespace(status=302, header_value=lambda _: None))
         with self.assertRaisesRegex(RuntimeError, "http-status"):
             evidence.assert_clean()
 
@@ -324,6 +324,141 @@ console.log(JSON.stringify(await eval('('+source+')')()));
         with self.assertRaisesRegex(RuntimeError, "storage"):
             evidence.assert_clean()
 
+    def test_private_cookie_evidence_rejects_occupied_or_unavailable_context(self):
+        from types import SimpleNamespace
+        launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"
+        for scenario in ("occupied", "unavailable", "malformed"):
+            with self.subTest(scenario=scenario):
+                events, routes = {}, {}
+                frame = SimpleNamespace(url="about:blank")
+                page = SimpleNamespace(url="about:blank", main_frame=frame,
+                    on=lambda name, handler: events.__setitem__(name, handler),
+                    evaluate=lambda _: clean_storage_receipt())
+                jar = []
+                def cookies():
+                    if scenario == "unavailable" and jar:
+                        raise ValueError("private-cookie-value")
+                    if scenario == "malformed" and jar:
+                        return None
+                    return jar
+                ctx = SimpleNamespace(on=lambda *_: None, cookies=cookies,
+                    route=lambda pattern, handler: routes.__setitem__(pattern, handler),
+                    route_web_socket=lambda *_: None)
+                evidence = GAMEPLAY.SessionEvidence()
+                evidence.attach(ctx, page, launch, True)
+                routes["**/*"](SimpleNamespace(
+                    request=SimpleNamespace(url=launch, method="GET",
+                        is_navigation_request=lambda: True, header_value=lambda _: None),
+                    continue_=lambda: None, abort=lambda: self.fail("Clean launch rejected")))
+                page.url = frame.url = launch
+                events["framenavigated"](frame)
+                evidence.verify_boundary(page)
+                jar.append({"name": "private-cookie-name", "value": "private-cookie-value"})
+                with self.assertRaisesRegex(RuntimeError, "cookie") as caught:
+                    evidence.verify_boundary(page)
+                self.assertNotIn("private-cookie-value", str(caught.exception))
+                self.assertNotIn("private-cookie-name", repr(vars(evidence)))
+                jar.clear()
+                with self.assertRaisesRegex(RuntimeError, "cookie"):
+                    evidence.verify_boundary(page)
+
+    def test_cookie_response_evidence_latches_even_without_retained_cookie(self):
+        from types import SimpleNamespace
+        for value in ("fixture=synthetic; Max-Age=0", ""):
+            evidence = GAMEPLAY.SessionEvidence()
+            evidence.response(SimpleNamespace(status=200, header_value=lambda _: value))
+            with self.assertRaisesRegex(RuntimeError, "cookie") as caught:
+                evidence.assert_clean()
+            self.assertNotIn("synthetic", str(caught.exception))
+
+    def test_cookie_header_metadata_unavailable_or_pending_is_not_clean(self):
+        from types import SimpleNamespace
+        for scenario in ("unavailable", "pending"):
+            with self.subTest(scenario=scenario):
+                evidence = GAMEPLAY.SessionEvidence()
+                def header(_):
+                    if scenario == "unavailable":
+                        raise ValueError("private-header-value")
+                    with self.assertRaisesRegex(RuntimeError, "cookie"):
+                        evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: clean_storage_receipt()))
+                    return None
+                evidence.response(SimpleNamespace(status=200, header_value=header))
+                with self.assertRaisesRegex(RuntimeError, "cookie") as caught:
+                    evidence.assert_clean()
+                self.assertNotIn("private-header-value", str(caught.exception))
+                self.assertEqual(evidence._cookie_response_checks, 0)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_private_cookie_and_transport_boundary(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from playwright.sync_api import sync_playwright
+
+        reached = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                reached.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                if self.path == "/set-cookie":
+                    # Deliberately expire immediately: endpoint jar sampling
+                    # alone would miss this header.
+                    self.send_header("Set-Cookie", "fixture=synthetic; Max-Age=0; Path=/")
+                self.end_headers()
+                self.wfile.write(b'<title>synthetic session</title><link rel=icon href="data:,">')
+            def log_message(self, *args):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            origin = f"http://127.0.0.1:{server.server_port}"
+            launch = origin + "/private/boxedwine.html"
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    try:
+                        for scenario in ("hidden-cookie", "cookie-request", "set-cookie"):
+                            with self.subTest(scenario=scenario):
+                                ctx = browser.new_context(service_workers="block")
+                                try:
+                                    reached.clear()
+                                    page = ctx.new_page()
+                                    evidence = GAMEPLAY.SessionEvidence()
+                                    evidence.attach(ctx, page, launch, True)
+                                    page.goto(launch, timeout=5000)
+                                    evidence.verify_boundary(page)
+                                    if scenario == "hidden-cookie":
+                                        ctx.add_cookies([{"name":"fixture", "value":"synthetic",
+                                            "domain":"127.0.0.1", "path":"/hidden", "httpOnly":True}])
+                                        self.assertEqual(page.evaluate("document.cookie"), "")
+                                        with self.assertRaisesRegex(RuntimeError, "cookie"):
+                                            evidence.verify_boundary(page)
+                                    elif scenario == "cookie-request":
+                                        ctx.add_cookies([{"name":"fixture", "value":"synthetic",
+                                            "domain":"127.0.0.1", "path":"/", "httpOnly":True}])
+                                        # Real loopback: a rejected cookie-bearing
+                                        # request must not reach the server.
+                                        self.assertFalse(page.evaluate("() => fetch('/probe').then(()=>true,()=>false)"))
+                                        self.assertNotIn("/probe", reached)
+                                    else:
+                                        page.evaluate("() => fetch('/set-cookie').then(r=>r.text())")
+                                        self.assertIn("/set-cookie", reached)
+                                        self.assertEqual(len(ctx.cookies()), 0)
+                                        # Let the real response observer finish
+                                        # dispatching its asynchronous metadata.
+                                        page.wait_for_timeout(100)
+                                    ctx.clear_cookies()
+                                    with self.assertRaisesRegex(RuntimeError, "cookie") as caught:
+                                        evidence.verify_boundary(page)
+                                    self.assertNotIn("synthetic", str(caught.exception))
+                                finally:
+                                    ctx.close()
+                    finally:
+                        browser.close()
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+
     def test_private_document_navigation_is_single_use_and_exact(self):
         from types import SimpleNamespace
         launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"
@@ -336,7 +471,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
                 page = SimpleNamespace(url="about:blank", main_frame=frame,
                     on=lambda name, handler: events.__setitem__(name, handler),
                     evaluate=lambda _: clean_storage_receipt())
-                ctx = SimpleNamespace(on=lambda *_: None,
+                ctx = SimpleNamespace(on=lambda *_: None, cookies=lambda: [],
                     route=lambda pattern, handler: routes.__setitem__(pattern, handler),
                     route_web_socket=lambda *_: None)
                 evidence = GAMEPLAY.SessionEvidence()
@@ -344,7 +479,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
                 def request(url, navigation=True):
                     routes["**/*"](SimpleNamespace(
                         request=SimpleNamespace(url=url, method="GET",
-                            is_navigation_request=lambda: navigation),
+                            is_navigation_request=lambda: navigation, header_value=lambda _: None),
                         continue_=lambda: actions.append("allow"),
                         abort=lambda: actions.append("deny")))
                 def commit(url, target=frame):
@@ -393,13 +528,13 @@ console.log(JSON.stringify(await eval('('+source+')')()));
         frame = SimpleNamespace(url="about:blank")
         page = SimpleNamespace(url="about:blank", main_frame=frame,
             on=lambda name, handler: events.__setitem__(name, handler))
-        ctx = SimpleNamespace(on=lambda *_: None,
+        ctx = SimpleNamespace(on=lambda *_: None, cookies=lambda: [],
             route=lambda pattern, handler: routes.__setitem__(pattern, handler),
             route_web_socket=lambda *_: None)
         evidence = GAMEPLAY.SessionEvidence()
         evidence.attach(ctx, page, launch, True)
         routes["**/*"](SimpleNamespace(
-            request=SimpleNamespace(url=launch, method="GET", is_navigation_request=lambda: True),
+            request=SimpleNamespace(url=launch, method="GET", is_navigation_request=lambda: True, header_value=lambda _: None),
             continue_=lambda: None, abort=lambda: self.fail("Exact launch rejected")))
         frame.url = page.url = launch
         events["framenavigated"](frame)
@@ -530,6 +665,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
             on=lambda event, callback: handlers.__setitem__(("page", event), callback),
             evaluate=lambda _: clean_storage_receipt())
         ctx = SimpleNamespace(
+            cookies=lambda: [],
             on=lambda event, callback: handlers.__setitem__(("context", event), callback),
             route=lambda pattern, callback: routes.__setitem__(pattern, callback),
             route_web_socket=lambda pattern, callback: sockets.__setitem__(pattern, callback))
@@ -538,7 +674,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
         evidence = self.probe.attach_local_folder_evidence(ctx, page, launch)
         actions = []
         routes["**/*"](SimpleNamespace(
-            request=SimpleNamespace(url=launch, method="GET", is_navigation_request=lambda: True),
+            request=SimpleNamespace(url=launch, method="GET", is_navigation_request=lambda: True, header_value=lambda _: None),
             continue_=lambda: actions.append("allow"), abort=lambda: self.fail("Launch rejected")))
         page.url = page.main_frame.url = launch
         handlers[("page", "framenavigated")](page.main_frame)
@@ -549,11 +685,11 @@ class PrivateLocalFolderReadback(unittest.TestCase):
             ("/runtime.js", "POST", "deny"),
         ):
             routes["**/*"](SimpleNamespace(
-                request=SimpleNamespace(url=origin + path, method=method, is_navigation_request=lambda: False),
+                request=SimpleNamespace(url=origin + path, method=method, is_navigation_request=lambda: False, header_value=lambda _: None),
                 continue_=lambda: actions.append("allow"),
                 abort=lambda: actions.append("deny")))
             self.assertEqual(actions[-1], expected)
-        handlers[("context", "response")](SimpleNamespace(status=503))
+        handlers[("context", "response")](SimpleNamespace(status=503, header_value=lambda _: None))
         handlers[("context", "page")](object())
         handlers[("page", "crash")](object())
         sockets["**/*"](object())
