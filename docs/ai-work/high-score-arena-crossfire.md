@@ -1,3 +1,9 @@
+## 27 December 2026 — preserve the separately bound private transport
+
+Offline candidate 4d460b4f8233f3af4a9eb13b80c9a3fdf5598f94 passed 363/364 shared tests. The private Paradroid cabinet contract requires forwarding its exact scoped transport. Restored the original private factory for all three closed cabinets and removed changes inside openArenaHostedPilot. The new start binding is confined to ordinary cabinet starts. The original scoped path already enforces the admitted session. The unchanged private transport check and all 12 new pending-read cases passed together with --test-name-pattern='private Paradroid cabinet|pending membership'.
+
+Added optional --session replay to scripts/high-score-arena/qualify-interrupted-fire.mjs using the actual client transport with in-memory fetch, inert identities and pinned original CRTs. Syntax passed. Next verify held input across a silent session change, token renewal before and after dispatch and mid-game replacement, then rerun the affected lifecycle tests. This remains offline evidence only.
+
 ## 27 December 2026 — session ownership at native start, before cartridge replay
 
 Detached from 67fc5138ef5dbb2e9531af003356e341582005e9. Compared 71325ee8 to d04bc7dcdf2e184a3b1431fab30fd35ec91653b6, two newer commits, no overlap in the six Arena runtime files or this UI suite. Main has independent cache, D64 test and documentation changes. Preserve them separately. No branch or access changes.

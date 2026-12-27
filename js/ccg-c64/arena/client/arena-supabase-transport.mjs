@@ -239,9 +239,9 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,aztecP
  }
  win.addEventListener?.('ccg:auth-changed',authChanged);
  const profile=arenaScoreProfile(gameKey);
- function open({startIdentity=null}={}){
+ function open(){
   if(!current()||!session||!client)return null;
-  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,startIdentity,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,pilotSession:{id:session.id,sid:session.sid}});
+  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,pilotSession:{id:session.id,sid:session.sid}});
   if(!t)return null;
   transports.add(t);
   function close(){if(cleanup.has(t))return;if(transports.delete(t))t.close();}

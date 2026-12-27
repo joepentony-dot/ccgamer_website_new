@@ -13,7 +13,10 @@ import {createAztecNativeControllerCandidate} from '../../js/ccg-c64/arena/games
 import {createAztecLocalAttempt} from '../../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
 import {createLocalScoreReader} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 
+import {createArenaSupabaseTransport} from '../../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
 const game=process.argv[2];
+assert(process.argv[3]===undefined||process.argv[3]==='--session');
+const sessionMode=process.argv[3]==='--session';
 assert(['paradroid','aztec-challenge'].includes(game),'Choose paradroid or aztec-challenge');
 const aztec=game==='aztec-challenge';
 const title=aztec?'Aztec Challenge':'Paradroid';
@@ -37,7 +40,7 @@ m.joyPort1=m.joyPort2=255;
 
 // The same fixture account regains consent before the delayed start reply.
 // A controller must still discard that reply and wait for a fresh edge.
-const id='offline-member',name='Fixture Player';
+const id='11111111-1111-4111-8111-111111111111',name='Fixture Player';
 let consent=true,controller,release,active=null,serial=0,best=null;
 const calls=[],starts=[],boards=[],bests=[];
 const deferred=new Promise(resolve=>{release=resolve;});
@@ -48,6 +51,38 @@ const win=Object.assign(new EventTarget(),{
  ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:{user:{id}}}})}})},
  ccgCommunityAuth:{getProfile:()=>({id,display_name:name})}
 });
+// The optional session replay uses the actual transport with a local-only RPC stub.
+const sid='22222222-2222-4222-8222-222222222222',other='33333333-3333-4333-8333-333333333333';
+const source='https://lcslgxpgmttaexsorxik.supabase.co';
+function fixture(session_id=sid,revision=0){
+ const data={sub:id,session_id,revision,role:'authenticated',aud:'authenticated',iss:source+'/auth/v1',exp:Math.floor(Date.now()/1000)+600};
+ return {user:{id},access_token:'e30.'+Buffer.from(JSON.stringify(data)).toString('base64url')+'.fixture'};
+}
+let current=fixture(),pause=null;
+const notify=event=>win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event,session:current}}));
+if(sessionMode)Object.assign(win,{
+ CCG_SUPABASE_URL:source,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture',
+ ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>{
+  if(!pause)return {data:{session:current}};
+  const pending=pause;pause=null;return pending.promise;
+ }}})}
+});
+const wire=[];
+function sessionTransport(opts){
+ return createArenaSupabaseTransport({...opts,fetchImpl:async(url,init)=>{
+  const json=v=>new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}});
+  const body=JSON.parse(init.body);
+  if(url.endsWith('/ccg_arena_top5_board'))return json([]);
+  if(url.endsWith('/ccg_arena_top5_personal_best'))return json(null);
+  const request=body.p_request;
+  wire.push({action:request?.action,current:init.headers.Authorization==='Bearer '+current.access_token,
+   name:request?.publishName===name,fields:Object.keys(request??{}).length});
+  if(request?.action!=='start')return json(null);
+  await deferred;
+  return json({...receipt('started'),attemptId:'44444444-4444-4444-8444-444444444444',
+   nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+60000).toISOString()});
+ }});
+}
 // Exercise the real cabinet and automatic entry panel with a minimal local DOM.
 const panels=[];
 function element(){
@@ -92,7 +127,7 @@ const mount=aztec?mountAztecRankedCabinetCandidate:mountParadroidRankedCabinet;
 const board=element(),phoneBoard=element(),lowerBoard=element();
 const cabinet=mount({doc,stage:element(),board,phoneBoard,lowerBoard,mediaVerified:true,
  ...(aztec?{freshMachine:true,aztecAdmission:true,getMachine:()=>m}:{}),
- makeTransport,makeController:opts=>{
+ makeTransport:sessionMode?sessionTransport:makeTransport,makeController:opts=>{
   controller=create({...opts,
    onStartStatus:s=>{starts.push(s);opts.onStartStatus(s);},
    onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);opts.onStatus(s);},
@@ -116,10 +151,48 @@ function tick(byte=255){
  cabinet.observe({...sample,observation:observed,firstFailure:final,meta:{ran:true,mask:255^delivered}});
  return delivered;
 }
-try{
+async function replaySessions(){
+ // Lose the original session before the first lookup completes, with no event yet.
+ const stale=pause=Promise.withResolvers();
+ assert.equal(tick(239),255);await turn();assert.equal(pause,null);
+ stale.resolve({data:{session:fixture(other)}});await turn();
+ assert.deepEqual(wire,[]);assert.equal(starts.at(-1),'not-ready');
+ assert.equal(tick(239),255);assert.equal(tick(),255);assert(controller.canArm);
+ // A new edge is allowed to proceed through rotation within the original session.
+ const valid=pause=Promise.withResolvers();
+ assert.equal(tick(239),255);await turn();assert.equal(pause,null);
+ current=fixture(sid,1);notify('TOKEN_REFRESHED');notify('SIGNED_IN');await turn();
+ for(let i=0;i<12;i++)assert.equal(tick(239),255);
+ assert.deepEqual(wire,[]);
+ valid.resolve({data:{session:current}});await turn();
+ const expected=[{action:'start',current:true,name:true,fields:8}];
+ assert.deepEqual(wire,expected);
+ current=fixture(sid,2);notify('TOKEN_REFRESHED');await turn();
+ for(let i=0;i<12;i++)assert.equal(tick(239),255);
+ release();await turn();assert.equal(controller.observerPhase,'armed');
+ for(let i=0;i<8;i++)assert.equal(tick(),239);
+ if(aztec){
+  for(let i=0;i<60;i++)tick();
+  if(controller.observerPhase==='armed')for(let i=0;i<60;i++)tick(239);
+ }
+ while(frame<1700&&controller.observerPhase==='armed')tick();
+ assert.equal(controller.observerPhase,'running');assert.equal(controller.phase,'running');
+ const firstRunning=frame;
+ current=fixture(sid,3);notify('SIGNED_IN');await turn();
+ assert.equal(controller.phase,'running');
+ // Same member, new sign-in. Neither finish nor cancel may use its token.
+ current=fixture(other);notify('TOKEN_REFRESHED');await turn();
+ assert.equal(controller.phase,'idle');assert(!shows('AUTOMATIC SCORE ACTIVE'));
+ for(let i=0;i<100;i++)tick();
+ await turn();assert.deepEqual(wire,expected);assert.deepEqual(boards,[]);assert.deepEqual(bests,[]);
+ assert.equal(starts.filter(v=>v==='ranked-started').length,1);
+ console.log(JSON.stringify({game,frame,firstRunning,starts,wire,afterReplacement:controller.phase,network:false}));
+}
+async function replay(){
  await turn();assert(shows('AUTOMATIC LEADERBOARDS: ON'));
  while(frame<(aztec?999:949))assert.equal(tick(),255);
  assert(controller.canArm,'expected original ready screen');
+ if(sessionMode)return replaySessions();
  assert.equal(tick(239),255);assert.deepEqual(calls,['start 1']);
  await change(false);await change(true);
  for(let i=0;i<25;i++)assert.equal(tick(239),255,'held FIRE escaped');
@@ -175,4 +248,5 @@ try{
  assert.equal(active,null);assert.equal(serial,2);
  assert.equal(starts.filter(s=>s==='ranked-started').length,1);
  console.log(JSON.stringify({game,frame,firstRunning,calls,firstFinal:final?.score,continuation:observed?.players?.[0]?.score,network:false}));
-}finally{release();cabinet.dispose();}
+}
+try{await replay();}finally{release();cabinet.dispose();}
