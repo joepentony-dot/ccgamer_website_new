@@ -38,9 +38,15 @@ try{
  await page.locator("#training-grounds-toggle").click();
  const replayLayout=await page.evaluate(()=>{
    const panel=document.querySelector("#training-grounds-chambers"),toggle=document.querySelector("#training-grounds-toggle"),section=document.querySelector("#training-replay-section"),b=section.getBoundingClientRect(),nodes=[toggle,panel,...panel.querySelectorAll("button")];
-   return {expanded:toggle.getAttribute("aria-expanded"),count:panel.querySelectorAll("button").length,first:panel.firstElementChild.id,last:panel.lastElementChild.id,fits:nodes.every(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.left>=b.left-1&&r.right<=b.right+1&&n.scrollWidth<=n.clientWidth+1}),pseudo:getComputedStyle(toggle,"::before").content,columns:getComputedStyle(panel).gridTemplateColumns.split(" ").length};
+   const menuPanel=section.closest(".panel"),grid=document.querySelector("#menu .game-mode-buttons"),frame=menuPanel.getBoundingClientRect();
+   const bounds=n=>{const r=n.getBoundingClientRect();return {id:n.id,left:r.left,right:r.right,width:r.width,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth}};
+   const replayNodes=nodes.map(bounds),primaryNodes=[grid,...grid.querySelectorAll(":scope > button")].filter(n=>n.getClientRects().length).map(bounds);
+   const inside=(n,r)=>n.width>0&&n.left>=r.left-1&&n.right<=r.right+1&&n.scrollWidth<=n.clientWidth+1;
+   return {expanded:toggle.getAttribute("aria-expanded"),count:panel.querySelectorAll("button").length,first:panel.firstElementChild.id,last:panel.lastElementChild.id,fits:replayNodes.every(n=>inside(n,b)),menuFits:[bounds(section),...primaryNodes].every(n=>inside(n,frame)),horizontalOverflow:menuPanel.scrollWidth-menuPanel.clientWidth,menuFrame:{left:frame.left,right:frame.right},replayNodes,primaryNodes,pseudo:getComputedStyle(toggle,"::before").content,columns:getComputedStyle(panel).gridTemplateColumns.split(" ").length};
  });
- assert.equal(replayLayout.expanded,"true");assert.equal(replayLayout.count,21);assert.equal(replayLayout.first,"training-combat-btn");assert.equal(replayLayout.last,"training-sigil-btn");assert.equal(replayLayout.fits,true);assert.equal(replayLayout.pseudo,"none");if(mobile)assert.equal(replayLayout.columns,1);
+ assert.equal(replayLayout.expanded,"true");assert.equal(replayLayout.count,21);assert.equal(replayLayout.first,"training-combat-btn");assert.equal(replayLayout.last,"training-sigil-btn");
+ assert.equal(replayLayout.fits,true,JSON.stringify(replayLayout));assert.equal(replayLayout.menuFits,true,JSON.stringify(replayLayout));assert.ok(replayLayout.horizontalOverflow<=1,JSON.stringify(replayLayout));
+ assert.equal(replayLayout.pseudo,"none");if(mobile)assert.equal(replayLayout.columns,1);
  await page.locator("#training-grounds-toggle").click();
  // Keyboard shortcuts remain usable without a connected controller, and the
  // solo game must never show a second-player selector.

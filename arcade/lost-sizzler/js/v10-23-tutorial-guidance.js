@@ -254,6 +254,15 @@
     return true;
   }
 
+  // R492: the replay section is a sibling of the primary grid, not a mode
+  // card. Both menu owners can initialize in either order.
+  function ensureReplaySection(row){
+    let section=document.getElementById("training-replay-section");
+    if(!section){section=document.createElement("section");section.id="training-replay-section";section.setAttribute("aria-label","Optional tutorial lesson replay")}
+    if(section.parentElement!==row.parentElement||section.previousElementSibling!==row)row.insertAdjacentElement("afterend",section);
+    return section;
+  }
+
   // R492: one guided Tutorial; optional replays live outside the main game-mode grid.
   function ensureTrainingButton(){
     const tutorial=document.getElementById("tutorial-zone-btn"),row=tutorial?.closest?.(".menu-buttons");
@@ -309,8 +318,7 @@
     exit.disabled=button.disabled;
     let sigil=document.getElementById("training-sigil-btn");if(!sigil){sigil=document.createElement("button");sigil.id="training-sigil-btn";sigil.type="button";sigil.className="tutorial-primary-option";sigil.textContent="Final Sigil escape";sigil.dataset.menuKicker="CITADEL PRACTICE";sigil.dataset.menuCopy="LOCKDOWN · SIGIL · ESCAPE";exit.insertAdjacentElement("afterend",sigil)}
     sigil.disabled=button.disabled;
-    let section=document.getElementById("training-replay-section");
-    if(!section){section=document.createElement("section");section.id="training-replay-section";section.setAttribute("aria-label","Optional tutorial lesson replay");row.insertAdjacentElement("afterend",section)}
+    const section=ensureReplaySection(row);
     let toggle=document.getElementById("training-grounds-toggle"),panel=document.getElementById("training-grounds-chambers");
     if(!toggle){toggle=document.createElement("button");toggle.id="training-grounds-toggle";toggle.type="button";toggle.textContent="Replay a tutorial lesson (optional)";toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls","training-grounds-chambers");section.appendChild(toggle)}
     if(!panel){panel=document.createElement("div");panel.id="training-grounds-chambers";panel.className="hidden";panel.setAttribute("role","group");panel.setAttribute("aria-label","Replay tutorial lessons in course order");section.appendChild(panel);toggle.addEventListener("click",()=>{const open=panel.classList.contains("hidden");panel.classList.toggle("hidden",!open);toggle.setAttribute("aria-expanded",String(open))})}
