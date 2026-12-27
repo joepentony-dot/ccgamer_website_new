@@ -57,18 +57,18 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
  const pilot=pilotSession===null?null:Object.freeze({id:pilotSession?.id,sid:pilotSession?.sid});
  if(pilot&&(!['c64-dropzone','c64-paradroid','c64-aztec-challenge'].includes(profile.gameKey)||!UUID.test(pilot.id||'')||!UUID.test(pilot.sid||'')||
    (profile.gameKey==='c64-aztec-challenge'&&(aztecAdmission!==true||win.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED!==true||win.CCG_ARENA_TOP5_AZTEC_ENABLED===true))))return null;
- const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,abort=null,lastStatusAt=0;
+ const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,bestPending=false,lastStatusAt=0;const active=new Set();
  async function rpc(name,body,{auth=true,cap=4096,expectedMemberId=null}={}){
   if(closed)return null;
   const raw=JSON.stringify(body);if(encoder.encode(raw).length>3072)return null;
-  const controller=new AbortController();abort=controller;const timer=setTimeout(()=>controller.abort(),10000);
+  const controller=new AbortController();active.add(controller);const timer=setTimeout(()=>controller.abort(),10000);
   try{
    const headers={'Content-Type':'application/json','apikey':key};
    if(auth){const shared=client??await win.ccgSupabase?.getClient?.();const result=await shared?.auth?.getSession?.();const s=!result?.error&&sessionBinding(result?.data?.session);if(!s||closed||controller.signal.aborted){if(!s&&binding)close();return null;}if(pilot&&(s.id!==pilot.id||s.sid!==pilot.sid)){close();return null;}if(expectedMemberId!==null&&s.id!==expectedMemberId)return null;if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}binding??={id:s.id,sid:s.sid};headers.Authorization='Bearer '+s.token;}else if(JWT.test(key)){headers.Authorization='Bearer '+key;}
    if(closed||controller.signal.aborted)return null;
    const result=await fetchImpl(SOURCE+'/rest/v1/rpc/'+name,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers,body:raw,signal:controller.signal});
    const v=await boundedJSON(result,cap);return closed||controller.signal.aborted?null:v;
-  }catch{return null;}finally{clearTimeout(timer);if(abort===controller)abort=null;}
+  }catch{return null;}finally{clearTimeout(timer);active.delete(controller);}
  }
  async function attempt(body){
   if(requestInFlight||closed)return null;requestInFlight=true;
@@ -84,7 +84,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   }finally{requestInFlight=false;}
   return null;
  }
- function close(){closed=true;receipt=null;binding=null;phase='closed';abort?.abort();}
+ function close(){closed=true;receipt=null;binding=null;phase='closed';for(const controller of active)controller.abort();}
  const validReceipt=(r,status)=>object(r)&&r.status===status&&r.publicRankingUpdated===false;
  const trusted=r=>r?.verification===TRUST;
  const finalReply=r=>r?.attemptId===receipt?.attemptId&&trusted(r)&&['recorded','not-ranked','rejected','review-required'].includes(r.status)&&r.publicRankingUpdated===(r.status==='recorded')&&exact(r,['status','attemptId','verification','publicRankingUpdated']);
@@ -139,9 +139,14 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   // Optional authenticated read; old deployments may not have this RPC.
   // Keep private best data separate from public board and diagnostic attributes.
   async personalBest({expectedMemberId=null}={}){
-   if(closed||requestInFlight)return null;
-   requestInFlight=true;let r;
-   try{r=await rpc('ccg_arena_top5_personal_best',{p_game_key:p.gameKey},{cap:1024,expectedMemberId});}finally{requestInFlight=false;}
+   // Only settled scores allow a private read alongside the board.
+   const settled=phase==='recorded'||phase==='not-ranked';
+   if(closed||bestPending||(!settled&&requestInFlight))return null;
+   bestPending=true;
+   if(!settled)requestInFlight=true;
+   let r;
+   try{r=await rpc('ccg_arena_top5_personal_best',{p_game_key:p.gameKey},{cap:1024,expectedMemberId});}
+   finally{bestPending=false;if(!settled)requestInFlight=false;}
    if(closed||!exact(r,['score','achievedAt'])||!Number.isSafeInteger(r.score)||r.score<p.minScore||r.score>p.maxScore||!Number.isFinite(Date.parse(r.achievedAt)))return null;
    return Object.freeze({score:r.score,achievedAt:r.achievedAt});
   },

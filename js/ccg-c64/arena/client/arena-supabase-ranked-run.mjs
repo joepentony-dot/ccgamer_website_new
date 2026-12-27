@@ -85,6 +85,13 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   receiptStatus=busyRecovery&&!zeroRecovery&&r.status==='cancelled'?'busy-cancelled':r.status==='review-required'?'rejected':r.status;reportResult();
   notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return !closed;
  }
+ async function refreshResults(){
+  // Let an immediately available board close the run before starting a private read.
+  // A pending board can overlap the best read. Both check closure before publishing.
+  const board=refreshBoard();
+  await Promise.resolve();
+  await Promise.all([board,refreshPersonalBest()]);
+ }
  async function refreshBoard(){
   if(closed)return;
   try{const rows=await transport.board(ARENA_BOARD_CAPACITY);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
@@ -131,7 +138,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed)return null;
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
   if(!applyReceipt(r,false)){if(closed)return null;receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
-  if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
+  if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}
   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }
  async function checkStatus(){
@@ -145,7 +152,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    const r=await transport.status();if(closed)return null;
    if(busyRecovery&&r?.status==='started'&&r.verification===TRUST&&r.publicRankingUpdated===false)return await recoverBusy();
    if(!applyReceipt(r,true))return null;
-   if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
+   if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}
    return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
   }catch{return null;}finally{checking=false;queueStatus();}
  }
