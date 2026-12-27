@@ -223,7 +223,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Your demonstration torch stays lit until the draught extinguishes it. Cross the wind first, then collect the fresh torch beyond it."};
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
-  if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Drop your potion using the inventory, cross empty-handed, shoot the rebuild switch and defeat the thief to recover your potion."};
+  if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Keep the practice potion — do not drink it. Open Items and drop it, cross empty-handed, shoot the rebuild switch, then defeat the thief and recover your potion."};
   if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Stand on the purple replay rune. Watch the numbered pads, then repeat their order. Step off and on to replay."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Follow the compass clue: North, East, South, West. Step onto each torch in order."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
@@ -522,16 +522,35 @@ function seedTrainingBridge(player,run,host){
   if(!PGR.inventoryAdd(player,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:1}))return false;
   player.firearmUnlocked=true;player.health=player.maxHealth;player.mana=player.maxMana;return true;
 }
+// The required stash is reserved only in the genuine authored bridge lesson.
+function r497BridgePractice(runState,worldState,hostState){
+  const f=hostState?.trainingFixture,b=hostState?.weightBridge;
+  return r492TrainingHudMode(runState,worldState)&&runState.trainingChamber==="bridge-basics"&&f?.id==="bridge-basics"&&b?.id===f.bridgeId?f:null;
+}
+function r497BridgePotionReserved(runState,worldState,hostState,player,item){
+  const f=r497BridgePractice(runState,worldState,hostState);
+  return Boolean(f&&!f.complete&&player?.id==="P1"&&item?.kind==="potion"&&PGR.inventoryKindCount(player,"potion")<=1);
+}
+function r497BridgePracticeStatus(f,b,player){
+  const recovered=Boolean(b.thiefDefeated&&Number(b.recoveredItemCount)>0&&!(b.stolenItems||[]).length&&PGR.inventoryKindCount(player,"potion")>0);
+  const steps=[
+    {label:"Drop your potion using Items / inventory",done:Boolean(b.crossed||PGR.inventoryCount(player)===0)},
+    {label:"Cross empty-handed",done:Boolean(b.crossed)},
+    {label:"Shoot the far-side rebuild switch",done:Boolean(b.rebuilt)},
+    {label:"Find and defeat the Dungeon Thief",done:Boolean(b.thiefDefeated)},
+    {label:"Recover the stolen potion",done:recovered}
+  ];
+  const completed=steps.filter(step=>step.done).length;
+  return {completed,steps,next:steps.find(step=>!step.done)||null};
+}
 function trainingBridgeObjective(run,host,player){
   const f=host?.trainingFixture,b=host?.weightBridge;
   if(!run?.tutorialSandbox||f?.id!=="bridge-basics"||!player)return null;
   if(!b||b.id!==f.bridgeId)return "BRIDGE PRACTICE · Restart practice";
-  if(b.crossed&&b.rebuilt&&b.thiefDefeated&&Number(b.recoveredItemCount)>0&&!(b.stolenItems||[]).length&&PGR.inventoryKindCount(player,"potion")>0)f.complete=true;
+  const progress=r497BridgePracticeStatus(f,b,player);
+  if(progress.completed===5)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  if(!b.crossed)return PGR.inventoryCount(player)>0?"BRIDGE PRACTICE · Drop your potion using inventory":"BRIDGE PRACTICE · Cross empty-handed";
-  if(!b.rebuilt)return "BRIDGE PRACTICE · Shoot the far-side rebuild switch";
-  if(!b.thiefDefeated)return "BRIDGE PRACTICE · Find and defeat the Dungeon Thief";
-  return "BRIDGE PRACTICE · Recover the stolen potion";
+  return "BRIDGE PRACTICE · "+progress.completed+"/5 · "+progress.next.label;
 }
 function trainingHazardObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player)return null;

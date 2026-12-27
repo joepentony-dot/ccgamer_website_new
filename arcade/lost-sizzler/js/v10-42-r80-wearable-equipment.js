@@ -457,6 +457,27 @@
       });
     };
   }
+  function renderBridgePractice(player){
+    const f=typeof r497BridgePractice==="function"?r497BridgePractice(run,world,host):null;
+    const objective=document.getElementById("inventory-objective");
+    if(!f||!objective||!player)return;
+    const p=r497BridgePracticeStatus(f,host.weightBridge,player),list=document.getElementById("inventory-list"),ix=player.inventory.findIndex(i=>i?.kind==="potion");
+    const needsDrop=p.completed===0,drop=needsDrop?list?.querySelector(`[data-drop="${ix}"]`):null;
+    const target=drop||document.getElementById("inventory-close-top");
+    target?.classList.add("r493-practice-action");
+    drop?.closest(".inventory-slot")?.classList.add("r493-practice-target");
+    if(ix>=0&&r497BridgePotionReserved(run,world,host,player,player.inventory[ix])){
+      const use=list?.querySelector(`[data-use="${ix}"]`);
+      if(use){use.disabled=true;use.title="Keep this potion for the bridge exercise."}
+    }
+    objective.innerHTML=`<section class="r493-equipment-coach r497-bridge-coach" aria-label="Bridge practice progress">
+      <div role="status" aria-live="polite"><strong>Bridge practice · ${p.completed}/5 complete</strong></div>
+      <ol>${p.steps.map(step=>`<li class="${step.done?"done":step===p.next?"current":""}"${step===p.next?' aria-current="step"':""}><span aria-hidden="true">${step.done?"✓":step===p.next?"➤":"○"}</span> ${escHtml(step.label)}</li>`).join("")}</ol>
+      <p>${needsDrop?"Drop the practice potion, not USE.":"Return to the game to follow the current step."}</p>
+      <button type="button" class="r493-practice-next primary">${drop?"Drop Restoration Potion":"Back to Game"}</button></section>`;
+    const button=objective.querySelector(".r493-practice-next");
+    button.disabled=!target;button.onclick=()=>target?.click();
+  }
   function renderLoadout(){
     const player=currentPlayer(),loadout=document.getElementById("inventory-loadout");if(!player||!loadout)return;
     const board=loadout.querySelector(".r71-equipment-board");if(!board)return;
@@ -523,7 +544,7 @@
       // the same equipment slot after an Enter-driven equip/swap/unequip.
       const focusedSlot=document.activeElement?.closest?.("#r80-wearable-strip [data-r80-slot]")?.dataset.r80Slot||null;
       const result=baseRender.apply(this,args);
-      renderLoadout();decorateInventory();renderEquipmentPractice(currentPlayer());
+      renderLoadout();decorateInventory();renderEquipmentPractice(currentPlayer());renderBridgePractice(currentPlayer());
       if(focusedSlot){
         const next=document.querySelector(`#r80-wearable-strip [data-r80-slot="${focusedSlot}"] button`)
           ||document.getElementById("inventory-close-top");
