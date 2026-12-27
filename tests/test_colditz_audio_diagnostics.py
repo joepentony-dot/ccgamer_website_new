@@ -9,7 +9,8 @@ spec.loader.exec_module(diag)
 
 def snapshot(rendered=44100, starved=0, episodes=0, id=1):
     return {"backend":"audio-worklet", "state":"running", "failed":False, "sampleRate":44100,
-            "devices":[{"id":id, "inputRate":11025, "renderedFrames":rendered, "starvedFrames":starved,
+            "devices":[{"id":id, "inputRate":11025, "ready":True, "closing":False,
+                        "renderedFrames":rendered, "starvedFrames":starved,
                         "starvationEpisodes":episodes, "nonzeroSamples":400, "queueFailures":0}]}
 
 
@@ -63,7 +64,11 @@ class AudioDiagnosticTests(unittest.TestCase):
         candidate = snapshot()
         candidate["devices"][0].update(ready=True, closing=False, queuedFrames=0)
         self.assertEqual(diag.summarise(candidate)["latencyComponents"]["devices"][0]["queuedDurationMs"], 0)
-        self.assertIsNone(diag.summarise(snapshot())["latencyComponents"]["devices"][0]["queuedDurationMs"])
+        missing_state = snapshot()
+        missing_state["devices"][0].pop("ready")
+        missing_state["devices"][0].pop("closing")
+        missing_state["devices"][0]["queuedFrames"] = 0
+        self.assertIsNone(diag.summarise(missing_state)["latencyComponents"]["devices"][0]["queuedDurationMs"])
         self.assertFalse(diag.report_interval(first, dict(first,state="suspended"))["available"])
 
     def test_latency_component_snapshots_survive_device_reset_without_implying_continuity(self):
@@ -356,6 +361,108 @@ begin('b');assert.equal(sample().lifecycleChanges,0);assert.equal(sample().lifec
         late_report = diag.timed_report(first,late)["deviceCounterPolls"]
         self.assertTrue(late_report["observationGap"])
         self.assertFalse(late_report["allObservedPairsAdvanced"])
+
+    def test_inactive_or_unknown_endpoint_is_not_clean_device_coverage(self):
+        def backend(count, last):
+            return dict(count=count, running=count, notRunning=0, unavailable=0,
+                        lateGaps=0, invalidClock=0, maxGapMs=1000,
+                        lastPollMs=last, pollPeriodMs=1000, lateGapMs=2000)
+        def counters(advanced):
+            return dict(baseline=1, advanced=advanced, stalled=0,
+                        discontinuous=0, unavailable=0)
+        faults = dict(starvationPairs=0, queueFailurePairs=0)
+        first = observation(1000, backendPolls=backend(1,1000),
+                            deviceCounterPolls=counters(0), deviceFaultPolls=faults)
+        second = observation(4000, snapshot(rendered=176400),
+                             backendPolls=backend(4,4000), deviceCounterPolls=counters(3),
+                             deviceFaultPolls=faults)
+        self.assertTrue(diag.timed_report(first,second)["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        # An inactive/unknown endpoint can fall after the final periodic poll.
+        # Preserve arithmetic endpoint counters, but not a clean coverage claim.
+        for field, value in (("ready",False),("closing",True),("ready",None),
+                             ("closing",None),("ready",1),("closing",0)):
+            for endpoint in ("start", "end"):
+                with self.subTest(field=field,value=value,endpoint=endpoint):
+                    bad = snapshot(rendered=44100 if endpoint == "start" else 176400)
+                    if value is None:
+                        del bad["devices"][0][field]
+                    else:
+                        bad["devices"][0][field] = value
+                    a = dict(first,audio=bad) if endpoint == "start" else first
+                    b = dict(second,audio=bad) if endpoint == "end" else second
+                    report = diag.timed_report(a,b)
+                    self.assertTrue(report["audio"]["available"])
+                    self.assertFalse(report["audio"]["deviceReset"])
+                    self.assertEqual(report["audio"]["devices"][1]["renderedFrames"],132300)
+                    self.assertFalse(report["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                    self.assertTrue(report["deviceCounterPolls"]["observationGap"])
+                    self.assertTrue(report["deviceFaultPolls"]["observationGap"])
+                    self.assertTrue(report["deviceEndpointObservationGap"])
+        # A second device with stale readiness must not be hidden by the first.
+        a = snapshot()
+        b = snapshot(rendered=176400)
+        a["devices"].append(dict(a["devices"][0],id=2))
+        b["devices"].append(dict(b["devices"][0],id=2,closing=True))
+        self.assertTrue(diag.timed_report(dict(first,audio=a),dict(second,audio=b))
+                        ["deviceEndpointObservationGap"])
+        clean = diag.timed_report(first,second)
+        self.assertFalse(clean["deviceEndpointObservationGap"])
+        self.assertFalse(clean["deviceFaultPolls"]["observationGap"])
+
+    def test_executable_device_readiness_break_requires_new_baseline(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=1000,audio=first;
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'),sample=eval('('+read+')'),end=eval('('+stop+')');
+const poll=()=>{time+=1000;for(const d of audio.devices)d.renderedFrames+=44100;timer()};
+begin('a');poll();
+assert.equal(sample().deviceCounterPolls.advanced,1);
+for (const [field,value] of [['closing',true],['ready',false],['ready',undefined],
+                              ['closing',undefined],['ready',1],['closing',0]]) {
+  const before=sample().deviceCounterPolls, faults=sample().deviceFaultPolls;
+  const device=audio.devices[0]; device[field]=value;
+  device.starvedFrames++;device.starvationEpisodes++;device.queueFailures++;
+  poll(); // output can advance during a closing or otherwise unqualified state
+  assert.equal(sample().deviceCounterPolls.unavailable,before.unavailable+1);
+  assert.equal(sample().deviceCounterPolls.advanced,before.advanced);
+  assert.deepEqual(sample().deviceFaultPolls,faults);
+  device.ready=true;device.closing=false;poll();
+  assert.equal(sample().deviceCounterPolls.baseline,before.baseline+1);
+  assert.deepEqual(sample().deviceFaultPolls,faults);
+  poll();assert.equal(sample().deviceCounterPolls.advanced,before.advanced+1);
+}
+// All devices are required, including a second, inactive device.
+audio.devices.push({...audio.devices[0],id:2,closing:true});
+const before=sample().deviceCounterPolls;poll();
+assert.equal(sample().deviceCounterPolls.unavailable,before.unavailable+1);
+audio.devices[1].closing=false;poll();
+assert.equal(sample().deviceCounterPolls.baseline,before.baseline+1);
+poll();assert.equal(sample().deviceCounterPolls.advanced,before.advanced+1);
+// A manual observation between timer ticks must also break the baseline.
+const preManual=sample().deviceCounterPolls, preFaults=sample().deviceFaultPolls;
+audio.devices[0].closing=true;
+sample();
+audio.devices[0].closing=false; audio.devices[0].starvedFrames++;
+poll();
+assert.equal(sample().deviceCounterPolls.baseline,preManual.baseline+1);
+assert.equal(sample().deviceCounterPolls.advanced,preManual.advanced);
+assert.deepEqual(sample().deviceFaultPolls,preFaults);
+end('a');assert.equal(sample(),null);
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
 
     def test_fault_polls_are_retained_when_endpoint_counters_recover(self):
         def counters(baseline=1, advanced=0, stalled=0, discontinuous=0, unavailable=0):
@@ -933,6 +1040,63 @@ class AudioBrowserFixture(unittest.TestCase):
                     self.assertTrue(result["backendPolls"]["observedBackendProblem"])
                     self.assertGreaterEqual(result["backendPolls"]["notRunning"],1)
                     self.assertGreaterEqual(result["backendPolls"]["running"],1)
+                finally:
+                    diag.stop_monitor(page,token)
+                self.assertIsNone(page.evaluate(diag.READ_MONITOR))
+            finally:
+                browser.close()
+
+    def test_actual_browser_observes_closing_device_despite_advancing_counters(self):
+        # Native browser timers with synthetic counters and readiness only.
+        # No guest playback or physical audio claim.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                }""", snapshot())
+                token = diag.start_monitor(page)
+                try:
+                    first = diag.observe(page)
+                    page.evaluate("""() => {
+                        testAudio.devices[0].closing=true;
+                        testAudio.devices[0].renderedFrames+=44100;
+                        testAudio.devices[0].starvedFrames+=1;
+                    }""")
+                    # Wait for the next actual poll, not an unavailable-counter
+                    # condition that would merely timeout on the old source.
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().backendPolls.count > n",
+                        arg=first["backendPolls"]["count"],timeout=5000)
+                    closing = diag.observe(page)
+                    self.assertGreater(closing["deviceCounterPolls"]["unavailable"],
+                                       first["deviceCounterPolls"]["unavailable"])
+                    self.assertEqual(closing["deviceFaultPolls"],first["deviceFaultPolls"])
+                    self.assertTrue(diag.timed_report(first,closing)["deviceEndpointObservationGap"])
+                    page.evaluate("""() => {
+                        testAudio.devices[0].closing=false;
+                        testAudio.devices[0].renderedFrames+=44100;
+                    }""")
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().backendPolls.count > n",
+                        arg=closing["backendPolls"]["count"],timeout=5000)
+                    recovered = diag.observe(page)
+                    self.assertGreater(recovered["deviceCounterPolls"]["baseline"],
+                                       closing["deviceCounterPolls"]["baseline"])
+                    page.evaluate("() => testAudio.devices[0].renderedFrames+=44100")
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
+                        arg=recovered["deviceCounterPolls"]["advanced"],timeout=5000)
+                    final = diag.observe(page)
+                    report = diag.timed_report(first,final)
+                    self.assertTrue(report["audio"]["available"])
+                    self.assertFalse(report["deviceEndpointObservationGap"])
+                    self.assertTrue(report["deviceCounterPolls"]["observationGap"])
+                    self.assertFalse(report["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                    self.assertEqual(report["deviceFaultPolls"]["starvationPairs"],0)
                 finally:
                     diag.stop_monitor(page,token)
                 self.assertIsNone(page.evaluate(diag.READ_MONITOR))

@@ -149,12 +149,19 @@ START_MONITOR = """token => {
   const faultPolls = {starvationPairs:0, queueFailurePairs:0};
   const counterKeys = ['renderedFrames','starvedFrames','starvationEpisodes','nonzeroSamples','queueFailures'];
   let priorDevices = null;
+  // The pinned snapshot's ready flag is !!device.node; closing can be true
+  // while a device is still draining and its counters advance. Running
+  // context/output counters alone do not establish active device coverage.
+  function activeDevices(audio) {
+    return Array.isArray(audio?.devices) && audio.devices.length > 0 &&
+      audio.devices.every(device => device?.ready === true && device.closing === false);
+  }
   function inspectDeviceCounters(audio) {
     let current = null;
     if (!pageHidden && !frozen && document.visibilityState === 'visible' &&
         audio?.backend === 'audio-worklet' && audio.state === 'running' && !audio.failed &&
         Number.isFinite(audio.sampleRate) && audio.sampleRate >= 8000 && audio.sampleRate <= 192000 &&
-        Array.isArray(audio.devices) && audio.devices.length) {
+        activeDevices(audio)) {
       const devices = new Map();
       for (const device of audio.devices) {
         const id = device?.id;
@@ -330,6 +337,9 @@ START_MONITOR = """token => {
       const before = performance.now();
       const contextEvents = contextReceipt();
       const {audio, audioSnapshotFailed} = captureAudio();
+      // A manual read is also evidence of a break, even between timer
+      // ticks. Do not manufacture a fault pair across that observation.
+      if (!activeDevices(audio)) priorDevices = null;
       const after = performance.now();
       return {token, before, after, visibility:document.visibilityState,
         visibilityChanges, lifecycleChanges, lifecycleSuspended:pageHidden || frozen,
@@ -458,6 +468,20 @@ def timed_report(previous, current):
         "audio": report_interval(previous.get("audio"), current.get("audio")),
         "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
     }
+    # An endpoint read is distinct from a timer poll: a closing or
+    # not-yet-ready device can be observed after the last successful poll.
+    # Keep bounded numeric endpoint deltas, but never promote their
+    # arithmetic advancement into verified active-device coverage.
+    audio = result["audio"]
+    endpoints = audio.get("latencyComponentSnapshots", {})
+    result["deviceEndpointObservationGap"] = (
+        not audio.get("available") or bool(audio.get("deviceReset")) or
+        not all(
+            endpoint.get("devices") and all(
+                device["ready"] is True and device["closing"] is False
+                for device in endpoint["devices"])
+            for endpoint in (endpoints.get("start", {}), endpoints.get("end", {}))
+        ))
     a, b = previous.get("longTasks"), current.get("longTasks")
     if all(isinstance(row, dict) and type(row.get("count")) is int and row["count"] >= 0
            and number(row.get("totalMs")) and number(row.get("maxMs"))
@@ -512,8 +536,8 @@ def timed_report(previous, current):
         if (sum(delta.values()) == backend_delta["count"] and
                 sum(delta[k] for k in counter_outcomes if k != "unavailable") <= backend_delta["running"]):
             pairs = delta["advanced"] + delta["stalled"] + delta["discontinuous"]
-            gap = (backend_delta["observationGap"] or bool(delta["unavailable"] or delta["baseline"])
-                   or not pairs)
+            gap = (backend_delta["observationGap"] or result["deviceEndpointObservationGap"]
+                   or bool(delta["unavailable"] or delta["baseline"]) or not pairs)
             problem = bool(delta["stalled"] or delta["discontinuous"])
             result["deviceCounterPolls"] = {**delta, "observedPairs": pairs,
                 "observedCounterProblem": problem, "observationGap": gap,
