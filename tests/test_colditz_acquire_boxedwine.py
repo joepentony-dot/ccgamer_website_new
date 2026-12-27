@@ -103,7 +103,7 @@ class AcquisitionBoundary(unittest.TestCase):
             source.write_text("{}")
             with patch.object(MOD, "receive") as get:
                 with self.assertRaisesRegex(ValueError, "identity schema"):
-                    MOD.acquire_identity(target, local_identity=source)
+                    MOD.acquire_identity(Path(temp) / "new-identity.json", local_identity=source)
                 get.assert_not_called()
 
     def test_local_build_uses_receipt_without_network_identity(self):
@@ -151,7 +151,8 @@ class AcquisitionBoundary(unittest.TestCase):
             # Archive substitution, even with correct size, must fail the member's pin.
             bad = stage / "bad.zip"
             bad.write_bytes(archive_bytes(alter=True))
-            with self.assertRaisesRegex(ValueError, "hash/size mismatch"):
+            with patch.object(MOD, "BUILD_BYTES", len(archive_bytes())), \
+                    self.assertRaisesRegex(ValueError, "hash/size mismatch"):
                 MOD.acquire_core(stage, runtime, identity, local_build=bad)
 
     def test_explicit_local_core_recovers_only_exact_members_without_network(self):
@@ -174,19 +175,25 @@ class AcquisitionBoundary(unittest.TestCase):
             aux.write_bytes(b"synthetic auxiliary")
             aux_spec = MOD.digest(aux)
             root = parent / MOD.ROOT_NAME
-            root.write_bytes(b"synthetic root")
+            dll = b"synthetic Wine DLL"
+            with zipfile.ZipFile(root, "w") as archive:
+                archive.writestr(MOD.WINE_DLL, dll)
             root_spec = MOD.digest(root)
+            dll_spec = {"entry": MOD.WINE_DLL, "bytes": len(dll),
+                        "sha256": hashlib.sha256(dll).hexdigest()}
             out = parent / "recovered"
             # Only this synthetic fixture substitutes the exact byte spec;
             # production continues to validate the published identity.
             identity = {"id": MOD.CONTENT_ID, "runtime": specs}
             with patch.object(MOD, "validate_identity", return_value=identity) as validate, \
                     patch.object(MOD, "AUX", aux_spec), patch.object(MOD, "ROOT", root_spec), \
-                    patch.object(MOD, "verify_root") as verify, patch.object(MOD, "receive") as get:
+                    patch.object(MOD, "WINE_DLL_ID", dll_spec), \
+                    patch.object(MOD, "verify_root", wraps=MOD.verify_root) as verify, patch.object(MOD, "receive") as get:
                 MOD.acquire(out, root, local_fsfs=aux, local_core=core)
                 get.assert_not_called()
                 self.assertGreaterEqual(validate.call_count, 1)
-                self.assertEqual(verify.call_count, 2)
+                verify.assert_called_once()
+                self.assertNotEqual(verify.call_args.args[0], root)
             runtime = out / "runtime"
             self.assertEqual({p.name for p in runtime.iterdir()},
                              set(MOD.CORE) | {"fsfs.js", MOD.ROOT_NAME})
@@ -244,6 +251,125 @@ class AcquisitionBoundary(unittest.TestCase):
                     MOD.acquire(out, None, local_build=parent / "build.zip", local_core=local)
                 get.assert_not_called()
             self.assertFalse(out.exists())
+
+    def test_local_identity_is_bounded_regular_exclusive_snapshot(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            source = parent / "identity.json"
+            source.write_text(json.dumps(identity_fixture()))
+            link = parent / "linked.json"
+            link.symlink_to(source)
+            target = parent / "staged.json"
+            with patch.object(MOD, "receive") as get:
+                with self.assertRaisesRegex(ValueError, "regular local"):
+                    MOD.acquire_identity(target, local_identity=link)
+                self.assertFalse(target.exists())
+                target.write_bytes(b"prior receipt")
+                with self.assertRaises(FileExistsError):
+                    MOD.acquire_identity(target, local_identity=source)
+                self.assertEqual(target.read_bytes(), b"prior receipt")
+                target.unlink()
+                self.assertEqual(MOD.acquire_identity(target, local_identity=source),
+                                 MOD.validate_identity(identity_fixture()))
+                get.assert_not_called()
+            self.assertEqual(source.read_bytes(), target.read_bytes())
+
+    def test_snapshot_rejects_growing_or_truncated_input_and_never_overwrites(self):
+        for change in ("growth", "truncate"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as temp:
+                parent = Path(temp)
+                source = parent / "old"
+                target = parent / "staged"
+                source.write_bytes(b"initial")
+                real_fstat = os.fstat
+
+                def change_after_open(fd):
+                    observed = real_fstat(fd)
+                    if change == "growth":
+                        with source.open("ab") as stream:
+                            stream.write(b"more")
+                    else:
+                        source.write_bytes(b"x")
+                    return observed
+
+                with patch.object(MOD.os, "fstat", side_effect=change_after_open):
+                    with self.assertRaisesRegex(ValueError, "size"):
+                        MOD.stage_local_snapshot(source, target, limit=100)
+                self.assertFalse(target.exists())
+                target.write_bytes(b"prior verified file")
+                with self.assertRaises(FileExistsError):
+                    MOD.stage_local_snapshot(source, target, limit=100)
+                self.assertEqual(target.read_bytes(), b"prior verified file")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires POSIX FIFO")
+    def test_snapshot_refuses_nonregular_local_file_without_opening_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "pipe"
+            target = Path(temp) / "staged"
+            os.mkfifo(source)
+            with patch.object(MOD.os, "open") as opened:
+                with self.assertRaisesRegex(ValueError, "regular local"):
+                    MOD.stage_local_snapshot(source, target, limit=100)
+                opened.assert_not_called()
+            self.assertFalse(target.exists())
+
+    def test_local_root_rejects_symlink_before_raw_zip_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            root = parent / MOD.ROOT_NAME
+            root.write_bytes(b"synthetic root bytes")
+            link = parent / "linked-root.zip"
+            link.symlink_to(root)
+            out = parent / "recovered"
+            identity = {"id": MOD.CONTENT_ID, "runtime": {
+                name: {"bytes": 0, "sha256": "0" * 64} for name in MOD.CORE}}
+            def core(_stage, runtime, *_args):
+                (runtime / "boxedwine.html").write_text(
+                    "<script src=boxedwine.js></script><script src=boxedwine-shell.js></script>"
+                    "<link rel=stylesheet href=boxedwine.css>")
+            with patch.object(MOD, "ROOT", MOD.digest(root)), \
+                    patch.object(MOD, "acquire_identity", return_value=identity), \
+                    patch.object(MOD, "acquire_core", side_effect=core), \
+                    patch.object(MOD, "verify_root") as verify, patch.object(MOD, "receive") as get:
+                with self.assertRaisesRegex(ValueError, "regular local"):
+                    MOD.acquire(out, link)
+                verify.assert_not_called()
+                get.assert_not_called()
+            self.assertFalse(out.exists())
+            self.assertEqual(root.read_bytes(), b"synthetic root bytes")
+
+    def test_local_archive_is_exact_sized_regular_and_staged_before_zip_parsing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            runtime = parent / "runtime"
+            runtime.mkdir()
+            source = parent / "original.zip"
+            payloads = {name: ("synthetic " + name).encode() for name in MOD.CORE}
+            identity = {"runtime": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                                    for name, data in payloads.items()}}
+            with zipfile.ZipFile(source, "w") as archive:
+                for name, data in payloads.items():
+                    archive.writestr("Web/SingleThreaded/" + name, data)
+            original = source.read_bytes()
+            link = parent / "link.zip"
+            link.symlink_to(source)
+            with patch.object(MOD, "BUILD_BYTES", len(original)), patch.object(MOD, "receive") as get:
+                with self.assertRaisesRegex(ValueError, "regular local"):
+                    MOD.acquire_core(parent, runtime, identity, local_build=link)
+                source.write_bytes(original + b"extra")
+                with self.assertRaisesRegex(ValueError, "size"):
+                    MOD.acquire_core(parent, runtime, identity, local_build=source)
+                self.assertEqual(list(runtime.iterdir()), [])
+                source.write_bytes(original)
+                zip_open = zipfile.ZipFile
+                with patch.object(MOD.zipfile, "ZipFile", wraps=zip_open) as opened:
+                    MOD.acquire_core(parent, runtime, identity, local_build=source)
+                    parsed = Path(opened.call_args.args[0])
+                    self.assertNotEqual(parsed, source)
+                    self.assertFalse(parsed.exists())
+                get.assert_not_called()
+            self.assertEqual(source.read_bytes(), original)
+            self.assertEqual({p.name: p.read_bytes() for p in runtime.iterdir()}, payloads)
 
     def test_both_official_paths_missing_fails_closed_without_output(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -13,7 +13,6 @@ import http.client
 import json
 import os
 import re
-import shutil
 import stat
 import tempfile
 import time
@@ -206,18 +205,23 @@ def runtime_dependencies(html):
     return parser.dependencies
 
 
-def copy_verified(source, destination, expected):
-    # Only explicit regular local files, copied to an exclusive staging path;
-    # never follow a leaf symlink or read an unbounded changing file.
+def stage_local_snapshot(source, destination, *, limit, exact_bytes=None, expected=None):
+    """Bound the opened input and stage an exclusive, independently checked snapshot.
+
+    Validate unknown metadata and ZIP member pins only from that private copy;
+    never parse the original path and subsequently copy possibly different bytes.
+    """
+    if expected is not None:
+        exact_bytes = expected["bytes"]
     initial = source.lstat()
     if not stat.S_ISREG(initial.st_mode):
         raise ValueError("Expected a regular local runtime file: " + destination.name)
-    if initial.st_size != expected["bytes"]:
+    if not 0 < initial.st_size <= limit or (exact_bytes is not None and initial.st_size != exact_bytes):
         raise ValueError("Local file hash/size mismatch: " + destination.name)
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     with os.fdopen(os.open(source, flags), "rb") as stream:
         opened = os.fstat(stream.fileno())
-        if (not stat.S_ISREG(opened.st_mode) or opened.st_size != expected["bytes"]
+        if (not stat.S_ISREG(opened.st_mode) or opened.st_size != initial.st_size
                 or (opened.st_dev, opened.st_ino) != (initial.st_dev, initial.st_ino)):
             raise ValueError("Local file changed during open: " + destination.name)
         output = destination.open("xb")
@@ -226,18 +230,24 @@ def copy_verified(source, destination, expected):
             h = hashlib.sha256()
             size = 0
             with output:
-                while chunk := stream.read(min(1024 * 1024, expected["bytes"] - size + 1)):
+                while chunk := stream.read(min(1024 * 1024, initial.st_size - size + 1)):
                     size += len(chunk)
-                    if size > expected["bytes"]:
-                        raise ValueError("Local file exceeded pinned size: " + destination.name)
+                    if size > initial.st_size:
+                        raise ValueError("Local file exceeded bounded size: " + destination.name)
                     h.update(chunk)
                     output.write(chunk)
-            if {"bytes": size, "sha256": h.hexdigest()} != expected or digest(destination) != expected:
+            actual = {"bytes": size, "sha256": h.hexdigest()}
+            if (size != initial.st_size or (expected is not None and actual != expected)
+                    or digest(destination) != actual):
                 raise ValueError("Local file hash/size mismatch: " + destination.name)
             complete = True
         finally:
             if not complete:
                 destination.unlink(missing_ok=True)
+
+
+def copy_verified(source, destination, expected):
+    stage_local_snapshot(source, destination, limit=expected["bytes"], expected=expected)
 
 
 def extract_verified(archive, destination, expected):
@@ -254,9 +264,7 @@ def extract_verified(archive, destination, expected):
 def acquire_identity(destination, local_identity=None, *, use_local_build=False):
     url = BASE + "graphics-builds.json"
     if local_identity:
-        if local_identity.stat().st_size > 256 * 1024:
-            raise ValueError("Identity exceeded bounded size")
-        shutil.copyfile(local_identity, destination)
+        stage_local_snapshot(local_identity, destination, limit=256 * 1024)
     else:
         use_receipt = use_local_build
         if not use_receipt:
@@ -294,7 +302,14 @@ def acquire_core(stage, runtime, identity, local_build=None, local_core=None):
             copy_verified(local_core / name, runtime / name, identity["runtime"][name])
         return
     if local_build:
-        from_archive(local_build)
+        # Keep exactly the recorded original archive size and parse only the
+        # private stable snapshot. Every consumed ZIP member remains pinned.
+        archive_path = stage / "local-build-164.zip"
+        stage_local_snapshot(local_build, archive_path, limit=BUILD_BYTES, exact_bytes=BUILD_BYTES)
+        try:
+            from_archive(archive_path)
+        finally:
+            archive_path.unlink(missing_ok=True)
         return
     for name in CORE:
         spec = identity["runtime"][name]
@@ -352,8 +367,7 @@ def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=N
                 receive(AUX_URL, runtime / "fsfs.js", limit=AUX["bytes"], expected=AUX)
             entries.append({"path": "fsfs.js", "size": AUX["bytes"], "sha256": AUX["sha256"]})
         if local_root:
-            verify_root(local_root)
-            shutil.copyfile(local_root, runtime / ROOT_NAME)
+            copy_verified(local_root, runtime / ROOT_NAME, ROOT)
         else:
             receive(ROOT_URL, runtime / ROOT_NAME, limit=ROOT["bytes"], expected=ROOT)
         verify_root(runtime / ROOT_NAME)
