@@ -13,7 +13,9 @@ var UI=window.UI={
 };
 function focusGameplayKeyboard(){
   setTimeout(()=>{
-    if(document.body.dataset.runActive!=="true"||mode==="questdialogue"||mode==="levelup")return;
+    // A pending gameplay-focus timer must not steal focus from a panel
+    // reopened before the timer executes (including rapid mobile-to-TAB input).
+    if(document.body.dataset.runActive!=="true"||mode!=="playing")return;
     try{document.activeElement?.blur?.()}catch(_){}
     try{canvas.tabIndex=-1;canvas.focus({preventScroll:true})}catch(_){}
   },0);
