@@ -2176,14 +2176,20 @@ function updateGenerators(dt){
     // machine, actors, loot, chests or other interactive occupied cells.
     // Geometry (including doors and blocking furniture) remains owned by W.
     const at=(rows,q,active)=>Array.isArray(rows)&&rows.some(o=>o&&active(o)&&o.x===q.x&&o.y===q.y);
+    // Share the permanent hazard/door footprint with live loot.
+    const forbidden=SYS.lootForbiddenCells(host);
     const spawnBlocked=q=>
-      at(localPlayers(),q,()=>true)||
+      forbidden.has(q.x+","+q.y)||
+      at(allPlayers(),q,()=>true)||
       at(host.enemies,q,o=>o.alive===true)||
       at(host.generators,q,o=>o.alive===true)||
       at(host.items,q,o=>o.active!==false)||
       at(host.chests,q,o=>o.active!==false)||
       at(host.deathCaches,q,o=>o.active!==false)||
       at(host.shrines,q,o=>o.active!==false)||
+      at(host.switches,q,o=>o.active!==false)||
+      at([host.r349Questgiver,host.r383Resident,...(host.r414Residents||[]),...(host.npcs||[])],q,o=>o.active!==false&&o.alive!==false)||
+      at([world.start,world.exit,...(world.sanctuaryPads||[])],q,()=>true)||
       at([host.stalker],q,o=>o.awake&&!o.permanentlyBanished)||
       at([host.guardian,host.rescue,host.trader,host.startShop,...(host.shops||[])],q,o=>o.alive!==false&&o.active!==false&&!o.rescued)||
       at(host.doors,q,o=>o.locked||!o.open);
