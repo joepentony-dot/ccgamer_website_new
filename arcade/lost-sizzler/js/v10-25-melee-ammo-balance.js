@@ -253,7 +253,11 @@
   function installSurvival(){
     if(installed.survival||typeof usePotion!=="function"||typeof useInventorySlot!=="function"||typeof hurtPlayer!=="function")return;
     function consumeRestorationPotion(p,index){
-      if(p?.inventory?.[index]?.kind!=="potion"||!PGR.inventoryRemove(p,index))return false;
+      if(p?.inventory?.[index]?.kind!=="potion")return false;
+      if(typeof r498RecoveryPotionReserved==="function"&&r498RecoveryPotionReserved(run,world,host,p,p.inventory[index])){showToast("PRACTICE POTION","Keep the last potion for death-cache recovery.","cyan");return false}
+      if(typeof r497BridgePotionReserved==="function"&&r497BridgePotionReserved(run,world,host,p,p.inventory[index])){showToast("PRACTICE POTION","Keep the potion for the bridge. Open Items and choose DROP before crossing.","cyan");return false}
+      if(typeof r494MerchantPotionReserved==="function"&&r494MerchantPotionReserved(run,host,p,p.inventory[index])){showToast("PRACTICE POTION","Keep one potion to sell at the training supply desk.","cyan");return false}
+      if(!PGR.inventoryRemove(p,index))return false;
       const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0),before=p.health;
       p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;S.sfx("potion");
       if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPotion(run,host,p);
