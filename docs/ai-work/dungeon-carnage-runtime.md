@@ -1,3 +1,7 @@
+## R499 · Exercise the real practice guard in the isolated merchant contract · 27 December 2026
+
+#3471 runs 52148584724 and 52148584707 passed the public-route step then exposed the same missing r494MerchantPractice dependency in the R297 fixture. Reproduced the ReferenceError under Node 24.24.0. Include the production HUD and merchant helpers in the isolated source extraction. Added rejection of a premature practice purchase with no debit or credit, and retained a real campaign purchase with leftover fixture metadata. R297 merchant checks passed 15/15, including the unchanged campaign Gold ladder. Late shop wrapper and Warden Essence ownership contracts also passed locally. No runtime, workflow, public access or expected gameplay result changed.
+
 ## R499 · Align both visible release notes · 27 December 2026
 
 #3471 runs 52147215169 and 52147215117 stopped in the public route test before browser execution. Both menu labels still read R494 despite R499 release metadata. Reproduced locally with the unchanged repository route contract. Updated the two labels on each entry point and replaced obsolete four-action guidance with the single jacket objective. Both tests/dungeon-carnage-public-route.test.mjs and arcade/lost-sizzler/tests/v10-42-version-check-static-contract.mjs passed locally. No gameplay, workflow or test expectation changed. Requalify and retain #3470 release priority.
