@@ -18,7 +18,7 @@
   const keyboardHeld = new Set();
   let prisoner = null, index = null, timer = null, lastLeft = false, lastRight = false, shoulderKey = null, status = null;
   let waitingNeutral = false, session = 0, surface = null;
-  let prisonerSurface = null;
+  let prisonerSurface = null, prisonerObserver = null;
   let fullscreen = null, inputEpoch = 0;
   let surfaceObserver = null, watchedSurfaceNodes = new Set();
   // Inventory pickup/drop and left/right selection are edge actions. Retain
@@ -48,12 +48,48 @@
   function activeStatus() {
     return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
   }
+  function watchPrisonerSurface(selectedSurface) {
+    // Selection outlives an explicit Disable. A detached and then restored
+    // canvas (or ancestor) can have exactly the same endpoint identity.
+    // Track only its ancestry while the assertion is retained; unrelated
+    // host controls may change freely. The live input observer remains
+    // responsible for releasing any active guest keys.
+    const nodes = new Set();
+    const removed = records => records.some(record =>
+      Array.from(record.removedNodes).some(node => nodes.has(node)));
+    const observer = new MutationObserver(records => {
+      if (observer === prisonerObserver?.observer && removed(records))
+        setPrisoner(null);
+    });
+    try {
+      for (let node = selectedSurface; node?.parentNode; node = node.parentNode) {
+        nodes.add(node);
+        observer.observe(node.parentNode, {childList:true});
+      }
+    } catch (error) {
+      observer.disconnect();
+      throw error;
+    }
+    return {observer, removed};
+  }
+  function checkPrisonerSurface() {
+    // Enable can occur in the same task as a detach/restore, before the
+    // observer callback. Never reuse a selection across that pending break.
+    if (prisonerObserver?.removed(prisonerObserver.observer.takeRecords()))
+      setPrisoner(null);
+  }
   function setPrisoner(value) {
     // A selection is an assertion about one observed game surface, not a
     // portable setting. In particular, a new canvas after polling stopped
     // must not inherit the previous guest's displayed nation.
-    const selectedSurface = Number.isInteger(value) && value >= 0 && value <= 3
+    prisonerObserver?.observer.disconnect();
+    prisonerObserver = null;
+    let selectedSurface = Number.isInteger(value) && value >= 0 && value <= 3
       ? findSurface() : null;
+    if (selectedSurface) {
+      try { prisonerObserver = watchPrisonerSurface(selectedSurface); }
+      catch { selectedSurface = null; }
+    }
     prisoner = selectedSurface ? value : null;
     prisonerSurface = selectedSurface;
     if (prisoner === null) shoulderKey = null;
@@ -166,6 +202,7 @@
     if (!validPad(pad) || document.hidden || !document.hasFocus()) {
       release(); return [];
     }
+    checkPrisonerSurface();
     // Direct step is an explicit private test hook. Live polling binds the
     // current surface once on activation instead of following replacements.
     if (!surface && timer === null) {
@@ -267,6 +304,7 @@
     if (keyboardHeld.size) throw Error('Release gameplay keyboard keys before enabling controller');
     const selected = navigator.getGamepads()[selectedIndex];
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
+    checkPrisonerSurface();
     surface = findSurface();
     if (prisonerSurface !== surface) setPrisoner(null);
     if (!surface) throw Error('Game surface unavailable');

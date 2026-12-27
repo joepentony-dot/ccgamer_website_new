@@ -736,5 +736,76 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_inactive_detach_restore_invalidates_selection_before_next_enable(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div><div id="unrelated"></div>'
+                                 '<div class="emscripten_border"><canvas id="game"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                    window.edges=[];
+                    for(const type of ['keydown','keyup'])
+                      addEventListener(type,e=>{if(/^F[1-4]$/.test(e.code)&&!e.isTrusted)
+                        edges.push([e.type,e.code]);});
+                    window.detachRestore=node=>{
+                      const parent=node.parentNode;node.remove();parent.append(node);
+                    };
+                    ccgPrivateController.mount();
+                }""")
+                sync = page.get_by_label("Current prisoner (for shoulder cycling)")
+                enable = page.get_by_role("button", name="Enable controller")
+                disable = page.get_by_role("button", name="Disable controller")
+                status = page.get_by_role("status")
+                for selector, immediate in [("#game", False), (".emscripten_border", True)]:
+                    sync.select_option("1")
+                    enable.click()
+                    expect(status).to_have_text("Controller active")
+                    disable.click()
+                    page.evaluate("detachRestore(document.querySelector('#unrelated'))")
+                    expect(sync).to_have_value("1")
+                    if immediate:
+                        # Run in the trusted Enable click capture phase, before
+                        # its ordinary handler; no delay between detach/restore
+                        # and activation. Node covers an explicitly queued record.
+                        page.evaluate("""selector=>{
+                          const button=[...document.querySelectorAll('button')]
+                            .find(b=>b.textContent==='Enable controller');
+                          button.addEventListener('click',()=>detachRestore(
+                            document.querySelector(selector)),{capture:true,once:true});
+                        }""", selector)
+                    else:
+                        page.evaluate("selector=>detachRestore(document.querySelector(selector))", selector)
+                        expect(sync).to_have_value("")
+                    enable.click()
+                    expect(status).to_have_text("Controller active; select current prisoner")
+                    expect(sync).to_have_value("")
+                    prior = page.evaluate("edges.length")
+                    page.evaluate("testPad.buttons[5].pressed=true")
+                    page.wait_for_timeout(150)
+                    self.assertEqual(page.evaluate("edges.length"), prior)
+                    page.evaluate("testPad.buttons[5].pressed=false")
+                    page.wait_for_timeout(100)
+                    disable.click()
+                sync.select_option("2")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("testPad.buttons[5].pressed=true")
+                expect(sync).to_have_value("3")
+                page.evaluate("testPad.buttons[5].pressed=false")
+                page.wait_for_function("edges.length===2")
+                self.assertEqual(page.evaluate("edges"), [["keydown","F4"],["keyup","F4"]])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
+
 if __name__ == "__main__":
     unittest.main()

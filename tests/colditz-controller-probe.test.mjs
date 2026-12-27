@@ -622,7 +622,7 @@ test('unrelated child removal and stale disconnected observer cannot disarm a ne
   f.removeRecord(f.wrapper,{});
   f.deliverRecords();
   assert.equal(f.canceled(),0); assert.equal(f.events.length,1);
-  const old=f.observers[0];
+  const old=f.observers.at(-1); // active input observer, not the retained selection observer
   f.bridge.stop(); f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(-0.8));
   assert.equal(old.parents.size,0);
   old.callback([{removedNodes:[f.originalSurface]}]);
@@ -764,4 +764,48 @@ test('inactive selection remains valid on the same surface, but not on a missing
   f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
   assert.equal(f.sync.value,'3');
   assert.equal(f.events.at(-1).code,'F4');
+});
+
+test('inactive same-node or ancestor detachment invalidates the selection before reactivation',()=>{
+  for(const boundary of ['canvas','ancestor']) {
+    for(const deliver of [false,true]) {
+      const f=fixture(); f.bridge.mount(); f.userActivation(true);
+      f.bridge.start(0); f.poll(f.pad()); f.bridge.stop();
+      assert.equal(f.sync.value,'0');
+      const node=boundary==='canvas'?f.originalSurface:f.wrapper;
+      // Removed and restored between activations: current node identity,
+      // visibility and geometry are identical. Test both queued records
+      // and normal observer delivery before the next Enable.
+      f.removeRecord(node.parentNode,node);
+      if(deliver) f.deliverRecords();
+      f.controls.children[1].listeners.get('click')();
+      f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+      assert.equal(f.sync.value,'');
+      assert.equal(f.events.length,0);
+      f.poll(f.pad()); f.poll(f.pad(0.8));
+      assert.equal(f.events.at(-1).code,'Numpad6');
+      f.poll(f.pad());
+      f.trustedKey('F3');
+      f.controls.children[1].listeners.get('click')();
+      f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+      assert.equal(f.sync.value,'3');
+      assert.equal(f.events.at(-1).code,'F4');
+    }
+  }
+});
+
+test('unrelated inactive DOM removal does not invalidate selection; obsolete observer cannot clear a fresh assertion',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad()); f.bridge.stop();
+  f.removeRecord(f.wrapper,{}); f.deliverRecords();
+  f.controls.children[1].listeners.get('click')(); f.poll(f.pad());
+  f.poll(f.pad(0,0,[5])); assert.equal(f.sync.value,'1');
+  f.bridge.stop();
+  const previousObservers=[...f.observers];
+  f.trustedKey('F3'); assert.equal(f.sync.value,'2');
+  for(const observer of previousObservers)
+    observer.callback([{removedNodes:[f.originalSurface]}]);
+  assert.equal(f.sync.value,'2');
+  f.controls.children[1].listeners.get('click')(); f.poll(f.pad());
+  f.poll(f.pad(0,0,[5])); assert.equal(f.sync.value,'3');
 });
