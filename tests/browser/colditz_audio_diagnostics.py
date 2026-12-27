@@ -148,7 +148,11 @@ START_MONITOR = """token => {
   // devices, frame totals or elapsed interruption time.
   const faultPolls = {starvationPairs:0, queueFailurePairs:0};
   const counterKeys = ['renderedFrames','starvedFrames','starvationEpisodes','nonzeroSamples','queueFailures'];
-  let priorDevices = null;
+  let priorDevices = null, lastObservedDevices = null;
+  let manualCounterBreaks = 0;
+  function clearDeviceBaseline() {
+    priorDevices = lastObservedDevices = null;
+  }
   // The pinned snapshot's ready flag is !!device.node; closing can be true
   // while a device is still draining and its counters advance. Running
   // context/output counters alone do not establish active device coverage.
@@ -156,7 +160,7 @@ START_MONITOR = """token => {
     return Array.isArray(audio?.devices) && audio.devices.length > 0 &&
       audio.devices.every(device => device?.ready === true && device.closing === false);
   }
-  function inspectDeviceCounters(audio) {
+  function captureDeviceCounters(audio) {
     let current = null;
     if (!pageHidden && !frozen && document.visibilityState === 'visible' &&
         audio?.backend === 'audio-worklet' && audio.state === 'running' && !audio.failed &&
@@ -177,36 +181,62 @@ START_MONITOR = """token => {
       }
       if (devices.size) current = {rate:audio.sampleRate, devices};
     }
+    return current;
+  }
+  // Use the same strict identity/rate/counter continuity test for timer
+  // observations and manual reads. A manual read does not count as a poll.
+  function compareDeviceCounters(previous, current) {
+    if (current.rate !== previous.rate || previous.devices.size !== current.devices.size)
+      return {outcome:'discontinuous'};
+    let outcome = 'advanced', starvation = false, queueFailure = false;
+    for (const [id, device] of current.devices) {
+      const before = previous.devices.get(id);
+      if (!before || before.inputRate !== device.inputRate ||
+          counterKeys.some(k=>device[k] < before[k]) ||
+          device.starvedFrames - before.starvedFrames > device.renderedFrames - before.renderedFrames)
+        return {outcome:'discontinuous'};
+      if (device.renderedFrames === before.renderedFrames) outcome = 'stalled';
+      starvation ||= device.starvedFrames > before.starvedFrames ||
+                    device.starvationEpisodes > before.starvationEpisodes;
+      queueFailure ||= device.queueFailures > before.queueFailures;
+    }
+    return {outcome, starvation, queueFailure};
+  }
+  function inspectDeviceCounters(audio) {
+    const current = captureDeviceCounters(audio);
     let outcome = 'unavailable';
     if (current) {
-      if (!priorDevices) outcome = 'baseline';
+      // A counter can reset after a good manual observation yet catch up to
+      // the preceding timer value. Do not interpret that as one coherent pair.
+      const latest = lastObservedDevices && compareDeviceCounters(lastObservedDevices,current);
+      if (latest?.outcome === 'discontinuous') outcome = 'discontinuous';
+      else if (!priorDevices) outcome = 'baseline';
       else {
-        outcome = 'advanced';
-        const before = priorDevices.devices, after = current.devices;
-        let starvation = false, queueFailure = false;
-        if (current.rate !== priorDevices.rate || before.size !== after.size) outcome = 'discontinuous';
-        else for (const [id, device] of after) {
-          const previous = before.get(id);
-          if (!previous || previous.inputRate !== device.inputRate ||
-              counterKeys.some(k=>device[k] < previous[k]) ||
-              device.starvedFrames - previous.starvedFrames > device.renderedFrames - previous.renderedFrames) {
-            outcome = 'discontinuous';
-            break;
-          }
-          if (device.renderedFrames === previous.renderedFrames) outcome = 'stalled';
-          starvation ||= device.starvedFrames > previous.starvedFrames ||
-                        device.starvationEpisodes > previous.starvationEpisodes;
-          queueFailure ||= device.queueFailures > previous.queueFailures;
-        }
-        // Only interpret a pair if every device has a comparable baseline.
+        const pair = compareDeviceCounters(priorDevices,current);
+        outcome = pair.outcome;
         if (outcome === 'advanced' || outcome === 'stalled') {
-          if (starvation) faultPolls.starvationPairs++;
-          if (queueFailure) faultPolls.queueFailurePairs++;
+          if (pair.starvation) faultPolls.starvationPairs++;
+          if (pair.queueFailure) faultPolls.queueFailurePairs++;
         }
       }
     }
     devicePolls[outcome]++;
-    priorDevices = current; // never bridge an unavailable/non-running poll
+    priorDevices = lastObservedDevices = current;
+  }
+  function inspectManualDeviceCounters(audio) {
+    // A new periodic baseline is required after a manual break. Repeated
+    // manual reads while unarmed must not create or count another pair.
+    if (!priorDevices) return;
+    const current = captureDeviceCounters(audio);
+    if (lastObservedDevices && (!current ||
+        compareDeviceCounters(lastObservedDevices,current).outcome === 'discontinuous')) {
+      // Record an actual observed gap even before another timer tick, but
+      // do not fabricate periodic observations or count a stale fault pair.
+      manualCounterBreaks++;
+      clearDeviceBaseline();
+      return;
+    }
+    lastObservedDevices = current;
   }
   // The pinned Boxedwine source attaches its actual AudioContext at
   // Module.boxedwineAudio.context. Listen to native statechange events as
@@ -232,7 +262,7 @@ START_MONITOR = """token => {
     context = null;
     stateListener = null;
     contextCounts.detachments++;
-    priorDevices = null;
+    clearDeviceBaseline();
     old.removeEventListener('statechange', listener);
   }
   function refreshContext() {
@@ -246,7 +276,7 @@ START_MONITOR = """token => {
       // The event signals a transition, not necessarily its earlier state:
       // delivery may lag recovery. Record non-running only when observed.
       contextCounts.stateEvents++;
-      priorDevices = null; // do not bridge an observed state transition
+      clearDeviceBaseline(); // do not bridge an observed state transition
       if (candidate.state !== 'running') contextCounts.nonRunningEvents++;
     };
     try { candidate.addEventListener('statechange', listener); }
@@ -254,7 +284,7 @@ START_MONITOR = """token => {
     context = candidate;
     stateListener = listener;
     contextCounts.attachments++;
-    priorDevices = null;
+    clearDeviceBaseline();
   }
   function contextReceipt() {
     refreshContext();
@@ -296,13 +326,13 @@ START_MONITOR = """token => {
   const changed = () => {
     if (!active) return;
     visibilityChanges++;
-    priorDevices = null;
+    clearDeviceBaseline();
   };
   function lifecycle(update) {
     if (!active) return;
     update();
     lifecycleChanges++;
-    priorDevices = null;
+    clearDeviceBaseline();
   }
   const pagehide = () => lifecycle(() => { pageHidden = true; });
   const pageshow = () => lifecycle(() => { pageHidden = false; });
@@ -339,13 +369,13 @@ START_MONITOR = """token => {
       const {audio, audioSnapshotFailed} = captureAudio();
       // A manual read is also evidence of a break, even between timer
       // ticks. Do not manufacture a fault pair across that observation.
-      if (!activeDevices(audio)) priorDevices = null;
+      inspectManualDeviceCounters(audio);
       const after = performance.now();
       return {token, before, after, visibility:document.visibilityState,
         visibilityChanges, lifecycleChanges, lifecycleSuspended:pageHidden || frozen,
         longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
-        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}, contextEvents};
+        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}, manualCounterBreaks, contextEvents};
     },
     stop() {
       active = false;
@@ -463,6 +493,7 @@ def timed_report(previous, current):
         "backendPolls": None,
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
+        "manualCounterBreaks": None,
         "contextEvents": None,
         "guestWarnings": None,
         "audio": report_interval(previous.get("audio"), current.get("audio")),
@@ -517,6 +548,14 @@ def timed_report(previous, current):
                 "observationGap":(foreground_gap or not delta["count"] or
                                   bool(delta["lateGaps"] or delta["invalidClock"]) or
                                   age is None or age > 2000)}
+    # Manual snapshots can expose a backend/device break between ticks.
+    # This cumulative event count is independent of the periodic outcomes.
+    ma, mb = previous.get("manualCounterBreaks"), current.get("manualCounterBreaks")
+    if type(ma) is int and type(mb) is int and 0 <= ma <= mb:
+        result["manualCounterBreaks"] = mb - ma
+    manual_gap = (bool(result["manualCounterBreaks"]) or
+                  (("manualCounterBreaks" in previous or "manualCounterBreaks" in current) and
+                   result["manualCounterBreaks"] is None))
     # These are sampled counter transitions, not acoustic interruptions.
     # Validate each cumulative receipt against the corresponding periodic
     # backend count; malformed or older receipts remain unavailable.
@@ -536,7 +575,7 @@ def timed_report(previous, current):
         if (sum(delta.values()) == backend_delta["count"] and
                 sum(delta[k] for k in counter_outcomes if k != "unavailable") <= backend_delta["running"]):
             pairs = delta["advanced"] + delta["stalled"] + delta["discontinuous"]
-            gap = (backend_delta["observationGap"] or result["deviceEndpointObservationGap"]
+            gap = (backend_delta["observationGap"] or result["deviceEndpointObservationGap"] or manual_gap
                    or bool(delta["unavailable"] or delta["baseline"]) or not pairs)
             problem = bool(delta["stalled"] or delta["discontinuous"])
             result["deviceCounterPolls"] = {**delta, "observedPairs": pairs,

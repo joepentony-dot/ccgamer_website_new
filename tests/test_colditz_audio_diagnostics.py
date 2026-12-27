@@ -464,6 +464,88 @@ end('a');assert.equal(sample(),null);
             text=True,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_manual_backend_and_counter_breaks_cannot_bridge_timer_pairs(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=1000,audio=structuredClone(first);
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'),sample=eval('('+read+')'),end=eval('('+stop+')');
+const poll=()=>{time+=1000;timer()};
+for(const interrupt of [
+  a=>{a.state='suspended'}, a=>{a.failed=true},
+  a=>{a.backend='fallback'}, a=>{a.sampleRate=48000},
+  a=>{a.devices[0].inputRate=22050}, a=>{a.devices[0].id=2},
+  a=>{a.devices[0].renderedFrames=0}, a=>{a.devices[0].queueFailures=-1},
+  a=>{a.devices.push({...a.devices[0]})}
+]) {
+  audio=structuredClone(first);
+  begin('a');
+  const before=sample();
+  interrupt(audio); sample(); sample();
+  audio=structuredClone(first); audio.devices[0].renderedFrames+=44100;
+  audio.devices[0].starvedFrames+=10;
+  poll();
+  const recovered=sample();
+  assert.equal(recovered.deviceCounterPolls.baseline,before.deviceCounterPolls.baseline+1);
+  assert.equal(recovered.deviceCounterPolls.advanced,before.deviceCounterPolls.advanced);
+  assert.deepEqual(recovered.deviceFaultPolls,before.deviceFaultPolls);
+  assert.equal(recovered.manualCounterBreaks,1);
+  audio.devices[0].renderedFrames+=44100; poll();
+  assert.equal(sample().deviceCounterPolls.advanced,1);
+  assert.equal(sample().manualCounterBreaks,1);
+  end('a');
+}
+// A manual counter increase can expose a later reset that is invisible
+// relative to the older periodic value. It is not a coherent fault pair.
+audio=structuredClone(first); begin('b');
+audio.devices[0].renderedFrames+=88200; sample();
+audio.devices[0].renderedFrames-=44100; audio.devices[0].starvedFrames+=10;
+poll();
+assert.equal(sample().deviceCounterPolls.discontinuous,1);
+assert.equal(sample().deviceCounterPolls.advanced,0);
+assert.equal(sample().deviceFaultPolls.starvationPairs,0);
+end('b');
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_manual_break_receipt_invalidates_prior_clean_poll_coverage(self):
+        def backend(count, last):
+            return dict(count=count,running=count,notRunning=0,unavailable=0,
+                        lateGaps=0,invalidClock=0,maxGapMs=1000,
+                        lastPollMs=last,pollPeriodMs=1000,lateGapMs=2000)
+        def counters(advanced):
+            return dict(baseline=1, advanced=advanced, stalled=0,
+                        discontinuous=0, unavailable=0)
+        faults = dict(starvationPairs=0,queueFailurePairs=0)
+        a = observation(1000, backendPolls=backend(1,1000),
+                        deviceCounterPolls=counters(0), deviceFaultPolls=faults,
+                        manualCounterBreaks=0)
+        b = observation(4000,snapshot(rendered=176400),
+                        backendPolls=backend(4,4000),deviceCounterPolls=counters(3),
+                        deviceFaultPolls=faults,manualCounterBreaks=1)
+        report = diag.timed_report(a,b)
+        self.assertEqual(report["manualCounterBreaks"],1)
+        self.assertTrue(report["deviceCounterPolls"]["observationGap"])
+        self.assertFalse(report["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        self.assertTrue(report["deviceFaultPolls"]["observationGap"])
+        self.assertTrue(diag.timed_report(a,dict(b,manualCounterBreaks=0))
+                        ["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        for invalid in (True,-1,None):
+            self.assertIsNone(diag.timed_report(a,dict(b,manualCounterBreaks=invalid))
+                              ["manualCounterBreaks"])
+
     def test_fault_polls_are_retained_when_endpoint_counters_recover(self):
         def counters(baseline=1, advanced=0, stalled=0, discontinuous=0, unavailable=0):
             return dict(baseline=baseline, advanced=advanced, stalled=stalled,
@@ -1046,6 +1128,44 @@ class AudioBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_native_manual_backend_break_before_periodic_poll(self):
+        # Native Chromium timer; synthetic numeric backend, no game or PCM.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                }""",snapshot())
+                token = diag.start_monitor(page)
+                try:
+                    before = diag.observe(page)
+                    # Same task: the periodic timer cannot observe the
+                    # failed state before it returns to running.
+                    page.evaluate("""() => {
+                        testAudio.failed=true;
+                        ccgPrivateAudioObservation.sample();
+                        testAudio.failed=false;
+                        testAudio.devices[0].renderedFrames+=44100;
+                        testAudio.devices[0].starvedFrames+=10;
+                    }""")
+                    page.wait_for_function("n => ccgPrivateAudioObservation.sample().backendPolls.count > n",
+                                           arg=before["backendPolls"]["count"])
+                    after = diag.observe(page)
+                    report = diag.timed_report(before,after)
+                    self.assertEqual(report["deviceCounterPolls"]["baseline"],1)
+                    self.assertFalse(report["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                    self.assertEqual(report["deviceFaultPolls"]["starvationPairs"],0)
+                    self.assertEqual(after["manualCounterBreaks"],1)
+                    # The endpoint starved frame delta is still available.
+                    self.assertEqual(report["audio"]["devices"][1]["starvedFrames"],10)
+                finally:
+                    diag.stop_monitor(page,token)
+            finally:
+                browser.close()
+
     def test_actual_browser_observes_closing_device_despite_advancing_counters(self):
         # Native browser timers with synthetic counters and readiness only.
         # No guest playback or physical audio claim.
@@ -1118,7 +1238,11 @@ class AudioBrowserFixture(unittest.TestCase):
                 page.goto(url)
                 page.evaluate("""sample => {
                     window.testAudio=sample;
-                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                    window.resetSeen=false;
+                    window.Module={boxedwineAudio:{snapshot:()=>{
+                        if (testAudio.devices[0].renderedFrames===10) window.resetSeen=true;
+                        return testAudio;
+                    }}};
                 }""", snapshot())
                 token = diag.start_monitor(page)
                 try:
@@ -1135,10 +1259,13 @@ class AudioBrowserFixture(unittest.TestCase):
                         "n => ccgPrivateAudioObservation.sample().deviceFaultPolls.starvationPairs > n",
                         arg=before["deviceFaultPolls"]["starvationPairs"],timeout=5000)
                     page.evaluate("sample => {window.testAudio=sample}", snapshot(rendered=10))
-                    page.wait_for_function(
-                        "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.discontinuous > n",
-                        arg=before["deviceCounterPolls"]["discontinuous"], timeout=5000)
+                    # Wait for the native timer's snapshot without manually
+                    # sampling the reset itself: manual reads now deliberately
+                    # invalidate the previous periodic baseline.
+                    page.wait_for_function("() => window.resetSeen", timeout=5000)
                     after_reset = diag.observe(page)
+                    self.assertGreater(after_reset["deviceCounterPolls"]["discontinuous"],
+                                       before["deviceCounterPolls"]["discontinuous"])
                     page.evaluate("sample => {window.testAudio=sample}", snapshot(rendered=220500))
                     page.wait_for_function(
                         "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
