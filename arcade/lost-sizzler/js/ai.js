@@ -989,6 +989,41 @@ window.CCGAI=(()=>{
     hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":k==="frostWeaver"?"The centre is safe until the outer ice breaks. Watch for the second warning.":k==="lanternRevenant"?"Break the tether by leaving the marked tile or interrupting the caster.":"Leave the marked tiles or interrupt the attack."),"alert",e);
     return true;
   }
+  // Iron Bellkeeper: rooted optional miniboss with a frozen, alternating
+  // cardinal/diagonal shockwave. Every marked tile remains dodgeable.
+  function r492BellCells(e,pattern,host,map,world){
+    const room=W.roomAt(world,e.x,e.y),forbidden=window.CCGSystems?.lootForbiddenCells?.(host)||new Set(),cells=[];
+    if(room!==e.r492BellRoom||!r481SafeCell(e,room,host,map,world,forbidden))return cells;
+    const dirs=pattern==="diagonal"?[[1,1],[-1,1],[1,-1],[-1,-1]]:DIRS;
+    for(const [dx,dy] of dirs)for(let n=1;n<=3;n++){
+      const q={x:e.x+dx*n,y:e.y+dy*n};
+      if(!r481SafeCell(q,room,host,map,world,forbidden)||!lineOfSight(map,e,q,5,host))break;
+      if(dx&&dy&&(!r481SafeCell({x:q.x-dx,y:q.y},room,host,map,world,forbidden)||!r481SafeCell({x:q.x,y:q.y-dy},room,host,map,world,forbidden)))break;
+      cells.push(q);
+    }
+    return cells;
+  }
+  function r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world){
+    if(e.r484WindupMs>0){
+      e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;
+      const origin=e.r484Origin,marked=e.r484Cells||[],pattern=e.r492BellPattern;
+      r484ClearWindup(e);e.attackCooldown=2700;
+      if(!r483Same(e,origin))return true;
+      const legal=r492BellCells(e,pattern,host,map,world);
+      markAttackAnimation(e,"melee",450);
+      for(const p of players||[])if(p.health>0&&marked.some(q=>r483Same(q,p))&&legal.some(q=>r483Same(q,p)))hooks.melee?.(e,p,2);
+      return true;
+    }
+    if(e.attackCooldown>0||!seen||W.roomAt(world,seen.x,seen.y)!==e.r492BellRoom)return false;
+    const next=e.r492BellPattern==="cardinal"?"diagonal":"cardinal",other=next==="cardinal"?"diagonal":"cardinal";
+    let pattern=next,cells=r492BellCells(e,pattern,host,map,world);
+    if(!cells.some(q=>r483Same(q,seen))){pattern=other;cells=r492BellCells(e,pattern,host,map,world);}
+    if(!cells.some(q=>r483Same(q,seen)))return false;
+    e.r492BellPattern=pattern;e.r484Origin={x:e.x,y:e.y};e.r484Cells=cells;e.r484WindupMs=e.r484WindupDuration=1800;
+    e.aiState="chase";e.facing=shotDirection(e,seen);markAttackAnimation(e,"melee",1800);
+    hooks.notice?.("<strong>IRON BELLKEEPER — "+(pattern==="cardinal"?"BELL CROSS":"DIAGONAL SHOCKWAVE")+"!</strong> Leave the marked tiles or interrupt the strike.","alert",e);
+    return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;if(e.kind==="shellbackBeetle")e.r482ShellOpenMs=Math.max(0,(Number(e.r482ShellOpenMs)||0)-dt);e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
     const r484TrailWasActive=e.r484TrailMs>0;if(r484TrailWasActive)r484TrailTick(e,players,dt,host,map,hooks,world);
@@ -1000,6 +1035,7 @@ window.CCGAI=(()=>{
     let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(e.r492Bellkeeper)return r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world);
     if(r484SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r483SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r299Ordinary(e)&&!e.r115TrialTarget&&kind(e)==="stormIdol")return false; // rooted; do not churn host revisions while idle

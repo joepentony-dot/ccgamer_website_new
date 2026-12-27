@@ -1651,6 +1651,40 @@ window.CCGSystems=(()=>{
     }
     return host.r383Resident;
   }
+  // R492 optional miniboss: enter only otherwise unreserved campaign rooms.
+  // The final startWorld owner runs this after scenery, trials and NPC placement.
+  function r492PrepareBellkeeper(world,host,run){
+    if(![8,11,14].includes(Number(run?.floor))||run.tutorial||run.tutorialSandbox||run.daily||run.weekly||run.specialMode||host?.trainingFixture||!world?.start||!host?.enemies)return null;
+    if(host.enemies.some(e=>e.r492Bellkeeper))return null;
+    const forbidden=lootForbiddenCells(host),occupied=new Set(),busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,...(world.sanctuaryRooms||[])]);
+    for(const rows of [host.items,host.chests,host.enemies,host.generators,host.blockingDecor,host.switches,host.shrines,host.shops,host.npcs,host.r414Residents,host.deathCaches,world.decor,world.wallLights,world.fireplaces,world.sanctuaryPads,[world.start,world.exit,host.guardian,host.rescue,host.stalker,host.trader,host.startShop,host.r349Questgiver,host.r383Resident]]){
+      for(const q of rows||[])if(Number.isInteger(q?.x)&&Number.isInteger(q?.y))occupied.add(cell(q.x,q.y));
+    }
+    for(const rows of [host.hazardRooms,host.arenas,host.timedRooms,host.generators,host.floorTrial?.nodes,host.floorTrial?.roomIds?.map(roomId=>({roomId})),[host.rescue,host.boulderTrap,host.skeletonHorde,host.spiderNest,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge,host.r114BossFight,host.r305Vault,host.r307Merchant,host.r309Runes,host.r321Stone,host.r328Station,host.r341Brake,host.r403Salvage,host.r405Sluice]])for(const q of rows||[])if(q?.roomId!=null)busy.add(q.roomId);
+    for(const q of [...(host.switches||[]),...(host.shrines||[])])if(q.active!==false)busy.add(q.roomId??W.roomAt(world,q.x,q.y));
+    for(const e of host.enemies)if(e.alive&&(e.follower||e.champion||e.guardian||e.sigilDefender||e.deathStalker||e.r115TrialTarget))busy.add(W.roomAt(world,e.x,e.y));
+    const view={...host,doors:(host.doors||[]).map(d=>d.type==="room"&&!d.locked&&!d.hidden?{...d,open:true}:d)};
+    const reachable=new Set(),queue=[],unsafe=lootForbiddenCells(host,host.weightBridge,false);
+    const add=(x,y)=>{const k=cell(x,y);if(reachable.has(k)||unsafe.has(k)||world.map?.[y]?.[x]!==0||!W.playerWalkable(world.map,x,y,view))return;reachable.add(k);queue.push({x,y})};
+    add(world.start.x,world.start.y);
+    for(let i=0;i<queue.length;i++)for(const [dx,dy] of DIRS)add(queue[i].x+dx,queue[i].y+dy);
+    const rooms=(world.rooms||[]).filter(r=>r&&Number(r.depth)>2&&!busy.has(r.id)&&!r.optional&&!r.sanctuary&&!r.sigilRoom&&!r.dangerous&&!r.dedicatedHazard&&!r.voidRoom&&!r.shopRoom&&!r.traderRoom);
+    const points=[];
+    for(const r of rooms){
+      const doors=(host.doors||[]).filter(d=>d.roomId===r.id);
+      const safe=(x,y)=>W.roomAt(world,x,y)===r.id&&reachable.has(cell(x,y))&&!forbidden.has(cell(x,y))&&!occupied.has(cell(x,y))&&W.playerWalkable(world.map,x,y,host);
+      for(let y=r.y+2;y<r.y+r.h-1;y++)for(let x=r.x+2;x<r.x+r.w-1;x++){
+        if(doors.some(d=>md(d,{x,y})<=3))continue;
+        let clear=true;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(!safe(x+dx,y+dy))clear=false;
+        if(clear)points.push({x,y,roomId:r.id,depth:Number(r.depth),centrality:md({x,y},centre(r))});
+      }
+    }
+    points.sort((a,b)=>b.depth-a.depth||a.centrality-b.centrality||a.roomId-b.roomId||a.y-b.y||a.x-b.x);
+    const q=points[0];if(!q)return null;
+    const hp=Math.max(10,Math.ceil((12+Number(run.floor))*PGR.difficulty(run).enemyHp));
+    const e={id:"r492-bellkeeper-f"+run.floor,x:q.x,y:q.y,kind:"knight",champion:true,championName:"Iron Bellkeeper",r492Bellkeeper:true,r492BellRoom:q.roomId,hp,maxHp:hp,armor:3,maxArmor:3,alive:true,weakness:"shock",aiState:"idle",facing:{x:0,y:1},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:999999,attackCooldown:1500,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0};
+    host.enemies.push(e);host.revision=(host.revision||0)+1;return e;
+  }
   function inSanctuary(world,x,y){const id=W.roomAt(world,x,y);return (world.sanctuaryRooms||[]).includes(id)}
   function trapActive(t,now){const phase=(now+t.phase)%t.period;return phase<t.period*.46}
   function roomDoorIds(host,roomId){return (host.doors||[]).filter(d=>d.type==="room"&&d.roomId===roomId).map(d=>d.id)}
@@ -1709,5 +1743,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,r492PrepareBellkeeper,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();

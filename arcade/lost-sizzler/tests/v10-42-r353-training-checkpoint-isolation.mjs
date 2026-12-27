@@ -710,3 +710,6 @@ await import("./v10-42-r492-late-room-events.mjs");
 await import("./v10-42-r492-living-timed-trials.mjs");
 
 await import("./v10-42-r492-generator-spawn-reservations.mjs");
+
+// R492: optional Iron Bellkeeper miniboss uses the final safe placement and damage owners.
+await import("./v10-42-r492-iron-bellkeeper.mjs");
