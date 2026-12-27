@@ -10,7 +10,8 @@ export function validatePublicName(value, maxLength = 24) {
   const rawName = String(value ?? '');
   // Reject invisible identity modifiers before trimming or normalization.
   if (/\p{Default_Ignorable_Code_Point}/u.test(rawName)) return null;
-  const name = clean(rawName).normalize('NFC');
+  // Fold compatibility forms before trimming, measuring and checking reserved names.
+  const name = clean(rawName.normalize('NFKC'));
   if (Array.from(name).length < 2 || Array.from(name).length > maxLength) return null;
   if (!/\p{L}/u.test(name) || /^(?:member|player|guest|anonymous|unknown|ccg member|[0-9a-f]{8}|player-[0-9a-z]{6})$/i.test(name)) return null;
   if (/[\p{Cc}\p{Cf}\p{Co}<>@\u2028\u2029\uFDD0-\uFDEF]/u.test(name)) return null;
@@ -102,7 +103,8 @@ function buildErrorInfo(error, context) {
   } else if (code === 'weak_password' && !message) {
     category = 'weak_password';
     userMessage = 'Password does not meet the security requirements. Choose a stronger password.';
-  } else if (context === 'register' && (lower.includes('ccg_profiles_username_canonical_key') || error?.constraint === 'ccg_profiles_username_canonical_key')) {
+  } else if (context === 'register' && (lower.includes('ccg_profiles_username_canonical_key') || error?.constraint === 'ccg_profiles_username_canonical_key' ||
+      lower.includes('ccg_profiles_username_nfkc_key') || error?.constraint === 'ccg_profiles_username_nfkc_key')) {
     category = 'public_name';
     userMessage = 'That public username is already in use. Choose another username.';
   } else if (!message) {

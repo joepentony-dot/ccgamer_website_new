@@ -332,3 +332,26 @@ test('chosen public identities reject default-ignorable code points before norma
   for(const name of ['Séamus64','玩家','Retro Fan','कुमार','C64_Fan']) assert.equal(auth.validatePublicName(name),name);
   assert.equal(auth.validatePublicName('Se\u0301amus64'),'Séamus64');
 });
+
+test('compatibility spellings share a handle before validation and signup', async () => {
+  for (const alias of ['𝖲yregar', 'Ｓｙｒｅｇａｒ', 'Ⓢyregar', 'Syregar']) {
+    assert.equal(auth.validatePublicName(alias), 'Syregar');
+    assert.equal(auth.validateProfileUsername(alias, 'OtherRetro'), 'Syregar');
+  }
+  for (const blocked of ['Ｇｕｅｓｔ', 'ＡＢ＠Ｃ', 'ﬃ'.repeat(9), '＜Joe＞']) {
+    assert.equal(auth.validatePublicName(blocked), null);
+  }
+  let sent;
+  globalThis.window = { ccgSupabase: { getClient: () => ({
+    auth: { signUp: async payload => {
+      sent = payload.options.data;
+      return { data: null, error: { code: '23505', constraint: 'ccg_profiles_username_nfkc_key' } };
+    } }
+  }) } };
+  try {
+    const result = await auth.registerUser('person@gmail.com', 'good-password', {}, '𝖲yregar', 'Ｓｙｒｅｇａｒ');
+    assert.equal(sent.username, 'Syregar');
+    assert.equal(sent.display_name, 'Syregar');
+    assert.equal(result.error.category, 'public_name');
+  } finally { delete globalThis.window; }
+});

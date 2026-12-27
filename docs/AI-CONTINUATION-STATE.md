@@ -1,3 +1,7 @@
+## 27 December 2026 — Registration security follow-up, #3406
+
+- Backend #55 installed. PR #3406 and backend #56 address compatibility-equivalent public identities. No reopening until all release checks and live database safeguards are confirmed. See [registration checkpoint](ai-work/member-registration-restoration-20261226.md).
+
 ## 26 December 2026 — P0 registration gated reconciliation prepared (detached, not deployed)
 
 - Owner requests resolving shared Dungeon postpush test failure before #3406. Unified existing auth fallback checkpoint with test-only repair #3467 in a detached tree for future required exact-main qualification; preserves old review heads, no active ref moved, no competing Arena or Dungeon feature. Backend canonical identity migration is live and existing 38 accounts unchanged; real test mailbox accepted previously and unused, delivery/sign-in still unverified. 56/56 exact auth Node and 11/11 paint deterministic regressions passed, local native Chromium absent; fresh hosted/reviews/release gates mandatory. See registration and shared paint-gate checkpoints. £0.
