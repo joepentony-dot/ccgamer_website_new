@@ -22,6 +22,8 @@ from pathlib import Path
 
 COMMIT = "c2136e3aa99d24b936f889d1afaa554b1453f2c5"
 BASE = "https://boxedwine.org/builds/demos/build/master/164/"
+BUILD_URL = "https://boxedwine.org/builds/branches/master/builds/164/artifacts/build-164.zip"
+BUILD_BYTES = 65524890  # observed size of the previously acquired official archive
 ROOT_NAME = "TinyCore15Wine11.0-web.zip"
 ROOT_URL = "https://boxedwine.org/v2/66/" + ROOT_NAME
 ROOT = {"bytes": 96728332, "sha256": "8c04598e413d51f2b28057272e4311d00b2a5bac1940ebae9c40c0d94fa3feb8"}
@@ -73,6 +75,36 @@ def validate_identity(data):
     if identity["id"] != CONTENT_ID:
         raise ValueError("Unexpected build #164 content identity")
     return identity
+
+
+def pinned_identity_receipt():
+    # Canonical single-threaded record from the previously verified upstream
+    # graphics identity, also present in the original exact-identity unit fixture.
+    # This is metadata only. validate_identity rechecks the COMPLETE published
+    # content ID, including every file pin, rather than trusting a replacement ID.
+    fields = {
+        "schema_version": 1,
+        "mode": "single-threaded-non-jit",
+        "source": {"commit": COMMIT, "dirty": None},
+        "runtime": {
+            "boxedwine.html": {"bytes": 2588, "sha256": "e948d6f905189bb8d5fe956a4cf1fb5ab802a3123ca9c7c61da76c9c47d8e466"},
+            "boxedwine.js": {"bytes": 305828, "sha256": "5eafdc03f9514cc25163631747d96403b2a893285c200234dbf9508b865a9f63"},
+            "boxedwine.wasm": {"bytes": 3140487, "sha256": "4f1e0ac9678be0e19914df31eb9c11605c89f89e1241cc7d6acd8b2d3c39d311"},
+            "boxedwine-shell.js": {"bytes": 161166, "sha256": "037e856f44acbcc3854b9aaece0a4c36f4b1ca12fc34a1fa9635e3c5509abbbb"},
+            "boxedwine.css": {"bytes": 5276, "sha256": "6712a644ebf887ce353059bb5e4666ad538adfb711ed841ab357eddb87d9553b"},
+        },
+        "filesystem": {"archive": dict(ROOT), "webgl_wined3d": dict(WINE_DLL_ID)},
+    }
+    return {"schema_version": 1, "builds": {"st": {ROOT_NAME: {"id": CONTENT_ID, **fields}}}}
+
+
+def exact_endpoint_missing(error, url):
+    # Distinguish a removed pinned endpoint from other HTTP/security/integrity
+    # failures. Never fall back because of a redirect, 403, timeout or bad hash.
+    if error.code not in (404, 410) or error.geturl() != url:
+        return False
+    error.close()
+    return True
 
 
 class InterruptedTransfer(RuntimeError):
@@ -190,6 +222,69 @@ def extract_verified(archive, destination, expected):
     destination.write_bytes(data)
 
 
+def acquire_identity(destination, local_identity=None, *, use_local_build=False):
+    url = BASE + "graphics-builds.json"
+    if local_identity:
+        if local_identity.stat().st_size > 256 * 1024:
+            raise ValueError("Identity exceeded bounded size")
+        shutil.copyfile(local_identity, destination)
+    else:
+        use_receipt = use_local_build
+        if not use_receipt:
+            try:
+                receive(url, destination, limit=256 * 1024)
+            except urllib.error.HTTPError as error:
+                if not exact_endpoint_missing(error, url):
+                    raise
+                print(f"Pinned identity endpoint returned HTTP {error.code}; using prior canonical content-ID receipt, not a new runtime.", flush=True)
+                use_receipt = True
+        if use_receipt:
+            receipt = pinned_identity_receipt()
+            validate_identity(receipt)
+            with destination.open("x", encoding="utf-8") as stream:
+                stream.write(json.dumps(receipt, indent=2) + "\n")
+            print("Using previously pinned identity metadata; all runtime bytes still require verification.", flush=True)
+    return validate_identity(json.loads(destination.read_text(encoding="utf-8")))
+
+
+def acquire_core(stage, runtime, identity, local_build=None):
+    def from_archive(path):
+        with zipfile.ZipFile(path) as archive:
+            for name in CORE:
+                extract_verified(archive, runtime / name, identity["runtime"][name])
+
+    if local_build:
+        from_archive(local_build)
+        return
+    for name in CORE:
+        spec = identity["runtime"][name]
+        url = BASE + "st/" + name
+        try:
+            receive(url, runtime / name, limit=spec["bytes"], expected=spec)
+        except urllib.error.HTTPError as error:
+            if not exact_endpoint_missing(error, url):
+                raise
+            # This is the same official build #164 archive previously acquired,
+            # NOT another build or a mirror. It is temporary, bounded by the
+            # observed archive size, and every consumed member's size/CRC/SHA
+            # is checked by extract_verified. No trust in unused ZIP members.
+            print(f"Pinned individual file {name} returned HTTP {error.code}; trying the previously verified same-build archive URL.", flush=True)
+            archive_path = stage / "build-164.zip"
+            try:
+                try:
+                    receive(BUILD_URL, archive_path, limit=BUILD_BYTES)
+                except urllib.error.HTTPError as archive_error:
+                    if not exact_endpoint_missing(archive_error, BUILD_URL):
+                        raise
+                    raise RuntimeError("Exact official build #164 files and archive are unavailable; restore the previously acquired local --local-build archive. No alternative runtime accepted.") from archive_error
+                if archive_path.stat().st_size != BUILD_BYTES:
+                    raise ValueError("Official build archive size differs from previous receipt")
+                from_archive(archive_path)
+            finally:
+                archive_path.unlink(missing_ok=True)
+            return
+
+
 def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=None):
     out = out.resolve()
     if out.exists():
@@ -199,22 +294,10 @@ def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=N
         stage = Path(temp)
         runtime = stage / "runtime"
         runtime.mkdir()
-        if local_identity:
-            if local_identity.stat().st_size > 256 * 1024:
-                raise ValueError("Identity exceeded bounded size")
-            shutil.copyfile(local_identity, stage / "upstream-identity.json")
-        else:
-            receive(BASE + "graphics-builds.json", stage / "upstream-identity.json", limit=256 * 1024)
-        identity = validate_identity(json.loads((stage / "upstream-identity.json").read_text()))
+        identity = acquire_identity(stage / "upstream-identity.json", local_identity,
+                                    use_local_build=local_build is not None)
         entries = []
-        if local_build:
-            with zipfile.ZipFile(local_build) as archive:
-                for name in CORE:
-                    extract_verified(archive, runtime / name, identity["runtime"][name])
-        else:
-            for name in CORE:
-                spec = identity["runtime"][name]
-                receive(BASE + "st/" + name, runtime / name, limit=spec["bytes"], expected=spec)
+        acquire_core(stage, runtime, identity, local_build)
         for name in CORE:
             spec = identity["runtime"][name]
             entries.append({"path": name, "size": spec["bytes"], "sha256": spec["sha256"]})

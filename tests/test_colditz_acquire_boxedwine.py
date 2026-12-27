@@ -60,6 +60,145 @@ class AcquisitionBoundary(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "content identity"):
             MOD.validate_identity(sign(fields))
 
+    def test_receipt_canonical_identity_matches_exact_published_pin(self):
+        receipt = MOD.pinned_identity_receipt()
+        self.assertEqual(receipt, identity_fixture())
+        self.assertEqual(MOD.validate_identity(receipt)["id"], MOD.CONTENT_ID)
+        # The receipt is fresh, not a mutable shared override.
+        receipt["builds"]["st"][MOD.ROOT_NAME]["runtime"]["boxedwine.js"]["bytes"] = 0
+        self.assertEqual(MOD.validate_identity(MOD.pinned_identity_receipt())["id"], MOD.CONTENT_ID)
+
+    def test_exact_missing_identity_uses_receipt_without_substitution(self):
+        url = MOD.BASE + "graphics-builds.json"
+        for code in (404, 410):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as temp:
+                target = Path(temp) / "identity.json"
+                with patch.object(MOD, "receive", side_effect=urllib.error.HTTPError(url, code, "Gone", {}, None)) as get:
+                    actual = MOD.acquire_identity(target)
+                self.assertEqual(actual, MOD.validate_identity(identity_fixture()))
+                self.assertEqual(json.loads(target.read_text()), identity_fixture())
+                get.assert_called_once_with(url, target, limit=256 * 1024)
+
+    def test_identity_not_replaced_after_integrity_or_nonmissing_failure(self):
+        url = MOD.BASE + "graphics-builds.json"
+        cases = [urllib.error.HTTPError(url, 403, "Forbidden", {}, None),
+                 urllib.error.HTTPError(url + ".different", 404, "Not Found", {}, None),
+                 MOD.InterruptedTransfer("TimeoutError"), ValueError("Unexpected redirect")]
+        for failure in cases:
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temp, patch.object(MOD, "receive", side_effect=failure):
+                target = Path(temp) / "identity.json"
+                with self.assertRaises(type(failure)):
+                    MOD.acquire_identity(target)
+                self.assertFalse(target.exists())
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "identity.json"
+            def bad(_url, dest, **_kwargs):
+                altered = identity_fixture()
+                altered["builds"]["st"][MOD.ROOT_NAME]["id"] = "bwgl-" + "0" * 64
+                dest.write_text(json.dumps(altered))
+            with patch.object(MOD, "receive", side_effect=bad):
+                with self.assertRaisesRegex(ValueError, "identity hash"):
+                    MOD.acquire_identity(target)
+            source = Path(temp) / "local.json"
+            source.write_text("{}")
+            with patch.object(MOD, "receive") as get:
+                with self.assertRaisesRegex(ValueError, "identity schema"):
+                    MOD.acquire_identity(target, local_identity=source)
+                get.assert_not_called()
+
+    def test_local_build_uses_receipt_without_network_identity(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(MOD, "receive") as get:
+            target = Path(temp) / "identity.json"
+            actual = MOD.acquire_identity(target, use_local_build=True)
+            self.assertEqual(actual, MOD.validate_identity(identity_fixture()))
+            get.assert_not_called()
+
+    def test_missing_core_uses_only_exact_official_archive_and_checks_every_member(self):
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            runtime = stage / "runtime"
+            runtime.mkdir()
+            payloads = {name: ("synthetic " + name).encode() for name in MOD.CORE}
+            identity = {"runtime": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                                    for name, data in payloads.items()}}
+            def archive_bytes(alter=False):
+                stream = io.BytesIO()
+                with zipfile.ZipFile(stream, "w") as archive:
+                    for name, data in payloads.items():
+                        if alter and name == "boxedwine.wasm":
+                            data = b"z" * len(data)
+                        archive.writestr("Web/SingleThreaded/" + name, data)
+                    archive.writestr("unrelated.txt", b"not extracted")
+                return stream.getvalue()
+            calls = []
+            def download(url, dest, *, limit, expected=None):
+                calls.append((url, limit, expected))
+                if url == MOD.BASE + "st/boxedwine.html":
+                    dest.write_bytes(payloads[dest.name])
+                elif url == MOD.BASE + "st/boxedwine.js":
+                    raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+                elif url == MOD.BUILD_URL:
+                    dest.write_bytes(archive_bytes())
+                    return {"bytes": dest.stat().st_size, "sha256": hashlib.sha256(dest.read_bytes()).hexdigest()}
+                else:
+                    self.fail("unexpected URL " + url)
+            with patch.object(MOD, "receive", side_effect=download), patch.object(MOD, "BUILD_BYTES", len(archive_bytes())):
+                MOD.acquire_core(stage, runtime, identity)
+            self.assertEqual([url for url, _, _ in calls], [MOD.BASE + "st/boxedwine.html", MOD.BASE + "st/boxedwine.js", MOD.BUILD_URL])
+            self.assertEqual(calls[-1][1], len(archive_bytes()))
+            self.assertEqual({p.name: p.read_bytes() for p in runtime.iterdir()}, payloads)
+            self.assertFalse((stage / "build-164.zip").exists())
+            # Archive substitution, even with correct size, must fail the member's pin.
+            bad = stage / "bad.zip"
+            bad.write_bytes(archive_bytes(alter=True))
+            with self.assertRaisesRegex(ValueError, "hash/size mismatch"):
+                MOD.acquire_core(stage, runtime, identity, local_build=bad)
+
+    def test_both_official_paths_missing_fails_closed_without_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            out = parent / "new-runtime"
+            def missing(url, *_args, **_kwargs):
+                raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            with patch.object(MOD, "receive", side_effect=missing) as get:
+                with self.assertRaisesRegex(RuntimeError, "restore the previously acquired local --local-build"):
+                    MOD.acquire(out, None)
+            self.assertEqual([call.args[0] for call in get.call_args_list], [
+                MOD.BASE + "graphics-builds.json", MOD.BASE + "st/boxedwine.html", MOD.BUILD_URL])
+            self.assertFalse(out.exists())
+            self.assertEqual(list(parent.iterdir()), [])
+
+    def test_fallback_archive_must_match_recorded_size_before_extraction(self):
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            runtime = stage / "runtime"
+            runtime.mkdir()
+            identity = MOD.validate_identity(identity_fixture())
+            def wrong_archive(url, dest, **_kwargs):
+                if url == MOD.BUILD_URL:
+                    dest.write_bytes(b"too short")
+                else:
+                    raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+            with patch.object(MOD, "receive", side_effect=wrong_archive), patch.object(MOD, "extract_verified") as extract:
+                with self.assertRaisesRegex(ValueError, "archive size differs"):
+                    MOD.acquire_core(stage, runtime, identity)
+                extract.assert_not_called()
+            self.assertFalse((stage / "build-164.zip").exists())
+            self.assertEqual(list(runtime.iterdir()), [])
+
+    def test_core_does_not_fallback_on_wrong_hash_or_nonmissing_http(self):
+        for failure in (ValueError("hash/size mismatch"), urllib.error.HTTPError(MOD.BASE + "st/boxedwine.html", 403, "Forbidden", {}, None), MOD.InterruptedTransfer("TimeoutError")):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temp:
+                stage = Path(temp)
+                runtime = stage / "runtime"
+                runtime.mkdir()
+                identity = MOD.validate_identity(identity_fixture())
+                with patch.object(MOD, "receive", side_effect=failure) as get:
+                    with self.assertRaises(type(failure)):
+                        MOD.acquire_core(stage, runtime, identity)
+                    self.assertEqual(get.call_count, 1)
+                self.assertFalse((stage / "build-164.zip").exists())
+
     def test_unquoted_script_and_stylesheet_dependencies(self):
         html = "<link href=boxedwine.css rel=stylesheet><script src=fsfs.js></script><script src='boxedwine-shell.js'></script><script src=boxedwine.js async></script>"
         self.assertIn("fsfs.js", MOD.runtime_dependencies(html))
