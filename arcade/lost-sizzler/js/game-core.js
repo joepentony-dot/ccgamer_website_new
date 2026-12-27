@@ -220,7 +220,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
   if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
   if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Move towards Sister Rowan from beside her to open dialogue. Choose Accept Quest, activate the shrine, then return and choose Claim Reward."};
-  if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Enter the draught with a lit torch. Watch it extinguish, then collect a fresh torch beyond the wind."};
+  if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Your demonstration torch stays lit until the draught extinguishes it. Cross the wind first, then collect the fresh torch beyond it."};
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
   if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Drop your potion using the inventory, cross empty-handed, shoot the rebuild switch and defeat the thief to recover your potion."};
@@ -555,12 +555,22 @@ function trainingHazardObjective(run,host,player){
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   return label+" · "+(b.triggered?"1/2 · Get clear of the rolling stone":"0/2 · Move to trigger the boulder");
 }
+// Protect only the authored Wind lesson's demonstration and replacement.
+function r496WindPracticePending(runState,worldState,hostState,player){
+  if(runState?.trainingChamber!=="wind-basics"||!r492TrainingHudMode(runState,worldState)||player?.id!=="P1")return null;
+  const f=hostState?.trainingFixture,nest=hostState?.spiderNest;
+  return f?.id==="wind-basics"&&!f.complete&&nest&&!nest.extinguishedPlayers?.includes(player.id)?f:null;
+}
+function r496WindPracticePickupBlock(runState,worldState,hostState,player,item){
+  const f=r496WindPracticePending(runState,worldState,hostState,player);
+  return f?.itemIds?.includes(item?.id)?{title:"WIND PRACTICE",text:"Cross the draught with your lit torch before collecting the replacement."}:null;
+}
 function trainingWindObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="wind-basics"||!player)return null;
-  const extinguished=(host.spiderNest?.extinguishedPlayers||[]).includes(player.id);
-  if(extinguished&&f.itemIds.every(id=>f.collectedIds.includes(id))&&player.torchMs>0)f.complete=true;
+  const extinguished=(host.spiderNest?.extinguishedPlayers||[]).includes(player.id),collected=f.itemIds.every(id=>f.collectedIds.includes(id));
+  if(extinguished&&collected&&player.torchMs>0)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  return extinguished?"WIND PRACTICE · Collect the fresh torch beyond the draught":"WIND PRACTICE · Enter the wind with your torch lit";
+  return extinguished?(collected?"WIND PRACTICE · 1/2 · Use TORCH / Q to relight":"WIND PRACTICE · 1/2 · Collect the fresh torch beyond the draught"):"WIND PRACTICE · 0/2 · Enter the wind with your torch lit";
 }
 // R370: native hazard close to the actual floor respawn.
 // R372: a real Sanctuary and a short, passable approach from outside.

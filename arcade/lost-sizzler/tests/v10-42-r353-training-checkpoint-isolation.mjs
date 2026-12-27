@@ -334,14 +334,22 @@ function verifyWindPractice(read,assert){
  const wi=play.indexOf("function triggerHauntedCorridor("),wj=play.indexOf("\nfunction ",wi+1);assert(wi>=0&&wj>wi);
  const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+play.slice(wi,wj)+cut(local,"function r297AutoTorchPickup(","function floorItemCarryCandidate(")+`
  let host,run;const particles=[],S={sfx(){},windWhistle(){}},P={cyan:"cyan"},showToast=()=>{},floatText=()=>{};
- return {W,PGR,SYS,trainingChamberPlan,trainingObjective,noteTrainingPickup,triggerHauntedCorridor,r297AutoTorchPickup,r297IgniteCollectedTorch,set:(h,r)=>{host=h;run=r}};
+ return {W,PGR,SYS,trainingChamberPlan,trainingObjective,noteTrainingPickup,triggerHauntedCorridor,r297AutoTorchPickup,r297IgniteCollectedTorch,r496WindPracticePending,r496WindPracticePickupBlock,set:(h,r)=>{host=h;run=r}};
  `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
   const plan=api.trainingChamberPlan("wind-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.SYS.prepareTrainingWind(world,host,run);assert(pos);const f=host.trainingFixture,p={id:"P1",...pos,torchMs:56000,inventory:[{kind:"torch",qty:1}]};api.set(host,run);
   assert.equal(host.spiderNest.corridorCells.length,4);assert(api.trainingObjective(run,host,p).includes("Enter"));api.triggerHauntedCorridor(p);assert.equal(p.torchMs,56000);
+  const authored={...world,r413Training:true},replacement=host.items.find(it=>it.id===f.itemIds[0]);
+  assert.equal(api.r496WindPracticePending(run,world,host,p),null,"generated or stale campaign world must not protect the demonstration flame");
+  assert.equal(api.r496WindPracticePickupBlock(run,world,host,p,replacement),null);
+  assert.equal(api.r496WindPracticePending(run,authored,host,p),f);
+  assert.equal(api.r496WindPracticePickupBlock(run,authored,host,p,replacement).title,"WIND PRACTICE");
+  assert.equal(api.r496WindPracticePickupBlock(run,authored,host,p,{id:"unrelated-torch"}),null);
+  assert.equal(api.r496WindPracticePending(run,authored,host,{...p,id:"P2"}),null);
   Object.assign(p,host.spiderNest.corridorCells[0]);api.triggerHauntedCorridor(p);assert.equal(p.torchMs,0);assert.equal(api.PGR.inventoryKindCount(p,"torch"),1);assert(api.trainingObjective(run,host,p).includes("Collect"));
+  assert.equal(api.r496WindPracticePending(run,authored,host,p),null);assert.equal(api.r496WindPracticePickupBlock(run,authored,host,p,replacement),null);
   Object.assign(p,f.goal);const torch=host.items.find(it=>it.id===f.itemIds[0]);assert(api.r297AutoTorchPickup(torch));api.noteTrainingPickup(run,host,torch,p);assert(!api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.r297IgniteCollectedTorch(p);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(api.PGR.inventoryKindCount(p,"torch"),1);
   Object.assign(p,host.spiderNest.corridorCells[0]);api.triggerHauntedCorridor(p);assert(p.torchMs>0);
  }
