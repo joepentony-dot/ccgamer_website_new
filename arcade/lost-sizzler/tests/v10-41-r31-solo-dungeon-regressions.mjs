@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {createControllerHost} from "./controller-runtime/controller-r219-host.mjs";
 
 const here=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(here,"..");
@@ -56,6 +57,43 @@ assert.match(source,/ccg-v141-r31-solo-dungeon-style/,"Solo score visibility cor
 assert.match(source,/body\[data-mode-controller="dungeon-solo"\].*#hud-score/s,"score HUD visibility rules must be scoped to Solo Dungeon");
 for(const forbidden of ["window.update=","window.update =","update=function","update = function"]){
   assert.ok(!source.includes(forbidden),`r31 must not acquire shared update ownership: ${forbidden}`);
+}
+
+// Execute the real R31 scheduled recovery around the real canonical R220
+// host. A modal transition must release its old inputs, while the delayed
+// display repaint cannot cancel a fresh press accepted after that transition.
+{
+  let mode="playing",owned=true,visible=false,legacyClears=0,draws=0,focuses=0;
+  const input=new Set(),player={dir:{x:1,y:0}},timers=[],microtasks=[];
+  const rawClear=input.clear.bind(input);
+  const host=createControllerHost({
+    input:{add:input.add.bind(input),delete:input.delete.bind(input),has:input.has.bind(input)},
+    eligible:()=>owned,mode:()=>mode,player:slot=>slot===0?player:null,
+    direction:()=>player.dir,context:()=>1,setAttackHeldInput(){},queueAttack(){},
+    settingsFactory:()=>({isOpen:()=>false,update(){},destroy(){}})
+  });
+  input.clear=()=>{legacyClears++;if(owned)host.reset();rawClear()};
+  const win={CCGDungeonControllerHost:host},document={body:{dataset:{runActive:"true"}},getElementById:()=>({classList:{contains:()=>!visible},focus(){focuses++}})};
+  const start=source.indexOf("  function visiblePanel("),end=source.indexOf("  function onPanelReturn(",start);
+  assert.ok(start>=0&&end>start);
+  const recovery=new Function("window","document","input","queueMicrotask","setTimeout","requestAnimationFrame","render","getMode","setMode",    'const state={displayFrames:0,displayRecoveries:0},dungeonSolo=()=>true,cameras=new Map(),canvas={width:320,height:240};let last=0,mode=getMode();'+source.slice(start,end)+    'return {schedule(reason){mode=getMode();scheduleDisplayRecovery(reason)},recover(){mode=getMode();return recoverSoloDisplay()},sync(){setMode(mode)}};'
+  )(win,document,input,fn=>microtasks.push(fn),(fn,delay)=>timers.push({fn,delay}),()=>{},()=>{draws++},()=>mode,v=>{mode=v});
+  const down=code=>host.keyboardPort.down({code,repeat:false,isTrusted:true});
+  assert.ok(down("ArrowRight").accepted);
+  mode="inventory";visible=true;assert.equal(host.isGameplayInputAllowed(),false);assert.equal(input.size,0);
+  mode="playing";visible=false;recovery.schedule("inventory-close-top");
+  microtasks.shift()();assert.ok(!down("ArrowRight").accepted,"previously held key still requires physical release");
+  host.keyboardPort.up({code:"ArrowRight"});
+  assert.ok(down("ArrowLeft").accepted);
+  assert.ok(host.externalPort.replaceExternal("touch:2",["KeyW"]));
+  const epoch=host.inputEpoch();
+  timers.find(t=>t.delay===80).fn();
+  assert.equal(host.inputEpoch(),epoch,"display-only retry must not reset input epoch");
+  assert.equal(input.has("ArrowLeft"),true);assert.equal(input.has("KeyW"),true);
+  assert.ok(host.runtime.keys().includes("ArrowLeft"));assert.ok(host.runtime.keys().includes("KeyW"));
+  assert.equal(legacyClears,0);assert.ok(draws>=2);assert.ok(focuses>=2);
+  host.keyboardPort.up({code:"ArrowLeft"});host.externalPort.releaseExternal("touch:2");assert.equal(input.size,0);
+  owned=false;input.add("ArrowDown");recovery.recover();assert.equal(legacyClears,1);assert.equal(input.size,0);
 }
 
 console.log("Lost Sizzler r31 Solo Dungeon shop, chest, CPU Cook, pause-combat and score-HUD contracts passed.");

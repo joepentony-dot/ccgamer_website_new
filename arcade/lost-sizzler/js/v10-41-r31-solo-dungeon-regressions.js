@@ -196,7 +196,17 @@
     if(!dungeonSolo()||document.body?.dataset?.runActive!=="true")return false;
     if(visiblePanel("pause")||visiblePanel("inventory-panel")||visiblePanel("item-info-panel")||visiblePanel("named-dossier-panel")||visiblePanel("shop-panel"))return false;
     try{if(["paused","inventory","dossier"].includes(mode))mode="playing"}catch(_){}
-    try{input?.clear?.();last=performance.now();cameras?.clear?.()}catch(_){}
+    try{
+      // The synchronous modal transition and R220 context boundary already
+      // discard stale held input. This delayed repaint may run AFTER a real
+      // new keyboard/touch/gamepad press; clearing the Set would reset the
+      // broker and block that press until release. Sync its context instead,
+      // retaining the legacy clear only for an unowned gameplay context.
+      const controller=window.CCGDungeonControllerHost;
+      if(controller?.ownsGameplayContext())controller.isGameplayInputAllowed();
+      else input?.clear?.();
+      last=performance.now();cameras?.clear?.()
+    }catch(_){}
     const draw=()=>{
       try{
         window.__CCG_LOST_SIZZLER_SCHEDULE_RESIZE__?.();
