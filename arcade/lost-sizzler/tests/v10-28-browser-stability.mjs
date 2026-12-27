@@ -515,9 +515,8 @@ try{
     assert.equal(await state.page.evaluate(()=>p1.mana),combat.ammo-1);
     await state.page.waitForFunction(()=>r491CourseOwnsRun()&&r491Course.index===1&&run.trainingChamber==="equipment-basics"&&mode==="questdialogue",null,{timeout:20000});
     const equipmentBriefing=await state.page.locator("#r491-training-dialogue").innerText();
-    assert.match(equipmentBriefing,/Open inventory with ITEMS \(Tab on a keyboard\)/i);
-    assert.match(equipmentBriefing,/Rare Scavenger Jacket.*Superior Archive Cuirass.*unequip.*Restoration Potion/i);
-    assert.match(equipmentBriefing,/next action is highlighted/i);
+    assert.match(equipmentBriefing,/Open Items.*Equip Jacket.*automatically/i);
+    assert.doesNotMatch(equipmentBriefing,/swap|unequip|potion|cuirass/i);
     assert.notEqual(await state.page.evaluate(()=>localStorage.getItem("ccg-lost-sizzler-tutorial-complete-v1")),"true");
     assert.deepEqual(await voice(),{active:false,queued:0});
     await assertHealthy(state,"active guided Tutorial");

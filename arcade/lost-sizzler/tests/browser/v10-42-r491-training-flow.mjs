@@ -69,6 +69,8 @@ try{
  console.log("sequential tutorial advanced automatically to lesson 2");
  // Native level modal: retain user audio preference for both choices.
  await page.click("#r491-training-dialogue button");
+ await page.waitForFunction(()=>mode==="inventory");
+ await page.click("#inventory-close-top");await page.waitForFunction(()=>mode==="playing");
  await page.evaluate(()=>{p1.pendingLevels=1;p1.level=2;queueLevelChoice(p1)});
  await page.waitForSelector("#level-up:not(.hidden)");const enabled=await page.evaluate(()=>S.isEnabled());
  const audio=()=>page.evaluate(()=>({music:window.CCGLostSizzlerPlaylistAudio.getState(),contexts:(window.__r491TestAudioContexts||[]).map(c=>({state:c.state,time:c.currentTime}))}));
@@ -91,7 +93,15 @@ try{
  await page.evaluate(()=>quitToMenu());
  await page.click("#training-grounds-toggle").catch(()=>{});if(!await page.locator("#training-merchant-btn").isVisible())await page.click("#training-grounds-toggle");
  await page.click("#training-merchant-btn");await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
- const before=await page.evaluate(()=>{const shop=host.shops[0];openShop(shop,p1);return{gold:run.gold,score,price:r297MerchantGoldPrice(shop)}});
+ const entry=await page.evaluate(()=>{openShop(host.shops[0],p1);return{gold:run.gold,score}});
+ const early=await page.evaluate(()=>({bought:buyShopItem("potion"),gold:run.gold,score}));
+ assert.deepEqual(early,{...entry,bought:false},"the instructor requires a sale before buying");
+ await page.locator('#shop-panel [data-merchant-tab="sell"]').click();
+ await page.locator('#shop-panel .r345-sell-action').first().click();
+ await page.waitForFunction(()=>host.trainingFixture.merchantStage===1);
+ await page.locator('#shop-panel [data-merchant-tab="buy"]').click();
+ const before=await page.evaluate(()=>({gold:run.gold,score,price:r297MerchantGoldPrice(activeShop)}));
+ assert.ok(before.gold>entry.gold);assert.equal(before.score,entry.score);
  const result=await page.evaluate(()=>({bought:buyShopItem("potion"),gold:run.gold,score,wallet:UI.shopScore.textContent}));
  assert.equal(result.bought,true);assert.equal(result.gold,before.gold-before.price);assert.equal(result.score,before.score);assert.equal(result.wallet,String(result.gold));
  console.log("merchant spends only Gold",before,result);
@@ -103,6 +113,10 @@ try{
    const briefing=await page.evaluate(()=>({fixture:host.trainingFixture?.id,room:W.roomAt(world,p1.x,p1.y),start:world.startRoomId,briefing:world.r491BriefingRoomId,practice:host.trainingFixture?.roomId,npc:host.r413Instructor?.roomId,enemy:JSON.stringify(host.enemies.map(e=>[e.id,e.x,e.y,e.hp])),stalker:JSON.stringify(host.stalker),edges:world.edges.filter(e=>e.a===world.startRoomId).length}));
    assert.equal(briefing.fixture,id);assert.equal(briefing.room,briefing.briefing);assert.equal(briefing.npc,briefing.briefing);assert.notEqual(briefing.briefing,briefing.practice);assert.equal(briefing.edges,1);
    await page.click("#r491-training-dialogue button");
+   if(id==="equipment-basics"){
+     await page.waitForFunction(()=>mode==="inventory");
+     await page.click("#inventory-close-top");await page.waitForFunction(()=>mode==="playing");
+   }
    const safe=await page.evaluate(()=>{const enemy=JSON.stringify(host.enemies.map(e=>[e.id,e.x,e.y,e.hp])),stalker=JSON.stringify(host.stalker);const hp=p1.health;hostEnemyStep(1000);updateStalker(1000);hurtPlayer(p1,1,false,"enemy");return {health:p1.health===hp,enemy:JSON.stringify(host.enemies.map(e=>[e.id,e.x,e.y,e.hp]))===enemy,stalker:JSON.stringify(host.stalker)===stalker,unsafe:hazards.length,failed:host.trainingFixture.failed}});
    assert.equal(safe.health,true,id+" briefing immune to incoming damage");assert.equal(safe.enemy,true,id+" enemies held during briefing");assert.equal(safe.stalker,true,id+" Count held during briefing");assert.equal(safe.unsafe,0,id);assert.notEqual(safe.failed,true,id);
    console.log("native briefing launch and safety PASS",id);

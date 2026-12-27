@@ -89,8 +89,11 @@ assert.match(core,/Array\.from\(\{length:C\.player\.inventorySlots\}/);assert.ma
 // R490: all active merchant purchases use Gold, including tutorial practice funds.
 const merchantStart=core.indexOf('let r297ShopTab="buy"'),merchantEnd=core.indexOf("function itemInfoDetails(",merchantStart);
 assert.ok(merchantStart>=0&&merchantEnd>merchantStart);
+const practiceStart=core.indexOf("function r494MerchantPractice("),practiceEnd=core.indexOf("function trainingObjective(",practiceStart),guardStart=core.indexOf("function r492TrainingHudMode("),guardEnd=core.indexOf("function sync(",guardStart);
+assert.ok(practiceStart>=0&&practiceEnd>practiceStart&&guardStart>=0&&guardEnd>guardStart);
+const merchantPracticeSource=core.slice(practiceStart,practiceEnd)+core.slice(guardStart,guardEnd);
 const merchantRun={floor:2,gold:50},merchantPlayer={inventory:[],inventorySlots:5,inventoryCapacityVersion:2,magicSacks:0,mana:10,maxMana:100,armor:0},merchantHost={revision:0},merchantShop={active:true,title:"TRADER",sold:{}},merchantDocument={body:{dataset:{}}};
-const merchant=new Function("PGR","C","run","p1","host","activeShop","document","S","UI","window","showToast","sync","let score=12345,mode='shop';"+core.slice(merchantStart,merchantEnd)+";return {buyShopItem,r297MerchantGoldPrice,shopScorePrice,getScore:()=>score}")(PGR,C,merchantRun,merchantPlayer,merchantHost,merchantShop,merchantDocument,{sfx(){}},{},{},()=>{},()=>{});
+const merchant=new Function("PGR","C","run","p1","host","activeShop","document","S","UI","window","showToast","sync","let score=12345,mode='shop';"+merchantPracticeSource+core.slice(merchantStart,merchantEnd)+";return {buyShopItem,r297MerchantGoldPrice,shopScorePrice,getScore:()=>score}")(PGR,C,merchantRun,merchantPlayer,merchantHost,merchantShop,merchantDocument,{sfx(){}},{},{},()=>{},()=>{});
 assert.equal(merchant.r297MerchantGoldPrice(merchantShop),2);
 assert.equal(merchant.buyShopItem("potion"),true);assert.equal(merchantRun.gold,48);assert.equal(merchant.getScore(),12345);
 assert.equal(merchant.buyShopItem("potion"),true);assert.equal(merchantRun.gold,45);assert.equal(merchantShop.goldPurchases,2);assert.equal(merchant.r297MerchantGoldPrice(merchantShop),4);
@@ -105,6 +108,19 @@ assert.equal(merchantShop.goldPurchases,4);assert.equal(merchant.r297MerchantGol
 merchantRun.gold=0;
 assert.equal(merchant.buyShopItem("teleport"),false,"high score cannot substitute for insufficient Gold");
 assert.equal(merchant.getScore(),12345);assert.equal(merchantRun.gold,0);assert.equal(merchantShop.goldPurchases,4);
+// Actual training ownership must be stronger than the residual sandbox flags.
+// In the authored merchant room, the transaction owner blocks the wrong step.
+merchantRun.gold=12;merchantRun.trainingChamber="merchant-basics";
+merchantShop.id="supply-training";
+merchantHost.worldRef={r413Training:true};
+merchantHost.trainingFixture={id:"merchant-basics",shopId:merchantShop.id,merchantStage:0};
+assert.equal(merchant.buyShopItem("magicSack"),false);
+assert.equal(merchantRun.gold,12);assert.equal(merchant.getScore(),12345);
+assert.equal(merchantHost.trainingFixture.merchantStage,0);assert.equal(merchantPlayer.magicSacks,0);
+merchantHost.worldRef.r413Training=false;
+assert.equal(merchant.buyShopItem("magicSack"),true,"residual practice metadata must not restrict campaign buying");
+assert.equal(merchantRun.gold,2);assert.equal(merchant.getScore(),12345);
+assert.equal(merchantHost.trainingFixture.merchantStage,0);assert.equal(merchantPlayer.magicSacks,1);
 assert.match(menuHtml,/2, 3, 4 Gold/,"campaign guide must state the Gold ladder");
 assert.doesNotMatch(menuHtml,/Supply prices: 1,000, 2,000, 4,000, 8,000 Score/,"public merchant guidance must never advertise score-based supplies");
 assert.match(menuHtml,/Training uses the same Gold prices/,"training guidance must explain the same Gold currency");
