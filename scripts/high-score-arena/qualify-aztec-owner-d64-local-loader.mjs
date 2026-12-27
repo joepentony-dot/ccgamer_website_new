@@ -50,7 +50,7 @@ async function makeCabinet(appMount=null){
  const forbidden=()=>{throw Error('Network or scoring access forbidden');};
  const doc={createElement:node,defaultView:{location:{origin:'https://www.cheekycommodoregamer.co.uk',search:'?arena-pilot=1'},CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED:true,matchMedia:()=>({matches:true}),get ccgSupabase(){return forbidden();}}};
  const stage={ownerDocument:doc,append(...items){panels.push(...items);},insertAdjacentElement(_where,item){siblings.push(item);},hasAttribute:k=>attrs.has(k),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k),closest:()=>({classList:{contains:()=>true},querySelector:()=>toggle})};
- const mount=options=>mountFutureCabinet({...options,subtle:webcrypto.subtle,load:async()=>({remove(){}}),aztecRankedEnabled:true,aztecFreshMachine:true,aztecPilotEnabled:true,loadPilot:forbidden,loadAztecRanked:forbidden});
+ const mount=(options,load=async()=>({remove(){}}))=>mountFutureCabinet({...options,subtle:webcrypto.subtle,load,aztecRankedEnabled:true,aztecFreshMachine:true,aztecPilotEnabled:true,loadPilot:forbidden,loadAztecRanked:forbidden});
  const c=appMount?await appMount(stage,mount):await mount({localDisk:true,entry:null,bytes,stage,isCurrent:()=>boot.canRestart(m,ctx.currentSessionGame.gameKey),getMachine:()=>m});
  assert(c);assert.equal(c.filterNativeFire,null);
  for(const b of [panels[1],panels[2].children[4],siblings[0]]){assert.equal(b.children[1].children.length,10);assert.equal(b.children[2].textContent,'LOCAL DISK · SCORING CLOSED');}
@@ -219,7 +219,7 @@ function resetLocalDisk(){
 }
 // Exercise the app's own visual-controller lifetime. Only the module loader,
 // document and stylesheet are local fixtures. No machine state is restored.
-async function resetBoundary({swap=false}={}){
+async function resetBoundary({swap=false,overlap=false}={}){
  Object.assign(ctx,{activeArenaPreview:null,activeVisualArenaCabinet:null,console:{warn(...args){throw Error(args.join(' '));}}});
  runInContext(slice('function clearArenaPreview() {','async function mountSelectedArenaPreview('),ctx);
  const mountPreview=ctx.mountVerifiedLocalDiskPreview;
@@ -229,8 +229,29 @@ async function resetBoundary({swap=false}={}){
   await mountPreview(async()=>({mountFutureCabinet:mount}));
   return ctx.activeVisualArenaCabinet;
  });
- await ctx.mountVerifiedLocalDiskPreview();
- for(const stop of swap?[1683]:[1683,1684]){
+ // Start two RESET mounts on one stage. Let the first stylesheet
+ // finish one frame before the second cabinet confirms its local final.
+ let stale,releaseStyle,removed=0;
+ if(overlap){
+  const loading=Promise.withResolvers(),style=Promise.withResolvers();
+  releaseStyle=()=>style.resolve({remove(){removed++;}});
+  const normal=ctx.mountVerifiedLocalDiskPreview;
+  pending=makeCabinet(async(stage,render)=>{
+   ctx.screenStage=stage;
+   let first;
+   const slow=opts=>render(opts,()=>{loading.resolve();return style.promise;});
+   ctx.mountVerifiedLocalDiskPreview=()=>first=mountPreview(async()=>({mountFutureCabinet:slow}));
+   ctx.reset();
+   await Promise.race([loading.promise,first.then(()=>{throw Error('first mount did not await styles');})]);
+   stale=first;
+   let fresh;
+   ctx.mountVerifiedLocalDiskPreview=()=>fresh=mountPreview(async()=>({mountFutureCabinet:render}));
+   ctx.reset();await fresh;
+   ctx.mountVerifiedLocalDiskPreview=normal;
+   return ctx.activeVisualArenaCabinet;
+  });
+ }else await ctx.mountVerifiedLocalDiskPreview();
+ for(const stop of overlap?[1684]:swap?[1683]:[1683,1684]){
   const {c,panels,siblings}=await pending;
   const [panel,board,phone]=panels;
   const observer=createAztecFirstGauntletBoundary({localDiagnosticMediaSha256:digest});
@@ -248,6 +269,14 @@ async function resetBoundary({swap=false}={}){
    if(seen?.kind==='scorecard'&&seen.selectedPlayers===1&&seen.players[0].score===0)observing=true;
    if(observing)observer.observe({ram,screenBase,vic,ran:true,frame});
    if(observer.phase==='confirming'||observer.final)confirmations++;
+   if(overlap&&frame===1683){
+    assert.equal(confirmations,24);assert.equal(removed,0);
+    releaseStyle();await stale;
+    assert.equal(removed,1);assert.equal(ctx.activeVisualArenaCabinet,c);
+    assert.equal(panels.length,3);assert.equal(siblings.length,1);
+    assert(!panel.removed&&!board.removed&&!phone.removed&&!siblings[0].removed);
+    assert(ctx.screenStage.hasAttribute('data-ccg-arena-frame'));
+   }
    const confirmed=frame===1684;
    assert.equal(Boolean(observer.final),confirmed);
    assert.equal(panel.children[0].textContent==='FIRST FINAL SCORE',confirmed);
@@ -302,14 +331,14 @@ async function resetBoundary({swap=false}={}){
   assert.equal(ctx.autoStartSteps[1].type,'LOAD"-AZTEC CHALLENGE",8,1\r');
   assert.notEqual(next.panels[0].children[0].textContent,'FIRST FINAL SCORE');
   assert.notEqual(next.panels[2].children[1].textContent,'FIRST FINAL SCORE');
-  console.log(JSON.stringify({stop,confirmations,final:observer.final?.score??null,freshCabinet:true,network:false,eligibleForLeaderboard:false}));
+  console.log(JSON.stringify({stop,confirmations,final:observer.final?.score??null,freshCabinet:true,...(overlap?{staleStylesRemoved:removed}:{}),network:false,eligibleForLeaderboard:false}));
  }
  ctx.clearArenaPreview();
  assert.equal(ctx.activeVisualArenaCabinet,null);
 }
-if(['--reset-boundary','--swap-boundary'].includes(process.argv[3])){
+if(['--reset-boundary','--swap-boundary','--reset-overlap'].includes(process.argv[3])){
  assert.equal(process.argv.length,4);
- await resetBoundary({swap:process.argv[3]==='--swap-boundary'});
+ await resetBoundary({swap:process.argv[3]==='--swap-boundary',overlap:process.argv[3]==='--reset-overlap'});
 }else if(process.argv[3]==='--repeat-lower'){
  // A higher first final must not become a floor for a fresh local attempt.
  assert.equal(process.argv.length,4);
@@ -322,7 +351,7 @@ if(['--reset-boundary','--swap-boundary'].includes(process.argv[3])){
 }else if(['--gauntlet','--stairs-final','--stairs-clear','--temple-final'].includes(process.argv[3])){
  assert.equal(process.argv.length,5);await runGauntlet(Number(process.argv[4]),process.argv[3]==='--stairs-final'?'final':['--stairs-clear','--temple-final'].includes(process.argv[3])?'clear':null,process.argv[3]==='--temple-final'?'final':null);
 }else{
- assert.equal(process.argv.length,3,'Use local disk path or append --swap-boundary or --reset-boundary or --repeat-lower or --gauntlet 24|30 or --stairs-final 24 or --stairs-clear 24 or --temple-final 24');
+ assert.equal(process.argv.length,3,'Use local disk path or append --reset-overlap or --swap-boundary or --reset-boundary or --repeat-lower or --gauntlet 24|30 or --stairs-final 24 or --stairs-clear 24 or --temple-final 24');
  const first=await run('fresh local file');
  resetLocalDisk();
  const second=await run('same-machine cold RESET');
