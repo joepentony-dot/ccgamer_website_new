@@ -855,7 +855,7 @@ window.CCGAI=(()=>{
   // leaves fire only on its actually vacated cells. All damage remains in the
   // authoritative hooks; no new entities, trap budget, or reward accounting.
   function r484ClearWindup(e){
-    e.r484WindupMs=0;e.r484Origin=null;e.r484Cells=null;e.r484WardTargets=null;e.r484Dir=null;
+    e.r484WindupMs=0;e.r484Origin=null;e.r484Cells=null;e.r484WardTargets=null;e.r484Dir=null;e.r492FrostCenter=null;e.r492FrostPhase=null;e.r492LanternTarget=null;
   }
   function r484ClearTrail(e){e.r484TrailMs=0;e.r484TrailCells=null;e.r484TrailRoom=null;e.r484HitIds=null}
   function r484WardEligible(e,a,room,host,map,world,forbidden){
@@ -875,17 +875,44 @@ window.CCGAI=(()=>{
       e.r484HitIds.push(id);hooks.melee?.(e,p,1);
     }
   }
+  // Fixed two-stage frost cage: spokes first, then a separately marked centre.
+  function r492FrostCells(e,center,phase,room,host,map,world,forbidden){
+    if(!center||r483Same(e,center)||man(e,center)>4||!r481SafeCell(center,room,host,map,world,forbidden)||!lineOfSight(map,e,center,4,host))return [];
+    const cells=phase==="core"?[center]:DIRS.map(([dx,dy])=>({x:center.x+dx,y:center.y+dy}));
+    return cells.filter(q=>!r483Same(e,q)&&r481SafeCell(q,room,host,map,world,forbidden)&&lineOfSight(map,e,q,5,host));
+  }
   function r484SpeciesStep(e,seen,players,dt,host,map,hooks,world){
-    const k=kind(e);if(!r299Ordinary(e)||e.r115TrialTarget||!["runeSiphon","wardingAcolyte","ashSalamander"].includes(k))return false;
+    const k=kind(e);if(!r299Ordinary(e)||e.r115TrialTarget||!["runeSiphon","wardingAcolyte","ashSalamander","frostWeaver","lanternRevenant"].includes(k))return false;
     const room=W.roomAt(world,e.x,e.y),valid=p=>p?.health>0&&room>=0&&W.roomAt(world,p.x,p.y)===room&&!window.CCGSystems?.inSanctuary?.(world,p.x,p.y);
     if(room<0||window.CCGSystems?.inSanctuary?.(world,e.x,e.y)){r484ClearWindup(e);return false}
     const forbiddenCells=()=>window.CCGSystems?.lootForbiddenCells?.(host,host?.weightBridge,true)||new Set();
     if(e.r484WindupMs>0){
       e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;
-      const origin=e.r484Origin,marked=e.r484Cells||[],wards=e.r484WardTargets,d=e.r484Dir;r484ClearWindup(e);
-      e.attackCooldown=k==="wardingAcolyte"?2600:k==="ashSalamander"?3100:2300;e.moveCooldown=650;
+      const origin=e.r484Origin,marked=e.r484Cells||[],wards=e.r484WardTargets,d=e.r484Dir,center=e.r492FrostCenter,phase=e.r492FrostPhase,lanternTarget=e.r492LanternTarget;r484ClearWindup(e);
+      e.attackCooldown=k==="wardingAcolyte"?2600:k==="ashSalamander"||k==="frostWeaver"?3100:k==="lanternRevenant"?3500:2300;e.moveCooldown=650;
       if(!r483Same(e,origin))return true;
       const forbidden=forbiddenCells();
+      if(k==="lanternRevenant"){
+        // A lantern tether is bound to one warned player and one fixed tile.
+        // It cannot transfer to a second player, track movement or fire through a new obstruction.
+        const p=(players||[]).find(v=>String(v?.id||"")===lanternTarget);
+        if(valid(p)&&Number.isFinite(p.torchMs)&&p.torchMs>5000&&marked.some(q=>r483Same(q,p))&&r482Lane(e,d,room,host,map,world,forbidden,4).some(q=>r483Same(q,p))){
+          markAttackAnimation(e,"cast",500);hooks.lanternDrain?.(e,p,1);
+        }
+        return true;
+      }
+      if(k==="frostWeaver"){
+        if(phase!=="ring"&&phase!=="core")return true;
+        const legal=r492FrostCells(e,center,phase,room,host,map,world,forbidden),cells=legal.filter(q=>marked.some(v=>r483Same(v,q)));
+        markAttackAnimation(e,"cast",400);
+        for(const p of players||[])if(valid(p)&&cells.some(q=>r483Same(q,p)))hooks.melee?.(e,p,1);
+        if(phase==="ring"&&r299Ordinary(e)&&!e.hitStunMs&&r492FrostCells(e,center,"core",room,host,map,world,forbidden).length===1){
+          e.r484Origin={x:e.x,y:e.y};e.r484Cells=[{x:center.x,y:center.y}];e.r492FrostCenter=center;e.r492FrostPhase="core";
+          e.r484WindupDuration=1200;e.r484WindupMs=1200;e.moveCooldown=1200;markAttackAnimation(e,"cast",1200);
+          hooks.notice?.("<strong>FROST WEAVER — CENTRE FRACTURE!</strong> The outer ice has broken; leave the marked centre.","alert",e);
+        }
+        return true;
+      }
       if(k==="wardingAcolyte"&&Array.isArray(wards)){
         let n=0;
         for(const target of wards.slice(0,2)){
@@ -933,6 +960,16 @@ window.CCGAI=(()=>{
         if(man(e,seen)!==1||!r481SafeCell(seen,room,host,map,world,forbidden))return false;
         cells=[{x:seen.x,y:seen.y}];ms=1100;notice="WARDING ACOLYTE — STAFF STRIKE!";
       }
+    }else if(k==="lanternRevenant"){
+      // Prefer a lit target in a legal cardinal lane, even when an unlit player is closer.
+      const target=(players||[]).filter(p=>valid(p)&&String(p.id||"")&&Number.isFinite(p.torchMs)&&p.torchMs>5000&&!smokeConceals(e,p)&&r482Lane(e,shotDirection(e,p),room,host,map,world,forbidden,4).some(q=>r483Same(q,p))).sort((a,b)=>man(e,a)-man(e,b)||String(a.id).localeCompare(String(b.id)))[0];
+      if(!target)return false;
+      d=shotDirection(e,target);cells=[{x:target.x,y:target.y}];e.r492LanternTarget=String(target.id);
+      ms=1600;notice="LANTERN REVENANT — LIGHT TETHER!";
+    }else if(k==="frostWeaver"){
+      const center={x:seen.x,y:seen.y};cells=r492FrostCells(e,center,"ring",room,host,map,world,forbidden);
+      if(cells.length<2)return false;
+      e.r492FrostCenter=center;e.r492FrostPhase="ring";ms=1500;notice="FROST WEAVER — ICE CAGE!";
     }else{
       const lane=r482Lane(e,d,room,host,map,world,forbidden,3);
       if(!lane.some(q=>r483Same(q,seen)))return false;
@@ -949,8 +986,82 @@ window.CCGAI=(()=>{
     e.r484Origin={x:e.x,y:e.y};e.r484Cells=cells;e.r484WardTargets=targets;e.r484Dir=d;
     e.r484WindupDuration=ms;e.r484WindupMs=ms;e.moveCooldown=ms;e.aiState="chase";e.facing=d;e.coverTarget=null;e.flankTarget=null;
     markAttackAnimation(e,k==="ashSalamander"?"melee":"cast",ms);
-    hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":"Leave the marked tiles or interrupt the attack."),"alert",e);
+    hooks.notice?.("<strong>"+notice+"</strong> "+(targets?"Interrupt the spell before the allies are protected.":k==="frostWeaver"?"The centre is safe until the outer ice breaks. Watch for the second warning.":k==="lanternRevenant"?"Break the tether by leaving the marked tile or interrupting the caster.":"Leave the marked tiles or interrupt the attack."),"alert",e);
     return true;
+  }
+  // Iron Bellkeeper: rooted optional miniboss with a frozen, alternating
+  // cardinal/diagonal shockwave. Every marked tile remains dodgeable.
+  function r492BellCells(e,pattern,host,map,world){
+    const room=W.roomAt(world,e.x,e.y),forbidden=window.CCGSystems?.lootForbiddenCells?.(host)||new Set(),cells=[];
+    if(room!==e.r492BellRoom||!r481SafeCell(e,room,host,map,world,forbidden))return cells;
+    const dirs=pattern==="diagonal"?[[1,1],[-1,1],[1,-1],[-1,-1]]:DIRS;
+    for(const [dx,dy] of dirs)for(let n=1;n<=3;n++){
+      const q={x:e.x+dx*n,y:e.y+dy*n};
+      if(!r481SafeCell(q,room,host,map,world,forbidden)||!lineOfSight(map,e,q,5,host))break;
+      if(dx&&dy&&(!r481SafeCell({x:q.x-dx,y:q.y},room,host,map,world,forbidden)||!r481SafeCell({x:q.x,y:q.y-dy},room,host,map,world,forbidden)))break;
+      cells.push(q);
+    }
+    return cells;
+  }
+  function r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world){
+    if(e.r484WindupMs>0){
+      e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;
+      const origin=e.r484Origin,marked=e.r484Cells||[],pattern=e.r492BellPattern;
+      r484ClearWindup(e);e.attackCooldown=2700;
+      if(!r483Same(e,origin))return true;
+      const legal=r492BellCells(e,pattern,host,map,world);
+      markAttackAnimation(e,"melee",450);
+      for(const p of players||[])if(p.health>0&&marked.some(q=>r483Same(q,p))&&legal.some(q=>r483Same(q,p)))hooks.melee?.(e,p,2);
+      return true;
+    }
+    if(e.attackCooldown>0||!seen||W.roomAt(world,seen.x,seen.y)!==e.r492BellRoom)return false;
+    const next=e.r492BellPattern==="cardinal"?"diagonal":"cardinal",other=next==="cardinal"?"diagonal":"cardinal";
+    let pattern=next,cells=r492BellCells(e,pattern,host,map,world);
+    if(!cells.some(q=>r483Same(q,seen))){pattern=other;cells=r492BellCells(e,pattern,host,map,world);}
+    if(!cells.some(q=>r483Same(q,seen)))return false;
+    e.r492BellPattern=pattern;e.r484Origin={x:e.x,y:e.y};e.r484Cells=cells;e.r484WindupMs=e.r484WindupDuration=1800;
+    e.aiState="chase";e.facing=shotDirection(e,seen);markAttackAnimation(e,"melee",1800);
+    hooks.notice?.("<strong>IRON BELLKEEPER — "+(pattern==="cardinal"?"BELL CROSS":"DIAGONAL SHOCKWAVE")+"!</strong> Leave the marked tiles or interrupt the strike.","alert",e);
+    return true;
+  }
+  // Ashen Duelist: room-bound pursuit, a warned three-tile thrust, then
+  // a single safe retreat and recovery. No tracking a dodging player.
+  function r492DuelistStep(e,seen,players,dt,host,map,hooks,world){
+    const winding=e.r484WindupMs>0;
+    if(winding){e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;}
+    else if(!seen||seen.health<=0||(e.attackCooldown>0&&e.moveCooldown>0))return false;
+    const room=e.r492DuelRoom,forbidden=window.CCGSystems?.lootForbiddenCells?.(host)||new Set();
+    const safe=q=>r481SafeCell(q,room,host,map,world,forbidden);
+    const move=q=>safe(q)&&passable(e,host,map,q.x,q.y,world);
+    const lane=d=>{const cells=[];for(const q of r482Lane(e,d,room,host,map,world,forbidden,3)){if(occupied(host,q.x,q.y,e))break;cells.push(q)}return cells};
+    if(winding){
+      const origin=e.r484Origin,marked=e.r484Cells||[],d=e.r484Dir;r484ClearWindup(e);
+      e.attackCooldown=2200;e.moveCooldown=2200;
+      if(!r483Same(e,origin)||!safe(e)||!d)return true;
+      for(const q of lane(d)){
+        if(!marked.some(v=>r483Same(v,q)))break;
+        const p=(players||[]).find(p=>p.health>0&&r483Same(p,q));
+        if(p){hooks.melee?.(e,p,2);break;}
+      }
+      markAttackAnimation(e,"melee",450);
+      const back={x:e.x-d.x,y:e.y-d.y};
+      if(move(back)){e.x=back.x;e.y=back.y}
+      return true;
+    }
+    if(!safe(e)||!seen||seen.health<=0||!safe(seen))return false;
+    if(e.attackCooldown<=0&&(e.x===seen.x||e.y===seen.y)){
+      const d={x:Math.sign(seen.x-e.x),y:Math.sign(seen.y-e.y)},cells=lane(d);
+      if(cells.some(q=>r483Same(q,seen))){
+        e.r484Origin={x:e.x,y:e.y};e.r484Dir=d;e.r484Cells=cells;e.r484WindupMs=e.r484WindupDuration=1450;
+        e.aiState="chase";e.facing=d;markAttackAnimation(e,"melee",1450);
+        hooks.notice?.("<strong>ASHEN DUELIST — PIERCING THRUST!</strong> Sidestep the marked line, then strike during recovery.","alert",e);
+        return true;
+      }
+    }
+    if(e.moveCooldown>0)return false;
+    const options=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy})).filter(q=>move(q)&&man(q,seen)<man(e,seen)).sort((a,b)=>man(a,seen)-man(b,seen));
+    if(!options.length){e.moveCooldown=650;return false}
+    const q=options[0];e.x=q.x;e.y=q.y;e.facing={x:q.dx,y:q.dy};e.aiState="chase";e.moveCooldown=650;return true;
   }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;if(e.kind==="shellbackBeetle")e.r482ShellOpenMs=Math.max(0,(Number(e.r482ShellOpenMs)||0)-dt);e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
@@ -960,9 +1071,14 @@ window.CCGAI=(()=>{
     if(r481CloudWasActive||r484TrailWasActive)return true;
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
-    let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
+    // Optional room-bound minibosses must not be distracted by a closer player outside their room.
+    const r492OwnedRoom=e.r492Bellkeeper?e.r492BellRoom:e.r492AshenDuelist?e.r492DuelRoom:null;
+    const sightPlayers=r492OwnedRoom==null?players:players.filter(p=>W.roomAt(world,p.x,p.y)===r492OwnedRoom);
+    let [seen,range,reason]=visibleTarget(e,map,sightPlayers,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(e.r492Bellkeeper)return r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world);
+    if(e.r492AshenDuelist)return r492DuelistStep(e,seen,players,dt,host,map,hooks,world);
     if(r484SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r483SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r299Ordinary(e)&&!e.r115TrialTarget&&kind(e)==="stormIdol")return false; // rooted; do not churn host revisions while idle

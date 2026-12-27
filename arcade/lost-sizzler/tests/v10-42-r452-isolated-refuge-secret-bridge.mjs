@@ -34,7 +34,8 @@ for(const id of ['secret-basics','bridge-basics','sanctuary-basics','rescue-basi
  assert.equal(h.trainingFixture.id,id);
  assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' instructor');
  const npc=h.r413Instructor;
- assert.equal(Math.abs(npc.x-w.start.x)+Math.abs(npc.y-w.start.y),1,id+' briefing instructor adjacency');
+ assert.equal(Math.abs(npc.x-w.start.x)+Math.abs(npc.y-w.start.y),3,id+' nearby briefing instructor');
+  assert.ok(npc.x!==w.start.x&&npc.y!==w.start.y,id+' instructor off both initial movement lanes');
   assert.equal(npc.roomId,w.startRoomId,id+' briefing ownership');
   assert.notEqual(w.startRoomId,ctx.W.roomAt(w,spawn.x,spawn.y),id+' separate practice area');
   assert.ok(w.rooms.find(r=>r.id===w.startRoomId)?.trainingBriefing,id+' dedicated briefing room');
@@ -43,6 +44,9 @@ for(const id of ['secret-basics','bridge-basics','sanctuary-basics','rescue-basi
   const blocked=new Set([k(npc),...(h.r349Questgiver?[k(h.r349Questgiver)]:[])]);
   const queue=[w.start],seen=new Set([k(w.start)]);
   while(queue.length){const q=queue.shift();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n={x:q.x+dx,y:q.y+dy},key=k(n);if(!seen.has(key)&&!blocked.has(key)&&!forbidden.has(key)&&ctx.W.playerWalkable(w.map,n.x,n.y,h)){seen.add(key);queue.push(n)}}}
+  const adjacent=q=>[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy}));
+  assert.ok(adjacent(w.start).every(q=>seen.has(k(q))),id+' all four initial movement directions safe and unblocked');
+  assert.ok(adjacent(npc).some(q=>seen.has(k(q))),id+' solid instructor has accessible adjacent interaction tile');
   const ingress=w.edges.find(e=>e.a===w.startRoomId&&e.b===ctx.W.roomAt(w,spawn.x,spawn.y)).path;
   assert.ok(ingress.every(q=>seen.has(k(q))),id+' hazard-free route into practice room');
   if(id==='boulder-basics')assert.ok(seen.has(k(h.trainingFixture.escape)),id+' reachable safe escape tile');

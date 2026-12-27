@@ -18,6 +18,7 @@ function part(source,start,end){
   return source.slice(i,j);
 }
 const npcCollisionOwner=part(play,"function r417NpcAt(","function diagonalClear(");
+const prismOwner=part(play,"function r492PrismSurveyTargets(","function r382ContractTargets(")+part(play,"function r414FloorResidentContracts(","// R418: pure preview");
 const ctx={window:{CCG_CONFIG:{worldWidth:24,worldHeight:24}}};
 vm.createContext(ctx);
 vm.runInContext(worldSource,ctx,{filename:"world.js"});
@@ -37,7 +38,7 @@ assert.equal(W.playerWalkable(map,-1,0,worldHost),false);
 
 // Real movePlayer and corner movement; no mock version of the movement function.
 const gameplay={
-  W,world,host:worldHost,mode:"playing",Math,p2:null,
+  W,world,host:worldHost,mode:"playing",Math,p2:null,run:{floor:1,elapsed:0},SYS:ctx.window.CCGSystems,
   performance:{now:()=>5000},
   S:{sfx(){}},showToast(...args){gameplay.messages.push(args)},messages:[],
   C:{tile:32},P:{green:"#0f0",cyan:"#0ff"},
@@ -49,7 +50,7 @@ const gameplay={
 };
 vm.createContext(gameplay);
 vm.runInContext(
-  npcCollisionOwner+part(play,"function diagonalClear(dx,dy,p){","function activateSwitch(")+
+  npcCollisionOwner+prismOwner+part(play,"function diagonalClear(dx,dy,p){","function activateSwitch(")+
   part(play,"function movePlayer(p,dx,dy,dash=false){","function dashPlayer(")+
   ";this.move=movePlayer;this.diagonalClear=diagonalClear;",
   gameplay,{filename:"game-play.js"}
@@ -121,8 +122,9 @@ assert.equal(hit.score,700);
 assert.equal(hit.run.stats.generators,1);
 assert.equal(W.playerWalkable(map,4,4,worldHost),true,"Destroyed generator tile becomes walkable");
 assert.equal(W.walkable(map,4,4,worldHost),true);
-player={x:3,y:4,rx:3,ry:4,dir:{x:1,y:0},hitStunMs:0};
+player={x:3,y:4,rx:3,ry:4,dir:{x:1,y:0},hitStunMs:0,health:8,torchMs:30000};
 gameplay.move(player,1,0);
+assert.equal(player.torchMs,30000,"Ordinary lit movement must not mutate torch resources");
 assert.deepEqual([player.x,player.y],[4,4],"Player can traverse former generator tile after destruction");
 assert.match(read("v10-25-melee-ammo-balance.js"),/damageGenerator\(generator,meleeDamageFor\(p\),p\)/,
   "Existing melee owner must still damage generators");
