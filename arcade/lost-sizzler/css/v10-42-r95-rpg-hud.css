@@ -905,6 +905,11 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
 
   /* Authored tutorial dialogue is narrative, not a dense inventory panel.
      Preserve its intended reading size and touch targets on small screens. */
+  /* Keep the entry fade, but never shrink or move a mobile briefing's
+     touch targets while it is visible; the R51 animation also changes scale. */
+  body.v104-touch-device .ccg-game #r491-training-dialogue .panel{
+    transform:none!important;
+  }
   body.v104-touch-device .ccg-game #r491-training-dialogue .panel > p:first-of-type{
     font-size:clamp(16px,2.5vw,20px)!important;
     line-height:1.55!important;
