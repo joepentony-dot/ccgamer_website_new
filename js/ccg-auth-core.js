@@ -7,7 +7,10 @@ function clean(value) {
 // UX validation mirrors the backend's public-name policy; the database remains authoritative.
 export function validatePublicName(value, maxLength = 24) {
   // Normalize before measuring or passing a chosen identity to the database.
-  const name = clean(value).normalize('NFC');
+  const rawName = String(value ?? '');
+  // Reject invisible identity modifiers before trimming or normalization.
+  if (/\p{Default_Ignorable_Code_Point}/u.test(rawName)) return null;
+  const name = clean(rawName).normalize('NFC');
   if (Array.from(name).length < 2 || Array.from(name).length > maxLength) return null;
   if (!/\p{L}/u.test(name) || /^(?:member|player|guest|anonymous|unknown|ccg member|[0-9a-f]{8}|player-[0-9a-z]{6})$/i.test(name)) return null;
   if (/[\p{Cc}\p{Cf}\p{Co}<>@\u2028\u2029\uFDD0-\uFDEF]/u.test(name)) return null;
