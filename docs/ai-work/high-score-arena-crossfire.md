@@ -1,3 +1,19 @@
+## 27 December 2026 — checkpoint for the next coordinated Arena release
+
+Continue on the existing `fix/arena-dropzone-board-status` branch. Source checkpoint `3423ba0bdb778c82148865141d8805f5f02a21e1` followed by `692992bf41bc1b083a0eae9104626e6db964d595`, which only renames the unchanged cache test so the existing CI filter and command pick it up. Relative to website main `0431cfba876b86287c538b70a9f3f6d13f5c56d0`, the rehearsal covers 24 paths including this workstream record. Keep the isolated v361 and prior v363 numbers out of release decisions. Recompute against real main and preserve every intervening change after Master Control confirms live readiness. No registration work or release action in this checkpoint.
+
+Offline checks used Node 24 with filesystem reads only, test isolation disabled and a preload denying and counting global fetch attempts. Counts below overlap and must not be added together.
+
+- The existing `node --test tests/arena-supabase-*.test.mjs tests/arena-top5-*.test.mjs` selection passed 256/256 locally, including all 32 cache tests. No workflow change.
+- Host, participation, cabinet admission, result diagnostics, preview integration, automatic refresh, native FIRE/start and board-reader checks passed 54/54.
+- The mounted Sierra/Dropzone UI, Paradroid ranked cabinet and Aztec staged integration suites passed 135/135 with zero unexpected global fetch calls. This includes one original Crossfire and two consecutive original Dropzone cartridge runs with mocked scoring, guest F1, personal-best and logout coverage. The prior 28 blocked calls are resolved. Local run log SHA-256 `ee62d4c9a6de41db3477ec245a0b73006103972cc76d93bb2f77712b06b7dedd`.
+
+Read-only comparison matched all three installed games against the client profiles for media, catalogue, final type, score bounds, rules and terminal frames. No duplicate owner per game, invalid slot or score above the corresponding best. No score or access mutations.
+
+For manual LOAD after separate eligibility and consent, the catalogue selections are `/emulator/c64/?game=owner-crt-more-dropzone` and `/emulator/c64/?game=owner-crt-more-paradroid`. A qualified private test would also require exactly one `arena-pilot=1` parameter and a valid server grant. The Aztec catalogue link `/emulator/c64/?game=owner-crt-more-aztec-challenge` selects the closed CRT, never the local-only D64. No qualified signed-in Aztec route yet. No autoplay, grants or game starts on production during this check.
+
+Next verify fresh main and cache compatibility in the coordinated slot, obtain full CI and independent review on the real candidate and verify the protected merge and served assets. Separate genuine signed-in attempts and physical-device evidence remain outstanding. No automatic pilot, public enablement or incompatible database installation.
+
 ## 27 December 2026 — isolate member best reads with the existing score client
 
 At `cf1ab7b73ea546a7fa25eb2e84c2994262307e7d`, 175/175 focused tests passed including the cache, staged cabinets, D64 and controller tests. The earlier `f1a7b3d15eee48ed0c0d67d04b799cddcab05c85` five-suite pass of 268 assertions was **not clean**. The offline guard blocked 28 global fetch calls and exited 1. Reproduced on both Crossfire and Dropzone. A trace identified the entry panel's private personal-best read outside the injected score client.
