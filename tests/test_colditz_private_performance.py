@@ -459,6 +459,109 @@ console.log(JSON.stringify(await eval('('+source+')')()));
                 server.shutdown()
                 thread.join(timeout=5)
 
+    def test_private_transport_cannot_continue_after_latched_failure(self):
+        from types import SimpleNamespace
+        launch = "http://127.0.0.1:9876/private/boxedwine.html"
+        for scenario in (*GAMEPLAY.SessionEvidence.FAILURE_TYPES,
+                         "during-header-observation", "during-jar-observation"):
+            with self.subTest(scenario=scenario):
+                events, routes, actions = {}, {}, []
+                evidence = GAMEPLAY.SessionEvidence()
+                frame = SimpleNamespace(url="about:blank")
+                page = SimpleNamespace(url="about:blank", main_frame=frame,
+                    on=lambda name, handler: events.__setitem__(name, handler),
+                    evaluate=lambda _: clean_storage_receipt())
+                interrupt = False
+                def cookies():
+                    if interrupt and scenario == "during-jar-observation":
+                        evidence.fail("popup")
+                    return []
+                ctx = SimpleNamespace(on=lambda *_: None, cookies=cookies,
+                    route=lambda pattern, handler: routes.__setitem__(pattern, handler),
+                    route_web_socket=lambda *_: None)
+                evidence.attach(ctx, page, launch, True)
+                def header(_):
+                    if interrupt and scenario == "during-header-observation":
+                        evidence.fail("javascript")
+                    return None
+                def request(url, navigation=False):
+                    routes["**/*"](SimpleNamespace(
+                        request=SimpleNamespace(url=url, method="GET",
+                            is_navigation_request=lambda: navigation, header_value=header),
+                        continue_=lambda: actions.append("allow"),
+                        abort=lambda: actions.append("deny")))
+                request(launch, True)
+                page.url = frame.url = launch
+                events["framenavigated"](frame)
+                evidence.verify_boundary(page)
+                request(launch + ".js")
+                self.assertEqual(actions, ["allow", "allow"])
+                if scenario in GAMEPLAY.SessionEvidence.FAILURE_TYPES:
+                    evidence.fail(scenario)
+                interrupt = True
+                request(launch + ".wasm")
+                self.assertEqual(actions[-1], "deny")
+                interrupt = False
+                request(launch + ".css")
+                self.assertEqual(actions, ["allow", "allow", "deny", "deny"])
+                with self.assertRaises(RuntimeError):
+                    evidence.verify_boundary(page)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_failed_session_blocks_further_loopback_requests(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from playwright.sync_api import sync_playwright
+
+        reached = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                reached.append(self.path)
+                self.send_response(503 if self.path == "/bad" else 200)
+                self.send_header("Content-Type", "text/html")
+                if self.path == "/expire-cookie":
+                    self.send_header("Set-Cookie", "fixture=synthetic; Max-Age=0; Path=/")
+                self.end_headers()
+                self.wfile.write(b'<title>synthetic session</title><link rel=icon href="data:,">')
+            def log_message(self, *args):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            launch = f"http://127.0.0.1:{server.server_port}/private/boxedwine.html"
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    try:
+                        for path, reason in (("/bad", "http-status"), ("/expire-cookie", "cookie")):
+                            with self.subTest(reason=reason):
+                                ctx = browser.new_context(service_workers="block")
+                                try:
+                                    reached.clear()
+                                    page = ctx.new_page()
+                                    evidence = GAMEPLAY.SessionEvidence()
+                                    evidence.attach(ctx, page, launch, True)
+                                    page.goto(launch)
+                                    evidence.verify_boundary(page)
+                                    self.assertTrue(page.evaluate("() => fetch('/before').then(r=>r.ok)"))
+                                    self.assertIn("/before", reached)
+                                    page.evaluate("(path) => fetch(path).then(r=>r.text())", path)
+                                    page.wait_for_timeout(100)
+                                    self.assertIn(path, reached)
+                                    self.assertGreater(evidence.failures[reason], 0)
+                                    self.assertEqual(ctx.cookies(), [])
+                                    self.assertFalse(page.evaluate("() => fetch('/after').then(()=>true,()=>false)"))
+                                    self.assertNotIn("/after", reached)
+                                    with self.assertRaisesRegex(RuntimeError, reason):
+                                        evidence.verify_boundary(page)
+                                finally:
+                                    ctx.close()
+                    finally:
+                        browser.close()
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+
     def test_private_document_navigation_is_single_use_and_exact(self):
         from types import SimpleNamespace
         launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"

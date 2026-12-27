@@ -345,6 +345,13 @@ class SessionEvidence:
                 self.fail("disallowed")
                 route.abort()
                 return
+            # Preserve classification of inherently disallowed requests
+            # above, but once any violation is observed the rehearsal is
+            # terminal. Do not keep forwarding otherwise permitted HTTP
+            # requests while the owner reaches its next evidence boundary.
+            if any(self.failures.values()):
+                route.abort()
+                return
             try:
                 # Check actual request header presence plus the context jar
                 # before allowing transport. The browser may attach cookies
@@ -359,9 +366,19 @@ class SessionEvidence:
                 self.fail("cookie")
                 route.abort()
                 return
+            # Playwright's synchronous metadata APIs dispatch browser
+            # events while waiting; another violation may have arrived.
+            if any(self.failures.values()):
+                route.abort()
+                return
             try:
                 cookie_boundary()
             except RuntimeError:
+                route.abort()
+                return
+            # The whole-context cookie observation can also yield to
+            # event callbacks. Recheck immediately before transport.
+            if any(self.failures.values()):
                 route.abort()
                 return
             route.continue_()
