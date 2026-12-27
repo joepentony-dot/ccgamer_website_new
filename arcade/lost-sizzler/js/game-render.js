@@ -3765,7 +3765,7 @@ function drawPlayer(p,kind="p1"){
   const playerArt=window.CCGDungeonPlayerFrameArt,customSheet=Boolean(window.CCG_ASSET_OVERRIDES?.images?.visuals?.playerSheet);
   const specialPlayerMode=String(window.CCGLostSizzlerSpecialModes?.active?.type||document.body?.dataset?.specialMode||"");
   const weaponVisual=r286WeaponPresentation(p,now);
-  const prepared=(!customSheet&&!specialPlayerMode)?playerArt?.draw?.(ctx,p,{cx,cy,tile:C.tile,pose,visual:weaponVisual,now:compactWalk?0:now,still:actorStill}):null;
+  const prepared=(!customSheet&&!specialPlayerMode)?playerArt?.draw?.(ctx,p,{cx,cy,tile:C.tile,pose,visual:weaponVisual,now,still:actorStill,freezeFlame:compactWalk}):null;
   if(prepared){
     if(pose.state==="melee")r291DrawAuthoredMeleeSweep(p,cx,cy,now,still);
     if(pose.state==="fire"&&prepared.muzzle&&weaponVisual.firing){

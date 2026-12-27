@@ -77,18 +77,39 @@ try{
    // Actual installed renderer + actual frame art. Force quality/reduced-motion
    // states and exercise drawing a moving actor without changing game position.
    const frames=await page.evaluate(async()=>{
-    const art=window.CCGDungeonPlayerFrameArt,quality=dungeonRenderQuality,reduced=dungeonReducedMotion,original={rx:p1.rx,ry:p1.ry};
-    const rows=[];let active="";
-    window.CCGDungeonPlayerFrameArt={...art,draw(ctx,p,opts){const result=art.draw(ctx,p,opts);if(p===p1&&result&&opts.pose.state==="move")rows.push({active,key:result.key,frame:opts.pose.frame,still:opts.still,x:opts.pose.x,y:opts.pose.y});return result}};
+    const art=window.CCGDungeonPlayerFrameArt,quality=dungeonRenderQuality,reduced=dungeonReducedMotion,original={rx:p1.rx,ry:p1.ry,torchMs:p1.torchMs,dir:p1.dir};
+    const rows=[];let active="",sample=null;
+    window.CCGDungeonPlayerFrameArt={...art,draw(ctx,p,opts){
+      const result=art.draw(ctx,p,opts);
+      if(sample&&p===p1&&result&&opts.pose.state==="move"){
+        Object.assign(sample,{active,key:result.key,frame:opts.pose.frame,still:opts.still,x:opts.pose.x,y:opts.pose.y,flame:result.flame,freezeFlame:Boolean(opts.freezeFlame),expired:art.lastTorchOrigin(p,opts.now+101,C.tile)});
+      }
+      return result
+    },lastTorchOrigin(p,now,tile){
+      const origin=art.lastTorchOrigin(p,now,tile);
+      if(sample&&p===p1)sample.lighting=origin;
+      return origin
+    }};
     try{
      for(const q of ["rich","reduced","severe","accessible"]){
       active=q;dungeonRenderQuality=()=>q==="accessible"?"severe":q;dungeonReducedMotion=()=>q==="accessible";
-      for(let i=0;i<4;i++){p1.rx=p1.x-.5;p1.ry=p1.y;drawPlayer(p1);p1.rx=original.rx;p1.ry=original.ry;await new Promise(r=>setTimeout(r,132))}
+      for(let i=0;i<4;i++){
+        sample={};p1.torchMs=120000;p1.dir=[{x:1,y:0},{x:0,y:1},{x:-1,y:0},{x:0,y:-1}][i];
+        p1.rx=p1.x-.5;p1.ry=p1.y;drawPlayer(p1);drawDynamicLighting();
+        rows.push(sample);sample=null;p1.rx=original.rx;p1.ry=original.ry;await new Promise(r=>setTimeout(r,132))
+      }
      }
     }finally{dungeonRenderQuality=quality;dungeonReducedMotion=reduced;window.CCGDungeonPlayerFrameArt=art;Object.assign(p1,original)}
     return rows;
    });
    for(const quality of ["reduced","severe"]){const rows=frames.filter(r=>r.active===quality&&!r.still);assert.deepEqual([...new Set(rows.map(r=>r.frame))].sort(),[0,4],JSON.stringify(frames));assert.ok(rows.every(r=>r.x===0&&r.y===0));assert.ok(new Set(rows.map(r=>r.key)).size>=2)}
+   assert.equal(frames.length,16);
+   for(const row of frames){
+     assert.ok(row.flame&&row.lighting,"actual dynamic lighting must use a fresh rendered torch anchor: "+JSON.stringify(row));
+     assert.deepEqual(row.lighting,{flameX:row.flame.x,flameY:row.flame.y});
+     assert.equal(row.expired,null,"stale flame position still expires");
+     assert.equal(row.freezeFlame,["reduced","severe"].includes(row.active));
+   }
    const accessible=frames.filter(r=>r.active==="accessible");assert.ok(accessible.length>=4&&accessible.every(r=>r.still&&r.frame===0));
    assert.deepEqual(errors,[]);console.log("CAMPAIGN ISOLATION + adaptive gait and reduced motion PASS",spec);
   }finally{await context.close()}
