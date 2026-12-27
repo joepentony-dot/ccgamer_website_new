@@ -1,3 +1,7 @@
+## 27 December 2026 · Dungeon Carnage R500
+
+R499 #3471 is live at 71325ee89ac392f8eccef89e1ea6a53b643f2409. R500 adds optional minibosses on floors 4, 7 and 13 and keeps the tutorial equipment button at least 44 px tall during panel entry. Owner authorised merging R500 after final checks, independent review and coordination with the cabinet correction #3473. Verify production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
+
 ## 27 December 2026 · Dungeon Carnage R499 after cabinet release #3453
 
 #3471 brings the one-jacket lesson onto main 80f59dc057c0ebe40e0bec683acf0dda163cb021. The only shared edit was this document. Preserve the cabinet release and all R494–R499 changes. Owner approved merging #3471 once all checks and independent review pass on the final revision, then verifying production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md) for the browser results and pending checks.

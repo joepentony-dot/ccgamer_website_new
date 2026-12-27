@@ -1,3 +1,15 @@
+## 27 December 2026 · R500 optional minibosses
+
+Continue from merged #3471 at 71325ee89ac392f8eccef89e1ea6a53b643f2409. R499 passed all nine PR workflows and independent review. Pages 52163576843 and smoke 52163576771 confirmed the live build 20261227r499 and closed gate. All five push workflows passed, including full 52163576786.
+
+Briar Matron (4) marks a thorn row, Tidebreaker (7) marks a ring, and Ivory Reaper (13) turns for a separately warned second sweep. Each has bespoke pixel art, room-bound targeting, a cardinal escape check, a fixed warning, a clear-path recheck and one cache through the existing safe reward owner. Preserve the Duelist, Bellkeeper, bosses, tutorials and special modes. If no suitable room is free, a single-entry optional chamber can extend a safe wall without joining routes or adding to the survey requirement. Skip the encounter if neither fits. The floor 7 crypt reserves rooms for braziers. New entrances stay away from the nodes.
+
+Local Node 24 passed v10-42-r500-minibosses (32/36 encounters, 19 single-entry chambers, unchanged old routes, blocked strikes, co-op and single rewards), R353 aggregate, R492 generator and both earlier opponents, R484 species, R499 jacket, visual, version, public route and v10-6-regression. The initial close Reaper sweep had no dodge, so it never armed after pursuit. The real approach timers reproduced this before the fix. The shorter close sweep and queued turn now pass.
+
+Local Chromium passed r490-generated-floor-census (30 worlds, 1,256 doors, 80 galleries and six additional desktop/compact encounter, warning and reward cases), assisted campaign through 15 with three keys and 55,170 score, all 21 assisted lessons and r493-equipment-guidance-and-walk at 320, 360, 390, 412 and 1280. The panel animation scaled a 44 px target down to 43.65. Setting its minimum to 45 kept the measured target at 44.64 or higher. Simulated held A preserved the manual jacket action. A separate installed-runtime sample found 10/12, 10/12 and 9/12 encounters respectively. Local checks do not establish hardware acceptance or replace hosted audio and full browser checks.
+
+Owner approved R500 subject to final checks and independent review. Coordinate with #3473 and verify the exact production version and closed gate after merge. Keep itch packaging deferred. The wider roster, balance, artwork and physical controls still require work. Preserve the prior entries below.
+
 ## 27 December 2026 · R499 integration with #3453
 
 Reconcile #3471 (54d2ee6d7ea276c0a736b05280bce6de46966e62) with main 80f59dc057c0ebe40e0bec683acf0dda163cb021. Only docs/AI-CONTINUATION-STATE.md overlapped. No game, test or workflow changes in this reconciliation.

@@ -1653,9 +1653,9 @@ window.CCGSystems=(()=>{
   }
   // R492 optional miniboss: enter only otherwise unreserved campaign rooms.
   // The final startWorld owner runs this after scenery, trials and NPC placement.
-  function r492MinibossCell(world,host,run){
+  function r492MinibossCell(world,host,run,allowSideRoom=false){
     if(!run||run.tutorial||run.tutorialSandbox||run.daily||run.weekly||run.specialMode||host?.trainingFixture||!world?.start||!host?.enemies)return null;
-    if(host.enemies.some(e=>e.r492Bellkeeper||e.r492AshenDuelist))return null;
+    if(host.enemies.some(e=>e.r492Bellkeeper||e.r492AshenDuelist||e.r500Miniboss))return null;
     const forbidden=lootForbiddenCells(host),occupied=new Set(),busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,...(world.sanctuaryRooms||[])]);
     for(const rows of [host.items,host.chests,host.enemies,host.generators,host.blockingDecor,host.switches,host.shrines,host.shops,host.npcs,host.r414Residents,host.deathCaches,world.decor,world.wallLights,world.fireplaces,world.sanctuaryPads,[world.start,world.exit,host.guardian,host.rescue,host.stalker,host.trader,host.startShop,host.r349Questgiver,host.r383Resident]]){
       for(const q of rows||[])if(Number.isInteger(q?.x)&&Number.isInteger(q?.y))occupied.add(cell(q.x,q.y));
@@ -1663,6 +1663,11 @@ window.CCGSystems=(()=>{
     for(const rows of [host.hazardRooms,host.arenas,host.timedRooms,host.generators,host.floorTrial?.nodes,host.floorTrial?.roomIds?.map(roomId=>({roomId})),[host.rescue,host.boulderTrap,host.skeletonHorde,host.spiderNest,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge,host.r114BossFight,host.r305Vault,host.r307Merchant,host.r309Runes,host.r321Stone,host.r328Station,host.r341Brake,host.r403Salvage,host.r405Sluice]])for(const q of rows||[])if(q?.roomId!=null)busy.add(q.roomId);
     for(const q of [...(host.switches||[]),...(host.shrines||[])])if(q.active!==false)busy.add(q.roomId??W.roomAt(world,q.x,q.y));
     for(const e of host.enemies)if(e.alive&&(e.follower||e.champion||e.guardian||e.sigilDefender||e.deathStalker||e.r115TrialTarget))busy.add(W.roomAt(world,e.x,e.y));
+    if(allowSideRoom){
+      for(const q of [...(host.shops||[]),...(host.npcs||[]),...(host.r414Residents||[]),host.r349Questgiver,host.r383Resident,host.trader,host.startShop]){
+        if(q)busy.add(q.roomId??W.roomAt(world,q.x,q.y));
+      }
+    }
     const view={...host,doors:(host.doors||[]).map(d=>d.type==="room"&&!d.locked&&!d.hidden?{...d,open:true}:d)};
     const reachable=new Set(),queue=[],unsafe=lootForbiddenCells(host,host.weightBridge,false);
     const add=(x,y)=>{const k=cell(x,y);if(reachable.has(k)||unsafe.has(k)||world.map?.[y]?.[x]!==0||!W.playerWalkable(world.map,x,y,view))return;reachable.add(k);queue.push({x,y})};
@@ -1680,7 +1685,75 @@ window.CCGSystems=(()=>{
       }
     }
     points.sort((a,b)=>b.depth-a.depth||a.centrality-b.centrality||a.roomId-b.roomId||a.y-b.y||a.x-b.x);
-    return points[0]||null;
+    return points[0]||(allowSideRoom?r500SideRoom(world,host,reachable,forbidden,occupied):null);
+  }
+  // Later floors can have every eligible room reserved. Only carve a
+  // dead-end side room if it has one clear entrance and an intact wall
+  // border. Never join two routes or consume a vault or mandatory room.
+  function r500SideRoom(w,h,reachable,forbidden,occupied){
+    if(!w.optionalCells?.add||!w.edges||w.graph?.length!==w.rooms.length||!w.wallLights)return null;
+    const restricted=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,...(w.sanctuaryRooms||[])]);
+    // Crypt braziers occupy every ordinary room on floor 7. An unused
+    // perimeter wall can lead OUT of one, never into another trial space.
+    const braziers=h.floorTrial?.kind==="crypt-braziers";
+    const avoid=[...(h.doors||[]),...(h.floorTrial?.nodes||[]),...(h.switches||[]),...(h.shrines||[])];
+    for(const rows of [h.hazardRooms,h.arenas,h.timedRooms,braziers?[]:h.floorTrial?.nodes,h.shops,h.npcs,h.r414Residents,
+      [h.rescue,h.boulderTrap,h.skeletonHorde,h.spiderNest,h.memoryPuzzle,h.sequenceTorchPuzzle,h.weightBridge,h.r114BossFight,h.r349Questgiver,h.r383Resident,h.trader,h.startShop]])
+      for(const q of rows||[])if(q)restricted.add(q.roomId??W.roomAt(w,q.x,q.y));
+    const sources=w.rooms.filter(r=>r&&r.depth>=2&&!restricted.has(r.id)&&!r.dangerous&&!r.dedicatedHazard&&!r.sanctuary&&!r.optional&&!r.sigilRoom&&!r.voidRoom&&!r.shopRoom&&!r.traderRoom)
+      .sort((a,b)=>b.depth-a.depth||a.id-b.id);
+    const free=(x,y)=>{
+      const key=cell(x,y);
+      return x>=2&&y>=2&&x<w.map[0].length-2&&y<w.map.length-2&&w.map[y][x]===1&&
+        !occupied.has(key)&&!forbidden.has(key)&&!w.optionalCells.has(key)&&W.roomAt(w,x,y)<0;
+    };
+    for(const r of sources)for(const [dx,dy] of DIRS){
+      const span=dx?r.h:r.w;
+      for(let i=2;i<=span-2;i++){
+        const entry={x:r.x+(dx>0?r.w:dx<0?0:i),y:r.y+(dy>0?r.h:dy<0?0:i)};
+        const key=cell(entry.x,entry.y);
+        if(!reachable.has(key)||occupied.has(key)||forbidden.has(key)||!W.playerWalkable(w.map,entry.x,entry.y,h)||
+           avoid.some(d=>md(d,entry)<=3))continue;
+        const mouth={x:entry.x+dx,y:entry.y+dy};
+        const x=entry.x+5*dx,y=entry.y+5*dy;
+        let clear=true;
+        for(let j=y-4;clear&&j<=y+4;j++)for(let k=x-4;k<=x+4;k++){
+          if(!free(k,j)){clear=false;break}
+        }
+        if(!clear)continue;
+        const id=w.rooms.length;
+        const room={id,x:x-3,y:y-3,w:6,h:6,theme:"IRON_KEEP",depth:r.depth+1,optional:true,r500Challenge:true};
+        const edge={a:r.id,b:id,path:[entry,mouth,{x:mouth.x+dx,y:mouth.y+dy}]};
+        for(let j=y-3;j<=y+3;j++)for(let k=x-3;k<=x+3;k++){
+          w.map[j][k]=0;w.optionalCells.add(cell(k,j));
+        }
+        w.map[mouth.y][mouth.x]=0;w.optionalCells.add(cell(mouth.x,mouth.y));
+        w.rooms.push(room);w.edges.push(edge);w.graph[r.id].push({to:id,edge});w.graph.push([{to:r.id,edge}]);
+        w.wallLights.push({x:x+3*dx,y:y+3*dy,roomId:id,radius:6,permanent:true,kind:"wall"});
+        return {x,y,roomId:id};
+      }
+    }
+    return null;
+  }
+  // Preserve the existing optional fights and the five-floor boss cadence.
+  // The same room search runs after placement and never consumes campaign RNG.
+  const r500Encounters=Object.freeze({
+    4:["briar","Briar Matron",13,1,"fire"],
+    7:["tide","Tidebreaker",19,3,"shock"],
+    13:["reaper","Ivory Reaper",28,4,"ice"]
+  });
+  function r500PrepareMiniboss(world,host,run){
+    const plan=r500Encounters[Number(run?.floor)];
+    if(!plan)return null;
+    const q=r492MinibossCell(world,host,run,true);
+    if(!q)return null;
+    const [type,championName,base,armor,weakness]=plan;
+    const hp=Math.max(10,Math.ceil(base*PGR.difficulty(run).enemyHp));
+    const e={id:"r500-"+type+"-f"+run.floor,x:q.x,y:q.y,kind:"knight",champion:true,championName,
+      r500Miniboss:type,r500Room:q.roomId,hp,maxHp:hp,armor,maxArmor:armor,weakness,alive:true,
+      aiState:"idle",facing:{x:0,y:1},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:950,
+      attackCooldown:1600,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0};
+    host.enemies.push(e);host.revision=(host.revision||0)+1;return e;
   }
   function r492PrepareBellkeeper(world,host,run){
     if(![8,11,14].includes(Number(run?.floor)))return null;
@@ -1754,5 +1827,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,r492PrepareBellkeeper,r492PrepareDuelist,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,r492PrepareBellkeeper,r492PrepareDuelist,r500PrepareMiniboss,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();

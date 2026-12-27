@@ -1063,6 +1063,91 @@ window.CCGAI=(()=>{
     if(!options.length){e.moveCooldown=650;return false}
     const q=options[0];e.x=q.x;e.y=q.y;e.facing={x:q.dx,y:q.dy};e.aiState="chase";e.moveCooldown=650;return true;
   }
+  // A cast owns a fixed set of tiles. Recheck its path at impact so a new
+  // obstacle can cancel damage but cannot cause a cast to follow a player.
+  function r500ChampionStep(e,seen,players,dt,host,map,hooks,world){
+    const winding=e.r484WindupMs>0;
+    if(winding){
+      e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);
+      if(e.r484WindupMs>0)return true;
+    }else if(!seen||(e.attackCooldown>0&&e.moveCooldown>0))return false;
+    const type=e.r500Miniboss,room=e.r500Room;
+    const forbidden=window.CCGSystems.lootForbiddenCells(host);
+    const safe=q=>r481SafeCell(q,room,host,map,world,forbidden);
+    const open=q=>safe(q)&&!occupied(host,q.x,q.y,e)&&!r483Same(e,q);
+    const clear=q=>{
+      const dx=q.x-e.x,dy=q.y-e.y,n=Math.max(Math.abs(dx),Math.abs(dy));
+      if(n<1||n>5)return false;
+      let prev=e;
+      for(let i=1;i<=n;i++){
+        const t={x:e.x+Math.round(dx*i/n),y:e.y+Math.round(dy*i/n)};
+        if(!open(t))return false;
+        if(prev.x!==t.x&&prev.y!==t.y&&(!open({x:t.x,y:prev.y})||!open({x:prev.x,y:t.y})))return false;
+        prev=t;
+      }
+      return true;
+    };
+    const fan=(d,reach=2)=>{
+      const tiles=[];
+      for(let i=1;i<=reach;i++)for(let side=-i;side<=i;side++){
+        tiles.push({x:e.x+d.x*i-d.y*side,y:e.y+d.y*i+d.x*side});
+      }
+      return tiles;
+    };
+    const mark=(tiles,d,ms,part,tip)=>{
+      const cells=tiles.filter(clear);
+      const covers=p=>cells.some(q=>r483Same(p,q));
+      if(!cells.length||(!part&&!covers(seen)))return false;
+      // Never require a diagonal dodge or a step into a trap or door.
+      for(const p of players)if(p.health>0&&covers(p)){
+        if(!DIRS.some(([dx,dy])=>{
+          const q={x:p.x+dx,y:p.y+dy};
+          return open(q)&&!covers(q)&&!occupiedByPlayer(q.x,q.y);
+        }))return false;
+      }
+      e.r484Origin={x:e.x,y:e.y};e.r484Cells=cells;e.r484Dir=d;e.r500Return=part;
+      e.r484WindupMs=e.r484WindupDuration=ms;e.aiState="chase";e.facing=d;
+      markAttackAnimation(e,type==="reaper"?"melee":"cast",ms);
+      hooks.notice?.("<strong>"+e.championName.toUpperCase()+"</strong> "+tip,"alert",e);
+      return true;
+    };
+    if(winding){
+      const origin=e.r484Origin,marked=e.r484Cells||[],dir=e.r484Dir,second=e.r500Return;
+      r484ClearWindup(e);
+      e.moveCooldown=e.attackCooldown=type==="briar"?2100:2600;
+      if(!r483Same(e,origin)||!safe(e)||!dir)return true;
+      for(const p of players)if(p.health>0&&marked.some(q=>r483Same(q,p))&&clear(p))hooks.melee?.(e,p,type==="briar"?1:2);
+      if(type==="reaper"&&!second&&e.alive&&players.some(p=>p.health>0&&W.roomAt(world,p.x,p.y)===room)){
+        const next={x:-dir.y,y:dir.x};
+        mark(fan(next),next,1350,true,"Second sweep! Get clear of the new arc.");
+      }
+      return true;
+    }
+    if(!safe(e)||!safe(seen))return false;
+    const dx=seen.x-e.x,dy=seen.y-e.y,radius=Math.max(Math.abs(dx),Math.abs(dy));
+    const d=Math.abs(dx)>=Math.abs(dy)?{x:Math.sign(dx),y:0}:{x:0,y:Math.sign(dy)};
+    if(e.attackCooldown<=0&&clear(seen)){
+      if(type==="briar"&&radius<=4){
+        const row=[-1,0,1].map(i=>({x:seen.x+d.y*i,y:seen.y-d.x*i}));
+        if(mark(row,d,1800,false,"Thorns! Step off the marked row."))return true;
+      }else if(type==="tide"&&radius<=3){
+        const ring=[];
+        for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++){
+          if(Math.max(Math.abs(i),Math.abs(j))===radius)ring.push({x:e.x+i,y:e.y+j});
+        }
+        if(mark(ring,d,1950,false,"The tide rises! Move inside or outside the ring."))return true;
+      }else if(type==="reaper"&&radius<=2){
+        // A close sweep leaves a one-step retreat after pursuit.
+        if(mark(fan(d,radius),d,1650,false,"Two sweeps! Dodge the first arc and watch for the turn."))return true;
+      }
+    }
+    if(e.moveCooldown>0)return false;
+    e.moveCooldown=type==="reaper"?520:810;
+    const step=DIRS.map(([x,y])=>({x:e.x+x,y:e.y+y})).filter(q=>open(q)&&passable(e,host,map,q.x,q.y,world)&&man(q,seen)<man(e,seen))
+      .sort((a,b)=>dist(a,seen)-dist(b,seen))[0];
+    if(!step)return false;
+    e.facing={x:step.x-e.x,y:step.y-e.y};e.x=step.x;e.y=step.y;e.aiState="chase";return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;if(e.kind==="shellbackBeetle")e.r482ShellOpenMs=Math.max(0,(Number(e.r482ShellOpenMs)||0)-dt);e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
     const r484TrailWasActive=e.r484TrailMs>0;if(r484TrailWasActive)r484TrailTick(e,players,dt,host,map,hooks,world);
@@ -1072,11 +1157,12 @@ window.CCGAI=(()=>{
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
     // Optional room-bound minibosses must not be distracted by a closer player outside their room.
-    const r492OwnedRoom=e.r492Bellkeeper?e.r492BellRoom:e.r492AshenDuelist?e.r492DuelRoom:null;
+    const r492OwnedRoom=e.r492Bellkeeper?e.r492BellRoom:e.r492AshenDuelist?e.r492DuelRoom:e.r500Miniboss?e.r500Room:null;
     const sightPlayers=r492OwnedRoom==null?players:players.filter(p=>W.roomAt(world,p.x,p.y)===r492OwnedRoom);
     let [seen,range,reason]=visibleTarget(e,map,sightPlayers,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
+    if(e.r500Miniboss)return r500ChampionStep(e,seen,players,dt,host,map,hooks,world);
     if(e.r492Bellkeeper)return r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world);
     if(e.r492AshenDuelist)return r492DuelistStep(e,seen,players,dt,host,map,hooks,world);
     if(r484SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
