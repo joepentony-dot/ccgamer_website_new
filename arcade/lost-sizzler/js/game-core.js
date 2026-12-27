@@ -226,8 +226,8 @@ function trainingChamberPlan(chamber){
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
   if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Keep the practice potion — do not drink it. Open Items and drop it, cross empty-handed, shoot the rebuild switch, then defeat the thief and recover your potion."};
-  if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Stand on the purple replay rune. Watch the numbered pads, then repeat their order. Step off and on to replay."};
-  if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Follow the compass clue: North, East, South, West. Step onto each torch in order."};
+  if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Walk onto the purple rune. Watch the pads flash, then walk onto them in that order. If you miss one, replay the pattern for hints."};
+  if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
@@ -516,8 +516,23 @@ function trainingPuzzleObjective(run,host,player){
   const chest=(host.chests||[]).find(c=>c.id===f.chestId);
   if(z.solved&&(chest?.active||chest?.opened))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  if(memory)return z.phase==="show"?"MEMORY PRACTICE · Watch the sequence":z.phase==="input"?"MEMORY PRACTICE · Repeat the pads "+z.inputIndex+"/"+z.sequence.length:"MEMORY PRACTICE · Step onto the purple replay rune";
-  return "TORCH PRACTICE · N → E → S → W · "+z.progress+"/"+z.sequence.length;
+  const total=z.sequence.length;
+  if(memory){
+    const count=z.inputIndex||0;
+    if(z.phase==="show"){
+      const index=z.flashTile;
+      return index>=0?"MEMORY · Watch pad "+(index+1):"MEMORY · Watch the pads";
+    }
+    const progress="MEMORY · "+count+"/"+total+" · ";
+    if(z.phase!=="input")return progress+(z.failures?"Retry at purple rune":"Find purple rune");
+    const next=z.sequence[count];
+    if(z.tiles.some(t=>t.index===next&&t.x===player.x&&t.y===player.y))return progress+"Step off and back on";
+    return progress+(z.failures?"Go to pad "+(next+1):"Repeat the pattern");
+  }
+  const count=z.progress||0,next=z.sequence[count];
+  const direction=({N:"North",E:"East",S:"South",W:"West"})[next];
+  const here=z.torches.some(t=>t.dir===next&&t.x===player.x&&t.y===player.y);
+  return "TORCHES · "+count+"/"+total+" · "+(here?"Re-enter ":"Walk to ")+direction;
 }
 function seedTrainingBridge(player,run,host){
   if(!run?.tutorialSandbox||run.trainingChamber!=="bridge-basics"||host?.trainingFixture?.id!=="bridge-basics")return false;
