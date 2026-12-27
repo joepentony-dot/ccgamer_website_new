@@ -1,3 +1,7 @@
+## R499 · Explain the jacket's real effect · 27 December 2026
+
+Follow-up to 4c97e45ee8871953504c46664d0d74ebbce27973. The jacket raises the armour limit by two and does not grant a repair. Both instructions now say so. The five real instructor and transaction scenarios check the actual armour cap and current armour. All five passed, as did R80, R197 and the full V10.6 local regression with all five original audio files verified by Git blob. R353, R453 (all 21 authored launches), R47, the three R498 contracts and release marker checks also passed on the preceding change. Phone and desktop browser qualification and protected live verification remain outstanding.
+
 ## R499 · One jacket for lesson 2 · 27 December 2026
 
 On the existing R498 successor at 80c96176e4f9bdffd6603586e986c10a6c12c424, the owner's new request supersedes the four required actions. Open Items goes straight into the real inventory. Equip Jacket, the Body slot and the carried jacket share the normal transaction. Only successful P1 equipment in this lesson closes the panel and credits the objective. The existing course then advances automatically. Reopening Items retains guidance. No swap, removal, potion or separate return action is required. The campaign inventory, trading lesson, recovery potion protections, quest work and movement coverage are retained.

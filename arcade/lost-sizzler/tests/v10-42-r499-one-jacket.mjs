@@ -34,7 +34,10 @@ for(const variant of ["inventory","early","campaign","stale","wrong-player"]){
  }
  assert.equal(api.equipWearable(player,99),false);
  assert.equal(fixture.complete,false);
+ const limit=ctx.window.CCGProgression.armourCap(player);
  assert.equal(api.equipWearable(player,0),true);
+ assert.equal(ctx.window.CCGProgression.armourCap(player),limit+2);
+ assert.equal(player.armor,0,"increasing the limit must not grant a repair");
  assert.equal(player.wearables.body.trainingGearId,"rare-body");
  assert.equal(player.inventory.length,0);
  assert.equal(fixture.complete,["inventory","early"].includes(variant));

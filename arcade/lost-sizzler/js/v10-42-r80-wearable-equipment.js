@@ -432,7 +432,7 @@
       }
     });
     objective.innerHTML=`<section class="r493-equipment-coach" aria-label="Equipment practice progress">
-      <div role="status" aria-live="polite"><strong>${next?"Scavenger Jacket · +2 armour · 0/1":"Jacket equipped · 1/1"}</strong></div>
+      <div role="status" aria-live="polite"><strong>${next?"Scavenger Jacket · +2 max armour · 0/1":"Jacket equipped · 1/1"}</strong></div>
       ${next?'<button type="button" class="r493-practice-next primary">Equip Jacket</button>':""}
       </section>`;
     if(!next)return;
