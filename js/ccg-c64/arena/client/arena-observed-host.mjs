@@ -1,7 +1,7 @@
 /** Shared observed-game host. Adapters require explicit, game-specific admission. Aztec candidate is not mounted. */
 import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4';
-import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261227_arena_results_v1';
+import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261227_arena_results_v1';
 import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_rate_limit_v4';
 export function createObservedArenaHost({enabled=false,paradroidAdmission=false,aztecAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  const profile=admittedArenaRunProfile(gameKey,{paradroidAdmission,aztecAdmission});
