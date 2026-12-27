@@ -1,3 +1,9 @@
+## 27 December 2026 — Paradroid delayed FIRE regression, isolated
+
+Current main 71325ee89ac392f8eccef89e1ea6a53b643f2409. Continuing from detached 7d5d9f266b48569a68ba95521c16c3b6fdbd919d. In the staged Paradroid controller a delayed reservation can survive an interrupted briefing if another 25 ready frames arrive before its acknowledgement. All four new fixture cases failed. After gameplay, terminal, score change or unreadable input the old request reported ranked start and injected FIRE (239 with physical input 255). No production incident inferred.
+
+Run `node --test --test-name-pattern="Paradroid stale admission" tests/high-score-arena-paradroid-native-controller.test.mjs` with Node 24 read-only and fetch blocked. Failure log SHA-256 de1f83ceec037bf20eb929fae6e04e18dbee8b48881bf11e9b168a66e8c88f50. Next retire an unarmed reservation when its qualified boundary is lost, preserve valid starts and qualify both controllers with original media offline. No refs, deployment, pilot or live account activity.
+
 ## 27 December 2026 — Aztec SWAP DISK at 24 confirmations passed offline
 
 Ran detached 7f2708e4741618ce42bb32462a4a34076aa619e2 with Node 24 read-only permissions, an external fetch blocker and the private image supplied locally. Command `node scripts/high-score-arena/qualify-aztec-owner-d64-local-loader.mjs <private-d64> --swap-boundary`. Used the actual app loader, SWAP DISK, frame observer and RESET with the local document and module fixtures.
