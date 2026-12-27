@@ -372,7 +372,12 @@ function trainingTrapObjective(run,host,player){
     if(hazard&&!SYS.hazardCellState(hazard,player.x,player.y,Number(host.floorElapsed||run.elapsed||0)).active)f.crossed=true;
   }
   if(f.crossed&&f.itemIds.every(id=>f.collectedIds.includes(id))){f.complete=true;return "TRAINING COMPLETE · Returning to menu"}
-  return "BLADE PRACTICE · "+(f.crossed?"Reach the torch":"Cross the middle blade tile when inactive");
+  const collected=f.itemIds.every(id=>f.collectedIds.includes(id));
+  const progress=Number(f.crossed)+Number(collected),hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
+  if(!hazard)return "BLADE PRACTICE · Restart practice";
+  const state=SYS.hazardCellState(hazard,f.crossing.x,f.crossing.y,Number(host.floorElapsed||run.elapsed||0));
+  const guidance=f.crossed?"Reach the torch":state.active?"Cross: WAIT — blade active":state.warning?"Cross: WAIT — blade warning":"Cross: CLEAR — move when ready";
+  return "BLADE PRACTICE · "+progress+"/2 · "+guidance;
 }
 // R361: an actual stranded rescue NPC with a verified traversable path to Sanctuary.
 function prepareTrainingRescue(world,host,run){
@@ -540,12 +545,15 @@ function trainingHazardObjective(run,host,player){
     for(const [i,q] of f.crossings.entries())if(player.x===q.x&&player.y===q.y&&!SYS.hazardCellState(hazard,q.x,q.y,Number(host.floorElapsed||run.elapsed||0)).active&&!f.crossedRows.includes(i))f.crossedRows.push(i);
     if(f.crossedRows.length===f.crossings.length&&f.itemIds.every(id=>f.collectedIds.includes(id)))f.complete=true;
     if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-    return label+" · Cross lanes "+f.crossedRows.length+"/"+f.crossings.length+" · Reach the torch";
+    const collected=f.itemIds.every(id=>f.collectedIds.includes(id)),progress=f.crossedRows.length+Number(collected),next=f.crossings.find((_,i)=>!f.crossedRows.includes(i));
+    const state=next?SYS.hazardCellState(hazard,next.x,next.y,Number(host.floorElapsed||run.elapsed||0)):null;
+    const guidance=!next?"Reach the torch":state.active||state.firing?"Cross: WAIT — bolts firing":state.warning?"Cross: WAIT — launcher warning":"Cross: CLEAR — next lane";
+    return label+" · "+progress+"/"+(f.crossings.length+1)+" · "+guidance;
   }
   const b=host.boulderTrap;if(!b||b.id!==f.boulderId)return label+" · Restart practice";
   if(b.triggered&&b.cleared&&!b.active)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  return label+" · "+(b.triggered?"Get clear of the rolling stone":"Move to trigger the boulder");
+  return label+" · "+(b.triggered?"1/2 · Get clear of the rolling stone":"0/2 · Move to trigger the boulder");
 }
 function trainingWindObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="wind-basics"||!player)return null;
@@ -1253,6 +1261,7 @@ function sync(){
   if(trainingFixture?.complete&&typeof r491ScheduleTrainingCompletion==="function")r491ScheduleTrainingCompletion(run,host);
   r492WriteHudText(UI.mission,trainingText||`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`);
   if(typeof syncTrainingRestartButton==="function")syncTrainingRestartButton();
+  if(trainingFixture?.failed&&typeof r495OfferHazardRetry==="function")r495OfferHazardRetry();
   UI.loadout.innerHTML=`<b>${esc(weapon.displayName||weapon.name)}</b><br>LV ${p1.level}/${cap} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana}<br>${inventoryText(p1)}`;
   UI.list.innerHTML="";updateQuests();
 }

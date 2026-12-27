@@ -136,6 +136,45 @@ function syncTrainingRestartButton(){
     quit.insertAdjacentElement("beforebegin",skip);
   }
   if(skip){skip.classList.toggle("hidden",!canSkip);skip.disabled=!canSkip}
+  r495RefreshHazardRetryCopy();
+}
+// A failed no-damage lesson is already impossible to complete. Offer the
+// existing same-lesson restart once, rather than leave the learner stranded.
+function r495FailedHazardPractice(runState,worldState,hostState){
+  const f=hostState?.trainingFixture;
+  return r492TrainingHudMode(runState,worldState)&&["trap-basics","crossbow-basics","boulder-basics"].includes(runState.trainingChamber)&&f?.id===runState.trainingChamber&&f.failed&&!f.complete?f:null;
+}
+let r495RetryCopyActive=false;
+function r495RefreshHazardRetryCopy(){
+  const fixture=r495FailedHazardPractice(run,world,host);
+  if(!fixture&&!r495RetryCopyActive)return;
+  const panel=UI.pause?.querySelector(".panel"),heading=panel?.querySelector("h2"),copy=panel?.querySelector("p");
+  if(!heading||!copy)return;
+  if(fixture){
+    r495RetryCopyActive=true;
+    if(!heading.dataset.r495Original){heading.dataset.r495Original=heading.textContent;copy.dataset.r495Original=copy.textContent}
+    const message="Damage taken. This lesson requires a safe attempt. Select Restart Practice to try the same lesson again.";
+    if(heading.textContent!=="Practice failed")heading.textContent="Practice failed";
+    if(copy.textContent!==message)copy.textContent=message;
+  }else if(heading.dataset.r495Original){
+    heading.textContent=heading.dataset.r495Original;copy.textContent=copy.dataset.r495Original;
+    delete heading.dataset.r495Original;delete copy.dataset.r495Original;
+    r495RetryCopyActive=false;
+  }
+}
+function r495OfferHazardRetry(){
+  const fixture=r495FailedHazardPractice(run,world,host);
+  if(!fixture||fixture.r495RetryOffered||fixture.r495RetryPending||mode!=="playing")return;
+  const owner=run,ownerHost=host,ownerWorld=world;
+  fixture.r495RetryPending=true;
+  queueMicrotask(()=>{
+    fixture.r495RetryPending=false;
+    if(mode!=="playing"||run!==owner||host!==ownerHost||world!==ownerWorld||r495FailedHazardPractice(run,world,host)!==fixture)return;
+    if(!openPauseMenu())return;
+    fixture.r495RetryOffered=true;
+    syncTrainingRestartButton();
+    requestAnimationFrame(()=>{if(mode==="paused"&&run===owner&&host===ownerHost)$("training-restart-btn")?.focus({preventScroll:true})});
+  });
 }
 let trainingRestartPending=false;
 async function restartTrainingChamber(){
