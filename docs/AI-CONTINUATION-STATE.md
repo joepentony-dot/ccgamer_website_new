@@ -1,3 +1,7 @@
+## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
+
+Existing #3453 now covers desktop trim for all 448 approved overlays and portrait spare-space artwork for the same set plus four existing Arena cabinets. See [emulator](ai-work/browser-c64-emulator.md) and [Arena](ai-work/high-score-arena-crossfire.md). Includes two test repairs and a read-only cabinet coverage check for the candidate and the public release. Require fresh CI, independent review, coordinated merge and live verification.
+
 ## R493 · Stabilise the shop browser measurement · 27 December 2026
 
 PR #3469 parent 9548f191cf1dcce0e0b1ee19cd188af00c41b940. Focused job 161199084163 failed the R55 sale layout check during r51PanelIn. The grid clientWidth is 1197 while transformed tabs measured 1184.316 at 39.782px height. Replayed the installed CSS entrance at frame zero on the real shop (1181.27px, original check failed) and verified the final width of 1190.80 at 40px height. Wait for layout and the end of the opening transform before measuring Buy and Sell. Original thresholds, account, sales, upgrade, scrolling and column assertions retained. No runtime changes.

@@ -1,3 +1,7 @@
+## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
+
+Presentation only on #3453. The compact board supplies its public model and the existing automatic participation panel supplies its validated personal best for the active game. No added score service, account lookup, eligibility or submission change. Private and closed models are withheld. No authoritative personal rank field is available, so no personal rank is inferred. Chromium mobile-bezel-browser.mjs passed with fixture scores including member clearing and private withdrawal. Reconcile app.js, arena-entry-panel.mjs and cache with #3470 before protected release. Live signed-in acceptance remains outstanding.
+
 ## 27 December 2026 — Arena #3470 cabinet startup qualification
 
 On e66f11babf, hosted run 52141477131 failed at the exact desktop bootstrap URL. HTML and bootstrap already use 20261227_arena_results_v1. Reproduced the stale URL failure under Node 24.24.0 using those three actual runtime files. Updated only the two expected URLs in the desktop artwork bootstrap test. The exact import, off switch, compatibility and protected-game checks passed 4/4 locally. No production code, admission policy, media or scoring changes in this correction. Keep all hosted checks and obtain fresh reviews for the final commit. Check main and v363 again before release.
