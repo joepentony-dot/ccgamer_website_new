@@ -1,3 +1,4 @@
+import {arenaScoreProfile} from '../js/ccg-c64/arena/client/arena-score-profiles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createArenaSupabaseTransport,openArenaHostedPilot} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
@@ -211,19 +212,19 @@ test('ten ordered scores, including ranks six through ten, are retained',async()
 });
 
 // Actual transport + scoped pilot (only the server replies are mocked).
-async function actualPilot(){
+async function actualPilot(profile=drop){
  let authListener=null,selected=true;
- const x=setup({profile:drop});
+ const x=setup({profile});
  const win={...x.args.win,location:{origin:SITE,pathname:'/emulator/c64/',search:'?arena-pilot=1'},
-  CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_DROPZONE_ENABLED:false,
+  CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_DROPZONE_ENABLED:false,CCG_ARENA_TOP5_PARADROID_ENABLED:false,
   ccgSupabase:{getClient:async()=>x.args.client},
   addEventListener(n,fn){if(n==='ccg:auth-changed')authListener=fn;},
   removeEventListener(n,fn){if(n==='ccg:auth-changed'&&authListener===fn)authListener=null;},
   setInterval(){return 1;},clearInterval(){}};
  x.replies.push(true);
- const gate=await openArenaHostedPilot({win,gameKey:drop.gameKey,fetchImpl:x.args.fetchImpl,isCurrent:()=>selected});
+ const gate=await openArenaHostedPilot({win,gameKey:profile.gameKey,fetchImpl:x.args.fetchImpl,isCurrent:()=>selected});
  assert(gate?.active);
- return {...x,gate,t:gate.makeTransport(),depart(){selected=false;gate.dispose({cancelUnfinished:true});},logout(){x.set(null);authListener?.({detail:{event:'SIGNED_OUT'}});},actions:()=>x.calls.map(c=>c.body.p_request?.action??'admission'),listening:()=>Boolean(authListener)};
+ return {...x,gate,t:gate.makeTransport(),change(event,next){x.set(next);authListener?.({detail:{event,session:next}});},depart(){selected=false;gate.dispose({cancelUnfinished:true});},logout(){x.set(null);authListener?.({detail:{event:'SIGNED_OUT'}});},actions:()=>x.calls.map(c=>c.body.p_request?.action??'admission'),listening:()=>Boolean(authListener)};
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 test('orderly private cabinet switch cancels a known unfinished start exactly once',async()=>{
@@ -268,3 +269,141 @@ test('bounded rate-limit reply is a definitive start refusal with no receipt or 
   const y=setup();y.replies.push(reply,started());assert.equal(await y.t.start(consent),null);assert.equal(y.calls.length,1);
  }
 });
+
+for(const outcome of ['recorded','not-ranked']){
+ for(const first of ['board','personalBest']){
+  for(const close of [false,true]){
+   test(outcome+' concurrent reads, '+first+' first, '+(close?'teardown':'success'),async()=>{
+    const x=setup();
+    await start(x);
+    await finish(x,outcome);
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    const best={score:930,achievedAt:'2026-12-26T10:00:00Z'};
+    const second=first==='board'?'personalBest':'board';
+    for(const key of [first,second])x.replies.push(async()=>{await gate;return json(key==='board'?[]:best);});
+    const a=x.t[first]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const b=x.t[second]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const reads=x.calls.slice(2);
+    try{
+     assert.equal(reads.length,2);
+     assert.notEqual(reads[0].init.signal,reads[1].init.signal);
+     assert.equal(reads.find(c=>c.url.endsWith('_board')).init.headers.Authorization,'Bearer '+x.args.win.CCG_SUPABASE_ANON_KEY);
+     assert.equal(reads.find(c=>c.url.endsWith('_personal_best')).init.headers.Authorization,'Bearer '+(await x.args.client.auth.getSession()).data.session.access_token);
+     assert.equal(await x.t.board(),null);
+     assert.equal(await x.t.personalBest(),null);
+     assert.equal(await x.t.finish(final()),null);
+     assert.equal(x.calls.length,4);
+     if(close)x.t.close();
+     assert(reads.every(c=>c.init.signal.aborted===close));
+    }finally{release();}
+    assert.deepEqual(await Promise.all([a,b]),[first,second].map(key=>close?null:key==='board'?[]:best));
+    x.t.close();
+   });
+  }
+ }
+}
+
+// Injected responses deliberately ignore abort so a late completion really reaches the transport.
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ const profile=arenaScoreProfile(gameKey);
+ const secondId='44444444-4444-4444-8444-444444444444';
+ const nextReceipt={attemptId:secondId,nonce:'b'.repeat(64)};
+ const best=score=>({score,achievedAt:'2026-12-26T10:00:00Z'});
+ const row=score=>[{displayName:'Pilot',...best(score)}];
+ async function settle(x,score,outcome,receipt){
+  x.replies.push({...started(),...receipt},{...result(outcome),attemptId:receipt.attemptId});
+  assert.equal((await x.t.start(consent)).status,'started');
+  const candidate={...final(profile),score};
+  assert.equal((await x.t.finish(candidate)).status,outcome);
+  assert.equal(await x.t.finish(candidate),null);
+  const request=x.calls.at(-1).body.p_request;
+  assert.equal(request.attemptId,receipt.attemptId);
+  assert.equal(request.nonce,receipt.nonce);
+  assert.equal(request.diagnostic.kind,profile.finalKind);
+  assert.equal(request.score,score);
+ }
+ async function holdReads(x,first){
+  let release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  const keys=first==='board'?['board','personalBest']:['personalBest','board'];
+  const values=keys.map(key=>key==='board'?row(175):best(175));
+  const pending=[];
+  for(const [index,key] of keys.entries()){
+   x.replies.push(async()=>{await wait;return json(values[index]);});
+   pending.push(x.t[key]());
+   await flush();
+  }
+  const reads=x.calls.slice(3);
+  assert.equal(reads.length,2);
+  assert.notEqual(reads[0].init.signal,reads[1].init.signal);
+  const token=(await x.args.client.auth.getSession()).data.session.access_token;
+  for(const read of reads){
+   assert.equal(read.init.headers.Authorization,'Bearer '+token);
+   assert.equal(read.body.p_game_key,gameKey);
+  }
+  assert.equal(await x.t.board(),null);
+  assert.equal(await x.t.personalBest(),null);
+  assert.equal(x.calls.length,5);
+  return {release,values,reads,pending:Promise.all(pending)};
+ }
+ for(const outcome of ['recorded','not-ranked'])for(const first of ['board','personalBest']){
+  for(const event of ['SIGNED_IN','TOKEN_REFRESHED']){
+   for(const [label,next,keep] of [['same session',session(),true],['new session',session(aid),false],['different account',session(sid,aid),false],['missing session',null,false]]){
+    test([gameKey,'pending refresh',outcome,first,event,label].join(' '),async t=>{
+     const x=await actualPilot(profile);
+     t.after(()=>x.depart());
+     await settle(x,175,outcome,{attemptId:aid,nonce});
+     const pair=await holdReads(x,first);
+     try{
+      x.change(event,next);
+      assert.equal(x.gate.active,keep);
+      assert(pair.reads.every(r=>r.init.signal.aborted===!keep));
+     }finally{pair.release();}
+     assert.deepEqual(await pair.pending,keep?pair.values:[null,null]);
+     assert.equal(x.calls.length,5);
+    });
+   }
+  }
+  for(const timing of ['before','after']){
+   test([gameKey,'old replies settle',timing,'replacement refresh',first,outcome].join(' '),async t=>{
+    const x=await actualPilot(profile);
+    t.after(()=>x.depart());
+    await settle(x,175,outcome,{attemptId:aid,nonce});
+    const pair=await holdReads(x,first);
+    t.after(pair.release);
+    x.t.close();
+    assert(pair.reads.every(r=>r.init.signal.aborted));
+    x.t=x.gate.makeTransport();
+    await settle(x,420,'recorded',nextReceipt);
+    const drain=async()=>{pair.release();assert.deepEqual(await pair.pending,[null,null]);};
+    if(timing==='before')await drain();
+    x.replies.push(row(420),best(420));
+    assert.deepEqual(await x.t.board(),row(420));
+    assert.deepEqual(await x.t.personalBest({expectedMemberId:id}),best(420));
+    if(timing==='after')await drain();
+    assert.equal(x.calls.length,9);
+    assert.equal(x.actions().filter(a=>a==='finish').length,2);
+   });
+  }
+ }
+ test(gameKey+' prior finish cannot settle a new receipt or cause resubmission',async t=>{
+  const x=await actualPilot(profile);
+  t.after(()=>x.depart());
+  await settle(x,175,'recorded',{attemptId:aid,nonce});
+  x.t.close();
+  x.t=x.gate.makeTransport();
+  x.replies.push({...started(),...nextReceipt},result('recorded'));
+  assert.equal((await x.t.start(consent)).status,'started');
+  assert.equal(await x.t.finish(final(profile)),null);
+  assert.equal(x.t.phase,'unknown');
+  assert.equal(await x.t.finish(final(profile)),null);
+  assert.equal(await x.t.cancel(),false);
+  x.replies.push({...result('recorded',false),attemptId:secondId});
+  assert.equal((await x.t.status()).status,'recorded');
+  assert.deepEqual(x.calls.at(-1).body.p_request,{action:'status',...nextReceipt});
+  assert.deepEqual(x.actions(),['admission','start','finish','start','finish','status']);
+ });
+}

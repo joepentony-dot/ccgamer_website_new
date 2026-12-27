@@ -729,3 +729,30 @@ test('Crossfire and Dropzone retain explicit ranked cap notice after native star
   }finally{c.dispose();}
  }
 });
+
+test('Crossfire guest repeated F1 starts one local run per boundary and keeps both finishes local',async t=>{
+ const x=setup({guest:true});
+ let presses=0,releases=0,previous=0;
+ const c=await mountCrossfirePreview({...options(x),startF1:()=>{presses++;return true;},releaseF1:()=>{releases++;}});
+ assert(c);
+ t.after(()=>c.dispose());
+ await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest ready');
+ for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+ for(const [index,score] of [170,110].entries()){
+  for(let i=0;i<4;i++)assert(c.requestNativeF1());
+  await turn();
+  for(let i=0;i<33;i++)c.observe(ram(previous,true),meta);
+  assert.equal(presses,index+1);
+  assert.equal(releases,index+1);
+  c.observe(ram(0),meta);
+  c.observe(ram(score),meta);
+  for(let i=0;i<25;i++)c.observe(ram(score,true),meta);
+  await turn();
+  assert(entryControl(x,'GAME OVER · '+score+' POINTS'));
+  assert(entryControl(x,'To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.'));
+  assert.equal(entryControl(x,'SIGN IN').hidden,false);
+  assert.equal(entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS').hidden,true);
+  assert.deepEqual(actions(x),['board']);
+  previous=score;
+ }
+});
