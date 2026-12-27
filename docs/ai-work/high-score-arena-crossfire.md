@@ -1,3 +1,7 @@
+## 27 December 2026 — Arena #3470 cabinet startup qualification
+
+On e66f11babf, hosted run 52141477131 failed at the exact desktop bootstrap URL. HTML and bootstrap already use 20261227_arena_results_v1. Reproduced the stale URL failure under Node 24.24.0 using those three actual runtime files. Updated only the two expected URLs in the desktop artwork bootstrap test. The exact import, off switch, compatibility and protected-game checks passed 4/4 locally. No production code, admission policy, media or scoring changes in this correction. Keep all hosted checks and obtain fresh reviews for the final commit. Check main and v363 again before release.
+
 ## 27 December 2026 — checkpoint for the next coordinated Arena release
 
 Continue on the existing `fix/arena-dropzone-board-status` branch. Source checkpoint `3423ba0bdb778c82148865141d8805f5f02a21e1` followed by `692992bf41bc1b083a0eae9104626e6db964d595`, which only renames the unchanged cache test so the existing CI filter and command pick it up. Relative to website main `0431cfba876b86287c538b70a9f3f6d13f5c56d0`, the rehearsal covers 24 paths including this workstream record. Keep the isolated v361 and prior v363 numbers out of release decisions. Recompute against real main and preserve every intervening change after Master Control confirms live readiness. No registration work or release action in this checkpoint.
