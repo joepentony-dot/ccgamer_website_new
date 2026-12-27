@@ -129,11 +129,15 @@ const bundleError = () => Error('An exact recorded browser-local runtime bundle 
 const orderedEntries = entries => [...entries].sort((a,b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 async function assertRecordedBrowserManifest(manifest) {
-  if (!manifest.files.every(entry => entry && typeof entry.path === 'string')) throw bundleError();
+  if (!Array.isArray(manifest?.files) || !manifest.files.every(entry => entry && typeof entry.path === 'string')) throw bundleError();
   const ordered = {...manifest, files:orderedEntries(manifest.files)};
   const candidates = await recordedBrowserCandidates();
-  if (!candidates.some(candidate => isDeepStrictEqual(ordered,
-      {...candidate, files:orderedEntries(candidate.files)}))) throw bundleError();
+  const recorded = candidates.find(candidate => isDeepStrictEqual(ordered,
+      {...candidate, files:orderedEntries(candidate.files)}));
+  if (!recorded) throw bundleError();
+  // Read only this freshly parsed recorded snapshot thereafter, never
+  // reconsult a programmatic caller's mutable manifest after comparison.
+  return recorded;
 }
 
 async function assertRecordedBrowserBundle(runtime) {
@@ -150,6 +154,43 @@ async function assertRecordedBrowserBundle(runtime) {
     throw bundleError();
 }
 
+// Share the actual launch verifier with the recovery-only audit. An exact
+// digest mismatch is distinguishable from a missing or unsafe local path,
+// but the audit never echoes a private absolute path or untrusted filename.
+async function verifyRuntimeEntry(root, entry) {
+  const bytes = await checkedLocalFile(root, entry.path, entry.size);
+  if (hash(bytes) !== entry.sha256) {
+    const error = Error('Runtime digest mismatch: ' + entry.path);
+    error.code = 'COLDITZ_RUNTIME_DIGEST';
+    throw error;
+  }
+  return bytes;
+}
+
+// Diagnostic only: inspect the explicitly selected folder once, using the
+// same exact recorded browser-local manifest and bounded file verifier as
+// launch. Report every required member, not merely the first missing file.
+// Do not start a listener, inspect a game/save, copy binaries or relax pins.
+// A complete audit is a point-in-time byte-identity result; launch must
+// independently verify every byte again and all other gates still apply.
+export async function auditRecordedBrowserRuntime(runtimeFolder, manifest) {
+  const recorded = await assertRecordedBrowserManifest(manifest);
+  const root = await realpath(runtimeFolder);
+  if (!(await stat(root)).isDirectory()) throw Error('Select an existing runtime directory');
+  const files = [];
+  for (const entry of recorded.files) {
+    let status = 'verified';
+    try {
+      await verifyRuntimeEntry(root, entry);
+    } catch (error) {
+      status = error.code === 'COLDITZ_RUNTIME_DIGEST' ? 'digest-mismatch'
+        : error.code === 'ENOENT' ? 'missing' : 'unverified';
+    }
+    files.push({path:entry.path,status});
+  }
+  return {variant:recorded.variant, byteIdentityComplete:files.every(file=>file.status === 'verified'), files};
+}
+
 // The manifest is deliberately not generated from unknown downloads by this tool.
 // An independently reviewed exact upstream build must have its revision and file
 // digests pinned separately. Pinning bytes alone does not prove trust or compatibility.
@@ -161,7 +202,7 @@ export async function readPinnedRuntime(runtimeFolder, manifest, { browserLocalF
     throw Error('An exact reviewed Boxedwine Web runtime manifest is required');
   }
   // Reject unrecorded browser-local manifests before opening any runtime file.
-  if (browserLocalFolder) await assertRecordedBrowserManifest(manifest);
+  if (browserLocalFolder) manifest = await assertRecordedBrowserManifest(manifest);
   const root = await realpath(runtimeFolder);
   const files = new Map();
   let total = 0;
@@ -172,9 +213,7 @@ export async function readPinnedRuntime(runtimeFolder, manifest, { browserLocalF
         !SHA.test(entry.sha256 || '')) throw Error('Invalid runtime file entry');
     total += entry.size;
     if (total > MAX_RUNTIME_BYTES) throw Error('Runtime exceeds private rehearsal memory budget');
-    const bytes = await checkedLocalFile(root, entry.path, entry.size);
-    if (hash(bytes) !== entry.sha256) throw Error('Runtime digest mismatch: ' + entry.path);
-    files.set(entry.path, bytes);
+    files.set(entry.path, await verifyRuntimeEntry(root, entry));
   }
   if (!files.has('boxedwine.html') || !files.has(manifest.root) ||
       ![...files.keys()].some(n => ext(n) === 'wasm') ||
@@ -297,6 +336,13 @@ export async function launchLocalRuntime(runtime, applicationZip, { experimental
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args[0] === '--audit-recorded-browser-runtime' && args.length === 3) {
+    const [, runtimeDir, manifestPath] = args;
+    const report = await auditRecordedBrowserRuntime(runtimeDir, await readLocalRuntimeManifest(manifestPath));
+    console.log(JSON.stringify(report));
+    if (!report.byteIdentityComplete) process.exitCode = 1;
+    return;
+  }
   if (args[0] === '--reviewed-runtime-browser-folder-rehearsal' && args.length === 3) {
     const [, runtimeDir, manifestPath] = args;
     const runtime = await readPinnedRuntime(runtimeDir, await readLocalRuntimeManifest(manifestPath), {browserLocalFolder:true});

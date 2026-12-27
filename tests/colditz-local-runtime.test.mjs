@@ -275,3 +275,91 @@ test('actual bounded-prime derivative is pinned independently with unchanged sam
   assert.equal(res.status,200);assert.equal(sha(Buffer.from(await res.arrayBuffer())),primedWorkletSHA);
   assert.match(res.headers.get('content-security-policy'),/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/);
 });
+
+test('private recovery audit reports every pinned member without starting a runtime', async t=>{
+  const {dir}=await makeFixture(t);
+  // Only production-recorded metadata is accepted. These files are not
+  // actual runtime bytes: missing, size-mismatched and same-size corrupt
+  // members must all be reported in one read-only visit.
+  const candidate=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  const {auditRecordedBrowserRuntime}=await import('../scripts/colditz-runtime-host.mjs');
+  const wrong= candidate.files.find(f=>f.path==='boxedwine.js');
+  await writeFile(join(dir,wrong.path),Buffer.alloc(wrong.size,42));
+  const report=await auditRecordedBrowserRuntime(dir,candidate);
+  assert.equal(report.byteIdentityComplete,false);
+  assert.equal(report.variant,candidate.variant);
+  assert.deepEqual(report.files.map(f=>f.path),candidate.files.map(f=>f.path));
+  const byName=Object.fromEntries(report.files.map(f=>[f.path,f.status]));
+  assert.equal(byName['boxedwine.html'],'unverified');
+  assert.equal(byName['boxedwine.js'],'digest-mismatch');
+  assert.equal(byName['boxedwine.wasm'],'unverified');
+  assert.equal(byName['boxedwine-shell.js'],'missing');
+  assert.equal(byName[candidate.root],'missing');
+  assert.equal(byName['fsfs.js'],'missing');
+  assert.equal(byName['boxedwine.css'],'missing');
+  assert.equal(await readFile(join(dir,wrong.path)).then(sha),sha(Buffer.alloc(wrong.size,42)));
+  // Reject arbitrary caller-generated pins even if those bytes exist.
+  const substitute={...candidate,files:candidate.files.map(f=>f.path===wrong.path?
+    {...f,sha256:sha(Buffer.alloc(f.size,42))}:f)};
+  await assert.rejects(auditRecordedBrowserRuntime(dir,substitute),/exact recorded browser-local runtime/);
+});
+
+test('private recovery audit CLI fails closed on incomplete files without exposing private paths or a URL', async t=>{
+  const {dir}=await makeFixture(t);
+  const candidate=fileURLToPath(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url));
+  const host=fileURLToPath(new URL('../scripts/colditz-runtime-host.mjs',import.meta.url));
+  const result=spawnSync(process.execPath,[host,'--audit-recorded-browser-runtime',dir,candidate],
+    {encoding:'utf8',timeout:5000});
+  assert.equal(result.error,undefined);
+  assert.equal(result.status,1);
+  assert.doesNotMatch(result.stdout,/http:\/\/127\.0\.0\.1:/);
+  assert(!result.stdout.includes(dir));
+  const report=JSON.parse(result.stdout);
+  assert.equal(report.byteIdentityComplete,false);
+  assert.equal(report.files.length,7);
+  assert(report.files.every(f=>['path','status'].every(k=>Object.hasOwn(f,k))));
+  assert(!report.files.some(f=>f.status==='verified'));
+});
+
+test('private recovery audit uses recorded entry snapshot rather than rereading caller-controlled manifest', async t=>{
+  const {dir}=await makeFixture(t);
+  const candidate=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  const {auditRecordedBrowserRuntime}=await import('../scripts/colditz-runtime-host.mjs');
+  // Programmatic callers can expose a mutable object instead of parsed JSON.
+  // A manifest that changes after comparison must not redirect the exact
+  // verifier to any other local file or produce a false complete receipt.
+  const bytes=Buffer.from('synthetic non-runtime file');
+  const extra={path:'not-a-runtime.txt',size:bytes.length,sha256:sha(bytes)};
+  await writeFile(join(dir,extra.path),bytes);
+  let accesses=0;
+  const caller={...candidate};
+  Object.defineProperty(caller,'files',{enumerable:true,get(){
+    return ++accesses<=4 ? candidate.files : [extra];
+  }});
+  const report=await auditRecordedBrowserRuntime(dir,caller);
+  assert.equal(report.byteIdentityComplete,false);
+  assert.deepEqual(report.files.map(f=>f.path),candidate.files.map(f=>f.path));
+  assert(!report.files.some(f=>f.path===extra.path));
+});
+
+test('browser-local launch reader also uses the validated recorded snapshot', async t=>{
+  const {dir}=await makeFixture(t);
+  const candidate=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  const bytes=Buffer.from('synthetic non-runtime file');
+  const extra={path:'not-a-runtime.txt',size:bytes.length,sha256:sha(bytes)};
+  await writeFile(join(dir,extra.path),bytes);
+  let accesses=0;
+  const caller={...candidate};
+  Object.defineProperty(caller,'files',{enumerable:true,get(){
+    // Three initial shape reads and four exact-manifest comparison reads.
+    return ++accesses<=7 ? candidate.files : [extra];
+  }});
+  // The recorded first member is deliberately the wrong length. The
+  // verifier must fail there, not accept the later caller-controlled list.
+  await assert.rejects(readPinnedRuntime(dir,caller,{browserLocalFolder:true}),
+    /Local file size\/type mismatch: boxedwine.html/);
+});
