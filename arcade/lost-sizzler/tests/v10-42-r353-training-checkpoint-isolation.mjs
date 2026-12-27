@@ -123,8 +123,18 @@ function verifyEquipmentPractice(read,assert){
   const plan=api.trainingChamberPlan("equipment-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.prepareTrainingEquipment(world,host,run);assert(pos);assert(api.SYS.inSanctuary(world,pos.x,pos.y));assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));
-  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingEquipment(p,run,host));assert.equal(p.inventory.length,3);assert.equal(api.PGR.inventoryKindCount(p,"potion"),2);
-  const [rare,superior]=api.makeTrainingKit();assert.equal(rare.armourBonus,2);assert.equal(superior.armourBonus,3);assert.equal(superior.armourBonus-rare.armourBonus,1);assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",superior,rare));assert(api.noteTrainingGear(run,host,p,"unequip",superior));assert(!host.trainingFixture.complete);assert(api.noteTrainingPotion(run,host,p));assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(host.trainingFixture.complete);
+  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingEquipment(p,run,host));assert.equal(p.inventory.length,1);assert.equal(api.PGR.inventoryKindCount(p,"potion"),0);
+  const [rare,superior]=api.makeTrainingKit();assert.equal(rare.armourBonus,2);assert.equal(superior.armourBonus,3);
+  assert.match(api.trainingObjective(run,host,p),/0\/1.*Equip Jacket/);
+  assert(!api.noteTrainingGear(run,host,p,"equip",rare),"a click alone cannot complete practice");
+  assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(!host.trainingFixture.complete);
+  p.wearables={body:rare};
+  assert(!api.noteTrainingGear({...run,tutorialSandbox:false},host,p,"equip",rare));
+  assert(!api.noteTrainingGear(run,host,{...p,id:"P2"},"equip",rare));
+  assert(!api.noteTrainingGear(run,host,p,"unequip",rare));
+  assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(host.trainingFixture.complete);
+  assert(!api.noteTrainingGear(run,host,p,"equip",rare));assert.match(api.trainingObjective(run,host,p),/^TRAINING COMPLETE.*1\/1/);
+  assert(!host.trainingFixture.potionUsed);
  }
  assert(gear.includes('noteTrainingGear(run,host,player,"equip",next,old)'));
  assert(gear.includes('noteTrainingGear(run,host,player,"unequip",old)'));

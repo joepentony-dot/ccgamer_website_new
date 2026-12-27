@@ -69,6 +69,8 @@ try{
  console.log("sequential tutorial advanced automatically to lesson 2");
  // Native level modal: retain user audio preference for both choices.
  await page.click("#r491-training-dialogue button");
+ await page.waitForFunction(()=>mode==="inventory");
+ await page.click("#inventory-close-top");await page.waitForFunction(()=>mode==="playing");
  await page.evaluate(()=>{p1.pendingLevels=1;p1.level=2;queueLevelChoice(p1)});
  await page.waitForSelector("#level-up:not(.hidden)");const enabled=await page.evaluate(()=>S.isEnabled());
  const audio=()=>page.evaluate(()=>({music:window.CCGLostSizzlerPlaylistAudio.getState(),contexts:(window.__r491TestAudioContexts||[]).map(c=>({state:c.state,time:c.currentTime}))}));

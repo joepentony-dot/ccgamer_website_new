@@ -65,14 +65,11 @@ assert.equal(context.guidedBodyCandidate(player,context.equipmentPractice()).ind
 context.host.trainingFixture.gearStage=1;
 player.wearables.body=player.inventory[2];
 context.renderLoadout();
-assert.ok(strip.innerHTML.includes("SWAP TO CUIRASS"));
-assert.equal(context.guidedBodyCandidate(player,context.equipmentPractice()).index,3);
-context.host.trainingFixture.gearStage=2;
-player.wearables.body=player.inventory[3];
-context.renderLoadout();
+assert.ok(!strip.innerHTML.includes("SWAP TO CUIRASS"));
+assert.equal(context.guidedBodyCandidate(player,context.equipmentPractice()),null);
 assert.ok(strip.innerHTML.includes('data-r80-unequip="body"'));
 assert.ok(!strip.innerHTML.includes('data-r80-equip-slot="body"'));
-assert.equal(context.equipmentPractice().completed,2);
+assert.equal(context.equipmentPractice().completed,1);
 console.log("PASS R493 authored lesson loadout guidance and stale campaign metadata isolation");
 
 

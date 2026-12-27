@@ -1,3 +1,9 @@
+## R499 · One jacket for lesson 2 · 27 December 2026
+
+On the existing R498 successor at 80c96176e4f9bdffd6603586e986c10a6c12c424, the owner's new request supersedes the four required actions. Open Items goes straight into the real inventory. Equip Jacket, the Body slot and the carried jacket share the normal transaction. Only successful P1 equipment in this lesson closes the panel and credits the objective. The existing course then advances automatically. Reopening Items retains guidance. No swap, removal, potion or separate return action is required. The campaign inventory, trading lesson, recovery potion protections, quest work and movement coverage are retained.
+
+Node 24.24.0 passed the new real equipment and instructor tests (5 scenarios), R80 and R197. R353 equipment assertions passed for four difficulties. Updated browser coverage includes touch at 320, 360, 390 and 412 CSS px, keyboard, reopen, automatic advancement, campaign isolation and the 21-lesson test. Browser execution still required. Preserve the #3469 and #3470 coordinated releases, qualify this cumulative successor on fresh main and keep the public gate closed. No live claim.
+
 ## R498 · Preserve the Lesson 15 death-cache potion · 27 December 2026
 
 Cumulative branch parent dccf9e143e53a52cf0da660662bdbceb99707e9b. The actual base Potion owner consumed the sole practice potion at 1 HP, although completion requires recovering that potion. Reserve only the last potion during matching authored P1 recovery practice across base quick use, base inventory use, installed V10.25 quick/inventory use, direct drop and inventory controls. Normal campaign, surplus potions, P2 and stale-state transactions are unchanged. Briefing explains the reservation; no change to death/cache rewards or release markers.

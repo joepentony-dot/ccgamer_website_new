@@ -1137,7 +1137,11 @@ function r491InstructorDialogue(npc){
   const title=add("h2",npc.title);title.id="r491-training-title";title.style.cssText="font:700 clamp(19px,3vw,27px)/1.25 system-ui,sans-serif;margin:8px 0";
   const speech=add("p",npc.copy);speech.style.cssText="font:400 clamp(16px,2.5vw,20px)/1.55 system-ui,sans-serif;letter-spacing:normal;margin:12px 0;color:#faf7ee";
   if(!course||r491Course.index===0){const hint=add("p","Speak to me again for a reminder.");hint.style.cssText="font:400 14px/1.4 system-ui,sans-serif;color:#dfd2ba";}
-  const button=add("button","Begin practice");button.type="button";button.className="primary";button.style.cssText="min-height:46px;font:600 16px system-ui,sans-serif";button.onclick=r418CloseDialogue;
+  const equipment=r493EquipmentPracticeActive(run,host,world),owner=run;
+  const button=add("button",equipment?"Open Items":"Begin practice");button.type="button";button.className="primary";button.style.cssText="min-height:46px;font:600 16px system-ui,sans-serif";button.onclick=()=>{
+    if(run!==owner||r418Dialogue?.panel!==panel||!r418CloseDialogue())return;
+    if(equipment&&mode==="playing")toggleInventory();
+  };
   const buttons=[button];
   if(course){
     const skip=add("button","Skip tutorial");skip.id="r491-course-skip";skip.type="button";

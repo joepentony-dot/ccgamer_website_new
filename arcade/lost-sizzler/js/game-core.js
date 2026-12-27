@@ -233,7 +233,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
-  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory with ITEMS (Tab on a keyboard). Follow the four-step checklist in Equipment & Inventory: equip the Rare Scavenger Jacket, upgrade to the Superior Archive Cuirass, unequip it from Body, then use a Restoration Potion. The next action is highlighted. Return to the game when all four are done."};
+  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open Items and choose Equip Jacket. Your jacket adds 2 armour. The next lesson starts automatically."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"Combat and movement",copy:"You are safe here. Use the directional controls to walk into the arena. Attack with your sword, defeat the scout, then pick up the firearm cache, ammunition, health and torch. Fire again with your new weapon. Your normal run will not be affected."}:null;
 }
 function prepareTrainingCombat(world,host,run){
@@ -283,7 +283,7 @@ function prepareTrainingCombat(world,host,run){
   }
   return null;
 }
-// R358: a sanctuary-based lesson with actual carried gear and a potion stack.
+// A safe first inventory visit with one wearable and one objective.
 function prepareTrainingEquipment(world,host,run){
   if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics")return null;
   const busy=new Set();
@@ -304,12 +304,8 @@ function prepareTrainingEquipment(world,host,run){
 function seedTrainingEquipment(player,run,host){
   if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics"||host?.trainingFixture?.id!=="equipment-basics")return false;
   const kit=window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit?.();
-  if(!Array.isArray(kit)||kit.length!==2)return false;
-  const before=(player.inventory||[]).map(item=>({...item}));
-  for(const item of [...kit,{kind:"potion",name:"Restoration Potion",short:"POTION",qty:2}]){
-    if(!PGR.inventoryAdd(player,item)){player.inventory=before;return false}
-  }
-  return true;
+  const jacket=Array.isArray(kit)&&kit.find(item=>item.trainingGearId==="rare-body");
+  return Boolean(jacket&&PGR.inventoryAdd(player,jacket));
 }
 function prepareTrainingMerchant(world,host,run){
   if(!run?.tutorialSandbox||run.trainingChamber!=="merchant-basics")return null;
@@ -1171,35 +1167,26 @@ function noteTrainingDefeat(run,host,enemy,player){
 }
 // The current state and real gear transactions determine the next required action.
 function r493EquipmentPracticeStatus(f){
-  const stage=Math.max(0,Math.min(3,Math.floor(Number(f?.gearStage)||0)));
-  const steps=[
-    {id:"rare-body",label:"Equip Rare Scavenger Jacket",done:stage>=1,action:"equip"},
-    {id:"superior-body",label:"Upgrade to Superior Archive Cuirass",done:stage>=2,action:"equip"},
-    {id:"superior-body",label:"Unequip Superior Archive Cuirass from Body",done:stage>=3,action:"unequip"},
-    {id:"potion",label:"Use a Restoration Potion",done:Boolean(f?.potionUsed),action:"use"}
-  ];
-  const completed=steps.filter(step=>step.done).length,next=steps.find(step=>!step.done)||null;
-  return {steps,completed,next};
+  const done=f?.gearStage===1;
+  const step={id:"rare-body",label:"Equip Jacket",done,action:"equip"};
+  return {steps:[step],completed:done?1:0,next:done?null:step};
 }
 function r493EquipmentPracticeActive(runState,hostState,worldState){
   return r492TrainingHudMode(runState,worldState)&&runState.trainingChamber==="equipment-basics"&&hostState?.trainingFixture?.id==="equipment-basics";
 }
 function r493TrainingDropProtected(runState,hostState,worldState,player,item){
   return r493EquipmentPracticeActive(runState,hostState,worldState)&&player?.id==="P1"&&
-    (["rare-body","superior-body"].includes(item?.trainingGearId)||item?.kind==="potion");
+    item?.trainingGearId==="rare-body";
 }
-function noteTrainingGear(run,host,player,action,item,old=null){
-  const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="equipment-basics"||player?.id!=="P1")return false;
-  const previous=f.gearStage;
-  if(previous===0&&action==="equip"&&item?.trainingGearId==="rare-body")f.gearStage=1;
-  else if(previous===1&&action==="equip"&&item?.trainingGearId==="superior-body"&&old?.trainingGearId==="rare-body")f.gearStage=2;
-  else if(previous===2&&action==="unequip"&&item?.trainingGearId==="superior-body")f.gearStage=3;
-  // Accidental removal or downgrading never strands the learner at an impossible
-  // swap. Real out-of-order transactions restore the actionable prerequisite.
-  else if(previous===1&&action==="unequip"&&item?.trainingGearId==="rare-body")f.gearStage=0;
-  else if(previous===1&&action==="equip"&&old?.trainingGearId==="rare-body"&&item?.trainingGearId!=="rare-body")f.gearStage=0;
-  else if(previous===2&&action==="equip"&&old?.trainingGearId==="superior-body"&&item?.trainingGearId!=="superior-body")f.gearStage=item?.trainingGearId==="rare-body"?1:0;
-  return f.gearStage!==previous;
+function noteTrainingGear(run,host,player,action,item){
+  const f=host?.trainingFixture;
+  if(!run?.tutorialSandbox||run.trainingChamber!=="equipment-basics"||f?.id!=="equipment-basics"||
+    player?.id!=="P1"||action!=="equip"||item?.trainingGearId!=="rare-body"||
+    player.wearables?.body!==item||f.gearStage!==0)return false;
+  // Only the successful inventory transaction can credit this lesson.
+  f.gearStage=1;
+  f.complete=true;
+  return true;
 }
 function noteTrainingPotion(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||player?.id!=="P1")return false;
@@ -1260,9 +1247,8 @@ function trainingObjective(run,host,player){
   }
   if(f.id==="equipment-basics"){
     const progress=r493EquipmentPracticeStatus(f);
-    if(progress.completed===4)f.complete=true;
-    if(f.complete)return "TRAINING COMPLETE · Equipment 4/4 · Return to game";
-    return "EQUIPMENT PRACTICE · "+progress.completed+"/4 · ITEMS / TAB: "+progress.next.label;
+    if(progress.completed)return "TRAINING COMPLETE · Jacket equipped · 1/1";
+    return "EQUIPMENT · 0/1 · Open ITEMS (Tab) and choose Equip Jacket";
   }
   if(player&&(player.x!==f.spawn.x||player.y!==f.spawn.y)&&(!f.r491Briefing||W.roomAt(host.worldRef,player.x,player.y)===f.roomId))f.moved=true;
   const count=f.itemIds.filter(id=>(f.collectedIds||[]).includes(id)).length;
