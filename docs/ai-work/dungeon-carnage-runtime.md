@@ -1,3 +1,11 @@
+## 27 December 2026 · R501 adventurer artwork
+
+#3474 passed all ten workflows and two clean independent reviews of fb8ec53326b7dcd7b14db257adee820702e7b6e8. Squash d04bc7dcdf2e184a3b1431fab30fd35ec91653b6 preserved all 16 files byte for byte. Pages 52176582146 verified the exact release on the production domain. Smoke 52176582000 confirmed V10.42 r500 / 20261227r500 and closed Round 2 access. Preserve the live R500 build and its post-merge qualification 52176581972 while testing R501.
+
+Continue from the exact R500 actor bundle 5f8be16ecb45ff13a09809b00df1d157a4173780. The whole-frame renderer now includes a scarf and field pack on the unarmoured tunic, a moving mantle hem, distinct directional headgear, facial reactions, boot and glove detail, blade guards, gun collars and flame highlights. Keep the existing equipment definitions, neutral protection, 64×64 raster, bounded cache, weapon and torch anchor geometry and reduced-motion policy. No new asset requests, gameplay or cabinet changes.
+
+Local Node v10-42-r501-player-art passed 1,286 frame checks. A separate 4,512-frame comparison against R500 found no clipping or changes to frame keys, muzzle or flame anchors. v10-42-version-check-static-contract and tests/dungeon-carnage-public-route.test.mjs passed. Chrome 159 v10-42-r490-full-player-sprite passed real armour pickup, equip and removal, torches, walking, melee, firing and compact reduced motion without legacy fallback or frame failures. Physical control and device checks, wider content goals and gameplay balance are still open. Do not replay R499–R501. Owner approved R501 after R500 live verification, complete checks and independent review. Keep public access closed and verify production after merge.
+
 ## 27 December 2026 · R500 optional minibosses
 
 Continue from merged #3471 at 71325ee89ac392f8eccef89e1ea6a53b643f2409. R499 passed all nine PR workflows and independent review. Pages 52163576843 and smoke 52163576771 confirmed the live build 20261227r499 and closed gate. All five push workflows passed, including full 52163576786.

@@ -1,3 +1,7 @@
+## 27 December 2026 · Dungeon Carnage R501
+
+R500 #3474 is verified live. Follow it with the player artwork on dungeon/r501-adventurer-artwork. Owner authorised R501 subject to final checks and independent review. Keep the public gate closed and verify the production deployment. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
+
 ## 27 December 2026 · Dungeon Carnage R500
 
 R499 #3471 is live at 71325ee89ac392f8eccef89e1ea6a53b643f2409. R500 adds optional minibosses on floors 4, 7 and 13 and keeps the tutorial equipment button at least 44 px tall during panel entry. Owner authorised merging R500 after final checks, independent review and coordination with the cabinet correction #3473. #3473 has now merged and is included in the R500 branch. Verify production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
