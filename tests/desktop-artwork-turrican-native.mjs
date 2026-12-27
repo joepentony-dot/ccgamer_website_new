@@ -45,7 +45,13 @@ function run(m,n){for(let i=0;i<n;i++)assert.ok(m.runFrame());}
 function key(m,k,n=5){m.cia1.setKey(...KEY_MAP[k],true);run(m,n);m.cia1.setKey(...KEY_MAP[k],false);}
 function joy(m,port,mask,duration,after){m["joyPort"+port]=mask;run(m,duration);m["joyPort"+port]=255;run(m,after);}
 async function waitUntil(predicate){
-  for(let i=0;i<400;i++){if(predicate())return;await new Promise(resolve=>setImmediate(resolve));}
+  // WebCrypto runs on a worker. A tight setImmediate loop can finish all
+  // 400 turns before its first result. Yield a timer tick on each attempt
+  // without advancing the emulator or invoking the controlled sample timer.
+  for(let i=0;i<400;i++){
+    if(predicate())return;
+    await new Promise(resolve=>setTimeout(resolve,1));
+  }
   assert.ok(predicate(),"asynchronous cabinet operation did not complete");
 }
 async function sample(expected){
