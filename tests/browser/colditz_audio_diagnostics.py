@@ -74,7 +74,9 @@ def report_interval(previous, current):
 # existing runtime counters. No sample data, game state, storage or network.
 START_MONITOR = """token => {
   if (globalThis.ccgPrivateAudioObservation) throw Error('Audio observer already active');
-  let visibilityChanges = 0, count = 0, totalMs = 0, maxMs = 0, observer = null;
+  let visibilityChanges = 0, lifecycleChanges = 0;
+  let pageHidden = false, frozen = false;
+  let count = 0, totalMs = 0, maxMs = 0, observer = null;
   // A running snapshot at both ends can hide a suspended/failed backend in
   // between. Observe at a low rate; do not retain audio or guest state.
   const pollPeriodMs = 1000, lateGapMs = 2000;
@@ -94,7 +96,8 @@ START_MONITOR = """token => {
   let priorDevices = null;
   function inspectDeviceCounters(audio) {
     let current = null;
-    if (audio?.backend === 'audio-worklet' && audio.state === 'running' && !audio.failed &&
+    if (!pageHidden && !frozen && document.visibilityState === 'visible' &&
+        audio?.backend === 'audio-worklet' && audio.state === 'running' && !audio.failed &&
         Number.isFinite(audio.sampleRate) && audio.sampleRate >= 8000 && audio.sampleRate <= 192000 &&
         Array.isArray(audio.devices) && audio.devices.length) {
       const devices = new Map();
@@ -171,7 +174,24 @@ START_MONITOR = """token => {
     else polls.running++;
     inspectDeviceCounters(audio);
   }
-  const changed = () => { visibilityChanges++; };
+  // Page lifecycle interruptions can occur between two successful periodic
+  // polls and need not change visibility. Never bridge a counter pair over
+  // such an interruption, even if the worklet seems to have caught up.
+  const changed = () => {
+    if (!active) return;
+    visibilityChanges++;
+    priorDevices = null;
+  };
+  function lifecycle(update) {
+    if (!active) return;
+    update();
+    lifecycleChanges++;
+    priorDevices = null;
+  }
+  const pagehide = () => lifecycle(() => { pageHidden = true; });
+  const pageshow = () => lifecycle(() => { pageHidden = false; });
+  const freeze = () => lifecycle(() => { frozen = true; });
+  const resume = () => lifecycle(() => { frozen = false; });
   const collect = entries => {
     for (const entry of entries) {
       if (!Number.isFinite(entry.duration) || entry.duration < 0) continue;
@@ -188,6 +208,10 @@ START_MONITOR = """token => {
     }
   }
   document.addEventListener('visibilitychange', changed);
+  document.addEventListener('freeze', freeze);
+  document.addEventListener('resume', resume);
+  globalThis.addEventListener?.('pagehide', pagehide);
+  globalThis.addEventListener?.('pageshow', pageshow);
   poll();
   const timer = setInterval(poll, pollPeriodMs);
   globalThis.ccgPrivateAudioObservation = {
@@ -198,7 +222,8 @@ START_MONITOR = """token => {
       const {audio, audioSnapshotFailed} = captureAudio();
       const after = performance.now();
       return {token, before, after, visibility:document.visibilityState,
-        visibilityChanges, longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
+        visibilityChanges, lifecycleChanges, lifecycleSuspended:pageHidden || frozen,
+        longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
         deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}};
     },
@@ -207,6 +232,10 @@ START_MONITOR = """token => {
       clearInterval(timer);
       observer?.disconnect();
       document.removeEventListener('visibilitychange', changed);
+      document.removeEventListener('freeze', freeze);
+      document.removeEventListener('resume', resume);
+      globalThis.removeEventListener?.('pagehide', pagehide);
+      globalThis.removeEventListener?.('pageshow', pageshow);
       delete globalThis.ccgPrivateAudioObservation;
     }
   };
@@ -283,6 +312,20 @@ def timed_report(previous, current):
     elapsed_max = current["after"] - previous["before"]
     elapsed = (elapsed_min + elapsed_max) / 2
     visibility_changes = current["visibilityChanges"] - previous["visibilityChanges"]
+    visible = (not visibility_changes and
+               previous["visibility"] == current["visibility"] == "visible")
+    # Historical receipts without lifecycle evidence can still describe the
+    # endpoint counter delta, but cannot establish uninterrupted observation.
+    lifecycle_valid = (all(type(point.get("lifecycleChanges")) is int and
+                           point["lifecycleChanges"] >= 0 and
+                           type(point.get("lifecycleSuspended")) is bool
+                           for point in (previous, current)) and
+                       current["lifecycleChanges"] >= previous["lifecycleChanges"])
+    lifecycle_changes = (current["lifecycleChanges"] - previous["lifecycleChanges"]
+                         if lifecycle_valid else None)
+    foreground_gap = (not visible or not lifecycle_valid or bool(lifecycle_changes) or
+                      previous.get("lifecycleSuspended") is True or
+                      current.get("lifecycleSuspended") is True)
     result = {
         "timingAvailable": True,
         "browserElapsedMs": round(elapsed, 3),
@@ -292,8 +335,9 @@ def timed_report(previous, current):
             round((current["hostAfterNs"] - previous["hostBeforeNs"]) / 1e6, 3)],
         "sampleRoundTripMs": round((current["hostAfterNs"] - current["hostBeforeNs"]) / 1e6, 3),
         "visibilityChanges": visibility_changes,
-        "visibleAtBothWithoutObservedChanges": (not visibility_changes and
-            previous["visibility"] == current["visibility"] == "visible"),
+        "visibleAtBothWithoutObservedChanges": visible,
+        "lifecycleChanges": lifecycle_changes,
+        "foregroundObservationGap": foreground_gap,
         "longTasks": None,
         "backendPolls": None,
         "deviceCounterPolls": None,
@@ -334,8 +378,9 @@ def timed_report(previous, current):
                 "lastPollAgeMs":None if age is None else round(age, 3),
                 "cumulativeMaxGapMs":round(b["maxGapMs"], 3),
                 "observedBackendProblem":bool(delta["notRunning"] or delta["unavailable"]),
-                "observationGap":(not delta["count"] or bool(delta["lateGaps"] or delta["invalidClock"])
-                                  or age is None or age > 2000)}
+                "observationGap":(foreground_gap or not delta["count"] or
+                                  bool(delta["lateGaps"] or delta["invalidClock"]) or
+                                  age is None or age > 2000)}
     # These are sampled counter transitions, not acoustic interruptions.
     # Validate each cumulative receipt against the corresponding periodic
     # backend count; malformed or older receipts remain unavailable.

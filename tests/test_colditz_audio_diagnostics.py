@@ -67,6 +67,7 @@ def observation(t=1000, audio=None, **kwargs):
     return dict({"token":"first", "before":t, "after":t+2,
                  "hostBeforeNs":t*1_000_000, "hostAfterNs":(t+10)*1_000_000,
                  "visibility":"visible", "visibilityChanges":0,
+                 "lifecycleChanges":0, "lifecycleSuspended":False,
                  "longTasks":{"count":1,"totalMs":55,"maxMs":55},
                  "audio":snapshot() if audio is None else audio}, **kwargs)
 
@@ -179,6 +180,92 @@ class TimedDiagnosticTests(unittest.TestCase):
         for bad in (None,polls(5,5,1),polls(0,0),polls(2,2,lastPollMs=6000),
                     polls(2,1,0,1,lateGaps=3),polls(2,0,2)):
             self.assertIsNone(diag.timed_report(first,observation(5000,backendPolls=bad))["backendPolls"])
+
+    def test_lifecycle_and_visibility_interruptions_are_explicit_coverage_gaps(self):
+        def polls(count, last):
+            return dict(count=count, running=count, notRunning=0, unavailable=0,
+                        lateGaps=0, invalidClock=0, maxGapMs=1000,
+                        lastPollMs=last, pollPeriodMs=1000, lateGapMs=2000)
+        def counters(advanced):
+            return dict(baseline=1, advanced=advanced, stalled=0,
+                        discontinuous=0, unavailable=0)
+        first = observation(1000, backendPolls=polls(1,1000),
+                            deviceCounterPolls=counters(0),
+                            deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0))
+        second = observation(4000, snapshot(rendered=176400),
+                             backendPolls=polls(4,4000), deviceCounterPolls=counters(3),
+                             deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0))
+        clean = diag.timed_report(first,second)
+        self.assertFalse(clean["foregroundObservationGap"])
+        self.assertTrue(clean["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        for changed in (dict(second,lifecycleChanges=2),
+                        dict(second,lifecycleSuspended=True),
+                        dict(second,visibilityChanges=2),
+                        dict(second,lifecycleChanges=None),
+                        dict(second,lifecycleSuspended=0)):
+            with self.subTest(changed=changed):
+                result = diag.timed_report(first,changed)
+                self.assertTrue(result["timingAvailable"])
+                self.assertTrue(result["audio"]["available"])
+                self.assertTrue(result["foregroundObservationGap"])
+                self.assertTrue(result["backendPolls"]["observationGap"])
+                self.assertFalse(result["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                self.assertTrue(result["deviceFaultPolls"]["observationGap"])
+        self.assertTrue(diag.timed_report(dict(first,lifecycleSuspended=True),
+                                         second)["foregroundObservationGap"])
+        self.assertTrue(diag.timed_report(dict(first,lifecycleChanges=2),
+                                         dict(second,lifecycleChanges=1))["foregroundObservationGap"])
+        self.assertEqual(diag.timed_report(first,dict(second,lifecycleChanges=2))["lifecycleChanges"],2)
+        self.assertIsNone(diag.timed_report(first,dict(second,lifecycleChanges=None))["lifecycleChanges"])
+
+    def test_executable_page_lifecycle_resets_poll_baseline_and_cleans_up(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=0,audio=first;
+const events=new Map(), docEvents=new Map();
+globalThis.addEventListener=(n,f)=>events.set(n,f);
+globalThis.removeEventListener=(n,f)=>{if(events.get(n)===f)events.delete(n)};
+globalThis.document={visibilityState:'visible',
+ addEventListener:(n,f)=>docEvents.set(n,f),
+ removeEventListener:(n,f)=>{if(docEvents.get(n)===f)docEvents.delete(n)}};
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'),sample=eval('('+read+')'),end=eval('('+stop+')');
+const poll=()=>{time+=1000;audio.devices[0].renderedFrames+=44100;timer()};
+begin('a');
+assert.equal(sample().lifecycleChanges,0);
+assert.equal(sample().lifecycleSuspended,false);
+docEvents.get('freeze')();
+assert.equal(sample().lifecycleSuspended,true);
+events.get('pagehide')();
+docEvents.get('resume')();
+assert.equal(sample().lifecycleSuspended,true); // page still hidden
+events.get('pageshow')();
+assert.equal(sample().lifecycleSuspended,false);
+assert.equal(sample().lifecycleChanges,4);
+audio.devices[0].starvedFrames=1;audio.devices[0].starvationEpisodes=1;
+poll(); // do not attribute this delta across an unobserved lifecycle break
+assert.equal(sample().deviceCounterPolls.baseline,2);
+assert.equal(sample().deviceFaultPolls.starvationPairs,0);
+poll();assert.equal(sample().deviceCounterPolls.advanced,1);
+docEvents.get('visibilitychange')();poll();
+assert.equal(sample().deviceCounterPolls.baseline,3);
+const stale=events.get('pagehide');
+end('a');assert.equal(events.size,0);assert.equal(docEvents.size,0);
+stale();assert.equal(sample(),null);
+begin('b');assert.equal(sample().lifecycleChanges,0);assert.equal(sample().lifecycleSuspended,false);end('b');
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
 
     def test_counter_poll_report_does_not_hide_intermediate_stall_or_reset(self):
         def backend(count, last):
@@ -464,6 +551,46 @@ class AudioBrowserFixture(unittest.TestCase):
                     self.assertTrue(report["guestWarnings"]["definitelyObserved"])
                 finally:
                     diag.stop_monitor(page, token)
+            finally:
+                browser.close()
+
+    def test_actual_browser_lifecycle_break_does_not_look_like_clean_audio_coverage(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                }""",snapshot())
+                token = diag.start_monitor(page)
+                try:
+                    before = diag.observe(page)
+                    page.evaluate("""sample => {
+                        document.dispatchEvent(new Event('freeze'));
+                        window.dispatchEvent(new Event('pagehide'));
+                        document.dispatchEvent(new Event('resume'));
+                        window.dispatchEvent(new Event('pageshow'));
+                        window.testAudio=sample;
+                    }""",snapshot(rendered=88200))
+                    page.wait_for_function("() => ccgPrivateAudioObservation.sample().backendPolls.count >= 2")
+                    after = diag.observe(page)
+                    report = diag.timed_report(before,after)
+                    self.assertEqual(report["lifecycleChanges"],4)
+                    self.assertTrue(report["foregroundObservationGap"])
+                    self.assertTrue(report["backendPolls"]["observationGap"])
+                    self.assertEqual(report["deviceCounterPolls"]["baseline"],1)
+                    self.assertFalse(report["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                    self.assertTrue(report["audio"]["available"])
+                    page.evaluate("() => {testAudio.devices[0].renderedFrames += 44100}")
+                    page.wait_for_function("() => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced >= 1")
+                    stable = diag.timed_report(after,diag.observe(page))
+                    self.assertFalse(stable["foregroundObservationGap"])
+                    self.assertTrue(stable["deviceCounterPolls"]["allObservedPairsAdvanced"])
+                finally:
+                    diag.stop_monitor(page,token)
+                self.assertIsNone(page.evaluate(diag.READ_MONITOR))
             finally:
                 browser.close()
 
