@@ -17,6 +17,7 @@ on:
       - "tests/announcement-email-offline.test.mjs"
       - "tests/announcement-reservation-pg17-isolated.mjs"
       - "docs/ai-work/announcement-atomic-reservation-proposal.sql"
+      - "docs/ai-work/announcement-release-preflight-20261227.sql"
       - "supabase/functions/send-auth-email/index.ts"
       - ".github/workflows/reliable-content-announcements.yml"
   workflow_dispatch:
