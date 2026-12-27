@@ -1,3 +1,12 @@
+## 27 December 2026 — before native withdrawal checks
+
+At f0713b3b4973ac123dfa506325de136ce662c4db the 16 shared suites passed 369/369 and the mounted Crossfire/Dropzone cases passed 88/88 including the 16 targeted tests. Commands with Node 24 and a local fetch-denying preload:
+
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test tests/arena-{supabase-{ranked-run,transport},top5-host,top5-dropzone-host}.test.mjs tests/high-score-arena-{participation,aztec-staged-integration,aztec-private-pilot,paradroid-*,pilot-cabinet-mount,native-*,shared-board-reader,auto-refresh}.test.mjs`
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-skip-pattern='actual (Sierra|Dropzone) CRT|native (Crossfire|Dropzone) opt-out|Dropzone early FIRE through' tests/high-score-arena-sierra-heliohost-ui.test.mjs`
+
+Next exercise native input with the original verified Crossfire and Dropzone CRTs. Temporary offline copy of the mounted suite at tests/offline-withdrawal.mjs, SHA-256 6dd77579f8dfed9d782d7e806dee0ba0626dfe2446399c01caac9909bc1733b8. In the two native opt-out tests only, omit the focus dispatch and immediate wait for cancellation directly after setting the preference to no. Verified four lines removed. Retain all completion, cancellation, fresh input, refresh and result assertions. Run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='native (Crossfire|Dropzone) opt-out' tests/offline-withdrawal.mjs`. Do not ship a second copy of the suite. This is a silent withdrawal variant, separate from the original focus cases.
+
 ## 27 December 2026 — consent between request and reply
 
 Detached from a79a2e12b5e51fb9df5ab43e97d7adea36c705f1. Website main d13a07e6cdd3f629eceae1816be78ee27c090807 adds one change since d04bc7dc with no C64 or service worker overlap. Keep the separate main history, documentation, cache and releases intact.
