@@ -134,7 +134,7 @@ try {
   expectPreflight('AFTER',true,0);
   pass('release verifier rejects an anonymous column-only grant');
   const originalHelper = sql("select pg_get_functiondef('public.ccg_is_admin(uuid)'::regprocedure);");
-  sql("create or replace function public.ccg_is_admin(p_user_id uuid) returns boolean language sql stable security definer set search_path=public as $select true$;");
+  sql("create or replace function public.ccg_is_admin(p_user_id uuid) returns boolean language sql stable security definer set search_path=public as $ccg_compromised$select true$ccg_compromised$;");
   expectPreflight('MISMATCH_STOP',false,0);
   sql(originalHelper+';');
   expectPreflight('AFTER',true,0);
