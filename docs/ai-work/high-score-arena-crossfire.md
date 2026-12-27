@@ -1,3 +1,9 @@
+## 27 December 2026 — offline Dropzone consent replay prepared
+
+Detached on 71325ee89ac392f8eccef89e1ea6a53b643f2409. Carried the participation correction and focused tests from d83ff318d00500f434e077a3eb2eac6da54d9dc0. The previous UI and participation suites were append-only against this baseline. Kept current cabinet views and new display events. Added a two-game original Dropzone CRT replay to check focus opt-out, local completion, restart gating, a fresh FIRE, refresh and personal best clearing. Node syntax passed and the 82,144-byte CRT matches SHA-256 0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7.
+
+Next run the new case in the read-only Node harness with external fetch denied. Simulated member and RPC only. No production changes, registration, pilot, hosted jobs or branch updates. This comparison object has no release cache revisions and must stay offline. Real signed-in qualification remains outstanding.
+
 ## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
 
 Presentation only on #3453. The compact board supplies its public model and the existing automatic participation panel supplies its validated personal best for the active game. No added score service, account lookup, eligibility or submission change. Private and closed models are withheld. No authoritative personal rank field is available, so no personal rank is inferred. Chromium mobile-bezel-browser.mjs passed with fixture scores including member clearing and private withdrawal. Reconcile app.js, arena-entry-panel.mjs and cache with #3470 before protected release. Live signed-in acceptance remains outstanding.

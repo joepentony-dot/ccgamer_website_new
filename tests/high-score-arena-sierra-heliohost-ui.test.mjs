@@ -788,3 +788,264 @@ for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone']){
   assert(actions(x).every(action=>action==='board'));
  });
 }
+
+// Capture immutable response snapshots, then deliver them after another game.
+// The fixture deliberately ignores abort so ownership checks must stand alone.
+for(const game of ['Crossfire','Dropzone']){
+ for(const firstReply of ['board','best']){
+  test(game+' out-of-order cabinet refresh, late '+firstReply+' first',async t=>{
+   const x=setup({personalBest:true}),fetchFixture=x.scoreFetchImpl;
+   const counts={board:0,best:0},held={};
+   x.scoreFetchImpl=async(url,options)=>{
+    const response=await fetchFixture(url,options);
+    const kind=url.endsWith('_board')?'board':url.endsWith('_personal_best')?'best':null;
+    // Hold the opening snapshot and the first accepted result.
+    if(kind&&++counts[kind]<=2){
+     await new Promise(resolve=>{held[kind+counts[kind]]=resolve;});
+    }
+    return response;
+   };
+   const drop=game==='Dropzone'?dropFixture(x):null;
+   const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});
+   assert(c);
+   t.after(()=>{c.dispose();for(const release of Object.values(held))release();});
+   const visibleBest=()=>x.stage.find(el=>el.className==='ccg-arena-cabinet-board')
+    ?.find(el=>el.tag==='strong'&&el.textContent==='1,250');
+   const label='PERSONAL BEST · 1,250 POINTS';
+   await until(()=>held.board1&&held.best1,'opening reads held');
+   if(drop)drop.title(c);
+   else for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+   let previous=0;
+   async function play(score){
+    if(drop&&previous){
+     assert.equal(c.filterNativeFire(0xff),0xff);
+     drop.title(c);await turn();
+    }
+    await startRanked(x,c);
+    if(drop){
+     await until(()=>status(x,'STARTING GAME'),'fresh FIRE receipt');
+     drop.tick(c,0);drop.tick(c,score);drop.tick(c,score,true,25);
+    }else{
+     await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'fresh F1 receipt');
+     for(let i=0;i<33;i++)c.observe(ram(previous,true),meta);
+     c.observe(ram(0),meta);c.observe(ram(score),meta);
+     for(let i=0;i<25;i++)c.observe(ram(score,true),meta);
+    }
+    previous=score;
+   }
+   await play(930);
+   await until(()=>held.board2&&held.best2,'first settlement reads held');
+   await play(1250);
+   await until(()=>visibleBest()&&entryControl(x,label),'second result visible without waiting for old reads');
+   const other=firstReply==='board'?'best':'board';
+   for(const key of [firstReply+'2',other+'2',firstReply+'1',other+'1']){
+    held[key]();await turn();await turn();
+    assert(visibleBest(),key+' must not roll back the board');
+    assert(entryControl(x,label),key+' must not roll back the member best');
+   }
+   await play(280);
+   await until(()=>entryControl(x,label+' · UNCHANGED BY THIS GAME'),'lower game retains best');
+   assert(visibleBest());
+   assert.deepEqual(counts,{board:4,best:4});
+   assert.deepEqual(x.requests.filter(r=>r.action==='finish').map(r=>r.body.p_request.score),[930,1250,280]);
+   assert.equal(actions(x).filter(a=>a==='start').length,3);
+   assert(!actions(x).includes('cancel'));
+   assert(x.bestReads.every(r=>r.memberBearer));
+   x.logout();
+   await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest controls restored');
+   assert(!x.stage.before.find(el=>el.textContent.startsWith('PERSONAL BEST')));
+   assert(visibleBest(),'logout preserves the public board');
+  });
+ }
+}
+
+// A page may regain focus before a cross-tab storage notification arrives.
+// Exercise the real automatic panel, participation reader, host and transport.
+// The injected client only records fixture requests and never accesses the site.
+for(const game of ['Crossfire','Dropzone']){
+ for(const change of ['unchanged','revoked','unreadable','revoked before lookup','revoked during lookup','revoked after finish']){
+  test(game+' consent on focus: '+change,async t=>{
+   const finished=change==='revoked after finish';
+   let settle;
+   const deferFinish=finished?new Promise(resolve=>{settle=resolve;}):null;
+   const x=setup({deferFinish}),drop=game==='Dropzone'?dropFixture(x):null;
+   const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});
+   assert(c);t.after(()=>c.dispose());
+   await until(()=>actions(x).includes('board'),'initial board');
+   if(drop)drop.title(c);
+   else for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+   await startRanked(x,c);
+   await until(()=>status(x,drop?'STARTING GAME':'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'admission');
+   if(drop){drop.tick(c,0);drop.tick(c,930);}
+   else{
+    for(let i=0;i<33;i++)c.observe(ram(0,true),meta);
+    c.observe(ram(0),meta);c.observe(ram(930),meta);
+   }
+   const key='ccg.arena.participation.v1.'+ID;
+   assert.equal(x.win.localStorage.getItem(key),'yes');
+   function gameOver(){
+    if(drop)drop.tick(c,930,true,25);
+    else for(let i=0;i<25;i++)c.observe(ram(930,true),meta);
+   }
+   if(finished){
+    gameOver();
+    await until(()=>actions(x).includes('finish'),'finish request in flight');
+   }
+   const pending=change.endsWith('lookup');
+   let resume;
+   if(pending)x.win.ccgCommunityAuth.getProfileReady=()=>new Promise(resolve=>{
+    resume=()=>resolve({id:ID,display_name:'Fixture Player'});
+   });
+   if(change.startsWith('revoked')&&change!=='revoked during lookup')x.win.localStorage.setItem(key,'no');
+   if(change==='unreadable')x.win.localStorage.getItem=()=>{throw Error('storage unavailable');};
+   x.win.dispatchEvent(new Event('focus'));
+   if(pending){
+    await until(()=>resume,'profile read pending');
+    if(change==='revoked before lookup')gameOver();
+    else x.win.localStorage.setItem(key,'no');
+    resume();
+   }
+   await turn();await turn();
+   const retained=change==='unchanged';
+   assert(entryControl(x,retained?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS'));
+   if(finished)settle();
+   else if(change!=='revoked before lookup')gameOver();
+   await turn();await turn();
+   assert.deepEqual(actions(x).filter(a=>a!=='board'),['start',retained||finished?'finish':'cancel']);
+   if(!retained&&!finished){
+    // A later event for the same preference cannot cause a second cancellation.
+    x.win.dispatchEvent(Object.assign(new Event('storage'),{key}));
+    await turn();
+    assert.deepEqual(actions(x).filter(a=>a!=='board'),['start','cancel']);
+   }
+  });
+ }
+}
+
+test('native Crossfire opt-out keeps the first game local and allows only a fresh F1 attempt',async t=>{
+ const x=setup(),{machine,crt}=realMachine('crossfiresierraonline-0c60e852f438.crt',entry.sha256,entry.bytes);
+ let presses=0,releases=0;
+ const c=await mountCrossfirePreview({...options(x),bytes:crt,subtle:globalThis.crypto.subtle,
+  startF1:()=>{machine.cia1.setKey(...KEY_MAP.F1,true);presses++;return true;},
+  releaseF1:()=>{machine.cia1.setKey(...KEY_MAP.F1,false);releases++;}});
+ assert(c);t.after(()=>c.dispose());
+ const phase=()=>x.stage.after.attributes['data-local-run-phase'];
+ await until(()=>actions(x).length===1,'initial board');
+ await enableRanked(x);
+ for(let game=1;game<=2;game++){
+  let requested=false;
+  for(let i=0;i<3600&&!requested;i++){frame(machine,c);requested=c.requestNativeF1();}
+  assert(requested,'native F1 at GAME OVER');
+  await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'receipt admitted');
+  let played=false;
+  for(let i=0;i<3600;i++){
+   frame(machine,c);
+   if(releases===game&&phase()==='running'&&!played){
+    played=true;
+    if(game===1){
+     x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');
+     x.win.dispatchEvent(new Event('focus'));
+     await until(()=>actions(x).includes('cancel'),'unfinished receipt cancelled');
+    }
+    machine.joyPort2=0xee;
+   }
+   if(played&&phase()==='completed')break;
+  }
+  machine.joyPort2=0xff;
+  assert(played);assert.equal(phase(),'completed');
+  assert.equal(presses,game);assert.equal(releases,game);
+  if(game===1){
+   await turn();
+   assert.deepEqual(actions(x),['board','start','cancel']);
+   assert(x.stage.after.find(n=>/^LOCAL GAME OVER · [1-9][0-9,]* POINTS · NOT SUBMITTED$/.test(n.textContent)));
+   await enableRanked(x);
+   await turn();
+   assert.deepEqual(actions(x),['board','start','cancel'],'no adoption of the earlier game');
+  }
+ }
+ await until(()=>status(x,'SCORE ACCEPTED · SEE TOP 10'),'fresh attempt recorded by fixture');
+ await until(()=>actions(x).filter(a=>a==='board').length===2,'one post-game board refresh');
+ assert.deepEqual(actions(x),['board','start','cancel','start','finish','board']);
+ assert(x.requests.find(r=>r.action==='finish').body.p_request.score>0);
+});
+
+function captureArenaPaint(x){
+ const best=[],boards=[];
+ const create=x.doc.createElement;
+ x.win.Event=Event;
+ x.stage.dispatchEvent=e=>{
+  if(e.type==='ccg-board-paint')best.push(x.stage.before?.ccgPersonalBest);
+  return true;
+ };
+ x.doc.createElement=tag=>{
+  const el=create(tag);
+  el.dispatchEvent=e=>{
+   if(e.type==='ccg-board-paint'&&el.className==='ccg-arena-cabinet-board')boards.push(el.ccgPublicBoard);
+   return true;
+  };
+  return el;
+ };
+ return {best,boards};
+}
+
+test('native Dropzone opt-out leaves the first result local and requires a fresh FIRE after the legend',async t=>{
+ const x=setup(),paint=captureArenaPaint(x);
+ const {machine,crt}=realMachine('dropzone.crt',DROPZONE_CRT.sha256,DROPZONE_CRT.bytes);
+ const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,
+  stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,
+  scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});
+ assert(c);t.after(()=>c.dispose());
+ await until(()=>paint.boards.at(-1)?.status==='empty','initial cabinet board');
+ for(let i=0;i<1850;i++)frame(machine,c);
+ for(const game of [1,2]){
+  await startRanked(x,c);
+  await until(()=>status(x,'STARTING GAME'),'admission before native pulse');
+  await turn();
+  let pulses=0,playing=false,completed=false;
+  for(let i=0;i<4900;i++){
+   machine.joyPort2=c.filterNativeFire(0xff);
+   if(!(machine.joyPort2&16))pulses++;
+   frame(machine,c);
+   if(!playing&&pulses===8&&status(x,'GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED')){
+    playing=true;
+    if(game===1){
+     x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');
+     x.win.dispatchEvent(new Event('focus'));
+     await until(()=>actions(x).includes('cancel'),'unfinished attempt cancelled');
+    }
+   }
+   if(playing&&entryControl(x,'GAME OVER · 280 POINTS')){completed=true;break;}
+  }
+  machine.joyPort2=0xff;
+  assert(playing);assert(completed);assert.equal(pulses,8,'one native FIRE pulse');
+  if(game===1){
+   await turn();
+   assert.deepEqual(actions(x),['board','start','cancel']);
+   assert(!paint.best.some(Number.isInteger));
+   assert.equal(paint.boards.at(-1).status,'empty');
+   await enableRanked(x);
+   assert.equal(c.filterNativeFire(0xef),0xff,'ignore FIRE during GAME OVER');
+   c.filterNativeFire(0xff);
+   let ready=false;
+   for(let i=0;i<1850;i++){
+    machine.joyPort2=c.filterNativeFire(0xff);
+    assert.equal(machine.joyPort2,0xff,'no automatic continuation');
+    frame(machine,c);
+    if(machine.cia2.vicBank+((machine.vic2.regs[24]>>4)*1024)===0xf000&&
+       Buffer.from(machine.mem.ram.subarray(0xf372,0xf379)).toString()==='android'){ready=true;break;}
+   }
+   assert(ready,'original restart legend');
+   await turn();
+   assert.deepEqual(actions(x),['board','start','cancel'],'no adoption on re-enable');
+  }
+ }
+ await until(()=>paint.best.at(-1)===280&&paint.boards.at(-1)?.rows[0]?.score===280,'best and cabinet refreshed');
+ assert.deepEqual(actions(x),['board','start','cancel','start','finish','board']);
+ assert.equal(x.requests.at(-2).body.p_request.score,280);
+ assert.equal(x.requests.at(-2).body.p_game_key,'c64-dropzone');
+ x.logout();
+ assert.equal(paint.best.at(-1),null,'clear personal best synchronously');
+ await turn();
+ assert.equal(paint.best.at(-1),null);
+ assert.equal(paint.boards.at(-1).rows[0].score,280,'public row remains');
+});

@@ -21,3 +21,42 @@ const runChecks=async(create)=>{
  return checks;
 };
 test('account-bound participation preference',async()=>{await runChecks(createArenaParticipation);});
+
+import assert from 'node:assert/strict';
+for(const change of ['none','opt out','storage event','other member event','sign out','switch member','rename']){
+ test('transient session lookup hides consent and handles '+change,async t=>{
+  const key='ccg.arena.participation.v1.a';
+  const preferences=new Map([[key,'yes']]);
+  let id='a',name='Alpha',unavailable=false,invalidated=0;
+  const win=Object.assign(new EventTarget(),{
+   localStorage:{getItem:k=>preferences.get(k)},
+   ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>unavailable?
+    {error:new Error('temporary lookup failure')}:{data:{session:id?{user:{id}}:null}}}})},
+   ccgCommunityAuth:{getProfileReady:async()=>({id,display_name:name})}
+  });
+  const p=createArenaParticipation({win,onInvalidate:()=>invalidated++});
+  t.after(()=>p.dispose());
+  await p.refresh();assert.equal(p.getState().mode,'ranked');
+  unavailable=true;
+  assert.equal(await p.refresh(),false);
+  assert.deepEqual(p.getState(),{mode:'checking'});
+  assert.equal(p.setEnabled(true),false);
+  assert.equal(invalidated,0);
+  if(change==='storage event'||change==='opt out')preferences.delete(key);
+  if(change.endsWith('event')){
+   const own=change==='storage event';
+   win.dispatchEvent(Object.assign(new Event('storage'),{key:own?key:'ccg.arena.participation.v1.b'}));
+   assert.equal(invalidated,Number(own));
+  }
+  if(change==='sign out')id=null;
+  if(change==='switch member'){id='b';name='Bravo';}
+  if(change==='rename')name='Updated';
+  unavailable=false;
+  await p.refresh();
+  const state=p.getState();
+  assert.equal(invalidated,Number(!['none','other member event'].includes(change)));
+  assert.equal(state.mode,id===null?'guest':preferences.has(key)&&id==='a'?'ranked':'local');
+  if(id)assert.equal(state.displayName,name);
+  else assert.deepEqual(state,{mode:'guest'});
+ });
+}
