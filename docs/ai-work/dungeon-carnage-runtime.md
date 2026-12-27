@@ -1,3 +1,13 @@
+## R498 · Shared shop regression integrated · 27 December 2026
+
+Merged the R493 test correction 3cc58eb6574f060bdc62a6d80ce1e0db5cbb019f into the R498 development branch at b712673c88e928e139dcc5574c25d10a81847d0e. Only the shared shop browser test and these two records changed. R493 #3469 remains the active release and needs new checks and review. Recover the latest branch tip before further development. This development branch has no production approval yet.
+
+## R493 · Stabilise the shop browser measurement · 27 December 2026
+
+PR #3469 parent 9548f191cf1dcce0e0b1ee19cd188af00c41b940. Focused job 161199084163 failed the R55 sale layout check during r51PanelIn. The grid clientWidth is 1197 while transformed tabs measured 1184.316 at 39.782px height. Replayed the installed CSS entrance at frame zero on the real shop (1181.27px, original check failed) and verified the final width of 1190.80 at 40px height. Wait for layout and the end of the opening transform before measuring Buy and Sell. Original thresholds, account, sales, upgrade, scrolling and column assertions retained. No runtime changes.
+
+Local headless Chrome 159 with a temporary executable path override for tests/browser/v10-42-r55-shop-feedback.mjs passed the delayed entrance and reduced-motion run. An injected 70% horizontal transform still failed the original width assertion at 833.56px. Require fresh hosted checks, independent review and coordinated protected merge. The separate R498 successor at b712673c88e928e139dcc5574c25d10a81847d0e includes puzzle and Sanctuary retry improvements. Preserve both lines. No production or public access change.
+
 ## R498 · Sanctuary full-health recovery · 27 December 2026
 
 Follow-up to 76aa452a150723470e443f75faebc2d578fa9da7 on dungeon/r498-guided-puzzles. Early Potion via real mobile control before entering Lesson 13 left health at 8/8, no potion and pad timer stuck at zero. Reproduced after nine seconds. Credit three uninterrupted seconds of rest at full health on the matching authored P1 Sanctuary pad only, with next action and countdown. No fake healing, no campaign changes.
