@@ -1,3 +1,11 @@
+## 27 December 2026 — staged Aztec FIRE prompt before mounted cartridge replay
+
+With 01c280748ccaec05f79d03dc99dc78b0519622a8 a separate deliberate FIRE hold started the original Aztec cartridge by PAL frame 1155. The local first five-loss final stayed at 10 through a continuation to 20. Only the fresh request reached the fixture finish, board and member best. The first delayed request was cancelled. No automatic retry was added.
+
+Three new cabinet tests initially failed because an acknowledged reservation displayed active scoring while the native game was waiting. The detached cabinet now displays HOLD FIRE TO START THE GAME until the observer detects gameplay. Retry, timeout and opt-out passed 3/3 using `node --test --test-name-pattern="Aztec pending FIRE prompt" tests/high-score-arena-aztec-staged-integration.test.mjs`. Native score rules, timeout and physical controls are unchanged.
+
+Extended the read-only native replay to use both actual cabinet adapters, local document fixtures and window focus. Syntax passed. Next verify real cartridge frames, prompt change, disposal of stale requests and mirrored board updates. Offline only. No eligibility, access, release or media changes.
+
 ## 27 December 2026 — native short FIRE result and explicit retry probe
 
 e9330aa4df2bf5390db5c6ae362cb098f8983ddb passed 125/125 Node tests across nine suites for the shared observed host and its adapters. Original Paradroid passed, reaching GAME ON zero at frame 986 on the new request. A second opt-out during play cancelled the new receipt, leaving 90 frames free of automatic restart. The first delayed reply had already been cancelled exactly once.

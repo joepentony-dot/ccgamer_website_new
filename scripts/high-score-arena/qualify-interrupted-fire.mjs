@@ -6,7 +6,8 @@ import {createHash} from 'node:crypto';
 import {C64Machine} from '../../js/ccg-c64/core/machine.js';
 import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
 import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
-import {createArenaParticipation} from '../../js/ccg-c64/arena/client/arena-participation.mjs';
+import {mountAztecRankedCabinetCandidate} from '../../js/ccg-c64/arena/games/aztec-challenge/ranked-cabinet.mjs';
+import {mountParadroidRankedCabinet} from '../../js/ccg-c64/arena/games/paradroid/ranked-cabinet.mjs';
 import {createParadroidNativeController} from '../../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs';
 import {createAztecNativeControllerCandidate} from '../../js/ccg-c64/arena/games/aztec-challenge/native-ranked-controller.mjs';
 import {createAztecLocalAttempt} from '../../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
@@ -47,11 +48,22 @@ const win=Object.assign(new EventTarget(),{
  ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:{user:{id}}}})}})},
  ccgCommunityAuth:{getProfile:()=>({id,display_name:name})}
 });
-const participation=createArenaParticipation({win,onInvalidate:()=>controller.participationChanged()});
+// Exercise the real cabinet and automatic entry panel with a minimal local DOM.
+const panels=[];
+function element(){
+ const attrs=new Map();
+ return Object.assign(new EventTarget(),{children:[],textContent:'',
+  append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},
+  setAttribute(k,v){attrs.set(k,v);},getAttribute:k=>attrs.get(k),removeAttribute:k=>attrs.delete(k),
+  insertAdjacentElement(_where,el){panels.push(el);},remove(){this.removed=true;}});
+}
+const doc={createElement:element,defaultView:win,visibilityState:'hidden'};
+const shows=text=>panels.some(panel=>panel.children.some(n=>n.textContent===text));
 async function change(value){
  consent=value;
- assert(await participation.refresh());
- assert.equal(participation.getState().mode,value?'ranked':'local');
+ win.dispatchEvent(new Event('focus'));
+ await turn();
+ assert(shows(value?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS'));
 }
 const receipt=status=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
 function makeTransport(){
@@ -71,21 +83,29 @@ function makeTransport(){
    calls.push('finish '+ticket);active=null;best=final.score;return receipt('recorded');
   },
   async status(){calls.push('unexpected status');return null;},
-  async board(limit){calls.push('board '+limit);return [{displayName:name,score:best}];},
-  async personalBest(){calls.push('best');return {score:best,achievedAt:'2026-12-27T00:00:00Z'};}
+  async board(limit){if(best===null)return [];calls.push('board '+limit);return [{displayName:name,score:best}];},
+  async personalBest(){if(best===null)return null;calls.push('best');return {score:best,achievedAt:'2026-12-27T00:00:00Z'};}
  };
 }
 const create=aztec?createAztecNativeControllerCandidate:createParadroidNativeController;
-controller=create({enabled:true,mediaVerified:true,...(aztec?{freshMachine:true,aztecAdmission:true}:{}),
- win,makeTransport,getParticipation:()=>participation.getState(),onStartStatus:s=>starts.push(s),
- onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);},onBoard:rows=>boards.push(rows[0].score)});
-assert(controller);
+const mount=aztec?mountAztecRankedCabinetCandidate:mountParadroidRankedCabinet;
+const board=element(),phoneBoard=element(),lowerBoard=element();
+const cabinet=mount({doc,stage:element(),board,phoneBoard,lowerBoard,mediaVerified:true,
+ ...(aztec?{freshMachine:true,aztecAdmission:true,getMachine:()=>m}:{}),
+ makeTransport,makeController:opts=>{
+  controller=create({...opts,
+   onStartStatus:s=>{starts.push(s);opts.onStartStatus(s);},
+   onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);opts.onStatus(s);},
+   onBoard:rows=>{if(rows?.length)boards.push(rows[0].score);opts.onBoard(rows);}});
+  return controller;
+ }});
+assert(cabinet&&controller);
 const reader=createLocalScoreReader(game),local=aztec?createAztecLocalAttempt():null;
 let frame=0,observed=null,final=null;
 function tick(byte=255){
  frame++;
  if(aztec&&(frame===950||frame===958))m.cia1.setKey(...KEY_MAP.F1,frame===950);
- m.joyPort2=controller.filterNativeFire(byte);
+ m.joyPort2=cabinet.filterNativeFire(byte);
  const delivered=m.joyPort2;
  assert.equal(m.runFrame(),true);
  const v=m.vic2.regs;
@@ -93,11 +113,11 @@ function tick(byte=255){
   vic:{d011:v[17],d016:v[22],d018:v[24]},ran:true};
  observed=reader.observe(sample);
  final=local?.observe(sample,observed);
- controller.observe({...sample,observation:observed,meta:{ran:true,mask:255^delivered}});
+ cabinet.observe({...sample,observation:observed,firstFailure:final,meta:{ran:true,mask:255^delivered}});
  return delivered;
 }
 try{
- await change(true);
+ await turn();assert(shows('AUTOMATIC LEADERBOARDS: ON'));
  while(frame<(aztec?999:949))assert.equal(tick(),255);
  assert(controller.canArm,'expected original ready screen');
  assert.equal(tick(239),255);assert.deepEqual(calls,['start 1']);
@@ -108,7 +128,7 @@ try{
  assert.deepEqual(calls,['start 1','cancel 1']);
  assert.equal(tick(239),255);assert.equal(tick(),255);
  assert.equal(starts.includes('ranked-started'),false);
- assert.equal(controller.filterNativeFire(239),255);
+ assert.equal(cabinet.filterNativeFire(239),255);
  await turn();
  assert.equal(controller.observerPhase,'armed');
  for(let i=0;i<8;i++)assert.equal(tick(),239,'fresh start pulse');
@@ -118,6 +138,7 @@ try{
   for(let i=0;i<60;i++)assert.equal(tick(),255);
   assert.equal(controller.observerPhase,'armed');
   assert.equal(observed?.kind,'scorecard');
+  assert(shows('HOLD FIRE TO START THE GAME'));assert(!shows('AUTOMATIC SCORE ACTIVE'));
   assert.deepEqual(calls,['start 1','cancel 1','start 2']);
   for(let i=0;i<60;i++)assert.equal(tick(239),239);
  }else assert.equal(tick(),255);
@@ -125,6 +146,7 @@ try{
  assert.equal(controller.observerPhase,'running');
  const firstRunning=frame;
  if(aztec){
+  assert(shows('AUTOMATIC SCORE ACTIVE'));assert(!shows('HOLD FIRE TO START THE GAME'));
   while(frame<2100&&!final)tick();
   await turn();
   assert(final&&final.score>0&&final.stableFrames===25);
@@ -132,6 +154,11 @@ try{
   assert.equal(best,final.score);
   assert.deepEqual(calls,['start 1','cancel 1','start 2','finish 2','board 10','best']);
   assert.deepEqual(boards,[best]);assert.deepEqual(bests,[best]);
+  assert(shows('SCORE ACCEPTED'));assert(shows('PERSONAL BEST · '+best+' POINTS'));
+  for(const surface of [board,phoneBoard,lowerBoard]){
+   assert.equal(surface.children[1].children.length,10);
+   assert.equal(surface.children[1].children[0].children[1].textContent,String(best));
+  }
   const first=final;
   for(let i=0;i<600;i++){assert.equal(tick(i>=160&&i<280?239:255),i>=160&&i<280?239:255);assert.equal(final,first);}
   assert.equal(controller.canArm,false);
@@ -148,4 +175,4 @@ try{
  assert.equal(active,null);assert.equal(serial,2);
  assert.equal(starts.filter(s=>s==='ranked-started').length,1);
  console.log(JSON.stringify({game,frame,firstRunning,calls,firstFinal:final?.score,continuation:observed?.players?.[0]?.score,network:false}));
-}finally{release();controller.dispose();participation.dispose();}
+}finally{release();cabinet.dispose();}
