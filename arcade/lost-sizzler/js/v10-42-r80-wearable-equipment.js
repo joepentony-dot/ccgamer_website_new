@@ -401,21 +401,80 @@
     };
   }
 
+  // Authored lesson 2 only: keep the real inventory actions and make their
+  // required sequence visible even while the gameplay HUD is covered.
+  function equipmentPractice(){
+    return typeof r493EquipmentPracticeActive==="function"&&r493EquipmentPracticeActive(run,host,world)
+      ?r493EquipmentPracticeStatus(host.trainingFixture):null;
+  }
+  function guidedBodyCandidate(player,practice){
+    const next=practice?.next;if(next?.action!=="equip")return null;
+    const index=player.inventory?.findIndex(item=>item?.trainingGearId===next.id)??-1;
+    return index>=0?{item:player.inventory[index],index}:null;
+  }
+  function renderEquipmentPractice(player){
+    const objective=document.getElementById("inventory-objective"),practice=equipmentPractice();
+    document.getElementById("inventory-close-top")?.classList.remove("r493-practice-action");
+    if(!objective||!practice)return;
+    const list=document.getElementById("inventory-list"),next=practice.next;
+    const findAction=()=>{
+      if(!next)return document.getElementById("inventory-close-top");
+      if(next.action==="unequip")return document.querySelector('#r80-wearable-strip [data-r80-unequip="body"]');
+      const index=player.inventory?.findIndex(item=>next.action==="use"?item?.kind==="potion":item?.trainingGearId===next.id)??-1;
+      if(index<0)return null;
+      return list?.querySelector(next.action==="use"?`[data-use="${index}"]`:`[data-r80-equip="${index}"]`)||null;
+    };
+    const action=findAction();
+    if(action){
+      action.classList.add("r493-practice-action");
+      action.closest(".inventory-slot,.r80-wearable-card")?.classList.add("r493-practice-target");
+    }
+    if(next?.action==="equip"){
+      const body=document.querySelector('#r80-wearable-strip [data-r80-equip-slot="body"]');
+      body?.classList.add("r493-practice-action");
+      body?.closest(".r80-wearable-card")?.classList.add("r493-practice-target");
+    }
+    list?.querySelectorAll("[data-drop]").forEach(button=>{
+      if(r493TrainingDropProtected(run,host,world,player,player.inventory?.[Number(button.dataset.drop)])){
+        button.disabled=true;button.title="Keep this item for the equipment lesson.";
+      }
+    });
+    // The objective area belongs to the lesson, not the campaign, while this
+    // genuine training run is active. Never duplicate a hidden campaign hint.
+    objective.innerHTML=`<section class="r493-equipment-coach" aria-label="Equipment practice progress">
+      <div role="status" aria-live="polite"><strong>Equipment practice · ${practice.completed}/4 complete</strong></div>
+      <ol>${practice.steps.map(step=>`<li class="${step.done?"done":step===next?"current":""}"${step===next?' aria-current="step"':""}><span aria-hidden="true">${step.done?"✓":step===next?"➤":"○"}</span> ${escHtml(step.label)}</li>`).join("")}</ol>
+      <p>${next?"Use the highlighted inventory action below, or select it here.":"All four steps complete. Return to the game to start the next lesson."}</p>
+      <button type="button" class="r493-practice-next primary">${escHtml(next?.label||"Back to Game")}</button>
+      </section>`;
+    const button=objective.querySelector(".r493-practice-next");
+    if(!action){button.disabled=true;objective.querySelector("p").textContent="Required item is not in your pack. Return to game and recover it, or restart this practice.";return}
+    button.onclick=()=>{
+      const target=findAction();if(!target||target.disabled)return;
+      const owner=run;target.click();
+      if(next)requestAnimationFrame(()=>{
+        if(run===owner&&mode==="inventory")document.querySelector(".r493-practice-next")?.focus({preventScroll:true});
+      });
+    };
+  }
   function renderLoadout(){
     const player=currentPlayer(),loadout=document.getElementById("inventory-loadout");if(!player||!loadout)return;
     const board=loadout.querySelector(".r71-equipment-board");if(!board)return;
     let strip=loadout.querySelector("#r80-wearable-strip");
     if(!strip){strip=document.createElement("div");strip.id="r80-wearable-strip";strip.className="r80-wearable-strip";board.insertAdjacentElement("afterend",strip)}
-    const slots=wearables(player);
+    const slots=wearables(player),practice=equipmentPractice();
     strip.innerHTML=SLOT_ORDER.map(slot=>{
-      const item=slots[slot],candidate=bestCarriedForSlot(player,slot),action=candidate?(item?({UPGRADE:"SWAP BEST",DOWNGRADE:"KEEP CURRENT",REPLACE:"COMPARE / SWAP","TRADE-OFF":"COMPARE / SWAP"})[equipmentSwapLabel(item,candidate.item,player)]:"EQUIP BEST"):"";
+      const item=slots[slot],guided=practice&&slot==="body",candidate=guided?guidedBodyCandidate(player,practice):bestCarriedForSlot(player,slot),action=candidate?(guided?(practice.next.id==="rare-body"?"EQUIP JACKET":"SWAP TO CUIRASS"):item?({UPGRADE:"SWAP BEST",DOWNGRADE:"KEEP CURRENT",REPLACE:"COMPARE / SWAP","TRADE-OFF":"COMPARE / SWAP"})[equipmentSwapLabel(item,candidate.item,player)]:"EQUIP BEST"):"";
       const equipButton=candidate?`<button type="button" data-r80-equip-slot="${slot}" aria-label="${escHtml(action+" "+candidate.item.name+" in "+SLOT_LABELS[slot]+" slot. "+wearableActionDescription(player,candidate.item))}" title="${escHtml(wearableActionDescription(player,candidate.item))}" >${action}</button>`:"";
       const unequipButton=item?`<button type="button" data-r80-unequip="${slot}" aria-label="${escHtml("Unequip "+item.name)}">UNEQUIP</button>`:"";
       return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span>${r345GearIcon(slot,item)}<b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item).replace(/^[^·]+ · /,""):candidate?"CARRIED: "+candidate.item.name:"FIND IN CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
     }).join("");
     strip.querySelectorAll("[data-r80-equip-slot]").forEach(button=>button.addEventListener("click",event=>{
       event.preventDefault();event.stopPropagation();
-      equipBestForSlot(player,String(button.dataset.r80EquipSlot||""))
+      const slot=String(button.dataset.r80EquipSlot||""),practice=equipmentPractice();
+      if(slot==="body"&&practice){
+        const candidate=guidedBodyCandidate(player,practice);if(candidate)equipWearable(player,candidate.index);
+      }else equipBestForSlot(player,String(button.dataset.r80EquipSlot||""))
     }));
     strip.querySelectorAll("[data-r80-unequip]").forEach(button=>button.addEventListener("click",()=>unequipWearable(player,String(button.dataset.r80Unequip||""))));
     const frame=loadout.querySelector(".r71-character-frame");
@@ -464,7 +523,7 @@
       // the same equipment slot after an Enter-driven equip/swap/unequip.
       const focusedSlot=document.activeElement?.closest?.("#r80-wearable-strip [data-r80-slot]")?.dataset.r80Slot||null;
       const result=baseRender.apply(this,args);
-      renderLoadout();decorateInventory();
+      renderLoadout();decorateInventory();renderEquipmentPractice(currentPlayer());
       if(focusedSlot){
         const next=document.querySelector(`#r80-wearable-strip [data-r80-slot="${focusedSlot}"] button`)
           ||document.getElementById("inventory-close-top");

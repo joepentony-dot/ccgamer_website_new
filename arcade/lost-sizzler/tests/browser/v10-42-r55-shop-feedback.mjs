@@ -26,6 +26,21 @@ try{
    host.shops.push(shop);
    openShop(shop,p1);score=0;run.gold=0;renderShop()
  });
+ // The panel scales in for 160 ms. clientWidth is unscaled while the child
+ // rectangles include that transform. Measure both views at rest and fail if
+ // the opening transform persists, including when motion is reduced.
+ const waitForShopLayout=async()=>{
+   await page.locator("#shop-panel:not(.hidden) > .shop-panel-card").evaluate(async panel=>{
+     void getComputedStyle(panel).transform;
+     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   });
+   await page.waitForFunction(()=>{
+     const panel=document.querySelector("#shop-panel:not(.hidden) > .shop-panel-card");
+     return panel&&getComputedStyle(panel).transform==="none"&&
+       !panel.getAnimations().some(a=>a.animationName==="r51PanelIn"&&a.playState!=="finished");
+   },null,{timeout:5000});
+ };
+ await waitForShopLayout();
  const fit=await page.evaluate(()=>{const panel=document.querySelector(".shop-panel-card"),grid=document.getElementById("shop-items"),cards=[...grid.querySelectorAll(".shop-item")],pr=panel.getBoundingClientRect();return{clientHeight:panel.clientHeight,scrollHeight:panel.scrollHeight,cardCount:cards.length,gridColumns:getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length,allInside:cards.every(card=>{const r=card.getBoundingClientRect();return r.top>=pr.top-1&&r.bottom<=pr.bottom+1})}});
  assert.equal(fit.cardCount,5,`BUY must expose its five ordinary supplies: ${JSON.stringify(fit)}`);
  assert.deepEqual(await page.locator("#shop-items [data-shop-buy]").evaluateAll(nodes=>nodes.map(n=>n.dataset.shopBuy).sort()),["ammo","armour","potion","teleport","torch"]);
@@ -53,6 +68,7 @@ try{
  let account=await page.evaluate(()=>({gold:run.gold,score,potions:PGR.inventoryKindCount(p1,"potion"),purchases:activeShop.goldPurchases}));
  assert.deepEqual(account,{gold:18,score:12345,potions:1,purchases:1});
  await page.locator('[data-merchant-tab="sell"]').click();
+ await waitForShopLayout();
  const saleLayout=await page.evaluate(()=>{const grid=document.querySelector("#shop-items"),tabs=grid.querySelector(".r345-merchant-tabs"),list=grid.querySelector(".r297-merchant-sale-list");return {grid:grid.clientWidth,tabs:tabs.getBoundingClientRect().width,tabHeight:tabs.getBoundingClientRect().height,sales:list.getBoundingClientRect().width,columns:getComputedStyle(list).gridTemplateColumns.split(" ").length,quantity:getComputedStyle(list.querySelector(".r345-quantity-value")).whiteSpace}});
  assert.ok(saleLayout.tabs>=saleLayout.grid-12&&saleLayout.sales>=saleLayout.grid-12,JSON.stringify(saleLayout));assert.ok(saleLayout.tabHeight<=54,JSON.stringify(saleLayout));assert.equal(saleLayout.columns,3);assert.equal(saleLayout.quantity,"nowrap");
  await page.locator("#shop-items button").filter({hasText:/^SELL 1 · 1 GOLD$/}).click();
