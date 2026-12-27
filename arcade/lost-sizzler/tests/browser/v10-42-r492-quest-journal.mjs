@@ -142,10 +142,20 @@ try{
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
  // Real keyboard event uses the canonical gameplay broker; releasing the
  // configured extra key must release its movement rather than leave it held.
+ const lessonStart=await page.evaluate(()=>({x:p1.x,y:p1.y}));
  await page.keyboard.down("n");
- assert.equal(await page.evaluate(()=>input.has("KeyW")),true);
- await page.keyboard.up("n");
+ try{
+   assert.equal(await page.evaluate(()=>input.has("KeyW")),true);
+   await page.waitForFunction(start=>mode==="playing"&&p1.y<start.y&&p1.x===start.x,lessonStart,{timeout:5000});
+   assert.equal(await page.locator("#r491-training-dialogue").count(),0,"movement must not immediately reopen the briefing");
+ }finally{await page.keyboard.up("n")}
  assert.equal(await page.evaluate(()=>input.has("KeyW")),false);
+ // The instructor remains solid and a deliberate adjacent bump still opens
+ // the reminder; merely walking in the free starting lane does not.
+ await page.evaluate(()=>{const n=host.r413Instructor;p1.x=p1.rx=n.x+1;p1.y=p1.ry=n.y;});
+ await page.keyboard.down("a");
+ try{await page.waitForSelector("#r491-training-dialogue",{timeout:5000})}finally{await page.keyboard.up("a")}
+ await page.click("#r491-training-dialogue button");
 
  const practiceMission=await page.evaluate(()=>{
    const fixture=host.trainingFixture;

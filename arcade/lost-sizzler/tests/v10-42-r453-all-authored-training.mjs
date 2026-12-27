@@ -29,7 +29,18 @@ for(const [id,fn] of Object.entries(ids)){
  assert.ok(spawn,id+' fixture');assert.equal(h.trainingFixture.id,id);
  assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' trainer');
  const npc=h.r413Instructor;
- assert.equal(Math.abs(npc.x-w.start.x)+Math.abs(npc.y-w.start.y),1,id+' trainer adjacency');
+ // The automatic introduction needs no physical bump, but every instructor
+ // remains reachable for a deliberate adjacent reminder. No initial cardinal
+ // movement (including a held direction) can collide with the instructor.
+ assert.notEqual(npc.x,w.start.x,id+' vertical starting lane');
+ assert.notEqual(npc.y,w.start.y,id+' horizontal starting lane');
+ assert.equal(Math.abs(npc.x-w.start.x)+Math.abs(npc.y-w.start.y),3,id+' nearby instructor');
+ for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+   const x=w.start.x+dx,y=w.start.y+dy;
+   assert.ok(ctx.W.playerWalkable(w.map,x,y,h),id+' initial movement free');
+   assert.ok(![npc,h.r349Questgiver].filter(Boolean).some(n=>n.x===x&&n.y===y),id+' no initial NPC collision');
+ }
+ assert.ok(ctx.W.playerWalkable(w.map,npc.x+1,npc.y,h),id+' reminder accessible from adjacent tile');
  assert.ok(!ctx.SYS.lootForbiddenCells(h).has(k(npc)),id+' trainer safety');
  assert.notEqual(w.startRoomId,h.trainingFixture.roomId,id+' independent briefing room');
  assert.equal(npc.roomId,w.startRoomId);

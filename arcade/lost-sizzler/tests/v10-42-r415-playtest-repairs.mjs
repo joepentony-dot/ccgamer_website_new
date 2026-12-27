@@ -46,7 +46,13 @@ for(const [id,fn,counts] of [
  assert.equal(a.world.rooms.length,2);assert.equal(a.world.map.flat().filter(x=>x===0).length,161);assert.notEqual(a.world.startRoomId,a.host.trainingFixture.roomId);
  assert.equal(JSON.stringify([a.host.enemies.length,a.host.items.length,a.host.shops.length,a.host.hazardRooms.length]),JSON.stringify(counts));
  assert.equal(a.host.floorElapsed,0);assert.ok(W.playerWalkable(a.world.map,spawn.x,spawn.y,a.host));
- assert.ok(Math.abs(a.host.r413Instructor.x-a.world.start.x)+Math.abs(a.host.r413Instructor.y-a.world.start.y)===1);
+ const npc=a.host.r413Instructor,start=a.world.start;
+ assert.notEqual(npc.x,start.x);assert.notEqual(npc.y,start.y);
+ assert.equal(Math.abs(npc.x-start.x)+Math.abs(npc.y-start.y),3);
+ for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+   assert.ok(W.playerWalkable(a.world.map,start.x+dx,start.y+dy,a.host));
+   assert.ok(npc.x!==start.x+dx||npc.y!==start.y+dy);
+ }
 }
 assert.equal(training.r413TrainingLayout("campaign",{tutorialSandbox:false,trainingChamber:"combat-basics"}),null);
 const i=play.indexOf("function r349ContractSpec("),j=play.indexOf("function triggerTrader(",i);

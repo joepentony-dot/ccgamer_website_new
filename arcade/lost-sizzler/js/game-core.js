@@ -856,7 +856,10 @@ function r413InstallInstructor(w,h,run,spawn){
   const path=[];for(let x=7;x<=room.x;x++){w.map[entrance.y][x]=0;path.push({x,y:entrance.y})}
   w.edges.push({a:id,b:room.id,path});w.wallLights.push({x:4,y:11,roomId:id,radius:9,permanent:true,kind:"wall"});
   w.start={x:4,y:14};w.startRoomId=id;w.r491BriefingRoomId=id;f.r491Briefing=true;
-  h.r413Instructor={id:"training-instructor",name:"Master Garrick",x:4,y:13,roomId:id,active:true,title:plan.title,copy:plan.copy,near:true};
+  // The initial briefing already opens automatically. Keep the solid instructor
+  // visible but off every cardinal starting lane, so an immediate movement
+  // input cannot simply reopen the dialogue it has just dismissed.
+  h.r413Instructor={id:"training-instructor",name:"Master Garrick",x:3,y:12,roomId:id,active:true,title:plan.title,copy:plan.copy,near:false};
   if(run.trainingChamber==="quest-basics"&&h.r349Questgiver)Object.assign(h.r349Questgiver,{x:6,y:15,roomId:id});
   return true;
 }
