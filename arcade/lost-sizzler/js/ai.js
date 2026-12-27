@@ -1071,7 +1071,10 @@ window.CCGAI=(()=>{
     if(r481CloudWasActive||r484TrailWasActive)return true;
     if(e.bridgeThief)return stepBridgeThief(e,host,map,players,world);
     if(e.deathStalker){const lit=players.filter(p=>p&&p.health>0&&p.torchMs>0&&(W.sameRoom(world,e,p)||dist(e,p)<=Math.max(6,C.player?.torchRadius||6))).sort((a,b)=>dist(e,a)-dist(e,b))[0];if(lit){e.hunting=false;e.aiState="idle";e.lastSeen=null;e.targetId=null;e.memoryMs=0;e.searchMs=0;e.attackCooldown=Math.max(e.attackCooldown,900);if(e.moveCooldown<=0){const opts=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy,d:dist({x:e.x+dx,y:e.y+dy},lit)})).filter(q=>passable(e,host,map,q.x,q.y,world)).sort((a,b)=>b.d-a.d);if(opts[0]){e.x=opts[0].x;e.y=opts[0].y;e.facing={x:opts[0].dx,y:opts[0].dy};e.moveCooldown=760;return true}}return false}}
-    let [seen,range,reason]=visibleTarget(e,map,players,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
+    // Optional room-bound minibosses must not be distracted by a closer player outside their room.
+    const r492OwnedRoom=e.r492Bellkeeper?e.r492BellRoom:e.r492AshenDuelist?e.r492DuelRoom:null;
+    const sightPlayers=r492OwnedRoom==null?players:players.filter(p=>W.roomAt(world,p.x,p.y)===r492OwnedRoom);
+    let [seen,range,reason]=visibleTarget(e,map,sightPlayers,host,world);if(e.deathStalker&&seen)e.hunting=true;if(e.deathStalker&&e.hunting&&!seen){seen=players.filter(p=>p&&p.health>0).sort((a,b)=>dist(e,a)-dist(e,b))[0]||null;if(seen){range=dist(e,seen);reason="hunt"}}
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
     if(e.r492Bellkeeper)return r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world);

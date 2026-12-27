@@ -88,3 +88,23 @@ const damageOwner=new Function("window",`
 assert.deepEqual(damageOwner.afterHit,{hp:2,armor:0,stun:1000});assert.equal(damageOwner.knocks,0);
 assert.equal(damageOwner.kills,1);assert.equal(damageOwner.champions,1);assert.equal(damageOwner.rewards.length,1);assert.equal(damageOwner.rewards[0].id,"r492-duelist-cache-r492-ashen-duelist-f6");assert.equal(damageOwner.score,300);assert.equal(damageOwner.xp,100);
 console.log("R492 Ashen Duelist safe placement, pursuit, fixed thrust, recovery, sprite and reward PASS",{placements,fixtures:15});
+
+
+// Room-bound co-op targeting: an adjacent-room player may be closer than
+// a living same-room target. Neither miniboss may become inert or strike
+// the out-of-room player; dead players do not qualify as targets.
+for(const kind of ["bell","duel"])for(const variant of ["inside","both","outside","deadInside"]){
+ const map=Array.from({length:C.worldHeight},(_,y)=>Array.from({length:C.worldWidth},(_,x)=>x>=2&&x<=15&&y>=2&&y<=15?0:1));
+ const w={map,rooms:[{id:0,x:2,y:2,w:8,h:13},{id:1,x:10,y:2,w:6,h:13}],graph:[[1],[0]],sanctuaryRooms:[],start:{x:4,y:4}};
+ const e={id:"boss",kind:"knight",champion:true,...(kind==="bell"?{r492Bellkeeper:true,r492BellRoom:0}:{r492AshenDuelist:true,r492DuelRoom:0}),alive:true,x:8,y:8,hp:20,maxHp:20,aiState:"idle",facing:{x:0,y:1},attackCooldown:0,moveCooldown:0,chargeCooldown:999999};
+ const a={x:5,y:8,id:"inside",health:variant==="deadInside"?0:8,maxHealth:8},b={x:10,y:8,id:"outside",health:8,maxHealth:8};
+ const players=variant==="inside"?[a]:variant==="outside"?[b]:[b,a];
+ const h={enemies:[e],doors:[],blockingDecor:[],enteredRoomIds:[0,1],items:[],revision:0,worldRef:w};
+ const hits=[],hooks={melee:(actor,p)=>hits.push(p.id)};
+ assert.equal(W.roomAt(w,e.x,e.y),0);assert.equal(W.roomAt(w,a.x,a.y),0);assert.equal(W.roomAt(w,b.x,b.y),1);
+ AI.stepEnemies(h,map,players,1,hooks,w);
+ const active=variant==="inside"||variant==="both";
+ assert.equal(e.r484WindupMs||0,active?(kind==="bell"?1800:1450):0,kind+" "+variant);
+ AI.stepEnemies(h,map,players,1800,hooks,w);
+ assert.deepEqual(hits,active?["inside"]:[],kind+" "+variant);
+}
