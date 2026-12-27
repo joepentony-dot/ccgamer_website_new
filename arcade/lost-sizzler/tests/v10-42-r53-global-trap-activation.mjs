@@ -49,7 +49,31 @@ const compact=plan({map},12,4,rooms.slice(0,1).map(room=>({room})),rooms.slice(1
 assert.equal(compact.length,4,"compatible emergency rooms must preserve the budget");
 assert.equal(new Set(compact.map(q=>q.room.id)).size,4);
 assert.deepEqual(plan({map:map.map(row=>row.map(()=>1))},12,4,rooms.map(room=>({room})),[],schedule(12,4)),[],"no unsafe forced room when no layout exists");
-assert.match(systems,/const intended=floor>=5\?r486GalleryTypes\(floor,count\):null;\s*const placements=r478PlanHazardRooms\(world,floor,count,choices,emergency,intended,blocked\);/,"production installation must use the safe planner");
+// Retain the legacy roster contract above, and qualify the actual R492 production schedule separately.
+const schedule492=new Function(systems.slice(galleryStart,galleryEnd)+systems.slice(plannerStart,plannerEnd)+"return r492GalleryTypes")();
+const roster492=roster.map(row=>row.slice());
+roster492[11][2]="aegisLattice";roster492[12][1]="echoSeal";roster492[13][1]="flameJet";roster492[14][1]="gloomPrism";
+const seen492=new Set();
+for(let floor=1;floor<=15;floor++){
+  const count=floor>=12?4:floor>=8?3:floor>=3?2:1;
+  const expected=roster492[floor-1];
+  if(floor>=5)assert.deepEqual(schedule492(floor,count),expected,"R492 authored floor gallery schedule");
+  const placements=plan({map},floor,count,rooms.map(room=>({room})),[],floor>=5?schedule492(floor,count):null);
+  assert.equal(placements.length,count,"R492 must retain the floor hazard budget");
+  assert.deepEqual(placements.map(q=>q.type),expected);
+  assert.equal(new Set(placements.map(q=>q.room.id)).size,count);
+  for(const q of placements){seen492.add(q.type);assert(q.cells.length>0);assert(q.cells.every(c=>map[c.y]?.[c.x]===0));}
+  if(floor>=8)assert(expected.includes("arrows"),"R492 must retain directional crossbows");
+}
+assert.deepEqual([...seen492].sort(),[...legacy,...expanded,"aegisLattice","echoSeal","flameJet","gloomPrism"].sort());
+const compact492=plan({map},12,4,rooms.slice(0,1).map(room=>({room})),rooms.slice(1),schedule492(12,4));
+assert.equal(compact492.length,4,"R492 compatible emergency rooms retain the budget");
+assert.equal(new Set(compact492.map(q=>q.room.id)).size,4);
+assert.deepEqual(plan({map:map.map(row=>row.map(()=>1))},12,4,rooms.map(room=>({room})),[],schedule492(12,4)),[],"R492 must not force an unsafe gallery");
+const safeProductionPlanner=/const intended=floor>=5\?r492GalleryTypes\(floor,count\):null;\s*const placements=r478PlanHazardRooms\(world,floor,count,choices,emergency,intended,blocked\);/;
+assert.match(systems,safeProductionPlanner,"production installation must use the safe planner with the exact R492 schedule");
+assert.doesNotMatch(systems.replace("const intended=floor>=5?r492GalleryTypes(floor,count):null;","const intended=floor>=5?r486GalleryTypes(floor,count):null;"),safeProductionPlanner,"stale scheduler must fail");
+assert.doesNotMatch(systems.replace("const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);","const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,null);"),safeProductionPlanner,"dropping blocked cells must fail");
 assert.match(systems,/const hazard=\{r298ArrowMechanism:mechanism\.length>0,id:primary\?[^\n]+roomId:room\.id,type,cells,groups,[^\n]+\};\s*host\.hazardRooms\.push\(hazard\);room\.dedicatedHazard=true;room\.hazardType=type/,"normal and emergency galleries must be owned by marked hazard rooms");
 assert.match(systems,/R67 intentionally does not restore ordinary FIRE\/SPIKE\/SHOCK traps/,"the base decorator must document the retired ordinary-trap boundary");
 assert.match(stage6,/hostState\.traps=\[\];[\s\S]*ensureDedicatedHazard\(worldState,hostState,runState,profile,seed\)/,"Stage 6 must clear ordinary traps and then preserve/restore only a dedicated hazard room");

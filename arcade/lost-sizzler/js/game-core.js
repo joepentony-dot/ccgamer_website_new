@@ -856,7 +856,10 @@ function r413InstallInstructor(w,h,run,spawn){
   const path=[];for(let x=7;x<=room.x;x++){w.map[entrance.y][x]=0;path.push({x,y:entrance.y})}
   w.edges.push({a:id,b:room.id,path});w.wallLights.push({x:4,y:11,roomId:id,radius:9,permanent:true,kind:"wall"});
   w.start={x:4,y:14};w.startRoomId=id;w.r491BriefingRoomId=id;f.r491Briefing=true;
-  h.r413Instructor={id:"training-instructor",name:"Master Garrick",x:4,y:13,roomId:id,active:true,title:plan.title,copy:plan.copy,near:true};
+  // The initial briefing already opens automatically. Keep the solid instructor
+  // visible but off every cardinal starting lane, so an immediate movement
+  // input cannot simply reopen the dialogue it has just dismissed.
+  h.r413Instructor={id:"training-instructor",name:"Master Garrick",x:3,y:12,roomId:id,active:true,title:plan.title,copy:plan.copy,near:false};
   if(run.trainingChamber==="quest-basics"&&h.r349Questgiver)Object.assign(h.r349Questgiver,{x:6,y:15,roomId:id});
   return true;
 }
@@ -925,6 +928,8 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   SYS.prepareSanctuaryPads(world,host);
   SYS.prepareSanctuaryResident(world,host,run);
   SYS.r490RepairDoorwayPickups(world,host);
+  SYS.r492PrepareBellkeeper(world,host,run);
+  SYS.r492PrepareDuelist(world,host,run);
   }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
   if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn)){
@@ -1033,8 +1038,8 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
   const panel=document.createElement("div");panel.id="r491-training-complete";panel.className="overlay";
   panel.setAttribute("role","status");panel.setAttribute("aria-live","polite");
   const card=document.createElement("div");card.className="panel";card.style.cssText="max-width:540px;text-align:center;padding:24px;background:#182320;border:2px solid #b8d69a;color:#f2ffe8";
-  const title=document.createElement("h2");title.textContent="Lesson complete";const copy=document.createElement("p");
-  copy.textContent=trainingChamberPlan(chapter).title+(courseMatch?" · "+(course.index+1)+" of "+R491_TRAINING_ORDER.length:"")+". "+(courseMatch&&course.index+1<R491_TRAINING_ORDER.length?"Next lesson starts automatically.":"Returning to the main menu.");
+  const title=document.createElement("h2");title.textContent=courseMatch?"Lesson "+(course.index+1)+" of "+R491_TRAINING_ORDER.length+" complete":"Lesson complete";const copy=document.createElement("p");
+  copy.textContent=trainingChamberPlan(chapter).title+". "+(courseMatch&&course.index+1<R491_TRAINING_ORDER.length?"Up next: "+trainingChamberPlan(R491_TRAINING_ORDER[course.index+1]).title+". Starting automatically.":courseMatch?"Course completed. Returning to the main menu.":"Returning to the main menu.");
   copy.style.cssText="font:400 18px/1.5 system-ui,sans-serif";card.append(title,copy);panel.append(card);(UI.shop?.parentElement||document.body).append(panel);
   setTimeout(async()=>{
     panel.remove();if(run!==owner||host!==fixtureHost||mode!=="trainingcomplete")return;
@@ -1046,11 +1051,11 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
       const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
       const failed=()=>{
         r491Course=null;r491CourseRetryIndex=next;
-        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select the full training course again to resume here.";
+        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select Tutorial to resume here.";
       };
       if(!onboarding){failed();return}
       const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
-      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed()}
+      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed();else r491CourseRetryIndex=null}
       catch(error){console.error("[Dungeon Carnage] training transition failed",error);failed()}
       finally{onboarding.choiceAccepted=old}
       return;
@@ -1186,6 +1191,10 @@ function r492WithHudText(nodes,work){
   }finally{for(const node of staged)delete node.r492HudStage}
 }
 function r492WithHudReadouts(ui,work){return r492WithHudText([ui?.keys,ui?.room,ui?.mission,ui?.quickKeyring,ui?.quickSpecials,ui?.weapon,ui?.power],work)}
+// The authored world, not residual run metadata, owns the training HUD.
+function r492TrainingHudMode(runState,worldState){
+  return worldState?.r413Training===true&&runState?.tutorialSandbox===true&&typeof runState.trainingChamber==="string"&&runState.trainingChamber.length>0;
+}
 function sync(){
   if(!p1||!host||!run)return;const weapon=p1.weapon||baseWeapon(),explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100);
   r492WriteHudText(UI.health,`${p1.health}/${p1.maxHealth}`);r492WriteHudText(UI.p2,String(p1.armor||0));r492WriteHudText(UI.mana,`${p1.mana}/${p1.maxMana}`);r492WriteHudText(UI.keys,host.objective?.type==="keys"?`${host.keysCollected}/${C.keyTarget}`:`${host.objective?.complete?"DONE":"ACTIVE"}`);const weaponRaw=String(weapon.displayName||weapon.name||"Pulse"),tierMatch=weaponRaw.match(/TIER\s+(\d+)/i),weaponLevel=Math.max(1,Number(tierMatch?.[1]||p1.weaponEvolutionTier||p1.weaponLevel||weapon.evolutionTier||weapon.tier||weapon.rating||1)),weaponFamily=weaponRaw.replace(/^TIER\s+\d+\s*[·-]\s*/i,"").replace(/\s+BLASTER$/i,"").replace(/\s+[IVX]+$/i,"").trim()||"PULSE";r492WriteHudText(UI.weapon,`L${weaponLevel} ${weaponFamily}`.toUpperCase().slice(0,18));r492WriteHudTitle(UI.weapon,`Weapon Level ${weaponLevel} · ${weaponRaw}`);r492WriteHudText(UI.score,pad(score));const goldNode=$("hud-gold");if(goldNode)r492WriteHudText(goldNode,String(PGR.merchantGoldBalance(run)));r492WriteHudText(UI.room,`F${run.floor}`);if(UI.power)r492WriteHudText(UI.power,String((weapon.power||1)+(p1.damageBonus||0)));if(UI.kills)r492WriteHudText(UI.kills,String(run.stats.kills||0));if(UI.time)r492WriteHudText(UI.time,formatRunTime(run.elapsed));if(UI.alert)r492WriteHudText(UI.alert,`${Math.round(run.alert||0)}%`);
@@ -1198,8 +1207,9 @@ function sync(){
   if(UI.quickSpecials){const badges=[];if(p1.torchMs>0)badges.push(`TORCH ${Math.ceil(p1.torchMs/1000)}s`);if(p1.rapidMs>0)badges.push(`RAPID ${Math.ceil(p1.rapidMs/1000)}s`);if(flasks)badges.push(`BANISH ×${flasks}`);if(p1.r314GuardianCharm===true)badges.push("GUARDIAN CHARM");if(p1.r315SmokeMs>0)badges.push(`SMOKE ${Math.ceil(p1.r315SmokeMs/1000)}s`);if(p1.r315ElixirMs>0)badges.push(`BERSERKER ${Math.ceil(p1.r315ElixirMs/1000)}s`);if(p1.r316CompassMs>0){const route=window.CCGLostSizzlerV142R115FloorTrials?.compassHint?.(world,host,p1,explored.get(p1.id),performance.now());badges.push(`COMPASS ${Math.ceil(p1.r316CompassMs/1000)}s${route?" · "+route:""}`)}r492WriteHudText(UI.quickSpecials,badges.join(" · ")||"NO ACTIVE BUFFS")}
   const bs=typeof banishmentState==="function"?banishmentState(p1):{ready:false};document.querySelector(".ccg-game")?.classList.toggle("banish-ready",Boolean(bs.ready));if(UI.banishAlert){UI.banishAlert.classList.toggle("hidden",!bs.ready);if(bs.ready&&UI.banishAlertText){const threat=bs.nearest===host.stalker?C.stalker.name:"DEATH STALKER",dist=Math.max(0,Math.round(md(bs.nearest,p1)));UI.banishAlertText.textContent=`${threat.toUpperCase()} ${dist} TILE${dist===1?"":"S"} AWAY — PRESS B`}}
   r492WriteHudText(UI.net,"READY");UI.net.classList.remove("online");r492WriteHudText(UI.sound,S.isEnabled()?"SOUND ON":"SOUND OFF");
-  const trainingText=trainingObjective(run,host,p1);
-  if(run.tutorialSandbox&&host.trainingFixture?.complete&&typeof r491ScheduleTrainingCompletion==="function")r491ScheduleTrainingCompletion(run,host);
+  const trainingMode=r492TrainingHudMode(run,world),trainingFixture=trainingMode&&host.trainingFixture?.id===run.trainingChamber?host.trainingFixture:null;
+  const trainingText=trainingMode?(trainingFixture?trainingObjective(run,host,p1):"TRAINING UNAVAILABLE · Return to menu to retry"):null;
+  if(trainingFixture?.complete&&typeof r491ScheduleTrainingCompletion==="function")r491ScheduleTrainingCompletion(run,host);
   r492WriteHudText(UI.mission,trainingText||`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`);
   if(typeof syncTrainingRestartButton==="function")syncTrainingRestartButton();
   UI.loadout.innerHTML=`<b>${esc(weapon.displayName||weapon.name)}</b><br>LV ${p1.level}/${cap} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana}<br>${inventoryText(p1)}`;

@@ -113,7 +113,7 @@ function clearAbandonedRun(){
   const radar=$("radar-canvas"),radarContext=radar?.getContext?.("2d");radarContext?.clearRect(0,0,radar.width,radar.height);
 }
 async function quitToMenu(){
-  if(typeof r491Course!=="undefined")r491Course=null;document.getElementById("r491-training-complete")?.remove();
+  if(typeof r491Course!=="undefined"){if(r491Course&&r491CourseOwnsRun()&&r492TrainingHudMode(run,world))r491CourseRetryIndex=r491Course.index;r491Course=null}document.getElementById("r491-training-complete")?.remove();
   hideStaticPanels();closeInventoryForMenu();UI.pause.classList.add("hidden");UI.floorComplete?.classList.add("hidden");UI.levelUp?.classList.add("hidden");UI.end.classList.add("hidden");
   mode="menu";clearAbandonedRun();setRunPresentation(false);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.startMusic();UI.menu.classList.remove("hidden");refreshCollection();syncFullscreenState()
 }
@@ -121,7 +121,7 @@ async function quitToMenu(){
 function syncTrainingRestartButton(){
   const quit=$("pause-quit-btn");if(!quit)return;
   let button=$("training-restart-btn");
-  const available=Boolean(run?.tutorialSandbox&&trainingChamberPlan(run.trainingChamber));
+  const available=Boolean(r492TrainingHudMode(run,world)&&trainingChamberPlan(run.trainingChamber));
   if(!button&&available){
     button=document.createElement("button");button.id="training-restart-btn";button.type="button";button.textContent="Restart Practice";
     button.addEventListener("click",()=>{void restartTrainingChamber()});
@@ -140,7 +140,7 @@ function syncTrainingRestartButton(){
 let trainingRestartPending=false;
 async function restartTrainingChamber(){
   const previousRun=run,chamber=run?.trainingChamber,course=r491Course;
-  if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
+  if(trainingRestartPending||mode!=="paused"||!r492TrainingHudMode(run,world)||!trainingChamberPlan(chamber))return false;
   trainingRestartPending=true;
   try{
     const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();
@@ -155,7 +155,7 @@ async function restartTrainingChamber(){
     try{started=beginRun({trainingChamber:chamber});if(started===false)r491Course=null}
     catch(error){r491Course=null;throw error}
     finally{if(onboarding)onboarding.choiceAccepted=accepted}
-    if(started!==false){settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
+    if(started!==false){if(course&&r491Course===course)r491CourseRetryIndex=null;settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
     return started;
   }finally{trainingRestartPending=false}
 }
@@ -343,7 +343,7 @@ addEventListener("keydown",e=>{
   const keyboard=controllerHost?.ownsGameplayContext()?controllerHost.keyboardPort:null;
   if(keyboard?.manages(e.code)){
     const result=keyboard.down(e);
-    if(result.accepted&&result.fresh&&result.movement&&p1)maybeDoubleTapDash(p1,e.code);
+    if(result.accepted&&result.fresh&&result.movement&&p1)maybeDoubleTapDash(p1,result.movementCode||e.code);
     return;
   }
   if(p1)setDir(p1,e.code);

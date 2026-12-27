@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const source=readFileSync(new URL("../js/game-play.js",import.meta.url),"utf8");
+const progression=readFileSync(new URL("../js/progression.js",import.meta.url),"utf8");
+const capStart=progression.indexOf("function armourCap("),capEnd=progression.indexOf("function wearableTorchBonus(",capStart);
+assert.ok(capStart>=0&&capEnd>capStart);
+const armourCap=new Function(progression.slice(capStart,capEnd)+";return armourCap;")();
+
+const start=source.indexOf("function r492LateRoomEvent(");
+const from=start<0?source.indexOf("function updateRoomEvents(dt)"):start;
+const end=source.indexOf("function processAchievements()",from);
+assert.ok(from>=0&&end>from);
+const build=new Function("Math","window","C","PGR","state","showToast","r423LocalLootCell",source.slice(from,end)+`
+ const {run,host,world,players}=state;
+ const localPlayers=()=>players;
+ return updateRoomEvents;
+`);
+function scenario(roll,change=()=>{},dt=1){
+ const state={run:{floor:12,alert:40},host:{nextEvent:1,revision:0,alertLevel:40,enemies:[],generators:[],items:[]},world:{rooms:[{x:0,y:0,w:4,h:4}]},players:[{id:"P1",health:5,torchMs:10000,inventory:[{kind:"torch",qty:2}]}]};
+ change(state);
+ const messages=[],randoms=[0,roll,0];
+ const math=Object.create(Math);math.random=()=>randoms.shift()??0;
+ const step=build(math,{}, {player:{torchMs:30000}}, {wearableTorchBonus:p=>p.gearTorchBonus||0,armourCap},state,(title)=>messages.push(title),()=>({x:2,y:2}));
+ step(dt);
+ return {...state,messages};
+}
+let a=scenario(.72);assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.run.alert,26);assert.equal(a.host.alertLevel,26);assert.equal(a.host.revision,1);assert.equal(a.host.nextEvent,42000);
+a=scenario(.79,s=>s.run.alert=3);assert.equal(a.run.alert,0);
+a=scenario(.72,s=>s.run.alert=0);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.run.alert,8);
+const gen=(id,ms,extra={})=>({id,roomId:1,alive:true,powered:true,spawnCooldown:ms,...extra});
+a=scenario(.80,s=>s.host.generators=[gen("gen0",7000),gen("gen1",2000),gen("gen2",16000),gen("gen3",10,{alive:false}),gen("warden-gen",1),gen("gen4",1,{powered:false}),gen("gen5",1,{roomId:9})],1);
+// Explicit protected chamber exclusion, tested separately below.
+assert.deepEqual(a.messages,["NEST DORMANCY"]);assert.equal(a.host.generators[6].spawnCooldown,12000);assert.equal(a.host.generators[1].spawnCooldown,2000);
+a=scenario(.87,s=>{s.host.sigilRoomId=9;s.host.generators=[gen("gen0",7000),gen("gen1",2000),gen("gen2",16000),gen("gen3",10,{alive:false}),gen("warden-gen",1),gen("gen4",1,{powered:false}),gen("gen5",1,{roomId:9})]});
+assert.deepEqual(a.host.generators.map(g=>g.spawnCooldown),[7000,12000,16000,10,1,1,1]);assert.equal(a.host.revision,1);
+a=scenario(.80,s=>s.host.generators=[gen("gen0",15000)]);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.host.generators[0].spawnCooldown,15000);
+a=scenario(.88,s=>s.players.push({id:"P2",health:5,torchMs:34000,torchBonusMs:2000,gearTorchBonus:3000,inventory:[{kind:"torch",qty:1}]},{id:"P3",health:5,torchMs:0},{id:"P4",health:0,torchMs:10000},{id:"P5",health:5,torchMs:40000}));
+assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.deepEqual(a.players.map(p=>p.torchMs),[16000,35000,0,10000,40000]);assert.equal(a.players[0].inventory[0].qty,2);assert.equal(a.players[1].inventory[0].qty,1);assert.equal(a.host.revision,1);
+a=scenario(.95,s=>s.players[0].torchMs=0);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].torchMs,0);
+for(const roll of [.72,.80,.88])for(const protect of [
+ s=>s.run.floor=7,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
+ s=>s.host.sigilLockdown=true,s=>s.host.memoryPuzzle={lockdownActive:true},
+ s=>s.host.r114BossFight={triggered:true,cleared:false},
+ s=>s.host.timedRooms=[{triggered:true,cleared:false}],s=>s.players[0].health=0]){
+ a=scenario(roll,s=>{s.host.generators=[gen("gen0",2000)];protect(s)});
+ assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.host.generators[0].spawnCooldown,2000);assert.equal(a.players[0].torchMs,10000);
+}
+a=scenario(.88,s=>{s.run.tutorialSandbox=true;s.world.r413Training=true});assert.deepEqual(a.messages,[]);assert.equal(a.host.nextEvent,1);assert.equal(a.host.revision,0);
+a=scenario(.88,s=>s.host.nextEvent=100,1);assert.deepEqual(a.messages,[]);assert.equal(a.host.nextEvent,99);
+a=scenario(.96);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.run.alert,48);
+a=scenario(.1,s=>s.host.generators=[gen("gen0",4000)]);assert.deepEqual(a.messages,["MONSTER NEST AWAKENS"]);assert.equal(a.host.generators[0].spawnCooldown,0);
+a=scenario(.3,s=>s.host.enemies=[{alive:true,aiState:"idle"}]);assert.deepEqual(a.messages,["PATROL SHIFT"]);assert.equal(a.run.alert,58);assert.equal(a.host.enemies[0].aiState,"search");
+a=scenario(.6);assert.deepEqual(a.messages,["SUPPLY SIGNAL DETECTED"]);assert.equal(a.host.items[0].kind,"ammo");
+
+// Actual armourCap owner; independent living players, no resource spillover.
+a=scenario(.96,s=>{
+ s.players[0].armor=5;s.players[0].wearables={body:{armourBonus:4}};s.players[0].gold=9;
+ s.players.push({id:"P2",health:3,armor:15,wearables:{body:{armourBonus:4}}},{id:"P3",health:3,armor:0},{id:"P4",health:0,armor:3},{id:"P5",health:3,armor:12},{id:"P6",health:3,armor:19},{id:"P7",health:3,armor:NaN});
+});
+assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.deepEqual(a.players.map(p=>p.armor),[7,16,0,3,12,19,NaN]);
+assert.equal(a.players[0].wearables.body.armourBonus,4);assert.equal(a.players[0].gold,9);assert.equal(a.players[0].health,5);assert.equal(a.players[0].torchMs,10000);assert.equal(a.players[0].inventory[0].qty,2);assert.equal(a.run.alert,40);assert.equal(a.host.revision,1);
+for(const roll of [.96,.98,.989999]){
+ a=scenario(roll,s=>{s.run.floor=15;s.players[0].armor=11;});assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.players[0].armor,12);
+}
+for(const protect of [
+ s=>s.run.floor=9,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
+ s=>s.host.sigilLockdown=true,s=>s.host.memoryPuzzle={lockdownActive:true},
+ s=>s.host.r114BossFight={triggered:true,cleared:false},s=>s.host.timedRooms=[{triggered:true,cleared:false}],
+ s=>s.players[0].health=0]){
+ a=scenario(.97,s=>{s.players[0].armor=5;protect(s)});assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);
+}
+for(const roll of [.99,.999999]){a=scenario(roll,s=>s.players[0].armor=5);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);}
+for(const armor of [0,-2,12,14,NaN,2.5]){a=scenario(.97,s=>s.players[0].armor=armor);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.ok(Object.is(a.players[0].armor,armor));}
+a=scenario(.97,s=>{s.players[0].armor=20;s.players[0].wearables={head:{armourBonus:6},body:{armourBonus:9}}});assert.equal(a.players[0].armor,21);
+console.log("R492 late room events PASS");
