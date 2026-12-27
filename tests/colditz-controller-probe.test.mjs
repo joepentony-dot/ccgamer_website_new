@@ -23,7 +23,7 @@ function fixture({synced=true}={}) {
     dispatchEvent:e=>{events.push(e); targets.push(name); callbacks.get(e.type)?.(e); onEdge(e)}});
   const originalSurface = surface('original');
   let currentSurface = originalSurface;
-  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0, fullscreen = null;
+  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0, fullscreen = null, accessError = null;
   const document = {
     get hidden(){return !visible;}, get fullscreenElement(){return fullscreen;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
@@ -34,7 +34,7 @@ function fixture({synced=true}={}) {
   };
   const window = {};
   vm.runInNewContext(code, {
-    window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>[currentPad]},
+    window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>{if(typeof accessError==="function") accessError();else if(accessError) throw accessError;return [currentPad];}},
     addEventListener:(type,fn)=>callbacks.set(type,fn),
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
     MutationObserver:class{
@@ -61,7 +61,7 @@ function fixture({synced=true}={}) {
     deliverRecords:()=>{for(const observer of observers)
       if(observer.records.length) observer.callback(observer.takeRecords());},
     surface, setSurface:s=>{currentSurface=s;}, setFullscreen:v=>{fullscreen=v;}, setOnEdge:fn=>{onEdge=fn;},
-    advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
+    advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},denyAccess:error=>{accessError=error;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
   const f=fixture();
@@ -808,4 +808,50 @@ test('unrelated inactive DOM removal does not invalidate selection; obsolete obs
   assert.equal(f.sync.value,'2');
   f.controls.children[1].listeners.get('click')(); f.poll(f.pad());
   f.poll(f.pad(0,0,[5])); assert.equal(f.sync.value,'3');
+});
+
+
+test('controller API denial during Enable is contained and a new neutral activation can recover',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  const enable=f.controls.children[1].listeners.get('click');
+  const status=f.controls.children.at(-1);
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+  const stale=f.callback();
+  // Native Permissions Policy can make getGamepads throw SecurityError.
+  f.denyAccess(new Error('disallowed by permissions policy'));
+  assert.doesNotThrow(enable);
+  assert.match(status.textContent,/Controller API unavailable/);
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+  f.denyAccess(null);
+  f.setPad(f.pad(0.8,0,[15])); stale(); assert.equal(f.events.length,4);
+  enable(); f.poll(f.pad(0.8,0,[15])); assert.equal(f.events.length,4);
+  assert.match(status.textContent,/Release controller buttons/);
+  f.poll(f.pad()); f.poll(f.pad(0.8)); assert.equal(f.events.at(-1).code,'Numpad6');
+  assert.equal(f.events.at(-1).type,'keydown');
+});
+
+test('controller API denial during polling releases the old keys and explicitly reports interruption',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+  const stale=f.callback();
+  f.denyAccess(new Error('disallowed by permissions policy')); stale();
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.match(f.controls.children.at(-1).textContent,/Controller API unavailable/);
+  f.denyAccess(null); f.setPad(f.pad(0.8)); stale(); assert.equal(f.events.length,4);
+});
+
+
+test('an access failure during the second activation snapshot remains distinct from no detected pad',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  const enable=f.controls.children[1].listeners.get('click'), status=f.controls.children.at(-1);
+  let reads=0; f.denyAccess(()=>{if(++reads===2) throw Error('permission revoked');});
+  enable(); assert.equal(reads,2);
+  assert.match(status.textContent,/Controller API unavailable/);
+  assert.equal(f.events.length,0); assert.equal(f.callback(),undefined);
+  f.denyAccess(null); f.setPad(undefined); enable();
+  assert.equal(status.textContent,'No standard controller detected');
+  f.setPad(f.pad()); enable(); f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','ArrowRight']]);
 });

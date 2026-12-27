@@ -35,6 +35,25 @@
   // A foreground 25ms poll can tolerate ordinary jitter; after 250ms
   // without a poll the physical state was not observed for too long.
   const maxPollGapMs = 250;
+  // Access can be unavailable even when the API exists (for example,
+  // Chromium's gamepad Permissions Policy can throw SecurityError). Treat
+  // enumeration as a separate capability boundary, not as a missing pad.
+  class ControllerAccessError extends Error {}
+  function readGamepads() {
+    try {
+      if (typeof navigator.getGamepads !== 'function') throw Error();
+      const pads = navigator.getGamepads();
+      if (!pads || !Number.isSafeInteger(pads.length) || pads.length < 0) throw Error();
+      return pads;
+    } catch {
+      // Never surface browser-specific exception text to the game or logs.
+      throw new ControllerAccessError('Controller API unavailable');
+    }
+  }
+  function accessUnavailable() {
+    stop();
+    if (status) status.textContent = 'Controller API unavailable; enable again when accessible';
+  }
   function validPad(pad) {
     return pad?.mapping === 'standard' && pad.connected === true &&
       Number.isInteger(pad.index) && pad.index >= 0 && typeof pad.id === 'string' &&
@@ -302,7 +321,7 @@
     }
     stop();
     if (keyboardHeld.size) throw Error('Release gameplay keyboard keys before enabling controller');
-    const selected = navigator.getGamepads()[selectedIndex];
+    const selected = readGamepads()[selectedIndex];
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
     checkPrisonerSurface();
     surface = findSurface();
@@ -325,7 +344,7 @@
           return;
         }
         lastPoll = now;
-        const pad = navigator.getGamepads()[selectedIndex];
+        const pad = readGamepads()[selectedIndex];
         if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
             document.hidden || !document.hasFocus()) { stop(); return; }
         if (!checkSurface()) return;
@@ -338,7 +357,10 @@
           if (status) status.textContent = activeStatus();
         }
         step(pad);
-      } catch { stop(); }
+      } catch (error) {
+        if (error instanceof ControllerAccessError) accessUnavailable();
+        else stop();
+      }
     }, 25);
   }
   // Stop polling on focus loss; require an explicit new activation rather than
@@ -456,23 +478,31 @@
     status.textContent = 'Controller off';
     status.setAttribute('role','status');
     enable.addEventListener('click', () => {
-      const pads = Array.from(navigator.getGamepads?.() || []).filter(validPad);
-      if (pads.length !== 1) {
-        stop();
-        status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
-        return;
-      }
-      // A dropdown value left from the prior game surface is not a fresh
-      // explicit selection. Only its change handler or a valid selection
-      // input can establish a new baseline; start verifies the surface.
-      try { start(pads[0].index); }
-      catch {
-        stop();
-        status.textContent = keyboardHeld.size
-          ? 'Release gameplay keyboard keys, then enable controller again'
-          : 'Selected controller unavailable; try again';
-      }
-      enable.blur();
+      // The initial enumeration is inside the same fail-closed boundary as
+      // the second snapshot during start and later polls. A policy-denied
+      // browser must not leave held keys, an uncaught page error or a
+      // misleading no-device status. Recovery still requires explicit Enable
+      // and a freshly observed neutral snapshot.
+      try {
+        const pads = Array.from(readGamepads()).filter(validPad);
+        if (pads.length !== 1) {
+          stop();
+          status.textContent = pads.length ? 'Connect only one standard controller' : 'No standard controller detected';
+          return;
+        }
+        // A dropdown value left from the prior game surface is not a fresh
+        // explicit selection. Only its change handler or a valid selection
+        // input can establish a new baseline; start verifies the surface.
+        start(pads[0].index);
+      } catch (error) {
+        if (error instanceof ControllerAccessError) accessUnavailable();
+        else {
+          stop();
+          status.textContent = keyboardHeld.size
+            ? 'Release gameplay keyboard keys, then enable controller again'
+            : 'Selected controller unavailable; try again';
+        }
+      } finally { enable.blur(); }
     });
     disable.addEventListener('click', stop);
     container.append(sync,enable,disable,status);

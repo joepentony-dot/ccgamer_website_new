@@ -807,5 +807,88 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+    def test_native_permissions_policy_denial_contained_at_enable(self):
+        # Actual Chromium Permissions Policy rejects getGamepads, rather than
+        # an invented physical device failure or original-runtime test.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                url = "http://127.0.0.1:17384/controller-policy-fixture"
+                page.route("**/*", lambda route: route.fulfill(
+                    status=200, content_type="text/html",
+                    body="""<iframe allow="gamepad 'none'" srcdoc='<div id="controls"></div>
+                    <div class="emscripten_border"><canvas></canvas></div>'></iframe>""")
+                    if route.request.url == url else route.abort())
+                page.goto(url)
+                frame = page.frame_locator("iframe")
+                child = page.frames[-1]
+                self.assertEqual(child.evaluate("""() => {
+                    try { navigator.getGamepads(); return null; }
+                    catch (error) { return error.name; }
+                }"""), "SecurityError")
+                child.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                child.evaluate("ccgPrivateController.mount()")
+                frame.get_by_role("button", name="Enable controller").click()
+                expect(frame.get_by_role("status")).to_contain_text("Controller API unavailable")
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+    def test_browser_polling_api_exception_releases_and_neutral_rearms(self):
+        # Actual timer and DOM keyboard edges; the temporarily denied API
+        # and standard Gamepad snapshots are explicitly synthetic.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.denied=false;
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                        axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>{
+                        if (denied) throw new DOMException('Unavailable','SecurityError');
+                        return [testPad];
+                    }});
+                    window.edges=[];
+                    for(const type of ['keydown','keyup'])
+                        addEventListener(type,e=>edges.push([e.type,e.code]));
+                    ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                enable.click()
+                expect(status).to_contain_text("Controller active")
+                page.evaluate("testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===1")
+                page.evaluate("denied=true")
+                expect(status).to_contain_text("Controller API unavailable")
+                self.assertEqual(page.evaluate("edges"), [["keydown","Numpad6"],["keyup","Numpad6"]])
+                page.evaluate("denied=false")
+                page.wait_for_timeout(150)
+                self.assertEqual(page.evaluate("edges.length"),2)
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"),2)
+                page.evaluate("testPad.axes[0]=0")
+                expect(status).to_contain_text("Controller active")
+                page.evaluate("testPad.axes[0]=-0.8")
+                page.wait_for_function("edges.length===3")
+                self.assertEqual(page.evaluate("edges.at(-1)"),["keydown","Numpad4"])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
+
 if __name__ == "__main__":
     unittest.main()
