@@ -947,6 +947,67 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_slow_synchronous_dispatch_disarms_before_stale_action_edges(self):
+        # Real browser timer and DOM event delivery. The device snapshots and
+        # busy listener are synthetic; this is not physical/guest latency.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas tabindex="0"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                  window.edges=[];
+                  window.delay=true;
+                  for (const type of ['keydown','keyup']) addEventListener(type,e=>{
+                    edges.push([e.type,e.code,e.isTrusted]);
+                    if(delay && e.type==='keydown' && e.code==='Numpad6'){
+                      delay=false;
+                      const until=performance.now()+310;
+                      while(performance.now()<until){}
+                    }
+                  });
+                  ccgPrivateController.mount();
+                }""")
+                sync = page.get_by_role("combobox", name="Current prisoner (for shoulder cycling)")
+                sync.select_option("0")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("""() => {
+                  testPad.axes[0]=0.8; testPad.buttons[15].pressed=true;
+                  testPad.buttons[5].pressed=true;
+                }""")
+                expect(status).to_have_text("Controller off; polling interrupted — enable again")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6",False], ["keyup","Numpad6",False]])
+                expect(sync).to_have_value("0")
+                page.wait_for_timeout(120)
+                self.assertEqual(page.evaluate("edges.length"),2)
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"),2)
+                page.evaluate("""() => {
+                  testPad.axes[0]=0; testPad.buttons[15].pressed=false;
+                  testPad.buttons[5].pressed=false;
+                }""")
+                expect(status).to_have_text("Controller active")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===3")
+                self.assertEqual(page.evaluate("edges.at(-1)"),["keydown","ArrowRight",False])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()

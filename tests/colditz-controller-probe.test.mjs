@@ -895,3 +895,61 @@ test('Enable rejects an additional standard controller appearing before the seco
   f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
   assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','ArrowRight']]);
 });
+
+test('a long synchronous keydown does not deliver later inventory or prisoner edges from the stale poll',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{if(e.type==='keydown' && e.code==='Numpad6') f.advance(251);});
+  f.poll(f.pad(0.8,0,[15,5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.sync.value,'0'); // no selection key was sent
+  assert.equal(f.canceled(),1);
+  assert.match(f.controls.children.at(-1).textContent,/polling interrupted/);
+  f.setOnEdge(()=>{});
+  const stale = f.callback();
+  stale(); assert.equal(f.events.length,2);
+  f.bridge.start(0);
+  f.poll(f.pad(0.8,0,[15,5])); assert.equal(f.events.length,2);
+  f.poll(f.pad()); f.poll(f.pad(0,0,[15,5]));
+  assert.deepEqual(f.events.slice(2).map(e=>[e.type,e.code]),[
+    ['keydown','ArrowRight'],['keydown','F2']]);
+});
+
+test('a delayed release cannot send a new opposite-direction or action edge from the stale poll',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8,0,[15]));
+  f.setOnEdge(e=>{if(e.type==='keyup' && e.code==='Numpad6') f.advance(251);});
+  f.poll(f.pad(-0.8,0,[13]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],
+    ['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  assert.match(f.controls.children.at(-1).textContent,/polling interrupted/);
+});
+
+test('a slow enumeration never arms or sends an already stale gamepad snapshot',()=>{
+  for(const arm of [false,true]){
+    const f=fixture(); f.bridge.mount(); f.userActivation(true);
+    f.bridge.start(0);
+    if(!arm) f.poll(f.pad());
+    f.denyAccess(()=>f.advance(251));
+    f.poll(arm ? f.pad() : f.pad(0.8,0,[15,5]));
+    assert.deepEqual(f.events,[]);
+    assert.equal(f.canceled(),1);
+    assert.match(f.controls.children.at(-1).textContent,/polling interrupted/);
+    f.denyAccess(null);
+    f.poll(f.pad(0.8)); assert.equal(f.events.length,0);
+  }
+});
+
+test('ordinary synchronous dispatch below the interruption threshold preserves mappings',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{if(e.type==='keydown') f.advance(5);});
+  f.poll(f.pad(0.8,0,[15,5]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keydown','F2']]);
+  assert.equal(f.canceled(),0);
+});

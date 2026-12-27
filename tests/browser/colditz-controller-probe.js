@@ -210,15 +210,26 @@
     if (selectedSession !== session || !checkSurface()) return;
     if (status) status.textContent = 'Release controller buttons to start';
   }
-  function checkDispatch(stepSession, stepEpoch) {
+  function checkPollAge(sampledAt, now = performance.now()) {
+    if (Number.isFinite(now) && Number.isFinite(sampledAt) &&
+        now >= sampledAt && now - sampledAt <= maxPollGapMs) return true;
+    stop();
+    if (status) status.textContent = 'Controller off; polling interrupted — enable again';
+    return false;
+  }
+  function checkDispatch(stepSession, stepEpoch, sampledAt) {
     if (stepSession !== session || stepEpoch !== inputEpoch || !checkSurface()) return false;
+    // A synchronous guest listener may take longer than the poll gap
+    // limit. Do not emit the remaining planned keys from that stale
+    // snapshot before the next interval gets a chance to stop us.
+    if (!checkPollAge(sampledAt)) return false;
     // A transition may update fullscreenElement before its event arrives.
     if (timer !== null && (document.fullscreenElement ?? null) !== fullscreen) {
       resetForFullscreen(); return false;
     }
     return true;
   }
-  function step(pad) {
+  function step(pad, sampledAt = performance.now()) {
     if (!validPad(pad) || document.hidden || !document.hasFocus()) {
       release(); return [];
     }
@@ -293,10 +304,11 @@
     if (shoulderKey) desired.add(shoulderKey);
     lastLeft = left; lastRight = right;
     const stepSession = session, stepEpoch = inputEpoch;
+    if (!checkDispatch(stepSession, stepEpoch, sampledAt)) return [];
     for (const code of active) if (!desired.has(code)) {
       active.delete(code);
       emit(code,false);
-      if (!checkDispatch(stepSession, stepEpoch)) return [];
+      if (!checkDispatch(stepSession, stepEpoch, sampledAt)) return [];
     }
     for (const code of desired) if (!active.has(code)) {
       // This describes the selection edge sent, not guest acceptance. Do
@@ -304,7 +316,7 @@
       if (/^F[1-4]$/.test(code)) setPrisoner(Number(code[1]) - 1);
       active.add(code);
       emit(code,true);
-      if (!checkDispatch(stepSession, stepEpoch)) return [];
+      if (!checkDispatch(stepSession, stepEpoch, sampledAt)) return [];
     }
     return [...active];
   }
@@ -350,16 +362,12 @@
       if (selectedSession !== session) return;
       try {
         const now = performance.now();
-        if (!Number.isFinite(now) || !Number.isFinite(lastPoll) || now < lastPoll || now - lastPoll > maxPollGapMs) {
-          stop();
-          if (status) status.textContent = 'Controller off; polling interrupted — enable again';
-          return;
-        }
+        if (!checkPollAge(lastPoll, now)) return;
         lastPoll = now;
         const pad = readGamepads()[selectedIndex];
         if (!validPad(pad) || pad.index !== selectedIndex || pad.id !== selectedId ||
             document.hidden || !document.hasFocus()) { stop(); return; }
-        if (!checkSurface()) return;
+        if (!checkSurface() || !checkPollAge(now)) return;
         if ((document.fullscreenElement ?? null) !== fullscreen) {
           resetForFullscreen(); return;
         }
@@ -368,7 +376,7 @@
           waitingNeutral = false;
           if (status) status.textContent = activeStatus();
         }
-        step(pad);
+        step(pad, now);
       } catch (error) {
         if (error instanceof ControllerAccessError) accessUnavailable();
         else stop();
