@@ -262,14 +262,40 @@ try{
   await waitInventory();
   const keyboardFocus=await page.evaluate(()=>{
     const overlay=document.getElementById("inventory-panel");
+    const selectors=["#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"];
+    const candidates=selectors.map(selector=>overlay.querySelector(selector));
+    const first=candidates.find(button=>button&&!button.disabled&&button.getClientRects().length);
+    const describe=node=>node?{tag:node.tagName,id:node.id,action:node.dataset?.r80EquipSlot||node.dataset?.r80Unequip||node.dataset?.r80Equip||null,
+      label:node.getAttribute("aria-label")||node.textContent?.trim().slice(0,100),disabled:!!node.disabled,rects:node.getClientRects().length,
+      connected:node.isConnected,visibility:getComputedStyle(node).visibility}:null;
+    return {ok:Boolean(first&&document.activeElement===first),actual:describe(document.activeElement),expected:describe(first),
+      candidates:candidates.map(describe),mode,viewport:[innerWidth,innerHeight],view:overlay.querySelector(".inventory-panel")?.dataset.r492JournalView,
+      hidden:overlay.classList.contains("hidden"),owner:toggleInventory.name};
+  });
+  assert.ok(keyboardFocus.ok,"R214 must preserve the canonical keyboard inventory action focus: "+JSON.stringify(keyboardFocus));
+  await closeInventory("keyboard-opened inventory");
+  console.log("PASS R214 keyboard inventory focus retained");
+  // R493: reproduce a pending gameplay-focus timer from a preceding panel
+  // close. Reopen in the same task so the timer runs AFTER the inventory owner
+  // has focused its canonical first action. This tests real DOM focus, not a
+  // sleep-dependent sequence of keyboard and touch events.
+  const pendingFocus=await page.evaluate(async()=>{
+    if(mode!=="playing")throw new Error("Expected playing before delayed focus race");
+    focusGameplayKeyboard();
+    toggleInventory();
+    const overlay=document.getElementById("inventory-panel");
     const first=["#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"]
       .map(selector=>overlay.querySelector(selector))
       .find(button=>button&&!button.disabled&&button.getClientRects().length);
-    return Boolean(first&&document.activeElement===first);
+    const immediate=Boolean(first&&document.activeElement===first);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    return {immediate,retained:Boolean(first&&first.isConnected&&document.activeElement===first),
+      mode,hidden:overlay.classList.contains("hidden"),actual:document.activeElement?.id||document.activeElement?.outerHTML.slice(0,180)};
   });
-  assert.ok(keyboardFocus,"R214 must preserve the canonical keyboard inventory action focus");
-  await closeInventory("keyboard-opened inventory");
-  console.log("PASS R214 keyboard inventory focus retained");
+  assert.ok(pendingFocus.immediate&&pendingFocus.retained&&pendingFocus.mode==="inventory"&&!pendingFocus.hidden,
+    "R493 pending gameplay focus must not steal reopened inventory focus: "+JSON.stringify(pendingFocus));
+  await closeInventory("delayed gameplay-focus race inventory");
+  console.log("PASS R493 delayed gameplay focus cannot steal reopened inventory focus");
 
   // The mobile action must open the same canonical full floor and paused mode
   // as keyboard M, not copy the local radar. Use an actual distant tile fixture.

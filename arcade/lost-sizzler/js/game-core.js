@@ -13,7 +13,9 @@ var UI=window.UI={
 };
 function focusGameplayKeyboard(){
   setTimeout(()=>{
-    if(document.body.dataset.runActive!=="true"||mode==="questdialogue"||mode==="levelup")return;
+    // A pending gameplay-focus timer must not steal focus from a panel
+    // reopened before the timer executes (including rapid mobile-to-TAB input).
+    if(document.body.dataset.runActive!=="true"||mode!=="playing")return;
     try{document.activeElement?.blur?.()}catch(_){}
     try{canvas.tabIndex=-1;canvas.focus({preventScroll:true})}catch(_){}
   },0);
@@ -231,7 +233,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
-  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open ITEMS (Tab on a keyboard). Follow the four-step checklist in Equipment & Inventory: equip the Rare Scavenger Jacket, upgrade to the Superior Archive Cuirass, unequip it from Body, then use a Restoration Potion. The next action is highlighted. Return to the game when all four are done."};
+  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open inventory with ITEMS (Tab on a keyboard). Follow the four-step checklist in Equipment & Inventory: equip the Rare Scavenger Jacket, upgrade to the Superior Archive Cuirass, unequip it from Body, then use a Restoration Potion. The next action is highlighted. Return to the game when all four are done."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"Combat and movement",copy:"You are safe here. Use the directional controls to walk into the arena. Attack with your sword, defeat the scout, then pick up the firearm cache, ammunition, health and torch. Fire again with your new weapon. Your normal run will not be affected."}:null;
 }
 function prepareTrainingCombat(world,host,run){

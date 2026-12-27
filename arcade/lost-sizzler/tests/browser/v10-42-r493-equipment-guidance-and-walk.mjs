@@ -82,7 +82,7 @@ try{
     window.CCGDungeonPlayerFrameArt={...art,draw(ctx,p,opts){
       const result=art.draw(ctx,p,opts);
       if(sample&&p===p1&&result&&opts.pose.state==="move"){
-        Object.assign(sample,{active,key:result.key,frame:opts.pose.frame,still:opts.still,x:opts.pose.x,y:opts.pose.y,flame:result.flame,freezeFlame:Boolean(opts.freezeFlame),expired:art.lastTorchOrigin(p,opts.now+101,C.tile)});
+        Object.assign(sample,{active,key:result.key,now:opts.now,frame:opts.pose.frame,still:opts.still,x:opts.pose.x,y:opts.pose.y,flame:result.flame,freezeFlame:Boolean(opts.freezeFlame),expired:art.lastTorchOrigin(p,opts.now+101,C.tile)});
       }
       return result
     },lastTorchOrigin(p,now,tile){
@@ -94,16 +94,34 @@ try{
      for(const q of ["rich","reduced","severe","accessible"]){
       active=q;dungeonRenderQuality=()=>q==="accessible"?"severe":q;dungeonReducedMotion=()=>q==="accessible";
       for(let i=0;i<4;i++){
-        sample={};p1.torchMs=120000;p1.dir=[{x:1,y:0},{x:0,y:1},{x:-1,y:0},{x:0,y:-1}][i];
-        p1.rx=p1.x-.5;p1.ry=p1.y;drawPlayer(p1);drawDynamicLighting();
-        rows.push(sample);sample=null;p1.rx=original.rx;p1.ry=original.ry;await new Promise(r=>setTimeout(r,132))
+        // Sample both actual 125ms compact gait phases for each direction.
+        // Fixed sleeps can alias when rendering/CI scheduling adds latency.
+        // Use the real renderer clock and retain every sample for assertions.
+        const compact=q==="reduced"||q==="severe",observed=new Set();
+        for(let attempt=0;attempt<(compact?12:1);attempt++){
+          sample={direction:i};p1.torchMs=120000;p1.dir=[{x:1,y:0},{x:0,y:1},{x:-1,y:0},{x:0,y:-1}][i];
+          p1.rx=p1.x-.5;p1.ry=p1.y;drawPlayer(p1);drawDynamicLighting();
+          rows.push(sample);if(Number.isFinite(sample.frame))observed.add(sample.frame);
+          sample=null;p1.rx=original.rx;p1.ry=original.ry;
+          if(compact&&observed.has(0)&&observed.has(4))break;
+          await new Promise(r=>setTimeout(r,compact?Math.max(12,125-(performance.now()%125)+12):132));
+        }
       }
      }
     }finally{dungeonRenderQuality=quality;dungeonReducedMotion=reduced;window.CCGDungeonPlayerFrameArt=art;Object.assign(p1,original)}
     return rows;
    });
-   for(const quality of ["reduced","severe"]){const rows=frames.filter(r=>r.active===quality&&!r.still);assert.deepEqual([...new Set(rows.map(r=>r.frame))].sort(),[0,4],JSON.stringify(frames));assert.ok(rows.every(r=>r.x===0&&r.y===0));assert.ok(new Set(rows.map(r=>r.key)).size>=2)}
-   assert.equal(frames.length,16);
+   for(const quality of ["reduced","severe"]){
+     const rows=frames.filter(r=>r.active===quality&&!r.still);
+     assert.ok(rows.every(r=>Number.isFinite(r.now)&&r.frame===(Math.floor(r.now/125)%2?4:0)&&r.x===0&&r.y===0),JSON.stringify(rows));
+     for(let direction=0;direction<4;direction++){
+       const samples=rows.filter(r=>r.direction===direction);
+       assert.deepEqual([...new Set(samples.map(r=>r.frame))].sort(),[0,4],quality+" direction "+direction+": "+JSON.stringify(samples));
+       assert.ok(new Set(samples.map(r=>r.key)).size>=2,"distinct actor art for both gait phases");
+     }
+   }
+   assert.ok(frames.length>=24&&frames.length<=104);
+   for(const quality of ["rich","accessible"])assert.deepEqual(frames.filter(r=>r.active===quality).map(r=>r.direction),[0,1,2,3]);
    for(const row of frames){
      assert.ok(row.flame&&row.lighting,"actual dynamic lighting must use a fresh rendered torch anchor: "+JSON.stringify(row));
      assert.deepEqual(row.lighting,{flameX:row.flame.x,flameY:row.flame.y});

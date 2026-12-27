@@ -29,6 +29,21 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,he
 async function assertBriefingTypography(page,mobile){
  const size=page.viewportSize(),panel=page.locator("#r491-training-dialogue .panel");
  await panel.waitFor({state:"visible"});
+ if(mobile){
+   // Replay the actual installed R51 animation, sampling even its first frame.
+   // Reduced-motion users have no animation; their static geometry is checked too.
+   const frames=await panel.evaluate(async p=>{
+     p.style.animation="none";void p.offsetWidth;p.style.removeProperty("animation");
+     void getComputedStyle(p).transform;await new Promise(r=>requestAnimationFrame(r));
+     const animation=p.getAnimations().find(a=>a.animationName==="r51PanelIn");
+     const sample=()=>{const r=p.getBoundingClientRect();return{transform:getComputedStyle(p).transform,top:r.top,bottom:r.bottom,left:r.left,right:r.right,buttons:[...p.querySelectorAll(":scope > button")].map(b=>b.getBoundingClientRect().height)}};
+     if(!animation)return[sample()];
+     animation.pause();
+     try{return [0,80,160].map(ms=>{animation.currentTime=ms;return sample()})}
+     finally{animation.finish()}
+   });
+   for(const frame of frames)assert.ok(frame.transform==="none"&&frame.top>=-1&&frame.bottom<=size.height+1&&frame.left>=-1&&frame.right<=size.width+1&&frame.buttons.every(h=>h>=45.9),"mobile opening geometry "+JSON.stringify(frame));
+ }
  // Let the real R51 entry animation finish; the first frame can have
  // unscaled geometry immediately before the CSS animation starts.
  await panel.evaluate(async p=>{
