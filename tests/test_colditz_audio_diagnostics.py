@@ -457,6 +457,108 @@ end('a'); assert.equal(sample(),null);
             text=True,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_context_events_survive_running_endpoints_and_reject_missing_coverage(self):
+        def context(attached=True, attachments=1, detachments=0, events=0, nonrunning=0, state="running"):
+            return dict(attached=attached, attachments=attachments, detachments=detachments,
+                        stateEvents=events, nonRunningEvents=nonrunning, state=state)
+        first = observation(1000, contextEvents=context())
+        second = observation(2000, snapshot(rendered=88200),
+                             contextEvents=context(events=2, nonrunning=1))
+        report = diag.timed_report(first, second)
+        self.assertFalse(report["audio"]["deviceReset"])
+        self.assertEqual(report["audio"]["starvedOutputMs"], 0)
+        self.assertEqual(report["contextEvents"]["observedStateEvents"], 2)
+        self.assertTrue(report["contextEvents"]["observedNonRunningState"])
+        self.assertTrue(report["contextEvents"]["observedStateTransition"])
+        self.assertFalse(report["contextEvents"]["observationGap"])
+        # A transition after the last poll must invalidate the otherwise
+        # advancing periodic evidence, without discarding endpoint counts.
+        def polls(count, last):
+            return dict(count=count,running=count,notRunning=0,unavailable=0,
+                        lateGaps=0,invalidClock=0,maxGapMs=1000,lastPollMs=last,
+                        pollPeriodMs=1000,lateGapMs=2000)
+        def counters(count):
+            return dict(baseline=1,advanced=count-1,stalled=0,discontinuous=0,unavailable=0)
+        a = dict(first,backendPolls=polls(1,1000),deviceCounterPolls=counters(1),
+                 deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0))
+        b = dict(second,backendPolls=polls(2,2000),deviceCounterPolls=counters(2),
+                 deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0))
+        report = diag.timed_report(a,b)
+        self.assertFalse(report["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        self.assertTrue(report["deviceCounterPolls"]["observationGap"])
+        self.assertTrue(report["deviceFaultPolls"]["observationGap"])
+        clear = diag.timed_report(a,dict(b,contextEvents=context()))
+        self.assertTrue(clear["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        # An event may be delivered after the context has already recovered.
+        report = diag.timed_report(first, dict(second, contextEvents=context(events=1)))
+        self.assertTrue(report["contextEvents"]["observedStateTransition"])
+        self.assertFalse(report["contextEvents"]["observedNonRunningState"])
+        # Replacement or delayed attachment cannot establish coverage of the old context.
+        replaced = diag.timed_report(first, dict(second, contextEvents=context(attachments=2, detachments=1)))
+        self.assertTrue(replaced["contextEvents"]["observationGap"])
+        self.assertTrue(replaced["contextEvents"]["contextChanged"])
+        absent = context(attached=False, attachments=0, state=None)
+        self.assertTrue(diag.timed_report(dict(first, contextEvents=absent), second)["contextEvents"]["observationGap"])
+        self.assertTrue(diag.timed_report(first,dict(second,lifecycleChanges=1))["contextEvents"]["observationGap"])
+        for bad in (None, context(events=1,nonrunning=2),context(attachments=0),context(state=None)):
+            self.assertIsNone(diag.timed_report(first,dict(second,contextEvents=bad))["contextEvents"])
+
+    def test_executable_context_listener_catches_between_poll_events_and_detaches(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=1000;
+class Context {
+  constructor(){this.state='running';this.listeners=new Set()}
+  addEventListener(type,fn){assert.equal(type,'statechange');this.listeners.add(fn)}
+  removeEventListener(type,fn){assert.equal(type,'statechange');this.listeners.delete(fn)}
+  transition(state){this.state=state;for(const fn of this.listeners)fn()}
+}
+globalThis.document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+globalThis.setInterval=fn=>{timer=fn;return 42};globalThis.clearInterval=()=>{timer=null};
+globalThis.performance={now:()=>time};
+const a=new Context(),b=new Context();
+globalThis.Module={boxedwineAudio:{context:a,snapshot:()=>first}};
+const begin=eval('('+start+')'), sample=eval('('+read+')'), end=eval('('+stop+')');
+begin('a');
+const before=sample();
+assert.equal(before.contextEvents.attached,true);
+assert.equal(before.contextEvents.attachments,1);
+assert.equal(a.listeners.size,1);
+// No periodic callback; both endpoint snapshots still report running.
+a.transition('suspended');a.transition('running');
+const after=sample();
+assert.equal(after.backendPolls.count,before.backendPolls.count);
+assert.equal(after.contextEvents.stateEvents,2);
+assert.equal(after.contextEvents.nonRunningEvents,1);
+time+=1000;first.devices[0].renderedFrames+=44100;timer();
+assert.equal(sample().deviceCounterPolls.baseline,2); // no counter bridge across event
+const stale=[...a.listeners][0];
+Module.boxedwineAudio.context=b;
+assert.equal(sample().contextEvents.attachments,2);
+assert.equal(sample().contextEvents.detachments,1);
+assert.equal(a.listeners.size,0);assert.equal(b.listeners.size,1);
+stale();assert.equal(sample().contextEvents.stateEvents,2);
+b.transition('closed');assert.equal(sample().contextEvents.nonRunningEvents,2);
+delete Module.boxedwineAudio.context;
+assert.equal(sample().contextEvents.attached,false);
+assert.equal(sample().contextEvents.detachments,2);
+assert.equal(b.listeners.size,0);
+Module.boxedwineAudio.context=a;time+=1000;timer();
+assert.equal(sample().contextEvents.attachments,3);
+end('a');
+assert.equal(a.listeners.size,0);assert.equal(sample(),null);
+assert.equal(timer,null);
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_executable_browser_observer_lifecycle(self):
         import json
         import subprocess
@@ -551,6 +653,53 @@ class AudioBrowserFixture(unittest.TestCase):
                     self.assertTrue(report["guestWarnings"]["definitelyObserved"])
                 finally:
                     diag.stop_monitor(page, token)
+            finally:
+                browser.close()
+
+    def test_real_audio_context_state_events_detect_suspend_and_resume(self):
+        # Actual Chromium AudioContext lifecycle, with no source nodes, audio
+        # recording, game or physical listening. Numeric counters are synthetic.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.set_content("<button>Activate context</button>")
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    document.querySelector('button').addEventListener('click', async () => {
+                        window.testContext = new AudioContext();
+                        window.Module={boxedwineAudio:{context:testContext,
+                            snapshot:()=>({...testAudio,state:testContext.state})}};
+                        await testContext.resume();
+                    });
+                }""", snapshot())
+                page.get_by_role("button").click()
+                page.wait_for_function("window.testContext?.state === 'running'")
+                token = diag.start_monitor(page)
+                try:
+                    first = diag.observe(page)
+                    self.assertTrue(first["contextEvents"]["attached"])
+                    page.evaluate("async () => {await testContext.suspend()}")
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().contextEvents.nonRunningEvents > n",
+                        arg=first["contextEvents"]["nonRunningEvents"])
+                    page.evaluate("async () => {await testContext.resume(); testAudio.devices[0].renderedFrames += 44100}")
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().contextEvents.stateEvents >= n+2",
+                        arg=first["contextEvents"]["stateEvents"])
+                    second = diag.observe(page)
+                    report = diag.timed_report(first, second)
+                    self.assertEqual(first["audio"]["state"], "running")
+                    self.assertEqual(second["audio"]["state"], "running")
+                    self.assertTrue(report["contextEvents"]["observedNonRunningState"])
+                    self.assertTrue(report["contextEvents"]["observedStateTransition"])
+                    self.assertGreaterEqual(report["contextEvents"]["observedStateEvents"],2)
+                    self.assertEqual(report["audio"]["starvedOutputMs"],0)
+                finally:
+                    diag.stop_monitor(page,token)
+                    page.evaluate("testContext.close()")
+                self.assertIsNone(page.evaluate(diag.READ_MONITOR))
             finally:
                 browser.close()
 

@@ -146,6 +146,59 @@ START_MONITOR = """token => {
     devicePolls[outcome]++;
     priorDevices = current; // never bridge an unavailable/non-running poll
   }
+  // The pinned Boxedwine source attaches its actual AudioContext at
+  // Module.boxedwineAudio.context. Listen to native statechange events as
+  // well as polling the snapshots: suspend/resume can recover within one
+  // second and leave both endpoint counters apparently clean. Never
+  // create, resume, suspend or inspect PCM from the observed context.
+  const contextCounts = {attachments:0, detachments:0, stateEvents:0, nonRunningEvents:0};
+  const contextStates = new Set(['running','suspended','interrupted','closed']);
+  let context = null, stateListener = null;
+  function currentAudioContext() {
+    try {
+      const candidate = typeof Module === 'undefined' ? null : Module.boxedwineAudio?.context;
+      return candidate && contextStates.has(candidate.state) &&
+        typeof candidate.addEventListener === 'function' &&
+        typeof candidate.removeEventListener === 'function' ? candidate : null;
+    } catch (_) { return null; }
+  }
+  function detachContext() {
+    if (!context) return;
+    const old = context, listener = stateListener;
+    // Invalidate before removal, so an already queued obsolete callback
+    // cannot attribute a state event to the replacement or stopped monitor.
+    context = null;
+    stateListener = null;
+    contextCounts.detachments++;
+    priorDevices = null;
+    old.removeEventListener('statechange', listener);
+  }
+  function refreshContext() {
+    const candidate = currentAudioContext();
+    if (candidate === context) return;
+    detachContext();
+    if (!candidate) return;
+    const listener = () => {
+      if (!active || context !== candidate || stateListener !== listener ||
+          currentAudioContext() !== candidate) return;
+      // The event signals a transition, not necessarily its earlier state:
+      // delivery may lag recovery. Record non-running only when observed.
+      contextCounts.stateEvents++;
+      priorDevices = null; // do not bridge an observed state transition
+      if (candidate.state !== 'running') contextCounts.nonRunningEvents++;
+    };
+    try { candidate.addEventListener('statechange', listener); }
+    catch (_) { return; }
+    context = candidate;
+    stateListener = listener;
+    contextCounts.attachments++;
+    priorDevices = null;
+  }
+  function contextReceipt() {
+    refreshContext();
+    return {...contextCounts, attached:context!==null,
+      state:context?.state ?? null};
+  }
   function captureAudio() {
     try {
       return {audio:typeof Module === 'undefined' ? null : Module.boxedwineAudio?.snapshot?.() ?? null,
@@ -155,6 +208,7 @@ START_MONITOR = """token => {
   function poll() {
     if (!active) return;
     polls.count++;
+    refreshContext();
     const now = performance.now();
     if (!Number.isFinite(now) || now < 0 || (lastPollMs !== null && now < lastPollMs)) {
       polls.invalidClock++;
@@ -219,17 +273,19 @@ START_MONITOR = """token => {
     sample() {
       if (observer) collect(observer.takeRecords());
       const before = performance.now();
+      const contextEvents = contextReceipt();
       const {audio, audioSnapshotFailed} = captureAudio();
       const after = performance.now();
       return {token, before, after, visibility:document.visibilityState,
         visibilityChanges, lifecycleChanges, lifecycleSuspended:pageHidden || frozen,
         longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
-        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}};
+        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}, contextEvents};
     },
     stop() {
       active = false;
       clearInterval(timer);
+      detachContext();
       observer?.disconnect();
       document.removeEventListener('visibilitychange', changed);
       document.removeEventListener('freeze', freeze);
@@ -342,6 +398,7 @@ def timed_report(previous, current):
         "backendPolls": None,
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
+        "contextEvents": None,
         "guestWarnings": None,
         "audio": report_interval(previous.get("audio"), current.get("audio")),
         "audioSnapshotFailureObserved": bool(previous.get("audioSnapshotFailed") or current.get("audioSnapshotFailed"))
@@ -430,6 +487,44 @@ def timed_report(previous, current):
                 "observedQueueFailure": bool(delta["queueFailurePairs"]),
                 "observationGap": (counter_delta["observationGap"] or
                                    bool(counter_delta["discontinuous"]))}
+    # The event listener has its own evidence coverage, independent of
+    # periodic counter polls. Count delivered events without claiming the
+    # duration or precise state history; a queued event may arrive late.
+    # A replacement, late attachment, lifecycle break or missing listener
+    # makes continuity unknown, never a clean audio interval.
+    ea, eb = previous.get("contextEvents"), current.get("contextEvents")
+    event_keys = ("attachments", "detachments", "stateEvents", "nonRunningEvents")
+    states = ("running", "suspended", "interrupted", "closed")
+
+    def valid_context(row):
+        return (isinstance(row, dict) and type(row.get("attached")) is bool and
+                all(type(row.get(k)) is int and row[k] >= 0 for k in event_keys) and
+                row["attachments"] - row["detachments"] == int(row["attached"]) and
+                row["nonRunningEvents"] <= row["stateEvents"] and
+                (row.get("state") in states if row["attached"] else row.get("state") is None))
+
+    if valid_context(ea) and valid_context(eb) and all(eb[k] >= ea[k] for k in event_keys):
+        delta = {k: eb[k] - ea[k] for k in event_keys}
+        if delta["nonRunningEvents"] <= delta["stateEvents"]:
+            changed = bool(delta["attachments"] or delta["detachments"])
+            result["contextEvents"] = {
+                "observedStateEvents": delta["stateEvents"],
+                "observedNonRunningEvents": delta["nonRunningEvents"],
+                "observedStateTransition": bool(delta["stateEvents"]),
+                "observedNonRunningState": bool(delta["nonRunningEvents"] or
+                    any(row["attached"] and row["state"] != "running" for row in (ea, eb))),
+                "contextChanged": changed,
+                "observationGap": foreground_gap or changed or not (ea["attached"] and eb["attached"]),
+                "startState": ea["state"], "endState": eb["state"]}
+            # A delivered transition or context replacement can fall after
+            # the last periodic poll in the interval. Do not label that
+            # interval uninterrupted merely because earlier pairs advanced.
+            if changed or delta["stateEvents"] or result["contextEvents"]["observedNonRunningState"]:
+                if result["deviceCounterPolls"] is not None:
+                    result["deviceCounterPolls"]["observationGap"] = True
+                    result["deviceCounterPolls"]["allObservedPairsAdvanced"] = False
+                if result["deviceFaultPolls"] is not None:
+                    result["deviceFaultPolls"]["observationGap"] = True
     # These are host-observed log-marker increments, not the time or
     # duration of a guest starvation event. Allow delivery while either
     # observation is in progress; missing/reset/malformed counts stay unknown.
