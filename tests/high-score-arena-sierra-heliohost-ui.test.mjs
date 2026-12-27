@@ -1049,3 +1049,105 @@ test('native Dropzone opt-out leaves the first result local and requires a fresh
  assert.equal(paint.best.at(-1),null);
  assert.equal(paint.boards.at(-1).rows[0].score,280,'public row remains');
 });
+
+for(const game of ['Crossfire','Dropzone']){
+ test(game+' delayed admission cannot start after consent is restored',async t=>{
+  let release,presses=0,releases=0;
+  const x=setup({deferStart:new Promise(resolve=>{release=resolve;})});
+  const drop=game==='Dropzone'?dropFixture(x):null;
+  const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),
+   startF1:()=>{presses++;return true;},releaseF1:()=>{releases++;}});
+  assert(c);t.after(()=>{release();c.dispose();});
+  await until(()=>actions(x).includes('board'),'initial board');
+  function ready(){
+   if(drop)drop.title(c);
+   else for(let i=0;i<33;i++)c.observe(ram(0,true),meta);
+  }
+  ready();
+  await startRanked(x,c);
+  await until(()=>actions(x).includes('start'),'pending start');
+  x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'no');
+  x.win.dispatchEvent(new Event('focus'));
+  await until(()=>entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS')?.disabled===false,'opt-out observed');
+  await enableRanked(x);
+  release();
+  await until(()=>actions(x).includes('cancel'),'late receipt retired');
+  await turn();
+  ready();
+  if(drop)assert.equal(c.filterNativeFire(0xff),0xff,'no stale FIRE');
+  assert.equal(presses,0,'no stale F1');
+  assert.deepEqual(actions(x),['board','start','cancel']);
+  await startRanked(x,c);
+  await until(()=>status(x,drop?'STARTING GAME':'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'new admission');
+  await turn();
+  if(drop){
+   assert.equal(c.filterNativeFire(0xff),0xef,'new FIRE');
+   drop.tick(c,0);drop.tick(c,280);drop.tick(c,280,true,25);
+  }else{
+   ready();assert.equal(presses,1);assert.equal(releases,1);
+   c.observe(ram(0),meta);c.observe(ram(280),meta);
+   for(let i=0;i<25;i++)c.observe(ram(280,true),meta);
+  }
+  await until(()=>actions(x).filter(a=>a==='board').length===2,'fresh attempt refreshed');
+  assert.deepEqual(actions(x),['board','start','cancel','start','finish','board']);
+ });
+}
+
+import {createArenaAutomaticEntryPanel} from '../js/ccg-c64/arena/view/arena-entry-panel.mjs';
+import {createArenaParticipation} from '../js/ccg-c64/arena/client/arena-participation.mjs';
+import {normaliseArenaBoard,renderArenaCompactRows} from '../js/ccg-c64/arena/view/arena-board.mjs';
+
+for(const [game,gameKey] of [['Crossfire','c64-crossfire-sierra-online'],['Dropzone','c64-dropzone'],
+ ['Paradroid','c64-paradroid'],['Aztec Challenge','c64-aztec-challenge']]){
+ test(game+' cabinet paint cannot recover a previous member best from late focus reads',async t=>{
+  const x=setup(),paint=captureArenaPaint(x),pending=[];
+  let panel;
+  const participation=createArenaParticipation({win:x.win,onChange:()=>panel?.paint()});
+  panel=createArenaAutomaticEntryPanel({doc:x.doc,stage:x.stage,game,gameKey,win:x.win,participation,
+   makeBestTransport:({profile})=>({close(){},personalBest:({expectedMemberId})=>
+    new Promise(resolve=>pending.push({resolve,expectedMemberId,key:profile.gameKey}))})});
+  t.after(()=>{panel.dispose();participation.dispose();});
+  await panel.refreshMember();
+  assert.equal(pending[0].key,gameKey);assert.equal(pending[0].expectedMemberId,ID);
+  pending[0].resolve({score:280});await turn();
+  assert.equal(paint.best.at(-1),280);
+  x.win.dispatchEvent(new Event('focus'));
+  await until(()=>pending.length===2,'focus read held');
+  x.logout();
+  assert.equal(paint.best.at(-1),null,'sign-out immediately clears the secondary display');
+  await until(()=>entryControl(x,'SIGN IN')?.hidden===false,'guest controls restored');
+  assert(x.stage.before.find(el=>el.textContent.includes('Guest scores stay local.')));
+  const next='44444444-4444-4444-8444-444444444444';
+  x.win.ccgSupabase.getClient=async()=>({auth:{getSession:async()=>({data:{session:{
+   user:{id:next},access_token:jwt({sub:next,session_id:AID,role:'authenticated',aud:'authenticated',
+    iss:SOURCE+'/auth/v1',exp:Math.floor(Date.now()/1000)+600})}}})}});
+  x.win.ccgCommunityAuth.getProfile=()=>({id:next,display_name:'Next Fixture'});
+  x.win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_IN'}}));
+  await until(()=>pending.length===3,'next account read');
+  assert.equal(pending[2].expectedMemberId,next);
+  pending[2].resolve({score:90});await turn();
+  assert.equal(paint.best.at(-1),90);
+  const count=paint.best.length;
+  pending[1].resolve({score:930});await turn();
+  assert.equal(paint.best.length,count,'discard the late response before dispatch');
+  assert(entryControl(x,'PERSONAL BEST · 90 POINTS'));
+  assert(!paint.best.includes(930));
+  assert.deepEqual(actions(x),[]);
+ });
+}
+
+test('compact cabinet drops its public projection on private and closed transitions',()=>{
+ const x=setup(),paint=captureArenaPaint(x),target=x.doc.createElement('div');
+ target.className='ccg-arena-cabinet-board';
+ const expected={community:true,gameKey:'c64-dropzone',board:'alltime'};
+ const model=normaliseArenaBoard({...expected,ok:true,status:'available',records:[{playerName:'Fixture Player',score:280}]},expected);
+ assert.equal(model.rows.length,1);
+ for(const options of [{privateBoard:true},{closedNote:'SCORING CLOSED'},{closedNote:'PRIVATE ACCESS ENDED'}]){
+  renderArenaCompactRows(x.doc,target,model);
+  assert.equal(paint.boards.at(-1),model);
+  renderArenaCompactRows(x.doc,target,model,options);
+  assert.equal(paint.boards.at(-1),null);
+  assert.equal(target.ccgPublicBoard,null);
+ }
+ assert.equal(paint.boards.length,6);
+});

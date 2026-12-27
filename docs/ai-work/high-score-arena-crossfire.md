@@ -1,3 +1,13 @@
+## 27 December 2026 — Dropzone replay passed, original Aztec disk swap prepared
+
+Native test from 9837cbe99109a9fd575ee3c38d90da33e51c9e68 passed on the original Dropzone cartridge. Eight FIRE frames per start, first receipt cancelled on focus during activity, first GAME OVER local, early FIRE blocked, no adoption on re-enable, fresh FIRE at the legend and one fixture finish for the second 280. The public row remained while sign-out cleared the personal best. Log SHA-256 2cbae1efbe4be4f0c785f9995bc163e5ae4220e4eb3d963cfb724db7f5137650.
+
+Two new delayed admission cases passed for Crossfire and Dropzone. Restoring consent before a late reply gave one cancellation and no stale native input. All four member display tests passed for old focus replies arriving after a new member signed in. One compact board test passed for withholding private and closed projections. These use a local document, fixture sessions and RPC and inspect the cabinet event data, without testing actual browser layout.
+
+Node 24 with read-only permissions and a fetch-denying preload. Run node --test with --test-name-pattern='native Dropzone opt-out|delayed admission cannot start|cabinet paint cannot|compact cabinet drops' on tests/high-score-arena-sierra-heliohost-ui.test.mjs. The native test ran separately before the seven short tests were appended.
+
+Next use the previous offline D64 harness with the new --swap-boundary option. Node syntax passed. Test a same-byte reinsertion before the decisive PAL frame and RESET after the swap. No image or firmware included. All 75 locally loaded C64 JS and MJS sources checked against main 71325ee89ac392f8eccef89e1ea6a53b643f2409, with just the detached participation fix different. No release or live gameplay qualification.
+
 ## 27 December 2026 — offline Dropzone consent replay prepared
 
 Detached on 71325ee89ac392f8eccef89e1ea6a53b643f2409. Carried the participation correction and focused tests from d83ff318d00500f434e077a3eb2eac6da54d9dc0. The previous UI and participation suites were append-only against this baseline. Kept current cabinet views and new display events. Added a two-game original Dropzone CRT replay to check focus opt-out, local completion, restart gating, a fresh FIRE, refresh and personal best clearing. Node syntax passed and the 82,144-byte CRT matches SHA-256 0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7.
