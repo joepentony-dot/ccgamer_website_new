@@ -6,8 +6,8 @@ import {readAztecLocalScore,createLocalScoreReader} from '../js/ccg-c64/arena/vi
 const code=[
 [0x11ba,'a000a203b56029f04a4a4a4a18693099e205b56429f04a4a4a4a18693099fc05c8b560290f18693099e205b564290f18693099fc05c8ca10'],
 [0x1456,'f818b56069109560b56169009561b56269009562b56369009563']];
-function fixture(onSample){
- const o=createAztecFirstGauntletBoundary(),ram=new Uint8Array(65536);let frame=0;
+function fixture(onSample,options){
+ const o=createAztecFirstGauntletBoundary(options),ram=new Uint8Array(65536);let frame=0;
  for(const [a,h] of code)ram.set(Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),a);
  ram[8]=1;
  function observe(d016,d018,d011=27){const sample={ram,screenBase:0x400,vic:{d011,d016,d018},ran:true,frame:++frame};onSample?.(sample);return o.observe(sample);}
@@ -465,4 +465,44 @@ test('Aztec rejects transport and private pilot before touching auth or network'
  const valid=createArenaSupabaseTransport({enabled:true,win,profile:crossfire,fetchImpl:no,...grants});assert.ok(valid);valid.close();
  assert.equal(await openArenaHostedPilot({win,gameKey:aztec,fetchImpl:no,makeTransport:no}),null);
  assert.equal(calls,0);
+});
+test('Vermin accepts native D6 entry and retains a single local final after five losses',()=>{
+ const x=templeReturn();
+ for(let i=0;i<25;i++)x.card(4,3760);
+ x.transition(0,200);x.transition(0,200);
+ for(const scroll of [214,212,210,208,208,213,211]){
+  assert.equal(x.observe(scroll,30),null);
+  assert.equal(x.o.phase,'level4-active');
+ }
+ for(let n=1;n<=4;n++){x.ram[2]=n;x.observe(212,30);}
+ x.transition(5,192);x.bcd(3880);x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(4,3880),null);
+ const final=x.card(4,3880);
+ assert.equal(final.score,3880);assert.equal(final.eligibleForSubmission,false);
+ assert.equal(x.card(4,3880),null);
+});
+test('Vermin entry rejects unobserved initial scroll positions',()=>{
+ for(const d of [208,209,210,211,212,213,215]){
+  const x=templeReturn();
+  for(let i=0;i<25;i++)x.card(4,3760);
+  x.transition(0,200);x.observe(d,30);
+  assert.equal(x.o.phase,'invalid');assert.equal(x.o.final,null);
+ }
+});
+
+
+test('owner D64 diagnostic accepts only the observed fifth-loss card-mode bridge, retaining one local final',()=>{
+ const options={localDiagnosticMediaSha256:'f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94'};
+ const enter=opts=>{const x=fixture(undefined,opts);for(let n=1;n<=4;n++)x.live(n);x.transition(5);return x;};
+ const x=enter(options);
+ x.transition(5,200);assert.equal(x.o.phase,'returning');x.transition(0,200);
+ for(let i=0;i<24;i++)assert.equal(x.card(1,10),null);
+ const result=x.card(1,10);
+ assert.deepEqual(result,{kind:'aztec-first-gauntlet-evidence',score:10,frame:x.frame,stableFrames:25,verified:false,eligibleForSubmission:false});
+ assert.equal(x.card(1,20),null);assert.equal(x.o.final,result);
+ for(const opts of [undefined,{localDiagnosticMediaSha256:'0'.repeat(64)}]){const y=enter(opts);y.transition(5,200);assert.equal(y.o.phase,'invalid');assert.equal(y.o.final,null);}
+ for(const alter of [y=>y.transition(5,200),y=>y.transition(5),y=>y.card(2,10),y=>{y.ram[8]=2;y.transition(0,200)}]){
+  const y=enter(options);y.transition(5,200);alter(y);assert.equal(y.o.phase,'invalid');assert.equal(y.o.final,null);
+ }
+ const wrong=fixture(undefined,options);wrong.live(1);wrong.transition(5,200);assert.equal(wrong.o.phase,'invalid');assert.equal(wrong.o.final,null);
 });

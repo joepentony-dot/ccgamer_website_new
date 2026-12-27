@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
+import { createLocalDiskBootController } from "../js/ccg-c64/core/media/local-disk-boot.mjs";
 
 const app = fs.readFileSync("js/ccg-c64/app.js", "utf8");
 const start = app.indexOf("function basicReady() {");
@@ -12,7 +13,7 @@ const end = app.indexOf("// A fresh game must not inherit a previous disk", star
 assert.ok(start > 0 && end > start, "Automatic loader state machine must be present");
 const source = app.slice(start, end);
 
-function harness({ media = "disk", trueDrive = false } = {}) {
+function harness({ media = "disk", trueDrive = false, directoryBoot = false } = {}) {
   let basic = true;
   let driveIdle = true;
   let frames = 0;
@@ -55,10 +56,13 @@ function harness({ media = "disk", trueDrive = false } = {}) {
     context.advance();
   }
   function startLoad() {
-    context.load([
-      { ready: true }, { type: 'LOAD"*",8,1\r' }, { loadDone: true },
-      { type: "RUN\r" }, { postRun: media },
-    ]);
+    const steps = media === "disk"
+      ? createLocalDiskBootController().steps(directoryBoot)
+      : [
+        { ready: true }, { type: 'LOAD"*",8,1\r' }, { loadDone: true },
+        { type: "RUN\r" }, { postRun: media },
+      ];
+    context.load(steps);
     assert.equal(context.warpLoadActive, true);
     context.advance(); // READY
     context.advance(); // type LOAD
@@ -67,9 +71,9 @@ function harness({ media = "disk", trueDrive = false } = {}) {
     context.advance(); // observe loading
     machine.mem.ram[0x2C] = 0x08; // BASIC returns
     context.advance(); // loading done
-    context.advance(); // type RUN
+    context.advance(); // type RUN (or SYS for the verified local disk)
     context.advance(); // begin post-RUN observation
-    assert.equal(context.pending(), true, "RUN must not complete automatic warp");
+    assert.equal(context.pending(), true, "RUN/SYS must not complete automatic warp");
   }
   machine.mem.ram[0x2C] = 0x08;
   return {
@@ -88,6 +92,21 @@ test("After RUN, automatic warp observes six seconds before stopping", () => {
   assert.equal(h.context.warpLoadActive, false);
   assert.equal(h.context.pending(), false);
   assert.equal(h.stops(), 1);
+});
+
+test("Verified local directory boot preserves post-SYS warp and second-stage load tracking", () => {
+  const h = harness({ directoryBoot: true });
+  h.startLoad();
+  h.step(244);
+  h.machine.onLoadTrap(8);
+  h.step(4);
+  assert.equal(h.context.warpLoadActive, true);
+  h.step(60);
+  assert.equal(h.context.warpLoadActive, true, "SYS and a later LOAD must not finish warp early");
+  h.step(65);
+  assert.equal(h.context.warpLoadActive, false);
+  assert.equal(h.context.pending(), false);
+  assert.equal(h.machine.onLoadTrap, null);
 });
 
 test("A second-stage KERNAL disk LOAD extends warp until disk access settles", () => {
@@ -152,7 +171,18 @@ test("Real disk and tape load queues include a post-RUN settle stage", () => {
   const diskStart = app.indexOf('if (["d64", "d71", "d81", "g64"].includes(type))');
   const tapeStart = app.indexOf('if (type === "tap")');
   assert.ok(diskStart >= 0 && tapeStart > diskStart);
-  assert.match(app.slice(diskStart, tapeStart), /{ type: "RUN\\r" },\s*{ postRun: "disk" }/);
+  const diskSource=app.slice(diskStart,tapeStart);
+  assert.match(diskSource, /queueAutoStart\(localDiskBoot\.steps\(directoryBoot\)\);/,
+    "Real disk loader must queue the selected controller sequence");
+  const controller=createLocalDiskBootController();
+  assert.deepEqual(controller.steps(false), [
+    { ready:true }, { type:'LOAD"*",8,1\r' }, { loadDone:true },
+    { type:"RUN\r" }, { postRun:"disk" },
+  ], "Generic media must retain the post-RUN disk settle stage");
+  assert.deepEqual(controller.steps(true), [
+    { ready:true }, { type:'LOAD"-AZTEC CHALLENGE",8,1\r' }, { loadDone:true },
+    { type:"SYS4096\r" }, { postRun:"disk" },
+  ], "Verified directory boot must retain the post-SYS disk settle stage");
   assert.match(app.slice(tapeStart), /{ type: "RUN\\r" },\s*{ postRun: "tape" }/);
   assert.match(app, /if \(autoStartSteps\) autoWarpFrameCount\+\+/);
   assert.match(app, /if \(autoWarpTrackedMachine\) {\s*autoWarpTrackedMachine\.onLoadTrap = autoWarpPreviousLoadTrap/);

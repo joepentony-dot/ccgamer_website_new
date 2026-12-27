@@ -3306,89 +3306,114 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
 
 
 
-/* Mobile bezel decoration: out of flow, never intercepts gameplay input. */
-.ccg-c64-mobile-bezel-panel {
-  display: none;
-}
+/* Mobile bezel panels are absolutely positioned in measured spare space.
+   Reuse the verified marquee and both illustrated wings, never the black centre. */
+.ccg-c64-mobile-bezel-panel { display:none; }
 @media (pointer: coarse) and (orientation: portrait) {
-  .ccg-c64-console.is-mobile-playing.is-mobile-zoomed .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel:not([hidden]) {
-    position: absolute;
-    display: block;
-    box-sizing: border-box;
-    overflow: hidden;
-    pointer-events: none;
-    user-select: none;
-    background-position: center;
-    background-size: cover;
-    background-repeat: no-repeat;
-    contain: layout paint;
+  .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel[data-cabinet]:not([hidden]) {
+    display:grid;
+    place-items:center;
+    position:absolute;
+    box-sizing:border-box;
+    overflow:hidden;
+    pointer-events:none;
+    user-select:none;
+    contain:strict;
+    container-type:size;
+    border:1px solid var(--cabinet-light);
+    border-radius:8px;
+    --glow:color-mix(in srgb,var(--cabinet-light) 45%,transparent);
+    background:
+      radial-gradient(ellipse at 50% 0%,var(--glow),transparent 66%),
+      repeating-linear-gradient(115deg,#16233a 0 2px,#07101c 2px 5px);
+    box-shadow:inset 0 0 0 2px #030810,inset 0 0 12px var(--glow);
   }
-}
-
-/* Distinct crops from one verified cabinet image; no extra image assets. */
-@media (pointer: coarse) and (orientation: portrait) {
-  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] {
-    background-position: center top;
+  .ccg-c64-mobile-bezel-panel {
+    --wing-scale:485%;
+    --crop:33%;
+    --crop-x:3%;
+    --sign:185%;
+    --ratio:7.2;
+    --offset:0%;
   }
-  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="lower"] {
-    background-position: center bottom;
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="lower"][data-cabinet] {
+    --crop:69%;
   }
-  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-title {
-    position: absolute;
-    inset: auto 0 0;
-    padding: 0.25rem 0.65rem;
-    color: #fff;
-    background: linear-gradient(transparent, rgba(0,0,0,0.9));
-    font-size: clamp(0.75rem, 3.4vw, 1.1rem);
-    font-weight: 700;
-    line-height: 1.2;
-    text-align: center;
-    text-shadow: 0 1px 3px #000;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .ccg-c64-mobile-bezel-panel:is([data-cabinet="crossfire"],[data-cabinet="dropzone"]) {
+    --wing-scale:680%;
+    --ratio:6.9;
+    --offset:4%;
   }
-}
-
-/* Compact read-only scores: never expand the gameplay stage. */
-@media (pointer: coarse) and (orientation: portrait) {
-  .ccg-c64-mobile-bezel-panel .ccg-c64-mobile-bezel-scores {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    padding: 3px 8px;
-    box-sizing: border-box;
-    overflow: hidden;
-    background: rgba(5, 9, 18, 0.78);
-    color: #f4f6ff;
-    font-size: clamp(10px, 2.8vw, 14px);
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
+  .ccg-c64-mobile-bezel-panel:is([data-cabinet="aztec-challenge"],[data-cabinet="paradroid"]) {
+    --wing-scale:525%;
+    --ratio:6.2;
   }
-  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="upper"] .ccg-c64-mobile-bezel-scores {
-    inset: 0 0 auto;
+  .ccg-c64-mobile-bezel-panel[data-cabinet="paradroid"] { --crop:57%; --ratio:5.35; }
+  .ccg-c64-mobile-bezel-panel[data-cabinet="paradroid"][data-mobile-bezel-position="lower"] { --crop:84%; }
+  .ccg-c64-mobile-bezel-panel::before,.ccg-c64-mobile-bezel-panel::after {
+    content:"";
+    position:absolute;
+    inset:0 auto 0 0;
+    width:32%;
+    mask-image:linear-gradient(90deg,black 65%,transparent);
+    background:
+      linear-gradient(90deg,transparent 42%,#07101cab 82%,#07101c),
+      var(--bezel-art) var(--crop-x) var(--crop) / var(--wing-scale) auto no-repeat;
+    box-shadow:inset 0 2px #ffffff42,inset 0 -2px #0009;
   }
-  .ccg-c64-mobile-bezel-scores > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    min-width: 0;
+  .ccg-c64-mobile-bezel-panel::after {
+    inset:0 0 0 auto;
+    mask-image:linear-gradient(270deg,black 65%,transparent);
+    background:
+      linear-gradient(270deg,transparent 42%,#07101cab 82%,#07101c),
+      var(--bezel-art) calc(100% - var(--crop-x)) var(--crop) / var(--wing-scale) auto no-repeat;
   }
-  .ccg-c64-mobile-bezel-scores > div > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .ccg-c64-mobile-bezel-panel .ccg-bezel-centre {
+    position:relative;
+    z-index:1;
+    width:min(64cqw,calc(90cqh * var(--ratio)));
+    aspect-ratio:var(--ratio);
+    border-radius:5px;
+    background:#040910 var(--bezel-art) center var(--offset) / var(--sign) auto no-repeat;
+    box-shadow:0 0 0 2px #040911,0 0 0 3px var(--cabinet-light),0 0 12px var(--glow);
   }
-  .ccg-c64-mobile-bezel-scores > div > strong {
-    flex: none;
-    color: #f5ce76;
-    white-space: nowrap;
+  .ccg-c64-mobile-bezel-panel[data-mobile-bezel-position="lower"] .ccg-bezel-centre {
+    width:45%;
+    aspect-ratio:auto;
+    height:min(68cqh,54px);
+    background:
+      linear-gradient(90deg,#f1503e 20%,#ff9726 20% 40%,#ffda31 40% 60%,#73d980 60% 80%,#4ebeff 80%) center / 38% 21% no-repeat,
+      linear-gradient(#13263b,#030919) center / 52% 100% no-repeat,
+      repeating-linear-gradient(112deg,#070c15 0 4px,#4c647a 5px,#182634 6px 8px);
+  }
+  .ccg-c64-mobile-bezel-scores {
+    position:absolute;
+    z-index:2;
+    width:65%;
+    display:grid;
+    gap:1px;
+    padding:3px 7px;
+    box-sizing:border-box;
+    background:#030a16f5;
+    border:1px solid var(--cabinet-light);
+    border-radius:5px;
+    color:white;
+    font:700 clamp(10px,3cqw,14px)/1.13 monospace;
+    font-variant-numeric:tabular-nums;
+    box-shadow:0 0 10px var(--glow);
+  }
+  .ccg-c64-mobile-bezel-scores > div { display:flex; justify-content:space-between; gap:6px; }
+  .ccg-c64-mobile-bezel-scores span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ccg-c64-mobile-bezel-scores strong { color:#ffda75; }
+  [data-mobile-bezel-position="upper"] .ccg-c64-mobile-bezel-scores { bottom:4px; }
+  @container (height >= 72px) {
+    [data-mobile-bezel-position="upper"]:has(.ccg-c64-mobile-bezel-scores) .ccg-bezel-centre {
+      width:min(62cqw,calc((100cqh - 36px) * var(--ratio)));
+      bottom:13px;
+    }
+  }
+  @container (height < 72px) {
+    .ccg-c64-mobile-bezel-scores { display:none; }
   }
 }
 

@@ -103,10 +103,23 @@ for(const kind of Object.keys(expected)){
 }
 // Exercise the actual local runtime's shared authoritative impact callback.
 const rt=read("game-local-runtime.js"),source=rt.slice(rt.indexOf("function hostEnemyStep("),rt.indexOf("function onHit("));
-const local={id:"P1",health:8,armor:0};let hooks,absorbed=false,knockbacks=0;
-const impact=new Function("PGR","run","A","host","world","allPlayers","isDeathStalkerEnemy","window","findLocal","hurtPlayer","knockPlayerAway",source+"\nreturn hostEnemyStep")({difficulty:()=>({enemyDamage:1,enemyTempo:1})},{floor:9},{stepEnemies:(_h,_m,_p,_dt,h)=>{hooks=h}},{},{map:[]},()=>[local],()=>false,box.window,id=>id==="P1"?local:null,(p,n)=>{if(!absorbed)p.health-=n},()=>knockbacks++);
-impact(1);assert.equal(hooks.drainBite,hooks.melee);assert.equal(hooks.drainBite({kind:"bloodLeech"},local,2),2);
-absorbed=true;assert.equal(hooks.drainBite({kind:"bloodLeech"},local,2),0);assert.equal(hooks.drainBite({kind:"bloodLeech"},{id:"remote"},2),0);assert.equal(knockbacks,2);
+// Preserve the real impact owner: healing follows actual HP loss, while
+// knockback requires a surviving local player in playing mode.
+for(const [label,health,mode,absorbed,target,expectedLoss,expectedKnocks] of [
+ ["normal",8,"playing",false,"P1",2,1],
+ ["absorbed",8,"playing",true,"P1",0,0],
+ ["remote",8,"playing",false,"remote",0,0],
+ ["lethal",1,"playing",false,"P1",1,0],
+ ["respawning",8,"respawning",false,"P1",2,0],
+ ["already dead",0,"playing",false,"P1",0,0],
+]){
+ const local={id:"P1",health,armor:0};let hooks,knockbacks=0;
+ const impact=new Function("PGR","run","A","host","world","allPlayers","isDeathStalkerEnemy","window","findLocal","hurtPlayer","knockPlayerAway","mode",source+"\nreturn hostEnemyStep")({difficulty:()=>({enemyDamage:1,enemyTempo:1})},{floor:9},{stepEnemies:(_h,_m,_p,_dt,h)=>{hooks=h}},{},{map:[]},()=>[local],()=>false,box.window,id=>id==="P1"?local:null,(p,n)=>{if(!absorbed)p.health=Math.max(0,p.health-n)},()=>knockbacks++,mode);
+ impact(1);assert.equal(hooks.drainBite,hooks.melee,label+" shared impact owner");
+ assert.equal(hooks.drainBite({kind:"bloodLeech"},{id:target},2),expectedLoss,label+" HP loss");
+ assert.equal(local.health,health-expectedLoss,label+" remaining HP");
+ assert.equal(knockbacks,expectedKnocks,label+" knockback count");
+}
 const render=read("game-render.js"),src=render.slice(render.indexOf("const r322EnemyPalettes="),render.indexOf("const r322EnemyCells=")),cell=vm.runInNewContext(src+"\nr322EnemyCell");
 let frames=0;const sig=new Set();
 for(const kind of Object.keys(expected)){

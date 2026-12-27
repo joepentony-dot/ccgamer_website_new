@@ -51,6 +51,9 @@ for(const {floor,seed} of cases){
   const target=floor>=12?4:floor>=8?3:floor>=3?2:1,hs=h.hazardRooms||[],cells=new Set(hs.flatMap(q=>q.cells.map(key)));
   check(hs.length===target&&new Set(hs.map(q=>q.type)).size===target,seed+': gallery count or diversity');
   check(new Set(hs.map(q=>q.roomId)).size===target,seed+': shared gallery room');
+  // Each complete campaign census must contain its scheduled new mechanism.
+  const addedType={12:'aegisLattice',13:'echoSeal',14:'flameJet',15:'gloomPrism'}[floor];
+  if(addedType)check(hs.some(q=>q.type===addedType),seed+': missing scheduled R492 gallery '+addedType);
   for(const q of hs){
    check(q.r489CanonicalGallery===true&&q.cells.length>0,seed+': canonical gallery owner');
    check(q.v142Zone&&q.v142ZoneRouteRole,seed+': missing zone metadata');
@@ -64,7 +67,9 @@ for(const {floor,seed} of cases){
   check(!(h.items||[]).some(q=>q.active&&forbidden.has(key(q))),seed+': active pickup on forbidden footprint');
   count++;total+=hs.length;
  }
- check(types.size===9&&total===80&&count===30,'R489 two complete campaign censuses');
+ check(total===80&&count===30,'R489 two complete campaign censuses');
+ const expectedTypes=['aegisLattice','arcRune','arrows','blade','counterweight','crusher','echoSeal','embers','flameJet','gasVent','gloomPrism','runeMine','siphonGrate'];
+ check(types.size===expectedTypes.length&&expectedTypes.every(type=>types.has(type)),'R492 full original and expanded gallery coverage: '+[...types].sort().join(','));
  console.log('R489 PASS',count,'composed worlds',total,'galleries',types.size,'distinct types; zero audited placement overlaps');
 
 }

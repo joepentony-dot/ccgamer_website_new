@@ -105,9 +105,10 @@ async function verifyPracticeProgressAndRestart(){
  const run={tutorialSandbox:true,trainingChamber:"combat-basics"},h={trainingFixture:{spawn:{x:1,y:1},enemyId:"e",itemIds:["a","b","c"],collectedIds:[]}},p={id:"P1",x:1,y:1};
  assert.equal(api.trainingObjective({},h,p),null);assert(api.trainingObjective(run,h,p).includes("Move 0/1"));assert(!api.noteTrainingPickup(run,h,{id:"a"},{id:"P2"}));assert(!api.noteTrainingPickup(run,h,{id:"other"},p));assert(api.noteTrainingPickup(run,h,{id:"a"},p));assert(!api.noteTrainingPickup(run,h,{id:"a"},p));assert(!api.noteTrainingDefeat(run,h,{id:"e",alive:true},p));assert(!api.noteTrainingDefeat(run,h,{id:"other",alive:false},p));assert(api.noteTrainingDefeat(run,h,{id:"e",alive:false},p));assert(api.noteTrainingPickup(run,h,{id:"b"},p));assert(api.noteTrainingPickup(run,h,{id:"c"},p));assert(!h.trainingFixture.complete);p.x=2;assert(api.trainingObjective(run,h,p).startsWith("TRAINING COMPLETE"));assert(h.trainingFixture.complete);assert(api.trainingObjective(run,h,p).startsWith("TRAINING COMPLETE"));
  const c=main.indexOf("function syncTrainingRestartButton("),d=main.indexOf("function showRulebook(",c);assert(c>=0&&d>c);
- const rapi=new Function('let run={tutorialSandbox:true,trainingChamber:"combat-basics"},mode="paused",calls=[],allowed=true;const document={fullscreenElement:null},trainingChamberPlan=x=>x==="combat-basics"?{}:null,requestPlayFullscreen=()=>Promise.resolve(allowed),quitToMenu=async()=>{calls.push("quit");run=null;mode="menu"},beginRun=o=>{calls.push(o.trainingChamber);mode="playing";return true},settlePauseAttackCadence=()=>calls.push("settle"),focusGameplayKeyboard=()=>calls.push("focus");'+main.slice(c,d)+'return {restart:restartTrainingChamber,calls,set:(r,m)=>{run=r;mode=m},allow:v=>allowed=v}')();
- rapi.allow(false);assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.length,0);rapi.allow(true);const aa=rapi.restart(),bb=rapi.restart();assert.equal(await bb,false);assert.equal(await aa,true);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus");rapi.set({floor:1},"paused");assert.equal(await rapi.restart(),false);
- assert(local.includes("noteTrainingDefeat(run,host,e,attacker)"));assert(local.includes("noteTrainingPickup(run,host,i,p)"));assert(core.includes("UI.mission.textContent=trainingText||"));
+ const hudModeStart=core.indexOf("function r492TrainingHudMode("),hudModeEnd=core.indexOf("function sync(){",hudModeStart);assert(hudModeStart>=0&&hudModeEnd>hudModeStart);
+ const rapi=new Function(core.slice(hudModeStart,hudModeEnd)+'let run={tutorialSandbox:true,trainingChamber:"combat-basics"},world={r413Training:true},mode="paused",calls=[],allowed=true,r491Course=null;const R491_TRAINING_ORDER=["combat-basics"],window={};const document={fullscreenElement:null},trainingChamberPlan=x=>x==="combat-basics"?{}:null,requestPlayFullscreen=()=>Promise.resolve(allowed),quitToMenu=async()=>{calls.push("quit");run=null;mode="menu"},beginRun=o=>{calls.push(o.trainingChamber);mode="playing";return true},settlePauseAttackCadence=()=>calls.push("settle"),focusGameplayKeyboard=()=>calls.push("focus");'+main.slice(c,d)+'return {restart:restartTrainingChamber,calls,set:(r,m,w={r413Training:true})=>{run=r;mode=m;world=w},allow:v=>allowed=v}')();
+ rapi.allow(false);assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.length,0);rapi.allow(true);const aa=rapi.restart(),bb=rapi.restart();assert.equal(await bb,false);assert.equal(await aa,true);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus");rapi.set({floor:1},"paused");assert.equal(await rapi.restart(),false);rapi.set({floor:1,tutorialSandbox:true,trainingChamber:"combat-basics"},"paused",{});assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus","stale metadata in a procedural room cannot restart or discard a campaign");
+ assert(local.includes("noteTrainingDefeat(run,host,e,attacker)"));assert(local.includes("noteTrainingPickup(run,host,i,p)"));assert(core.includes("r492WriteHudText(UI.mission,trainingText||"));
 }
 await verifyPracticeProgressAndRestart();
 console.log("R357 practice completion and restart PASS");
@@ -492,7 +493,7 @@ function verifyExitPractice(read,assert){
   Object.assign(p,pos);api.floorComplete(p.name);assert(!f.complete);Object.assign(p,world.exit);api.floorComplete(p.name);assert(f.complete);assert.equal(api.wins(),1);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!run.floorComplete);assert.equal(run.floor,1);api.floorComplete(p.name);assert.equal(api.wins(),1);
   const normal=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingExit(world,host,normal),null);
  }
- assert(campaign.includes('if(UI?.mission&&!runState.tutorialSandbox)'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
+ assert(campaign.includes('if(UI?.mission&&(!runState.tutorialSandbox||(runState.trainingChamber&&typeof r492TrainingHudMode==="function"&&!r492TrainingHudMode(runState,world))))'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
 }
 verifyExitPractice(read,assert);
 console.log("R373 Threshold exit gate, real campaign stairs authorization and isolated completion PASS");
@@ -582,8 +583,10 @@ function verifyR382Contracts(read,assert){
  `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
  const wearable=read("v10-42-r80-wearable-equipment.js"),effectSource=wearable.slice(wearable.indexOf("  function rarityIndex("),wearable.indexOf("  function escHtml("))+wearable.slice(wearable.indexOf("  function gearTierFor("),wearable.indexOf("  function r345GearIcon("));
  window.CCGLostSizzlerV142R80WearableEquipment={effectValues:new Function("PGR",effectSource+"return effectValues")(api.PGR)};
- const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,26);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
- assert.equal(titles.size,26);assert.equal(names.size,7);
+ // R492 adds two contracts; require every earlier contract and both additions.
+ const expectedStats=["wardens","arena","rescue","memory","torches","bridge","timed","champions","generators","shrines","secrets","nest","horde","boulder","expedition","runes","stone","brake","sluice","relicSeals","cryptBraziers","forgeValves","oathbreakers","mirrorSeals","merchantEscort","rooms","prismSurvey","twilightHunt"].sort();
+ const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,expectedStats.length);assert.deepEqual(rows.map(row=>row.stat).sort(),expectedStats);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
+ assert.equal(titles.size,expectedStats.length);assert.equal(names.size,7);
  let offers=0;const offered=new Set();
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
    const run=api.PGR.makeRun({difficulty,seed:"R382-encounters-"+difficulty+"-"+floor});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);
@@ -695,3 +698,50 @@ await import("./v10-42-r486-triggered-galleries.mjs");
 
 // R487: actual native quest dialogue and R49 frame ownership regression.
 await import("./v10-42-r487-dialogue-controller-owner.mjs");
+
+// R492: new gameplay contracts run inside the existing native qualification.
+await import("./v10-42-r492-hazard-feedback.mjs");
+await import("./v10-42-r492-late-gallery-mechanisms.mjs");
+await import("./v10-42-r492-gloom-prism.mjs");
+await import("./v10-42-r492-prism-survey.mjs");
+await import("./v10-42-r492-aegis-lattice.mjs");
+
+await import("./v10-42-r492-late-room-events.mjs");
+
+await import("./v10-42-r492-living-timed-trials.mjs");
+
+await import("./v10-42-r492-generator-spawn-reservations.mjs");
+
+// R492: optional Iron Bellkeeper miniboss uses the final safe placement and damage owners.
+await import("./v10-42-r492-iron-bellkeeper.mjs");
+
+// R492: second optional miniboss, with mobile pursuit, fixed thrust and recovery.
+await import("./v10-42-r492-ashen-duelist.mjs");
+
+
+// Guided-course menu regression: optional replay has its own responsive
+// section, and no long lesson card is a peer of the primary mode cards.
+{
+ const guide=read("v10-23-tutorial-guidance.js"),core=read("game-core.js");
+ assert(guide.includes('row.insertAdjacentElement("afterend",section)'));
+ assert(guide.includes('section.appendChild(toggle)'));assert(guide.includes('section.appendChild(panel)'));
+ assert(guide.includes('grid-template-columns:minmax(0,1fr)'));
+ const order=JSON.parse(core.match(/const R491_TRAINING_ORDER=Object.freeze\((\[[^\]]+\])\)/)[1]);
+ const replayOrder=[...guide.match(/const lessons=\[\[button,[^\n]+/)[0].matchAll(/\[(\w+),"/g)].map(x=>x[1]);
+ assert.deepEqual(replayOrder,["button","equipment","merchant","traps","crossbow","boulder","wind","memory","torch","bridge","quest","secret","sanctuary","rescue","recovery","alchemy","death","count","guardian","exit","sigil"]);
+ assert.equal(replayOrder.length,order.length);
+ // Execute the exact course entry and menu-return functions against isolated
+ // state. Exiting an authored chapter retains its session index; leaving a
+ // normal campaign never changes it.
+ const main=read("game-main.js"),start=core.indexOf("const R491_TRAINING_ORDER="),end=core.indexOf("async function r491SkipCourse",start);
+ const q=main.indexOf("async function quitToMenu()"),qe=main.indexOf("// R357:",q);
+ const hudOwnerStart=core.indexOf("function r492TrainingHudMode("),hudOwnerEnd=core.indexOf("function sync(){",hudOwnerStart);assert(hudOwnerStart>=0&&hudOwnerEnd>hudOwnerStart);
+ const course=new Function(core.slice(start,end)+core.slice(hudOwnerStart,hudOwnerEnd)+
+ 'let mode="menu",run=null,world=null,trainingLaunchPending=false;const opened=[];const node={classList:{add(){},remove(){}}};const UI={pause:node,floorComplete:node,levelUp:node,end:node,menu:node};const document={getElementById:()=>null};const S={setStalkerNear(){},startMusic(){}};const hideStaticPanels=()=>{},closeInventoryForMenu=()=>{},clearAbandonedRun=()=>{run=null;world=null},setRunPresentation=()=>{},refreshCollection=()=>{},syncFullscreenState=()=>{};async function startTrainingChamber(chamber){opened.push(chamber);run={tutorialSandbox:true,trainingChamber:chamber};world={r413Training:true};mode="playing";return true;}'+
+ main.slice(q,qe)+'return {start:r491StartCourse,quit:quitToMenu,opened,index:i=>{r491Course.index=i;run.trainingChamber=R491_TRAINING_ORDER[i]},resume:()=>r491CourseRetryIndex,campaign:()=>{mode="playing";run={floor:4};world={};},stale:()=>{mode="playing";r491Course={index:3};run={floor:4,tutorialSandbox:true,trainingChamber:R491_TRAINING_ORDER[3]};world={};}}')();
+ assert(await course.start());course.index(7);await course.quit();assert.equal(course.resume(),7);
+ course.campaign();await course.quit();assert.equal(course.resume(),7);
+ course.stale();await course.quit();assert.equal(course.resume(),7,"procedural world with retained tutorial flags cannot overwrite the authentic retry point");
+ assert(await course.start());assert.equal(course.opened[1],order[7]);
+ console.log("R492 guided tutorial replay containment and session resume isolation PASS");
+}

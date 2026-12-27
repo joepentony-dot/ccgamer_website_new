@@ -230,6 +230,16 @@
     try{if(typeof damageFlash!=="undefined"&&damageFlash>0)damageFlash=Math.max(0,damageFlash-dt/500)}catch(error){noteFault("frame-clock",error)}
     if(soloHandled)runSoloUpdates(gap);
     else try{if(typeof update==="function")update(dt)}catch(error){noteFault("update",error)}
+    // Canonical RAF replaced the core loop, which formerly owned the adaptive
+    // graphics sampler. Sample only accepted visible active frames, once;
+    // never include a menu/pause/background gap or change simulation cadence.
+    try{
+      const quality=window.CCGLostSizzlerV142R70RenderPerformance;
+      if(modeNow==="playing"&&!document.hidden){
+        if(modeChanged&&quality?.state)quality.state.lastFrameAt=0;
+        quality?.sampleFrame?.(t);
+      }else if(quality?.state)quality.state.lastFrameAt=0;
+    }catch(error){noteFault("render-quality",error)}
     try{if(typeof render==="function")render()}catch(error){noteFault("render",error)}
     try{requestAnimationFrame(stableLoopR59)}catch(error){noteFault("raf",error);setTimeout(()=>{try{requestAnimationFrame(stableLoopR59)}catch(secondError){noteFault("raf-retry",secondError)}},16)}
   }

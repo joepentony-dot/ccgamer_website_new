@@ -3,7 +3,7 @@
   "use strict";
   if(window.CCGLostSizzlerV142ArtefactShopStability)return;
 
-  const diagnostics={installs:0,rebinds:0,trades:0,rollbacks:0,insufficient:0,installWaits:0};
+  const diagnostics={installs:0,rebinds:0,trades:0,rollbacks:0,insufficient:0,installWaits:0,refreshFailures:0};
   let installed=false,installTimer=0;
 
   function currentPlayer(){try{return typeof p1!=="undefined"?p1:null}catch(_){return null}}
@@ -30,7 +30,14 @@
     }
     return false;
   }
+  function refreshVesselWallet(player=currentPlayer()){
+    // The displayed Vessel ledger is independent of network broadcasts and
+    // of other render wrappers. Never let a committed trade show old Essence.
+    if(!player||!alchemistOpen())return false;
+    try{if(typeof UI==="undefined"||!UI?.shopArtefacts)return false;UI.shopArtefacts.textContent=String(nonNegativeInt(player.banishmentEssence));return true}catch(_){diagnostics.refreshFailures++;return false}
+  }
   function cleanFlaskCards(){
+    refreshVesselWallet();
     try{
       const root=typeof UI!=="undefined"?UI?.shopItems:null;if(!root)return 0;
       let removed=0;
@@ -158,7 +165,12 @@
     try{window.dispatchEvent(new CustomEvent("ccg:dungeon-inventory-changed",{detail:{kind:"banishment",source:"alchemist",count:PGR.inventoryKindCount(player,"banishment")}}))}catch(_){}
     try{S.sfx("shrine")}catch(_){}
     try{showToast("BANISHMENT FLASK DISTILLED",`${need} Essence consumed. Exactly one Banishment Flask has been added; Score and Gold are unchanged.`,"gold",8000)}catch(_){}
-    try{if(host)host.revision++;broadcastWorld();renderShop();sync()}catch(_){}
+    // A failed broadcast must not prevent the local redraw, and a failing
+    // shop wrapper must not suppress sync or the final authoritative wallet.
+    for(const effect of [()=>{if(host)host.revision++},()=>broadcastWorld(),()=>renderShop(),()=>sync()]){
+      try{effect()}catch(_){diagnostics.refreshFailures++}
+    }
+    refreshVesselWallet(player);
     return true;
   }
 

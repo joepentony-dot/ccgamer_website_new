@@ -29,8 +29,22 @@ for(const [id,fn] of Object.entries(ids)){
  assert.ok(spawn,id+' fixture');assert.equal(h.trainingFixture.id,id);
  assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' trainer');
  const npc=h.r413Instructor;
- assert.equal(Math.abs(npc.x-spawn.x)+Math.abs(npc.y-spawn.y),1,id+' trainer adjacency');
+ // The automatic introduction needs no physical bump, but every instructor
+ // remains reachable for a deliberate adjacent reminder. No initial cardinal
+ // movement (including a held direction) can collide with the instructor.
+ assert.notEqual(npc.x,w.start.x,id+' vertical starting lane');
+ assert.notEqual(npc.y,w.start.y,id+' horizontal starting lane');
+ assert.equal(Math.abs(npc.x-w.start.x)+Math.abs(npc.y-w.start.y),3,id+' nearby instructor');
+ for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+   const x=w.start.x+dx,y=w.start.y+dy;
+   assert.ok(ctx.W.playerWalkable(w.map,x,y,h),id+' initial movement free');
+   assert.ok(![npc,h.r349Questgiver].filter(Boolean).some(n=>n.x===x&&n.y===y),id+' no initial NPC collision');
+ }
+ assert.ok(ctx.W.playerWalkable(w.map,npc.x+1,npc.y,h),id+' reminder accessible from adjacent tile');
  assert.ok(!ctx.SYS.lootForbiddenCells(h).has(k(npc)),id+' trainer safety');
+ assert.notEqual(w.startRoomId,h.trainingFixture.roomId,id+' independent briefing room');
+ assert.equal(npc.roomId,w.startRoomId);
+ assert.ok(w.edges.some(e=>e.a===w.startRoomId&&e.b===ctx.W.roomAt(w,spawn.x,spawn.y)),id+' connected ingress');
  if(id==='death-stalker'||id==='count-loadula'){
    const count=id==='count-loadula',target=count?h.stalker:h.enemies[0];assert.ok(target);
    assert.equal(h.enemies.length,count?0:1);assert.equal(Boolean(h.stalker),count);
@@ -70,7 +84,7 @@ for(const [id,fn] of Object.entries(ids)){
  assert.equal(ctx.r413TrainingLayout('test',{...run,tutorialSandbox:false}),null);
 }
 // The real Count tick must move at Floor 1 only in its authored lesson.
-vm.runInContext(slice(play,'updateStalker','updateBanishment'),ctx);
+vm.runInContext(slice(play,'r491InBriefing','updateBanishment'),ctx);
 const run={floor:1,tutorialSandbox:true,trainingChamber:'count-loadula',difficulty:'ARCADE',floorXP:100};
 const {world:w,host:h}=ctx.r413TrainingLayout('count',run);
 const spawn=ctx.prepareTrainingWarden(w,h,run);
@@ -118,7 +132,7 @@ vm.runInContext(`
       world=authored.world;host=authored.host;
       ${practiceLine}
       if(!practiceSpawn||!r413InstallInstructor(world,host,run,practiceSpawn))throw Error('invalid training fixture');
-      p1={id:'P1',...practiceSpawn,health:10};
+      p1={id:'P1',...world.start,health:10};
       explored=new Map();if(['exit-basics','sigil-basics'].includes(run.trainingChamber))seedTrainingExitMap(world,host,run,p1,explored);
     }else{
       world={rooms:[{id:0,x:0,y:0,w:12,h:12,depth:0,dedicatedHazard:true,dangerous:true}],startRoomId:0};

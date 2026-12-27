@@ -47,4 +47,16 @@ assert.ok(html.includes(`v10-41-cache-guard.js?v=${CACHE}`),"the cache guard its
 
 assert.match(bootstrap,/v10-42-stage6-zone-gameplay\.js/,"r52 must load the Stage 6 zone gameplay owner through the ordered bootstrap");
 
-console.log("Dungeon Carnage blocking release and ordered-bootstrap cache identity contract passed.");
+// Both publicly supported route entry points must agree with the same
+// release identity before the shared ordered runtime starts. The canonical
+// source fallback still resolves assets through its existing legacy base.
+const canonicalHtml=fs.readFileSync(path.join(root,"../c64-dungeon-carnage/index.html"),"utf8");
+const canonicalBuild=canonicalHtml.match(/<meta name="ccg-lost-sizzler-build" content="([^"]+)"/i)?.[1]||"";
+const canonicalCache=canonicalHtml.match(/<meta name="ccg-lost-sizzler-cache" content="([^"]+)"/i)?.[1]||"";
+const canonicalAssets=[...canonicalHtml.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+\?v=([^"&]+))"/g)].map(match=>({url:match[1],token:match[2]}));
+assert.equal(canonicalBuild,BUILD,"canonical entry must advertise the same release build");
+assert.equal(canonicalCache,CACHE,"canonical entry must start with the same cache token");
+assert.ok(canonicalAssets.length>=30,"canonical entry retains the ordered local assets");
+for(const asset of canonicalAssets)assert.equal(asset.token,CACHE,"canonical entry loads stale asset: "+asset.url);
+assert.deepEqual(canonicalAssets.map(a=>a.url).sort(),localAssets.map(a=>a.url).sort(),"canonical and legacy entry points must retain the same pinned asset set");
+console.log("Dungeon Carnage blocking release and ordered-bootstrap cache identity contract passed on both routes.");

@@ -1,14 +1,18 @@
 function hostEnemyStep(dt){
+  if(run?.tutorialSandbox&&world?.r413Training&&r491InBriefing(p1))return;
   const difficulty=PGR.difficulty(run),dm=difficulty.enemyDamage,tempo=Math.max(.55,Math.min(1.25,Number(difficulty.enemyTempo||1)));
   // R481: only actual local HP loss can restore a Blood Leech. Armour,
   // charm, invulnerability and a nonlocal target cannot create free healing.
-  const impact=(e,target,power)=>{power=Math.max(1,Math.round(power*dm*(e.namedDamageScale||1)));const source=isDeathStalkerEnemy(e)?"Death Stalker":e.follower?.name||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.championName||e.kind,lp=findLocal(target.id);if(lp){const before=lp.health;hurtPlayer(lp,power,false,source);const lost=Math.max(0,before-lp.health);if(before>power)knockPlayerAway(lp,e);return lost}return 0};
+  const impact=(e,target,power)=>{power=Math.max(1,Math.round(power*dm*(e.namedDamageScale||1)));const source=isDeathStalkerEnemy(e)?"Death Stalker":e.follower?.name||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.championName||e.kind,lp=findLocal(target.id);if(lp){const before=lp.health;hurtPlayer(lp,power,false,source);const lost=Math.max(0,before-lp.health);if(lost>0&&lp.health>0&&mode==="playing")knockPlayerAway(lp,e);return lost}return 0};
   A.stepEnemies(host,world.map,allPlayers(),Number(dt||0)*tempo,{
     shoot:s=>{s.power=Math.max(1,Math.round((s.power||1)*dm*(s.damageScale||1)));spawnEnemyShot(s)},
     melee:impact,drainBite:impact,
     // Only a successful local, nonlethal hit can drain energy. Never take
     // the last four reserve units, and never affect a remote or dead player.
     siphon:(e,target,power)=>{const lost=impact(e,target,power),lp=findLocal(target.id);if(lost>0&&lp&&lp.health>0&&mode==="playing"&&Number.isFinite(lp.mana)&&lp.mana>4){const drain=Math.min(2,lp.mana-4);lp.mana-=drain;lp.ammoFlashMs=C.player.ammoFlashMs;floatText(lp.x,lp.y,"ENERGY -"+drain,P.cyan);sync()}return lost},
+    // R492: damage and light loss share the authoritative local damage owner.
+    // Never consume spare torches, extinguish the last five seconds or drain a nonlocal/dead/protected player.
+    lanternDrain:(e,target,power)=>{const lp=findLocal(target.id);if(!lp||!Number.isFinite(lp.torchMs)||lp.torchMs<=5000)return 0;const lost=impact(e,target,power);if(lost>0&&lp.health>0&&mode==="playing"&&Number.isFinite(lp.torchMs)&&lp.torchMs>5000){const drain=Math.min(5000,lp.torchMs-5000);lp.torchMs-=drain;floatText(lp.x,lp.y,"LIGHT -"+(drain/1000).toFixed(1)+"s",P.gold);sync()}return lost},
     notice:(html,sound,source)=>{const goblinEvent=Boolean(source?.treasureGoblin),audible=goblinEvent||Boolean(source&&localPlayers().some(p=>visibleTo(p,source.x,source.y)));if(audible){if(sound)S.sfx(sound);say(html,sound==="flame"?"red":"gold");if(goblinEvent){const escaped=Boolean(source.treasureGoblinEscaped),title=escaped?"TREASURE GOBLIN ESCAPED":"TREASURE GOBLIN SPOTTED",detail=escaped?"The goblin got away with its loot.":"Catch the goblin before the escape timer expires.";if(!window.CCGLostSizzlerV141LandingNotificationPolish?.showMajor?.(title,detail,escaped?"red":"gold",8000))showToast(title,detail,escaped?"red":"gold",8000)}}},
     alert:(e,state,reason)=>{const seenHere=localPlayers().some(p=>visibleTo(p,e.x,e.y));if(state==="alert"&&seenHere){S.sfx("alert");floatText(e.x,e.y,"!",P.red);if(reason==="room"&&Math.random()<.18)say(`<strong>ROOM ALERT.</strong> ${e.follower?.name||window.CCGDungeonEnemyIdentity?.label?.(e,{floor:Number(run?.floor||e.v142Floor||1)})||e.championName||"Something"} has spotted you.`,"red")}if(state==="search"&&seenHere)S.sfx("search")}
   },world)
@@ -171,7 +175,7 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   power=elementalDamage(e,power,element);e.flash=160;e.hpBarMs=2800;e.hitStunMs=Math.max(e.hitStunMs||0,C.enemy.hitStunMs||1000);
   let hpDamage=power;
   if((e.armor||0)>0){const absorbed=Math.min(e.armor,hpDamage);e.armor-=absorbed;hpDamage-=absorbed;S.sfx("armour");burst(e.x,e.y,P.blue,7,1.0);ring(e.x,e.y,P.blue,18);floatText(e.x,e.y,`ARM -${absorbed}`,P.cyan)}
-  if(hpDamage>0){e.hp-=hpDamage;S.sfx("hit");burst(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:e.weakness===element?P.cyan:P.orange,8,1.2);ring(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:P.orange,20);floatText(e.x,e.y,`-${hpDamage}`,P.white);if(!isDeathStalkerEnemy(e)&&!(e.treasureGoblin&&e.hp<=0))knockEnemyAway(e,attacker)}
+  if(hpDamage>0){e.hp-=hpDamage;S.sfx("hit");burst(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:e.weakness===element?P.cyan:P.orange,8,1.2);ring(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:P.orange,20);floatText(e.x,e.y,`-${hpDamage}`,P.white);if(!e.r492Bellkeeper&&!e.r492AshenDuelist&&!isDeathStalkerEnemy(e)&&!(e.treasureGoblin&&e.hp<=0))knockEnemyAway(e,attacker)}
   // Knockback can recursively apply lethal trap/vortex damage. If that call
   // already completed the death, it owns all defeat and reward accounting.
   if(!e.alive||e.hp>0)return;
@@ -185,6 +189,18 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   if(e.follower){stats.elites++;run.stats.namedDefeats=(run.stats.namedDefeats||0)+1;PGR.recordNamedEncounter(e.follower.name,true)}
   if(isDeathStalkerEnemy(e)){run.stats.stalkerEscapes=(run.stats.stalkerEscapes||0)+1;host.defeatedDeathStalkers=host.defeatedDeathStalkers||[];if(!host.defeatedDeathStalkers.includes(e.id))host.defeatedDeathStalkers.push(e.id);if(e.timedHunter){const tr=(host.timedRooms||[]).find(t=>t.hunterId===e.id||`death-stalker-${t.id}`===e.id);if(tr)tr.stalkerDefeated=true}}
   const fx={type:e.skeleton?"bones":"death",x:e.x,y:e.y,color:e.guardian?P.red:e.follower?P.gold:isDeathStalkerEnemy(e)?P.purple:e.champion?P.cyan:e.skeleton?"#e8dfbf":P.pink,elite:Boolean(e.follower||e.guardian||e.champion||isDeathStalkerEnemy(e)),kind:e.kind||"guardian",r299Role:e.r299Role,r302ShieldCharges:e.r302ShieldCharges,followerKind:e.follower?.kind||"",champion:Boolean(e.champion),guardian:Boolean(e.guardian),exitWarden:Boolean(e.exitWarden),deathStalker:Boolean(e.deathStalker),voidStalker:Boolean(e.voidStalker),facing:e.facing?{x:Number(e.facing.x||0),y:Number(e.facing.y||0)}:{x:1,y:0}};onFX(fx);
+  if(e.r492Bellkeeper){
+    const loot=PGR.lootForChest({depth:10+(run.floor||1)},run,()=>Math.random()*.72);
+    const title=loot?.weapon?.displayName||loot?.name||"Bellkeeper Cache";
+    const placed=r434PlaceGuaranteedLoot(e,attacker||p1,{id:"r492-bellkeeper-cache-"+e.id,kind:"loot",loot,active:true,title});
+    showToast("IRON BELLKEEPER DEFEATED",placed?title+" placed on safe ground.":title+" reserved until safe ground is available.","gold",8000);
+  }
+  if(e.r492AshenDuelist){
+    const loot=PGR.lootForChest({depth:10+(run.floor||1)},run,()=>Math.random()*.72);
+    const title=loot?.weapon?.displayName||loot?.name||"Duelist Cache";
+    const placed=r434PlaceGuaranteedLoot(e,attacker||p1,{id:"r492-duelist-cache-"+e.id,kind:"loot",loot,active:true,title});
+    showToast("ASHEN DUELIST DEFEATED",placed?title+" placed on safe ground.":title+" reserved until safe ground is available.","gold",8000);
+  }
   if(e.bridgeThief)recoverBridgeThiefStash(e,attacker||p1);
   if(e.treasureGoblin){
     const loot=PGR.lootForChest({depth:9},run,Math.random);

@@ -18,6 +18,7 @@ on:
       - "scripts/high-score-arena/hosted-acceptance-evidence.mjs"
       - "scripts/high-score-arena/observe-hosted-acceptance.mjs"
       - "tests/high-score-arena-hosted-acceptance-evidence.test.mjs"
+      - "tests/high-score-arena-observer-cli.test.mjs"
       - "scripts/high-score-arena/probe-aztec-stairs.mjs"
       - "scripts/high-score-arena/probe-aztec-third-stage.mjs"
       - "scripts/high-score-arena/probe-aztec-restart.mjs"
@@ -156,7 +157,7 @@ jobs:
           node tests/high-score-arena-auto-mount.test.mjs
           node --test tests/arena-supabase-*.test.mjs tests/arena-top5-*.test.mjs
           node --check scripts/high-score-arena/observe-hosted-acceptance.mjs
-          node --test tests/high-score-arena-hosted-acceptance-evidence.test.mjs
+          node --test tests/high-score-arena-hosted-acceptance-evidence.test.mjs tests/high-score-arena-observer-cli.test.mjs
       - name: Ensure legacy transport remains isolated from Supabase
         shell: bash
         run: |

@@ -77,10 +77,14 @@
       }
       #ccg-tutorial-info-tour{position:fixed;z-index:10150;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(880px,calc(100vw - 28px));max-height:min(46dvh,430px);overflow:auto;padding:15px 17px;border:2px solid rgba(255,216,90,.75);border-radius:14px;background:linear-gradient(150deg,rgba(20,12,30,.98),rgba(4,12,20,.98));box-shadow:0 18px 60px rgba(0,0,0,.72),0 0 32px rgba(255,216,90,.16)}
       #ccg-tutorial-info-tour.hidden{display:none!important}#ccg-tutorial-info-tour .tour-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}#ccg-tutorial-info-tour .tour-head-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#ccg-tutorial-info-tour small{color:#6cecff;font-weight:900;letter-spacing:.14em}#ccg-tutorial-info-tour h3{margin:3px 0 5px;color:#ffd85a}#ccg-tutorial-info-tour p{margin:0;color:#ddd5e5;font-size:.84rem;line-height:1.4}#ccg-tutorial-info-tour .tour-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}#ccg-tutorial-info-tour .tour-item{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:center;padding:9px;border:1px solid rgba(108,236,255,.28);border-radius:9px;background:rgba(255,255,255,.045)}#ccg-tutorial-info-tour .tour-symbol{display:grid;place-items:center;width:38px;height:38px;border:1px solid #ffd85a;border-radius:8px;color:#fff3b0;background:#20152c;font:900 .78rem/1 monospace;box-shadow:inset 0 0 12px rgba(255,216,90,.12)}#ccg-tutorial-info-tour .tour-item b{display:block;color:#fff;font-size:.72rem}#ccg-tutorial-info-tour .tour-item span:last-child{display:block;color:#bfb5c9;font-size:.65rem;line-height:1.3}#ccg-tutorial-info-tour button{min-height:42px;padding:9px 15px}
-      #menu #training-grounds-toggle{border-color:#e5c17a!important;min-height:48px}
-      #menu #training-grounds-chambers{flex:1 1 100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;padding:12px;border:1px solid rgba(229,193,122,.55);border-radius:10px;background:rgba(20,14,25,.96)}
+      /* Replay belongs beneath the primary mode grid, never inside its card geometry. */
+      #menu #training-replay-section{box-sizing:border-box;width:100%;max-width:680px;min-width:0;margin:0 auto 10px;display:block}
+      #menu #training-grounds-toggle{box-sizing:border-box;display:block;width:100%;min-height:44px;margin:0;padding:10px 12px;border:1px solid #9a8259!important;border-radius:8px;background:#20172a!important;color:#f4e6bd!important;white-space:normal;line-height:1.4;text-align:center}
+      #menu #training-grounds-chambers{box-sizing:border-box;min-width:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;padding:10px;border:1px solid rgba(229,193,122,.55);border-radius:10px;background:rgba(20,14,25,.96)}
       #menu #training-grounds-chambers.hidden{display:none!important}
-      #menu #training-grounds-chambers button{min-height:46px;text-align:left;white-space:normal}
+      #menu #training-grounds-chambers button{box-sizing:border-box;width:100%;min-width:0;min-height:46px;margin:0;padding:10px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+      #menu #training-replay-section button::before,#menu #training-replay-section button::after{content:none!important;display:none!important}
+      @media(max-width:600px){#menu #training-grounds-chambers{grid-template-columns:minmax(0,1fr)}}
       #menu #tutorial-zone-btn.tutorial-primary-option{
         border-color:rgba(108,236,255,.72)!important;box-shadow:0 0 16px rgba(108,236,255,.14)!important;
       }
@@ -180,6 +184,7 @@
 
   function launchSolo(tutorial){
     const requested=Boolean(tutorial||firstRunTutorialRequired());
+    if(requested&&typeof r491StartCourse==="function")return r491StartCourse();
     const state=tutorialState();
     if(!state||typeof startSolo!=="function"){
       queuedLaunch=requested;
@@ -241,13 +246,24 @@
       button.dataset.ccgTutorialLaunchBound="true";
     }
     if(button.textContent!=="Tutorial")button.textContent="Tutorial";
-    if(button.title!=="Open the safe Training Archive tutorial")button.title="Open the safe Training Archive tutorial";
+    if(button.title!=="Complete the 21 guided, safe practice lessons")button.title="Complete the 21 guided, safe practice lessons";
+    const copy=typeof r491CourseRetryIndex!=="undefined"&&Number.isInteger(r491CourseRetryIndex)?"RESUME LESSON "+(r491CourseRetryIndex+1)+" OF 21":"21 GUIDED LESSONS · AUTOMATIC PROGRESSION";
+    if(button.dataset.menuCopy!==copy)button.dataset.menuCopy=copy;
     if(!button.classList.contains("tutorial-primary-option"))button.classList.add("tutorial-primary-option");
     if(button.parentElement!==row)restorePosition(button);
     return true;
   }
 
-  // R356: retain the original Tutorial and expose a separate practice entry.
+  // R492: the replay section is a sibling of the primary grid, not a mode
+  // card. Both menu owners can initialize in either order.
+  function ensureReplaySection(row){
+    let section=document.getElementById("training-replay-section");
+    if(!section){section=document.createElement("section");section.id="training-replay-section";section.setAttribute("aria-label","Optional tutorial lesson replay")}
+    if(section.parentElement!==row.parentElement||section.previousElementSibling!==row)row.insertAdjacentElement("afterend",section);
+    return section;
+  }
+
+  // R492: one guided Tutorial; optional replays live outside the main game-mode grid.
   function ensureTrainingButton(){
     const tutorial=document.getElementById("tutorial-zone-btn"),row=tutorial?.closest?.(".menu-buttons");
     if(!row)return false;
@@ -263,7 +279,7 @@
       tutorial.insertAdjacentElement("afterend",button);
     }
     const state=tutorialState();
-    button.disabled=window.CCGLostSizzlerV142Bootstrap?.ready!==true||!state||Boolean(state.active||state.tutorialRequested)||firstRunTutorialRequired();
+    button.disabled=window.CCGLostSizzlerV142Bootstrap?.ready!==true||!state||Boolean(state.active||state.tutorialRequested);
     let equipment=document.getElementById("training-equipment-btn");
     if(!equipment){equipment=document.createElement("button");equipment.id="training-equipment-btn";equipment.type="button";equipment.className="tutorial-primary-option";equipment.textContent="Training Grounds: Equipment";equipment.dataset.menuKicker="PRACTISE EQUIPMENT";equipment.dataset.menuCopy="EQUIP · SWAP · HEAL";button.insertAdjacentElement("afterend",equipment)}
     equipment.disabled=button.disabled||!window.CCGLostSizzlerV142R80WearableEquipment?.makeTrainingKit;
@@ -302,11 +318,13 @@
     exit.disabled=button.disabled;
     let sigil=document.getElementById("training-sigil-btn");if(!sigil){sigil=document.createElement("button");sigil.id="training-sigil-btn";sigil.type="button";sigil.className="tutorial-primary-option";sigil.textContent="Final Sigil escape";sigil.dataset.menuKicker="CITADEL PRACTICE";sigil.dataset.menuCopy="LOCKDOWN · SIGIL · ESCAPE";exit.insertAdjacentElement("afterend",sigil)}
     sigil.disabled=button.disabled;
+    const section=ensureReplaySection(row);
     let toggle=document.getElementById("training-grounds-toggle"),panel=document.getElementById("training-grounds-chambers");
-    if(!toggle){toggle=document.createElement("button");toggle.id="training-grounds-toggle";toggle.type="button";toggle.className="tutorial-primary-option";toggle.textContent="Training Grounds";toggle.dataset.menuKicker="REPEATABLE PRACTICE";toggle.dataset.menuCopy="CHOOSE A LESSON · NO CAMPAIGN SAVE";toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls","training-grounds-chambers");tutorial.insertAdjacentElement("afterend",toggle)}
-    if(!panel){panel=document.createElement("div");panel.id="training-grounds-chambers";panel.className="menu-buttons hidden";panel.setAttribute("role","group");panel.setAttribute("aria-label","Training Grounds chambers");toggle.insertAdjacentElement("afterend",panel);toggle.addEventListener("click",()=>{const open=panel.classList.contains("hidden");panel.classList.toggle("hidden",!open);toggle.setAttribute("aria-expanded",String(open));if(open)panel.querySelector("button:not([disabled])")?.focus?.({preventScroll:true})})}
+    if(!toggle){toggle=document.createElement("button");toggle.id="training-grounds-toggle";toggle.type="button";toggle.textContent="Replay a tutorial lesson (optional)";toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls","training-grounds-chambers");section.appendChild(toggle)}
+    if(!panel){panel=document.createElement("div");panel.id="training-grounds-chambers";panel.className="hidden";panel.setAttribute("role","group");panel.setAttribute("aria-label","Replay tutorial lessons in course order");section.appendChild(panel);toggle.addEventListener("click",()=>{const open=panel.classList.contains("hidden");panel.classList.toggle("hidden",!open);toggle.setAttribute("aria-expanded",String(open))})}
     toggle.disabled=button.disabled;
-    for(const [node,label] of [[button,"Combat and movement"],[equipment,"Inventory and equipment"],[merchant,"Merchant trading"],[traps,"Blade traps"],[rescue,"Scout rescue"],[death,"Death Stalker"],[count,"Count Loadula"],[alchemy,"Banishment alchemy"],[memory,"Memory vault"],[torch,"Torch sequence"],[bridge,"Weight bridge"],[crossbow,"Crossbow gallery"],[boulder,"Rolling boulder"],[wind,"Wind tunnel"],[quest,"Quest Hall"],[secret,"Chamber of Secrets"],[recovery,"Death and recovery"],[guardian,"Guardian arena"],[sanctuary,"Sanctuary"],[exit,"Exit chamber"],[sigil,"Final Sigil escape"]]){if(node.parentElement!==panel)panel.appendChild(node);if(node.textContent!==label)node.textContent=label}
+    const lessons=[[button,"Combat and movement"],[equipment,"Inventory and equipment"],[merchant,"Merchant trading"],[traps,"Blade traps"],[crossbow,"Crossbow gallery"],[boulder,"Rolling boulder"],[wind,"Wind tunnel"],[memory,"Memory vault"],[torch,"Torch sequence"],[bridge,"Weight bridge"],[quest,"Quest Hall"],[secret,"Chamber of Secrets"],[sanctuary,"Sanctuary"],[rescue,"Scout rescue"],[recovery,"Death and recovery"],[alchemy,"Banishment alchemy"],[death,"Death Stalker"],[count,"Count Loadula"],[guardian,"Guardian arena"],[exit,"Exit chamber"],[sigil,"Final Sigil escape"]];
+    for(const [node,label] of lessons){if(node.parentElement!==panel)panel.appendChild(node);if(node.textContent!==label)node.textContent=label}
     if(toggle.disabled&&!panel.classList.contains("hidden")){panel.classList.add("hidden");toggle.setAttribute("aria-expanded","false")}
     return true;
   }

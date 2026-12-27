@@ -21,7 +21,7 @@
   const toast=(a,b,t="gold",d=9000)=>{try{showToast(a,b,t,d)}catch(_){}},broadcast=()=>{try{broadcastWorld()}catch(_){}},syncNow=()=>{try{if(typeof sync==="function")sync()}catch(_){}},sfx=n=>{try{S?.sfx?.(n)}catch(_){} };
 
   function init(r=R()){
-    if(!r)return null;r.v142WardChargeRoutes=r.v142WardChargeRoutes&&typeof r.v142WardChargeRoutes==="object"?r.v142WardChargeRoutes:{};return r;
+    if(!r||r.tutorialSandbox||r.tutorial)return null;r.v142WardChargeRoutes=r.v142WardChargeRoutes&&typeof r.v142WardChargeRoutes==="object"?r.v142WardChargeRoutes:{};return r;
   }
   function state(n=floor(),r=R()){
     r=init(r);if(!r)return null;const key=String(n),profile=ROUTES[n];if(!profile)return null;return r.v142WardChargeRoutes[key]||(r.v142WardChargeRoutes[key]={floor:n,routeId:profile.id,unlocked:n===1,delivered:false,pending:false,rewardType:null});
@@ -36,8 +36,9 @@
   }
   function sealCount(r=R()){return Math.max(0,Math.floor(Number(r?.v142SealFragments)||0))}
   function conditionMet(n=floor(),h=H(),r=R()){
+    if(!r||r.tutorialSandbox||r.tutorial)return false;
     if(n===1)return true;
-    if(!h||!r)return false;
+    if(!h)return false;
     if(n===2)return (h.generators||[]).some(g=>g&&g.alive===false);
     if(n===3)return Boolean(h.memoryPuzzle?.solved);
     if(n===4)return (h.shrines||[]).some(s=>s&&s.active===false);
@@ -103,7 +104,7 @@
   }
 
   function routeStatus(n=floor(),r=R()){
-    const profile=ROUTES[n];if(!r)return"";
+    const profile=ROUTES[n];if(!r||r.tutorialSandbox||r.tutorial)return"";
     if(!profile||n===1)return"WARD ROUTE: ALCHEMIST";
     const row=state(n,r);if(!row)return"";
     if(row.delivered)return row.rewardType==="essence"?`WARD ROUTE: ${profile.name} → +1 ESSENCE`:`WARD ROUTE: ${profile.name} → CHARGE EARNED`;
@@ -118,8 +119,12 @@
   }
   function refreshReadout(){
     try{
-      if(!UI?.quickSpecials)return;let text=String(UI.quickSpecials.textContent||"").replace(/\s*•\s*WARD ROUTE:[^•]*/g,"").replace(/\s*•\s*RESERVED F[0-9/]+/g,"").trim(),status=routeStatus(),reserved=reservedStatus();
-      if(status)text+=`${text?" • ":""}${status}`;if(reserved)text+=`${text?" • ":""}${reserved}`;UI.quickSpecials.textContent=text;
+      if(!UI?.quickSpecials)return;const node=UI.quickSpecials,current=typeof r492HudText==="function"?r492HudText(node):String(node.textContent||"");
+      // Only replace owned route/reservation segments, even when the old
+      // route is the first (or only) item. Authored practice has no field route.
+      const parts=current.split(/\s*•\s*/).filter(part=>part&&!/^WARD ROUTE:|^RESERVED F[0-9/]+$/.test(part)),status=routeStatus(),reserved=reservedStatus();
+      if(status)parts.push(status);if(reserved)parts.push(reserved);const text=parts.join(" • ")||"NO ACTIVE BUFFS";
+      if(typeof r492WriteHudText==="function")r492WriteHudText(node,text);else if(node.textContent!==text)node.textContent=text;
     }catch(_){}
   }
   function scan(){
@@ -127,7 +132,7 @@
     try{deliverPendingRoutes(p,r);unlockRoute(n,h,r);deliverRoute(n,p,r);refreshReadout()}catch(error){console.warn("[Lost Sizzler V10.42] Warden charge route tick failed safely",error)}
   }
 
-  if(baseSync)sync=function(...args){const result=baseSync(...args);refreshReadout();return result};
+  if(baseSync)sync=function(...args){const work=()=>{const result=baseSync(...args);refreshReadout();return result};return typeof r492WithHudReadouts==="function"?r492WithHudReadouts(typeof UI!=="undefined"?UI:null,work):work()};
   scan();const timer=setInterval(scan,250);addEventListener("pagehide",()=>clearInterval(timer),{once:true});
 
   window.CCGLostSizzlerV142WardenChargeRoutes={version:"V10.42 r3",routes:ROUTES,state,conditionMet,unlockRoute,deliverRoute,deliverPendingRoutes,routeStatus,reservedStatus};

@@ -1,0 +1,30 @@
+name: Deployment Capacity Audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-deployment-capacity.mjs'
+      - 'tests/deployment-capacity-audit.test.mjs'
+      - '.github/workflows/deployment-capacity-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/deployment-capacity-audit.test.mjs
+      - name: Measure representative staging duplication
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          trap 'rm -rf "$stage"' EXIT
+          rsync -a --prune-empty-dirs --exclude='.git/' --exclude='.github/' --exclude='_site/' --exclude='.idea/' --exclude='.vscode/' --exclude='.vs/' --exclude='node_modules/' --exclude='supabase/' --exclude='scripts/' --exclude='/data/lemon-cache/' --exclude='/github_repo.txt' --exclude='/games/games-backup.json' --exclude='tests/' --exclude='docs/' --exclude='package.json' --exclude='package-lock.json' --exclude='*.md' --exclude='*.py' --exclude='*.sql' --exclude='*.ts' --exclude='*.tsx' --exclude='*.ps1' --exclude='*.bat' --exclude='*.sh' --exclude='.DS_Store' --exclude='Thumbs.db' ./ "$stage/"
+          rm -rf "$stage/arcade/c64-dungeon-carnage"
+          cp -a "$stage/arcade/lost-sizzler" "$stage/arcade/c64-dungeon-carnage"
+          printf '%s\n' '<a href="/arcade/c64-dungeon-carnage/">Continue</a>' > "$stage/arcade/lost-sizzler/index.html"
+          node scripts/audit-deployment-capacity.mjs "$stage" > "$RUNNER_TEMP/capacity-audit.json"
+          node -e 'const r=require(process.argv[1]); console.log(JSON.stringify({totalBytes:r.totalBytes,duplicateBytes:r.duplicateBytes,duplicateFiles:r.duplicates.length,references:r.references},null,2))' "$RUNNER_TEMP/capacity-audit.json"

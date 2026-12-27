@@ -255,3 +255,37 @@ test('Aztec private pilot only mounts through fresh exact machine and admitted s
   c.dispose();assert.equal(bridgeDisposals,expectedRanked);assert.equal(leaseDisposals,expectedPilot&&admitted?1:0);
  }
 });
+
+
+test('only exact local disk verification mounts a local-only cabinet; every production flag and pilot query is ignored',async()=>{
+ const diskHash='f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94',diskBytes=new Uint8Array(174848);
+ for(const [localDisk,entry,media,subtle,expected] of [
+  [true,null,diskBytes,digest(diskHash),true],
+  [true,a,diskBytes,digest(diskHash),false],
+  [false,null,diskBytes,digest(diskHash),false],
+  [true,null,bytes,digest(diskHash),false],
+  [true,null,diskBytes,digest(aztec),false],
+  [true,null,diskBytes,null,false],
+ ]){
+  const f=fake(),ram=aztecFrame(80),regs=new Uint8Array(64);
+  const toggle=Object.assign(new EventTarget(),{hidden:true,setAttribute(){}});
+  f.stage.closest=()=>({classList:{contains:()=>true},querySelector:()=>toggle});
+  let calls=0;const forbidden=()=>{calls++;throw Error('Local disk must never use transport');};
+  const machine={mem:{ram},vic2:{regs},cia2:{vicBank:0}};
+  const view={location:{origin:'https://www.cheekycommodoregamer.co.uk',search:'?arena-pilot=1&scores=1'},CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_AZTEC_ENABLED:true,CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED:true,
+   matchMedia:()=>({matches:true}),CCG_SUPABASE_URL:'inert',get ccgSupabase(){return forbidden();}};
+  f.stage.ownerDocument.defaultView=view;
+  const c=await mountFutureCabinet({...f,localDisk,entry,bytes:media,subtle,isCurrent:()=>true,getMachine:()=>machine,rankedEnabled:true,aztecFreshMachine:true,aztecRankedEnabled:true,aztecPilotEnabled:true,loadPilot:forbidden,loadRanked:forbidden,loadAztecRanked:forbidden});
+  assert.equal(!!c,expected);
+  if(c){
+   regs[17]=27;regs[22]=200;regs[24]=20;c.observe(ram,{ran:true});c.observe(ram,{ran:true});
+   assert.equal(c.filterNativeFire,null);assert.equal(f.panels[0].children[1].textContent,'80');
+   assert.equal(f.panels[0].children[2].textContent,'LOCAL · NOT SUBMITTED');
+   for(const b of [f.panels[1],f.panels[2].children[4],f.siblings[0]]){
+    assert.equal(b.children[1].children.length,10);assert.equal(b.children[2].textContent,'LOCAL DISK · SCORING CLOSED');
+   }
+   c.dispose();assert(f.panels[0].removed&&f.panels[2].removed&&f.siblings[0].removed);
+  }
+  assert.equal(calls,0);
+ }
+});

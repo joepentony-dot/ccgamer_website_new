@@ -97,7 +97,12 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
  close.addEventListener('click',closePhone);phoneMedia?.addEventListener?.('change',paintVisibility);
  const profile=arenaScoreProfile(gameKey);
  function cancelBestRead(){bestEpoch++;bestTransport?.close();bestTransport=null;}
- function setBest(score,settledScore=null){best=profile&&Number.isSafeInteger(score)&&score>=profile.minScore&&score<=profile.maxScore?score:null;bestLabel.hidden=best===null;const unchanged=best!==null&&Number.isSafeInteger(settledScore)&&(settledScore<best||(settledScore===best&&receiptBestBefore===best));bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS'+(unchanged?' · UNCHANGED BY THIS GAME':'');}
+ function setBest(score,settledScore=null){best=profile&&Number.isSafeInteger(score)&&score>=profile.minScore&&score<=profile.maxScore?score:null;bestLabel.hidden=best===null;
+  if(stage.dispatchEvent && doc.defaultView?.Event){
+   panel.ccgPersonalBest=best;
+   stage.dispatchEvent(new doc.defaultView.Event('ccg-board-paint'));
+  }
+  const unchanged=best!==null&&Number.isSafeInteger(settledScore)&&(settledScore<best||(settledScore===best&&receiptBestBefore===best));bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS'+(unchanged?' · UNCHANGED BY THIS GAME':'');}
  function clearBest(){cancelBestRead();receiptMember=null;receiptBestBefore=null;setBest(null);}
  async function refreshBest(){
   if(disposed||!profile||!bestMember)return;

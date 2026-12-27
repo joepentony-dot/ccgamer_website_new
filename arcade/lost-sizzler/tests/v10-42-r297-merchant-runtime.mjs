@@ -23,8 +23,8 @@ const gold=run.gold;ok(api.buyShopItem("invalid")===false&&run.gold===gold,"unkn
 p1.mana=p1.maxMana;ok(api.buyShopItem("ammo")===false&&run.gold===gold,"full ammo no charge");
 p1.magicSacks=3;ok(api.buyShopItem("magicSack")===false&&run.gold===gold,"sack cap");
 run.floor=7;p1.inventory.push({kind:"torch",qty:1});q=PGR.merchantQuote(p1,p1.inventory.length-1,1);ok(PGR.merchantSell(run,p1,q)===null,"protect floor 7 reserve");
-document.body.dataset.tutorialActive="true";ok(!api.r297MerchantUsesGold(),"tutorial legacy owner");
-delete document.body.dataset.tutorialActive;document.body.dataset.specialMode="horde-survivor";ok(!api.r297MerchantUsesGold(),"special mode legacy owner");
+document.body.dataset.tutorialActive="true";ok(api.r297MerchantUsesGold(),"tutorial uses Gold");
+delete document.body.dataset.tutorialActive;document.body.dataset.specialMode="horde-survivor";ok(api.r297MerchantUsesGold(),"special mode uses Gold");
 console.log("R297 merchant runtime purchases PASS",checks);
 
  // Exercise the actual R1 late wrapper with campaign, Essence and legacy owners.

@@ -45,6 +45,29 @@ class StorageAuditTests(unittest.TestCase):
             self.assertEqual(result["legacy_only"], ["old.txt"])
             self.assertEqual(result["by_extension"], {".mp3": 4})
 
+    def test_development_guard_accepts_retained_runtime_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "games").mkdir()
+            (root / "games/games.json").write_text("[]")
+            (root / "index.html").write_text('<script src="/games/games.json"></script>')
+            self.assertTrue(module.verify_development_exclusions(root))
+            self.assertTrue((root / "games/games.json").is_file())
+
+    def test_development_guard_rejects_artifact_or_retained_literal_reference(self):
+        for rel in module.DEVELOPMENT_EXCLUSIONS:
+            with self.subTest(rel=rel), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                artifact = root / rel
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                artifact.write_text("fixture")
+                with self.assertRaisesRegex(ValueError, "still staged"):
+                    module.verify_development_exclusions(root)
+                artifact.unlink()
+                (root / "runtime.js").write_text('fetch("/' + rel.upper() + '")')
+                with self.assertRaisesRegex(ValueError, "runtime.js"):
+                    module.verify_development_exclusions(root)
+
     def test_empty_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             result = module.audit(Path(directory))
