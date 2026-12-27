@@ -42,7 +42,10 @@ try{
       // A short trusted key pulse is deliberate: holding a direction while a
       // throttled phone polls browser state can move a second time onto a blade.
       await page.keyboard.press(move.key,{delay:45});
-      await page.waitForTimeout(145);
+      // 45 + 145 ms was inside the real 280 ms double-tap dash window.
+      // Walk deliberately and let the installed gesture interval expire.
+      await page.waitForFunction(()=>mode!=="playing"||performance.now()-(directionalTapState.get(p1)?.at||0)>DOUBLE_TAP_DASH_MS,null,{timeout:3000});
+      assert.equal(await page.evaluate(()=>window.__r495RouteDashes),0,"the approach and crossing must use ordinary movement");
       if(await page.evaluate(()=>mode!=="playing"))return;
     }assert.fail("route exceeded movement bound: "+target)
   };
@@ -57,6 +60,7 @@ try{
    await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
    await page.evaluate(()=>{r491CourseRetryIndex=3});await tap(page.locator("#tutorial-zone-btn"));await begin();
+   await page.evaluate(()=>{window.__r495RouteDashes=0;window.addEventListener("ccg:direction-double-tap-dash",()=>window.__r495RouteDashes++)});
    const before=await page.evaluate(()=>({health:p1.health,score,gold:run.gold}));
    await walk("approach");await clearWindow();await walk("crossing",true);
    await page.waitForFunction(()=>host.trainingFixture.crossed===true,null,{timeout:5000});
