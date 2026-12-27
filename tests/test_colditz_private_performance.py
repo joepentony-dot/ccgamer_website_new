@@ -999,7 +999,7 @@ const fullTarget={contains:element=>element===canvas};
 const otherTarget={contains:()=>false};
 const fullscreenScenarios=['full-stable','full-exit','full-replaced','full-blurred','full-backing','full-css-hidden'];
 if(scenario==='full-css-hidden')canvasVisible=false;
-if(scenario==='full-blurred')focused=false;
+if(['full-blurred','windowed-blurred'].includes(scenario))focused=false;
 const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
   fullscreenElement:scenario==='full-unrelated'?otherTarget:
     fullscreenScenarios.includes(scenario)?fullTarget:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
@@ -1069,6 +1069,8 @@ if(scenario==='visibility')schedule(()=>{document.visibilityState='hidden';liste
 if(scenario==='resize')schedule(()=>listeners.get('resize')(),100);
 if(scenario==='fullscreen')schedule(()=>{document.fullscreenElement={};listeners.get('fullscreenchange')()},100);
 if(scenario==='focus')schedule(()=>{focused=false;listeners.get('blur')()},100);
+if(scenario==='pagehide')schedule(()=>listeners.get('pagehide')?.(),100);
+if(scenario==='freeze')schedule(()=>listeners.get('freeze')?.(),100);
 if(scenario==='canvas-resize')schedule(()=>{canvasWidth=100;geometryCallback()},100);
 if(scenario==='backing-mutation')schedule(()=>{backingCallback()},100);
 // The original node and geometry are restored before the observer callback.
@@ -1088,7 +1090,7 @@ while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;
 const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(tasks.length,0);
-const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible'].includes(result.reason) && result.rafCallbacks===0;
+const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused'].includes(result.reason) && result.rafCallbacks===0;
 assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:1);
 assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:2+surfaceObservers.length);
 console.log(JSON.stringify(result));
@@ -1196,6 +1198,47 @@ class PerformanceEvidence(unittest.TestCase):
                 sample=self.sample(scenario)
                 self.assertFalse(sample["complete"])
                 self.assertEqual(sample["reason"],reason)
+
+    def test_unfocused_window_and_page_lifecycle_interruptions_are_not_complete(self):
+        for scenario, reason in (
+            ("windowed-blurred", "windowed-not-focused"),
+            ("pagehide", "page-hidden-by-lifecycle"),
+            ("freeze", "page-frozen"),
+        ):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], reason)
+                self.assertEqual(sample["before"], sample["after"])
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_synthetic_lifecycle_and_initial_focus_guard(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width":1024,"height":768})
+                page.set_content('<div class="emscripten_border"><canvas width="640" height="480"></canvas></div>')
+                # Explicit synthetic focus state: not physical browser focus.
+                page.evaluate("() => { document.hasFocus = () => false; }")
+                sample = page.evaluate(PROBE.SAMPLE)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], "windowed-not-focused")
+                self.assertEqual(sample["rafCallbacks"], 0)
+                page.evaluate("() => { delete document.hasFocus; }")
+                for event, reason in (("pagehide", "page-hidden-by-lifecycle"),
+                                      ("freeze", "page-frozen")):
+                    with self.subTest(event=event):
+                        page.evaluate("""event => setTimeout(() => {
+                            (event === 'pagehide' ? window : document).dispatchEvent(new Event(event));
+                        },250)""", event)
+                        sample = page.evaluate(PROBE.SAMPLE)
+                        self.assertFalse(sample["complete"], sample)
+                        self.assertEqual(sample["reason"], reason)
+                        self.assertEqual(sample["before"], sample["after"])
+                self.assertTrue(page.evaluate(PROBE.SAMPLE)["complete"])
+            finally:
+                browser.close()
 
     def test_transient_surface_detachment_invalidates_restored_geometry(self):
         for scenario in ("canvas-detached", "ancestor-detached", "pending-detachment"):

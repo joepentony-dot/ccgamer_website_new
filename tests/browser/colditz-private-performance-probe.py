@@ -94,6 +94,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
     window.removeEventListener('resize',onResize);
     window.removeEventListener('blur',onFocus);
     window.removeEventListener('focus',onFocus);
+    window.removeEventListener('pagehide',onPageHide);
+    document.removeEventListener('freeze',onFreeze);
     // An undelivered mutation record at the last rAF still invalidates
     // a nominally complete sample.
     if(reason==='complete' && backingObserver?.takeRecords().length)
@@ -136,6 +138,10 @@ SAMPLE = """(mode) => new Promise(resolve => {
   function onFullscreen(){finish('fullscreen-changed')}
   function onResize(){finish('viewport-resized')}
   function onFocus(){finish('focus-changed')}
+  // A page may enter the back/forward cache or be frozen without a
+  // resize/blur or visible endpoint change. Do not join samples across it.
+  function onPageHide(){finish('page-hidden-by-lifecycle')}
+  function onFreeze(){finish('page-frozen')}
   // Observe asynchronously, not by forcing layout in every rAF callback.
   // ResizeObserver's initial notification is normal, not an interruption.
   function onGeometry(){
@@ -177,7 +183,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
   if(expectedFullscreen &&
       !(initialFullscreen===initial.canvas || initialFullscreen?.contains(initial.canvas)))
     return finish('fullscreen-canvas-outside');
-  if(expectedFullscreen && !before.focused) return finish('fullscreen-not-focused');
+  if(!before.focused)
+    return finish(expectedFullscreen?'fullscreen-not-focused':'windowed-not-focused');
   try {
     if(typeof ResizeObserver==='function' && typeof MutationObserver==='function') {
       resizeObserver=new ResizeObserver(onGeometry);
@@ -226,6 +233,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
   window.addEventListener('resize',onResize);
   window.addEventListener('blur',onFocus);
   window.addEventListener('focus',onFocus);
+  window.addEventListener('pagehide',onPageHide);
+  document.addEventListener('freeze',onFreeze);
   timeoutId=setTimeout(()=>finish('frame-watchdog'),watchdogMs);
   frameId=requestAnimationFrame(tick);
 })"""
