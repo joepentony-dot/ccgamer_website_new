@@ -22,22 +22,22 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,he
 
 // Actual tutorial resume, real inventory actions, mobile touch and gait.
 try{
- for(const spec of [{width:320,height:568,touch:true},{width:390,height:844,touch:true},{width:1280,height:800,touch:false}]){
+ for(const spec of [{width:320,height:568,touch:true},{width:360,height:800,touch:true},{width:390,height:844,touch:true},{width:412,height:915,touch:true},{width:1280,height:800,touch:false}]){
   const context=await browser.newContext({viewport:{width:spec.width,height:spec.height},isMobile:spec.touch,hasTouch:spec.touch,deviceScaleFactor:1});
   await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
   await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
   const press=async l=>{await l.scrollIntoViewIfNeeded();await(spec.touch?l.tap():l.click())};
   const coach=page.locator(".r493-equipment-coach"),lead=coach.locator(".r493-practice-next");
-  const status=async (n,next)=>{
-   await page.waitForFunction(n=>host?.trainingFixture&&r493EquipmentPracticeStatus(host.trainingFixture).completed===n,n,{timeout:10000});
-   assert.match(await coach.locator('[role="status"]').innerText(),new RegExp(n+"/4 complete"));
-   assert.equal(await coach.locator("li.done").count(),n);
-   assert.equal(await coach.locator('li[aria-current="step"]').count(),n===4?0:1);
-   assert.match(await lead.innerText(),next);
+  const checkJacket=async()=>{
+   await page.waitForFunction(()=>mode==="inventory"&&host.trainingFixture.gearStage===0);
+   assert.equal(await coach.count(),1);
+   assert.match(await coach.locator('[role="status"]').innerText(),/Jacket.*0\/1/i);
+   assert.equal(await coach.getByRole("button").count(),1);
+   assert.match(await lead.innerText(),/^Equip Jacket$/i);
    assert.equal(await lead.isEnabled(),true);
-   const geom=await coach.evaluate(el=>{let r=el.getBoundingClientRect();return{width:innerWidth,left:r.left,right:r.right,scroll:el.scrollWidth,client:el.clientWidth,bottom:r.bottom,loadoutTop:document.getElementById("inventory-loadout").getBoundingClientRect().top}});
-   assert.ok(geom.left>=-1&&geom.right<=geom.width+1&&geom.scroll<=geom.client+1&&geom.bottom<=geom.loadoutTop+1,JSON.stringify(geom));
+   const geom=await coach.evaluate(el=>{let r=el.getBoundingClientRect(),b=el.querySelector("button").getBoundingClientRect();return{width:innerWidth,left:r.left,right:r.right,scroll:el.scrollWidth,client:el.clientWidth,bottom:r.bottom,loadoutTop:document.getElementById("inventory-loadout").getBoundingClientRect().top,visible:b.top>=0&&b.bottom<=innerHeight&&b.height>=44}});
+   assert.ok(geom.visible&&geom.left>=-1&&geom.right<=geom.width+1&&geom.scroll<=geom.client+1&&geom.bottom<=geom.loadoutTop+1,JSON.stringify(geom));
   };
   const carried=async id=>page.locator('#inventory-list [data-r80-equip="'+await page.evaluate(id=>p1.inventory.findIndex(i=>i.trainingGearId===id),id)+'"]');
   const openInventory=async()=>{if(spec.touch)await press(page.locator('#v104-touch-controls [data-action="inventory"]'));else await page.keyboard.press("Tab");await page.waitForFunction(()=>mode==="inventory")};
@@ -48,29 +48,31 @@ try{
    // Tutorial button and automatic guided-course transition.
    await page.evaluate(()=>{r491CourseRetryIndex=1});
    await press(page.locator("#tutorial-zone-btn"));await page.waitForSelector("#r491-training-dialogue");assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 2 of 21/);
-   await press(page.getByRole("button",{name:"Begin practice",exact:true}));await page.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="equipment-basics");
-   assert.match(await page.evaluate(()=>UI.mission.textContent),/0\/4.*ITEMS.*Rare Scavenger Jacket/i);
-   await openInventory();
-   assert.equal(await coach.count(),1,"equipment checklist exists in real inventory");
-   await status(0,/Equip Rare Scavenger Jacket/);
+   const intro=page.locator("#r491-training-dialogue");
+   assert.match(await intro.innerText(),/Open Items.*Equip Jacket/i);
+   assert.doesNotMatch(await intro.innerText(),/swap|unequip|potion|cuirass/i);
+   await press(intro.getByRole("button",{name:"Open Items",exact:true}));
+   await checkJacket();
+   assert.equal(await page.evaluate(()=>p1.inventory.filter(i=>i.trainingGearId).length),1);
    assert.match(await page.locator('#r80-wearable-strip [data-r80-equip-slot="body"]').innerText(),/EQUIP JACKET/);
    assert.equal(await (await carried("rare-body")).evaluate(e=>e.classList.contains("r493-practice-action")),true);
    const drop=await page.evaluate(()=>{const ix=p1.inventory.findIndex(i=>i.trainingGearId==="rare-body"),before=p1.inventory.length;dropInventorySlot(p1,ix);return{before,after:p1.inventory.length,has:p1.inventory.some(i=>i.trainingGearId==="rare-body")}});assert.equal(drop.before,drop.after);assert.equal(drop.has,true);
-   // Wrong order does not falsely credit a swap nor make the lesson impossible.
-   await press(await carried("superior-body"));await status(0,/Equip Rare Scavenger Jacket/);
-   await press(lead);await status(1,/Upgrade to Superior Archive Cuirass/);assert.equal(await page.evaluate(()=>p1.wearables.body.trainingGearId),"rare-body");
-   await press(page.locator('#r80-wearable-strip [data-r80-unequip="body"]'));await status(0,/Equip Rare Scavenger Jacket/);
-   await press(page.locator('#r80-wearable-strip [data-r80-equip-slot="body"]'));await status(1,/Upgrade to Superior Archive Cuirass/);
-   assert.equal(await (await carried("superior-body")).evaluate(e=>e.classList.contains("r493-practice-action")),true);
-   await press(await carried("superior-body"));await status(2,/Unequip Superior Archive Cuirass/);
-   assert.equal(await page.locator('#r80-wearable-strip [data-r80-unequip="body"]').evaluate(e=>e.classList.contains("r493-practice-action")),true);
-   await press(await carried("rare-body"));await status(1,/Upgrade to Superior Archive Cuirass/);
-   await press(lead);await status(2,/Unequip Superior Archive Cuirass/);
-   await press(lead);await status(3,/Use a Restoration Potion/);assert.equal(await page.evaluate(()=>p1.wearables.body),null);
-   const n=await page.evaluate(()=>PGR.inventoryKindCount(p1,"potion"));await press(lead);await status(4,/Back to Game/);
-   assert.equal(await page.evaluate(()=>PGR.inventoryKindCount(p1,"potion")),n-1);
-   await press(lead);await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="merchant-basics"&&r491Course.index===2,null,{timeout:20000});
-   console.log("EQUIPMENT LESSON actual UI 0–4/4, out-of-order recovery, next lesson PASS",spec);
+   if(spec.width===320){
+    await press(page.locator("#inventory-close-top"));await page.waitForFunction(()=>mode==="playing");
+    assert.match(await page.evaluate(()=>UI.mission.textContent),/0\/1.*ITEMS.*Equip Jacket/i);
+    await openInventory();await checkJacket();
+   }
+   const before=await page.evaluate(()=>PGR.inventoryKindCount(p1,"potion"));
+   if(!spec.touch){
+    assert.equal(await lead.evaluate(el=>el===document.activeElement),true);
+    await page.keyboard.press("Enter");
+   }else if(spec.width===412)await press(await carried("rare-body"));
+   else if(spec.width===360)await press(page.locator('#r80-wearable-strip [data-r80-equip-slot="body"]'));
+   else await lead.tap();
+   await page.waitForSelector("#r491-training-complete",{timeout:10000});
+   assert.deepEqual(await page.evaluate(()=>[p1.wearables.body?.trainingGearId,host.trainingFixture.complete,PGR.inventoryKindCount(p1,"potion")]),["rare-body",true,before]);
+   await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="merchant-basics"&&r491Course.index===2,null,{timeout:20000});
+   console.log("EQUIPMENT LESSON one real equip, automatic next lesson PASS",spec);
    await page.evaluate(()=>quitToMenu());await press(page.locator("#solo-btn"));await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
    await openInventory();assert.equal(await coach.count(),0);assert.equal(await page.locator(".r493-practice-action").count(),0);assert.equal(await page.locator("#r492-quest-journal-toggle").isVisible(),true);
    await press(page.locator("#inventory-close-top"));await page.waitForFunction(()=>mode==="playing");

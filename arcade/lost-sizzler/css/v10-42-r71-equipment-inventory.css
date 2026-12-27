@@ -960,3 +960,15 @@
 @media(max-width:900px){
   body:not(.v104-touch-device) #inventory-panel .inventory-panel.r71-inventory-panel[data-r492-journal-view="journal"] #r492-quest-journal-body{max-height:60dvh}
 }
+
+/* Guided merchant practice only; preserve the campaign's shop cards/tabs. */
+#shop-panel #shop-items>.r494-merchant-coach{grid-column:1/-1!important;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #d6af61;border-radius:5px;background:#201827;color:#f5ead4;font:400 14px/1.4 system-ui,sans-serif;letter-spacing:normal;overflow-wrap:anywhere}
+#shop-panel .r494-merchant-coach strong{font:700 16px/1.35 system-ui,sans-serif;color:#f8dc9c}
+#shop-panel .r494-merchant-coach ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:5px 0;padding:0;list-style:none}
+#shop-panel .r494-merchant-coach li{border:1px solid transparent;border-radius:4px;padding:4px;min-width:0}
+#shop-panel .r494-merchant-coach li.done{color:#aadead}
+#shop-panel .r494-merchant-coach li.current{background:#382e1c;border-color:#d6af61;color:#fff3c8;font-weight:700}
+#shop-panel .r494-merchant-coach p{font:inherit!important;margin:4px 0!important;white-space:normal!important}
+#shop-panel .r494-merchant-coach button{min-height:44px;max-width:100%;font:700 14px/1.35 system-ui,sans-serif!important;white-space:normal}
+#shop-panel .r494-merchant-action{outline:2px solid #ffd779!important;outline-offset:2px;background:#5a4220!important;color:#fff5d4!important}
+@media(max-width:600px){#shop-panel .r494-merchant-coach ol{grid-template-columns:minmax(0,1fr)}#shop-panel .r494-merchant-coach button{width:100%}}
