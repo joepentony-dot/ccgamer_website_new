@@ -1,3 +1,7 @@
+## 27 December 2026 · Fractional portrait bezel correction
+
+#3453 passed 448/448 on the published desktop and 390 × 844 layouts. An installed-app Uridium report exposed missing bands at fractional scaling. Reproduced at 360 × 703 with Chrome forced to 2.625×. The follow-up is separate from #3471 and must follow it through coordinated review, CI and live verification. See [emulator](ai-work/browser-c64-emulator.md).
+
 ## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
 
 Existing #3453 now covers desktop trim for all 448 approved overlays and portrait spare-space artwork for the same set plus four existing Arena cabinets. See [emulator](ai-work/browser-c64-emulator.md) and [Arena](ai-work/high-score-arena-crossfire.md). Includes two test repairs and a read-only cabinet coverage check for the candidate and the public release. Require fresh CI, independent review, coordinated merge and live verification.
