@@ -6,6 +6,8 @@ const page = fs.readFileSync('admin/analytics-growth.html', 'utf8');
 const script = fs.readFileSync('admin/js/analytics-growth.js', 'utf8');
 const ga4Config = fs.readFileSync('admin/js/analytics-growth-ga4-config.js', 'utf8');
 const register = fs.readFileSync('auth/register.html', 'utf8');
+const authCore = fs.readFileSync('js/ccg-auth-core.js', 'utf8');
+const communityAuth = fs.readFileSync('js/ccg-community-auth.js', 'utf8');
 const nav = fs.readFileSync('admin/js/admin-nav.js', 'utf8');
 const dashboard = fs.readFileSync('admin/dashboard.html', 'utf8');
 
@@ -94,9 +96,23 @@ test('GA4 report covers games, acquisition, audience and YouTube crossover', () 
   assert.match(script, /isYouTubeLink/);
 });
 
-test('registration maintenance does not collect personal data or falsely log sign-ups', () => {
-  assert.match(register, /Registration Temporarily Unavailable/);
-  assert.match(register, /Existing account holders can still sign in/);
-  assert.doesNotMatch(register, /<form\b|type="password"|trackSuccessfulRegistration\(\)|gtag\('event', 'sign_up'/);
+test('restored registration cannot natively submit personal data or bypass readiness', () => {
+  assert.match(register, /<form id="registerForm" method="post" hidden>/);
+  assert.match(register, /<button type="submit"[^>]*\bdisabled\b/);
+  assert.doesNotMatch(register, /<(?:input|select|textarea|button)\b[^>]*\bname\s*=/i);
+  assert.doesNotMatch(register, /<form\b[^>]*\baction\s*=/i);
+  assert.match(register, /event\.preventDefault\(\);\s*if \(!ready \|\| pending \|\| complete\) return/);
+  assert.match(register, /const current = await getRegistrationReadiness\(\)/);
+  assert.ok(register.indexOf("form.addEventListener('submit'") < register.indexOf('form.hidden = false'));
+  assert.match(register, /registerUser\(email, password, preferences, username, displayName\)/);
   assert.match(register, /href="\.\/login\.html"/);
+});
+
+test('neither registration surface nor shared auth core transmits signup data or pending signups to analytics', () => {
+  for (const source of [register, communityAuth, authCore]) {
+    assert.doesNotMatch(source, /\b(?:trackSuccessfulRegistration|gtag|dataLayer|sendBeacon)\b|\banalytics\s*\.\s*track\b|['"]sign_up['"]/i);
+  }
+  assert.match(authCore, /supabase\.auth\.signUp\(\{/);
+  assert.match(authCore, /result\?\.data\?\.session !== null/);
+  assert.match(register, /Check your email for the confirmation link before signing in/);
 });
