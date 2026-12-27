@@ -1,3 +1,7 @@
+## 27 December 2026 — Offline Arena FIRE and cabinet checks
+
+The [Arena checkpoint](ai-work/high-score-arena-crossfire.md) records a fix for Paradroid starting from a stale briefing and staged Aztec guidance when a short press leaves the original game waiting. Both mounted cartridge replays passed with isolated transport. No changes to production, access or registration.
+
 ## 27 December 2026 — Arena offline qualification
 
 The [Arena checkpoint](ai-work/high-score-arena-crossfire.md) records native Dropzone opt-out and replay, delayed start cancellation, four-game personal best isolation and original Aztec disk reinsertion immediately before final confirmation. Detached offline work only. No production change or new qualification of released PRs.

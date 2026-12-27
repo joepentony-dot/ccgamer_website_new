@@ -1,3 +1,15 @@
+## 27 December 2026 — interrupted FIRE and mounted cabinet results
+
+Detached candidate 2727b2c150cf93d69282164d75ea29f3073fe633 on the earlier offline consent work. No ref changes. Replayed the repository's verified original CRTs and ROMs through the actual emulator, automatic participation panel and controller with a minimal document, local fixture account and in-memory transport. No real authentication or native browser layout claim.
+
+- Paradroid reached GAME ON at zero on frame 986. After a consent change, the late first reply was cancelled once and the held press stayed suppressed. A release and fresh press started the second game. Opting out in play cancelled it. No finish, board publication or restart in the following 90 frames. Log SHA-256 5e36b8508d83cc570280d95c1d50e7b9b7dde1cc3bfb4ed38d49a3b346ad4ba7.
+- Aztec Challenge CRT stayed on the card after eight input frames. The updated staged panel prompted a hold. A deliberate physical hold on the second reservation reached gameplay by frame 1155. One five-loss finish refreshed three Top 10 displays and personal best once. The retained first final was 10 while native continuation reached 20 at frame 2098. No third start. Log SHA-256 2a3bc6332cc1ef05d2e37b0ed35d790d00bcb7fdf7bdd73170c8a5ebbdcd15a9.
+- Shared host revision e9330aa4 passed 125/125, including the four formerly failing cases. Verified all 75 local C64 JavaScript modules and nine suites against that tree. With the later cabinet update, six focused cases passed including the three new prompt tests. The two additional delayed settlement regressions from d83ff318d00500f434e077a3eb2eac6da54d9dc0 also passed with the updated host. Keep those test files as comparison sources only when integrating.
+
+Local commands used Node 24 with `--permission --allow-fs-read=. --import ./preflight/offline.mjs` and a local fetch-denying preload. Run `node scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid` and the same with `aztec-challenge`. The shared regression command was `node --test-isolation=none --test tests/high-score-arena-{paradroid*,aztec-staged*,aztec-private*,native*,pilot*}.test.mjs`. The mounted harness, native fixture scripts and staged tests do not grant pilot access.
+
+Next check native Paradroid start continuity under delayed same-session refresh and hard session replacement. Keep the original D64 local-only, independent of the disabled CRT path. For any future release reconcile main, consent work and cache chain, obtain independent review and full CI and coordinate with Master Control. Live signed-in play and separate activation remain outside this offline checkpoint.
+
 ## 27 December 2026 — staged Aztec FIRE prompt before mounted cartridge replay
 
 With 01c280748ccaec05f79d03dc99dc78b0519622a8 a separate deliberate FIRE hold started the original Aztec cartridge by PAL frame 1155. The local first five-loss final stayed at 10 through a continuation to 20. Only the fresh request reached the fixture finish, board and member best. The first delayed request was cancelled. No automatic retry was added.
