@@ -582,8 +582,10 @@ function verifyR382Contracts(read,assert){
  `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
  const wearable=read("v10-42-r80-wearable-equipment.js"),effectSource=wearable.slice(wearable.indexOf("  function rarityIndex("),wearable.indexOf("  function escHtml("))+wearable.slice(wearable.indexOf("  function gearTierFor("),wearable.indexOf("  function r345GearIcon("));
  window.CCGLostSizzlerV142R80WearableEquipment={effectValues:new Function("PGR",effectSource+"return effectValues")(api.PGR)};
- const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,26);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
- assert.equal(titles.size,26);assert.equal(names.size,7);
+ // R492 adds two contracts; require every earlier contract and both additions.
+ const expectedStats=["wardens","arena","rescue","memory","torches","bridge","timed","champions","generators","shrines","secrets","nest","horde","boulder","expedition","runes","stone","brake","sluice","relicSeals","cryptBraziers","forgeValves","oathbreakers","mirrorSeals","merchantEscort","rooms","prismSurvey","twilightHunt"].sort();
+ const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,expectedStats.length);assert.deepEqual(rows.map(row=>row.stat).sort(),expectedStats);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
+ assert.equal(titles.size,expectedStats.length);assert.equal(names.size,7);
  let offers=0;const offered=new Set();
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
    const run=api.PGR.makeRun({difficulty,seed:"R382-encounters-"+difficulty+"-"+floor});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);
