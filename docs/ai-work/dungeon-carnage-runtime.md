@@ -8,6 +8,8 @@ An installed-runtime paired sample (12 R502 seeds on ten floors, identical initi
 
 Local Node passed v10-42-r500-minibosses (96 generated maps, 58 annexes, 16 retained older encounters, attack timings, interruptions, legal dodges, co-op, distinct sprites, relocation and single rewards), both R492 fights, R492 generator reservations, R484 species, R501 artwork, visual foundation, v10-6-regression, version and public-route checks. Local Chrome passed r490-generated-floor-census (30 worlds, 1,256 doors, 80 galleries, plus 16 desktop and compact encounter checks), r490-assisted-campaign through floor 15 with three keys and 55,170 points, and r491-full-course 21/21. No manual hardware claim.
 
+Initial #3476 fast and full checks stopped at v10-41-sanctuary-progression, which explicitly checks the original sanctuary guard. Restored the separate guard and kept a second exclusion for reserved rooms. Unmodified v10-41-sanctuary-progression and the 96-map suite passed locally after correction. Require fresh workflows and review on the corrected head.
+
 Owner approved R502 after all checks and independent review. Verify deployment and closed gate after merge. Keep itch publishing deferred. Next assess trap variety and room events without repeating the five new encounters. Physical controls and live difficulty tuning still need player testing.
 
 ## 27 December 2026 · R501 adventurer artwork
