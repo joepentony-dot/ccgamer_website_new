@@ -35,6 +35,19 @@ SAMPLE = """(mode) => new Promise(resolve => {
     record.type==='attributes' && surfaceNodes.has(record.target) &&
     presentationAttributes.includes(record.attributeName));
   const initialFullscreen=document.fullscreenElement;
+  const initialVisualViewport=window.visualViewport;
+  let visualListenersAttached=false;
+  // Mobile pinch zoom / browser viewport panning need not change innerWidth,
+  // DPR, the canvas CSS rectangle, or its backing size. Include the actual
+  // observed visual viewport, not just the layout viewport. The values are
+  // width, height, offsetLeft, offsetTop, pageLeft, pageTop, scale.
+  const visualViewportGeometry=viewport=>{
+    if(!viewport)return null;
+    const values=[viewport.width,viewport.height,viewport.offsetLeft,
+      viewport.offsetTop,viewport.pageLeft,viewport.pageTop,viewport.scale];
+    return values.every(Number.isFinite) && values[0]>0 && values[1]>0 &&
+      values[6]>0 ? values : null;
+  };
   const rectFor=element=>{
     const rect=element?.getBoundingClientRect();
     return rect ? [rect.x,rect.y,rect.width,rect.height] : null;
@@ -56,7 +69,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
     const {border,canvas}=findCanvas();
     return {viewport:[innerWidth,innerHeight], scrollSize:[
       document.documentElement.scrollWidth,document.documentElement.scrollHeight],
-      pixelRatio:devicePixelRatio,
+      pixelRatio:devicePixelRatio, visualViewport:visualViewportGeometry(window.visualViewport),
       borderRect:rectFor(border), canvasRect:rectFor(canvas),
       backingSize:canvas ? [canvas.width,canvas.height] : null,
       canvasVisible:canvasVisibility(canvas),
@@ -73,9 +86,9 @@ SAMPLE = """(mode) => new Promise(resolve => {
   function changedGeometry(after) {
     const current=findCanvas();
     return current.canvas!==initial.canvas || current.border!==initial.border ||
-      document.fullscreenElement!==initialFullscreen ||
+      document.fullscreenElement!==initialFullscreen || window.visualViewport!==initialVisualViewport ||
       before.pixelRatio!==after.pixelRatio ||
-      ['viewport','scrollSize','canvasRect','borderRect','backingSize'].some(k=>!sameArray(before[k],after[k]));
+      ['viewport','visualViewport','scrollSize','canvasRect','borderRect','backingSize'].some(k=>!sameArray(before[k],after[k]));
   }
   function collect(entries) {
     for (const e of entries) {
@@ -92,6 +105,12 @@ SAMPLE = """(mode) => new Promise(resolve => {
     document.removeEventListener('visibilitychange',onVisibility);
     document.removeEventListener('fullscreenchange',onFullscreen);
     window.removeEventListener('resize',onResize);
+    window.removeEventListener('scroll',onDocumentScroll);
+    if(visualListenersAttached) {
+      initialVisualViewport.removeEventListener('resize',onVisualResize);
+      initialVisualViewport.removeEventListener('scroll',onVisualScroll);
+      visualListenersAttached=false;
+    }
     window.removeEventListener('blur',onFocus);
     window.removeEventListener('focus',onFocus);
     window.removeEventListener('pagehide',onPageHide);
@@ -137,6 +156,11 @@ SAMPLE = """(mode) => new Promise(resolve => {
   function onVisibility(){finish('visibility-changed')}
   function onFullscreen(){finish('fullscreen-changed')}
   function onResize(){finish('viewport-resized')}
+  function onDocumentScroll(){finish('document-scrolled')}
+  // Do not join the two sides of an observed viewport change even if it
+  // has already returned to its initial geometry by the time of delivery.
+  function onVisualResize(){finish('visual-viewport-resized')}
+  function onVisualScroll(){finish('visual-viewport-scrolled')}
   function onFocus(){finish('focus-changed')}
   // A page may enter the back/forward cache or be frozen without a
   // resize/blur or visible endpoint change. Do not join samples across it.
@@ -185,6 +209,9 @@ SAMPLE = """(mode) => new Promise(resolve => {
     return finish('fullscreen-canvas-outside');
   if(!before.focused)
     return finish(expectedFullscreen?'fullscreen-not-focused':'windowed-not-focused');
+  if(!before.visualViewport || typeof initialVisualViewport?.addEventListener!=='function' ||
+      typeof initialVisualViewport?.removeEventListener!=='function')
+    return finish('visual-viewport-unavailable');
   try {
     if(typeof ResizeObserver==='function' && typeof MutationObserver==='function') {
       resizeObserver=new ResizeObserver(onGeometry);
@@ -231,6 +258,10 @@ SAMPLE = """(mode) => new Promise(resolve => {
   document.addEventListener('visibilitychange',onVisibility);
   document.addEventListener('fullscreenchange',onFullscreen);
   window.addEventListener('resize',onResize);
+  window.addEventListener('scroll',onDocumentScroll);
+  initialVisualViewport.addEventListener('resize',onVisualResize);
+  initialVisualViewport.addEventListener('scroll',onVisualScroll);
+  visualListenersAttached=true;
   window.addEventListener('blur',onFocus);
   window.addEventListener('focus',onFocus);
   window.addEventListener('pagehide',onPageHide);

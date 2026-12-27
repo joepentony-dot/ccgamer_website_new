@@ -977,13 +977,18 @@ HARNESS = r"""
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {source,scenario,fullscreen}=JSON.parse(readFileSync(0,'utf8'));
-let now=0, id=0, tasks=[], listeners=new Map(), disconnected=0;
+let now=0, id=0, tasks=[], listeners=new Map(), visualListeners=new Map(), disconnected=0;
 const schedule=(fn,at)=>{tasks.push({id:++id,fn,at});return id};
 const cancel=i=>{tasks=tasks.filter(t=>t.id!==i)};
 const events={
   addEventListener:(name,cb)=>listeners.set(name,cb),
   removeEventListener:(name,cb)=>{if(listeners.get(name)===cb)listeners.delete(name)}
 };
+const visualViewport={width:scenario==='visual-zoom-stable'?512:1024,height:768,offsetLeft:0,offsetTop:0,pageLeft:0,pageTop:0,
+  scale:scenario==='visual-invalid'?0:scenario==='visual-zoom-stable'?2:1,
+  addEventListener:(name,cb)=>visualListeners.set(name,cb),
+  removeEventListener:(name,cb)=>{if(visualListeners.get(name)===cb)visualListeners.delete(name)}};
+if(scenario!=='visual-missing')events.visualViewport=visualViewport;
 let canvasWidth=320, focused=true, canvasVisible=scenario!=='css-hidden';
 let canvas={nodeType:1,isConnected:true,
   checkVisibility:scenario==='visibility-api-missing'?undefined:options=>{
@@ -1086,11 +1091,29 @@ if(scenario==='unrelated-presentation')schedule(()=>recordPresentation(unrelated
 if(scenario==='canvas-replaced')schedule(()=>{canvas={...canvas}},100);
 if(scenario==='dpr-changed')schedule(()=>{devicePixelRatio=2},100);
 if(scenario==='scroll-changed')schedule(()=>{document.documentElement.scrollWidth=1280},100);
+if(scenario==='visual-resize')schedule(()=>{
+  visualViewport.width=512;visualViewport.scale=2;
+  visualListeners.get('resize')?.();
+},100);
+if(scenario==='visual-transient-resize')schedule(()=>{
+  visualViewport.width=512;visualViewport.scale=2;
+  visualViewport.width=1024;visualViewport.scale=1;
+  visualListeners.get('resize')?.();
+},100);
+if(scenario==='visual-transient-scroll')schedule(()=>{
+  visualViewport.offsetLeft=25;visualViewport.pageLeft=25;
+  visualViewport.offsetLeft=0;visualViewport.pageLeft=0;
+  visualListeners.get('scroll')?.();
+},100);
+if(scenario==='visual-endpoint')schedule(()=>{visualViewport.scale=2;visualViewport.width=512},100);
+if(scenario==='visual-replaced')schedule(()=>{events.visualViewport={...visualViewport}},100);
+if(scenario==='document-scroll')schedule(()=>listeners.get('scroll')?.(),100);
 while(tasks.length){tasks.sort((a,b)=>a.at-b.at);const t=tasks.shift();now=t.at;t.fn()}
 const result=await resultPromise;
 assert.equal(listeners.size,0);
+assert.equal(visualListeners.size,0);
 assert.equal(tasks.length,0);
-const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused'].includes(result.reason) && result.rafCallbacks===0;
+const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused','visual-viewport-unavailable'].includes(result.reason) && result.rafCallbacks===0;
 assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:1);
 assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:2+surfaceObservers.length);
 console.log(JSON.stringify(result));
@@ -1198,6 +1221,72 @@ class PerformanceEvidence(unittest.TestCase):
                 sample=self.sample(scenario)
                 self.assertFalse(sample["complete"])
                 self.assertEqual(sample["reason"],reason)
+
+    def test_visual_viewport_is_part_of_stable_geometry(self):
+        for scenario, reason in (
+            ("visual-missing", "visual-viewport-unavailable"),
+            ("visual-invalid", "visual-viewport-unavailable"),
+            ("visual-resize", "visual-viewport-resized"),
+            ("visual-transient-resize", "visual-viewport-resized"),
+            ("visual-transient-scroll", "visual-viewport-scrolled"),
+            ("document-scroll", "document-scrolled"),
+            ("visual-endpoint", "geometry-or-visibility-changed"),
+            ("visual-replaced", "geometry-or-visibility-changed"),
+        ):
+            with self.subTest(scenario=scenario):
+                result = self.sample(scenario)
+                self.assertFalse(result["complete"], result)
+                self.assertEqual(result["reason"], reason)
+                if scenario in ("visual-transient-resize", "visual-transient-scroll", "document-scroll"):
+                    self.assertEqual(result["before"], result["after"])
+        for scenario, width, scale in (("normal", 1024, 1), ("visual-zoom-stable", 512, 2)):
+            with self.subTest(scenario=scenario):
+                stable = self.sample(scenario)
+                self.assertTrue(stable["complete"], stable)
+                self.assertEqual(stable["before"]["visualViewport"], [width,768,0,0,0,0,scale])
+                self.assertEqual(stable["before"]["visualViewport"], stable["after"]["visualViewport"])
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_mobile_page_scale_interrupts_stable_sample(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                context = browser.new_context(viewport={"width":390,"height":844},
+                                              is_mobile=True, has_touch=True)
+                page = context.new_page()
+                page.set_content("""<meta name="viewport" content="width=device-width,initial-scale=1">
+                    <style>body{margin:0}</style>
+                    <div class="emscripten_border"><canvas width="320" height="240"></canvas></div>""")
+                cdp = context.new_cdp_session(page)
+                # Let the real mobile-emulated browser settle; no game or
+                # physical touchscreen is involved. CDP changes page scale
+                # without changing the layout viewport or canvas backing.
+                page.wait_for_timeout(350)
+                before = page.evaluate("() => [innerWidth,innerHeight,devicePixelRatio,visualViewport.scale]")
+                self.assertEqual(before[-1], 1)
+                page.evaluate("(source) => { window.fixtureSample=eval('('+source+')')(); }", PROBE.SAMPLE)
+                page.wait_for_timeout(250)
+                cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor":1.5})
+                page.wait_for_function("visualViewport.scale > 1")
+                after = page.evaluate("() => [innerWidth,innerHeight,devicePixelRatio,visualViewport.scale]")
+                self.assertEqual(before[:3], after[:3])
+                sample = page.evaluate("window.fixtureSample")
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], "visual-viewport-resized")
+                self.assertEqual(sample["before"]["viewport"], sample["after"]["viewport"])
+                self.assertEqual(sample["before"]["backingSize"], sample["after"]["backingSize"])
+                self.assertNotEqual(sample["before"]["visualViewport"], sample["after"]["visualViewport"])
+                page.wait_for_timeout(350)
+                zoomed = page.evaluate(PROBE.SAMPLE)
+                self.assertTrue(zoomed["complete"], zoomed)
+                self.assertGreater(zoomed["before"]["visualViewport"][-1], 1)
+                cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor":1})
+                page.wait_for_function("visualViewport.scale === 1")
+                page.wait_for_timeout(350)
+                self.assertTrue(page.evaluate(PROBE.SAMPLE)["complete"])
+            finally:
+                browser.close()
 
     def test_unfocused_window_and_page_lifecycle_interruptions_are_not_complete(self):
         for scenario, reason in (
