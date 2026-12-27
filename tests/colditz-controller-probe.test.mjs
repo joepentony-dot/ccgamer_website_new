@@ -23,7 +23,7 @@ function fixture({synced=true}={}) {
     dispatchEvent:e=>{events.push(e); targets.push(name); callbacks.get(e.type)?.(e); onEdge(e)}});
   const originalSurface = surface('original');
   let currentSurface = originalSurface;
-  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0, fullscreen = null, accessError = null;
+  let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0, fullscreen = null, accessError = null, additionalPad = undefined;
   const document = {
     get hidden(){return !visible;}, get fullscreenElement(){return fullscreen;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
@@ -34,7 +34,7 @@ function fixture({synced=true}={}) {
   };
   const window = {};
   vm.runInNewContext(code, {
-    window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>{if(typeof accessError==="function") accessError();else if(accessError) throw accessError;return [currentPad];}},
+    window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>{if(typeof accessError==="function") accessError();else if(accessError) throw accessError;return [currentPad, additionalPad];}},
     addEventListener:(type,fn)=>callbacks.set(type,fn),
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
     MutationObserver:class{
@@ -61,7 +61,7 @@ function fixture({synced=true}={}) {
     deliverRecords:()=>{for(const observer of observers)
       if(observer.records.length) observer.callback(observer.takeRecords());},
     surface, setSurface:s=>{currentSurface=s;}, setFullscreen:v=>{fullscreen=v;}, setOnEdge:fn=>{onEdge=fn;},
-    advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},denyAccess:error=>{accessError=error;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
+    advance:ms=>clock+=ms, focus:v=>focused=v,visible:v=>visible=v,userActivation:v=>activated=v,canceled:()=>canceled,setPad:p=>{currentPad=p;},denyAccess:error=>{accessError=error;},setAdditionalPad:p=>{additionalPad=p;},callback:()=>poll,poll:p=>{currentPad=p;poll();}};
 }
 test('distinct analog movement and inventory D-pad; no repeat while held',()=>{
   const f=fixture();
@@ -853,5 +853,45 @@ test('an access failure during the second activation snapshot remains distinct f
   f.denyAccess(null); f.setPad(undefined); enable();
   assert.equal(status.textContent,'No standard controller detected');
   f.setPad(f.pad()); enable(); f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','ArrowRight']]);
+});
+
+
+test('Enable rejects a different controller in the same slot between the two activation reads',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  const enable=f.controls.children[1].listeners.get('click'), status=f.controls.children.at(-1);
+  const replacement={...f.pad(),id:'replacement synthetic fixture'};
+  let reads=0;
+  f.denyAccess(()=>{if(++reads===2) f.setPad(replacement);});
+  enable();
+  assert.equal(reads,2);
+  assert.match(status.textContent,/Controller selection changed/);
+  assert.equal(f.callback(),undefined);
+  assert.deepEqual(f.events,[]);
+  // A new click and genuinely neutral snapshot permit explicit use.
+  f.denyAccess(null);
+  f.setPad({...replacement,axes:[0.8,0,0,0]}); enable();
+  f.poll({...replacement,axes:[0.8,0,0,0]});
+  assert.equal(f.events.length,0);
+  f.poll(replacement);
+  f.poll({...replacement,axes:[0.8,0,0,0]});
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad6']]);
+});
+
+test('Enable rejects an additional standard controller appearing before the second activation read',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  const enable=f.controls.children[1].listeners.get('click'), status=f.controls.children.at(-1);
+  let reads=0; f.denyAccess(()=>{if(++reads===2)
+    f.setAdditionalPad({...f.pad(),index:1,id:'additional synthetic fixture'});
+  });
+  enable();
+  assert.equal(reads,2);
+  assert.match(status.textContent,/Controller selection changed/);
+  assert.equal(f.callback(),undefined);
+  assert.equal(f.events.length,0);
+  f.denyAccess(null); enable();
+  assert.equal(status.textContent,'Connect only one standard controller');
+  f.setAdditionalPad(undefined); enable();
+  f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
   assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','ArrowRight']]);
 });

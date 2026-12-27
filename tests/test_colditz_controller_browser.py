@@ -890,5 +890,63 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+    def test_activation_snapshot_identity_and_single_controller_are_rechecked(self):
+        # Real browser Enable click/timer/DOM keyboard edges, synthetic
+        # standard-pad snapshots that change between activation reads.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                for scenario in ("replacement", "additional"):
+                    with self.subTest(scenario=scenario):
+                        page = browser.new_page()
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.set_content('<div id="controls"></div>'
+                                         '<div class="emscripten_border"><canvas></canvas></div>')
+                        page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                        page.evaluate("""(scenario) => {
+                            const pad=(index,id)=>({index,id,connected:true,mapping:'standard',
+                                axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))});
+                            window.reads=0;
+                            window.first=pad(0,'first fixture');
+                            window.other=pad(scenario==='replacement'?0:1,'other fixture');
+                            window.snapshots=[first];
+                            Object.defineProperty(navigator,'getGamepads',{value:()=>{
+                                if (++reads===2)
+                                    snapshots=scenario==='replacement'?[other]:[first,other];
+                                return snapshots;
+                            }});
+                            window.edges=[];
+                            for(const type of ['keydown','keyup'])
+                                addEventListener(type,e=>edges.push([e.type,e.code]));
+                            ccgPrivateController.mount();
+                        }""", scenario)
+                        enable = page.get_by_role("button", name="Enable controller")
+                        status = page.get_by_role("status")
+                        enable.click()
+                        expect(status).to_contain_text("Controller selection changed", timeout=1000)
+                        page.evaluate("snapshots[0].axes[0]=0.8")
+                        page.wait_for_timeout(120)
+                        self.assertEqual(page.evaluate("reads"), 2)
+                        self.assertEqual(page.evaluate("edges"), [])
+                        # Explicitly choose the now-sole pad again, with no
+                        # inherited movement from either disputed snapshot.
+                        page.evaluate("snapshots=[snapshots[0]]")
+                        enable.click()
+                        expect(status).to_have_text("Release controller buttons to start")
+                        page.wait_for_timeout(100)
+                        self.assertEqual(page.evaluate("edges"), [])
+                        page.evaluate("snapshots[0].axes[0]=0")
+                        expect(status).to_contain_text("Controller active")
+                        page.evaluate("snapshots[0].axes[0]=-0.8")
+                        page.wait_for_function("edges.length===1")
+                        self.assertEqual(page.evaluate("edges"), [["keydown", "Numpad4"]])
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
+
 if __name__ == "__main__":
     unittest.main()

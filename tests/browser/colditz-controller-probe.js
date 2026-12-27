@@ -39,6 +39,7 @@
   // Chromium's gamepad Permissions Policy can throw SecurityError). Treat
   // enumeration as a separate capability boundary, not as a missing pad.
   class ControllerAccessError extends Error {}
+  class ControllerSelectionChangedError extends Error {}
   function readGamepads() {
     try {
       if (typeof navigator.getGamepads !== 'function') throw Error();
@@ -315,13 +316,24 @@
     release(); surface = null;
     if (status) status.textContent = 'Controller off';
   }
-  function start(selectedIndex) {
+  function start(selectedIndex, expectedId) {
     if (!navigator.userActivation?.isActive || !Number.isInteger(selectedIndex) || selectedIndex < 0) {
       throw Error('Controller requires explicit user activation and selected index');
     }
     stop();
     if (keyboardHeld.size) throw Error('Release gameplay keyboard keys before enabling controller');
-    const selected = readGamepads()[selectedIndex];
+    const pads = readGamepads();
+    const selected = pads[selectedIndex];
+    // The Enable UI selected the sole standard pad from an earlier
+    // snapshot. Do not transfer that explicit choice to a different
+    // reported identity in the same slot, or silently choose among
+    // multiple standard pads if the roster changed during activation.
+    // The direct private start(index) test hook still selects by index.
+    if (expectedId !== undefined && (!validPad(selected) ||
+        selected.index !== selectedIndex || selected.id !== expectedId ||
+        Array.from(pads).filter(validPad).length !== 1)) {
+      throw new ControllerSelectionChangedError('Controller selection changed');
+    }
     if (!validPad(selected) || selected.index !== selectedIndex) throw Error('Selected standard controller is unavailable');
     checkPrisonerSurface();
     surface = findSurface();
@@ -493,10 +505,13 @@
         // A dropdown value left from the prior game surface is not a fresh
         // explicit selection. Only its change handler or a valid selection
         // input can establish a new baseline; start verifies the surface.
-        start(pads[0].index);
+        start(pads[0].index, pads[0].id);
       } catch (error) {
         if (error instanceof ControllerAccessError) accessUnavailable();
-        else {
+        else if (error instanceof ControllerSelectionChangedError) {
+          stop();
+          status.textContent = 'Controller selection changed; enable again';
+        } else {
           stop();
           status.textContent = keyboardHeld.size
             ? 'Release gameplay keyboard keys, then enable controller again'
