@@ -46,9 +46,30 @@ test('exact derived private shell has no app archive HTTP route; only verified r
   assert.doesNotMatch(branch,/loadFile\(|fetch\(|getBase64Data/);
   assert.notEqual(sha(derived.get('boxedwine-shell.js')),sha(runtime.files.get('boxedwine-shell.js')));
   await assert.rejects(launchLocalRuntime(runtime,Buffer.from('not allowed'),{browserLocalFolder:true,experimentalAudio:true}), /must not receive server game bytes/);
-  const pilot=await launchLocalRuntime(runtime,null,{browserLocalFolder:true,experimentalAudio:true});
+  const engine=runtime.files.get('boxedwine.js');
+  const wasm=runtime.files.get('boxedwine.wasm');
+  const expectedEngine=sha(engine);
+  const expectedWasm=sha(wasm);
+  const root=runtime.files.get(manifest.root);
+  const expectedRootStart=Buffer.from(root.subarray(0,16));
+  const launching=launchLocalRuntime(runtime,null,{browserLocalFolder:true,experimentalAudio:true});
+  // Optional exact-runtime qualification: the host must hash and serve its
+  // own snapshot, rather than reject a changed caller buffer or later serve
+  // altered bytes. No substitute manifest or bypass is introduced.
+  engine.fill(0);
+  runtime.rootName='changed.zip';
+  const pilot=await launching;
   t.after(()=>pilot.close());
+  wasm.fill(1);
+  root.fill(2,0,16);
+  runtime.files.clear();
   const url=new URL(pilot.url);
+  assert.equal(url.searchParams.get('root'),manifest.root);
+  assert.equal(sha(Buffer.from(await (await fetch(new URL('boxedwine.js',url))).arrayBuffer())),expectedEngine);
+  assert.equal(sha(Buffer.from(await (await fetch(new URL('boxedwine.wasm',url))).arrayBuffer())),expectedWasm);
+  const rootRange=await fetch(new URL(manifest.root,url),{headers:{Range:'bytes=0-15'}});
+  assert.equal(rootRange.status,206);
+  assert.deepEqual(Buffer.from(await rootRange.arrayBuffer()),expectedRootStart);
   const archive=new URL('ccg-colditz-private.zip',url);
   assert.equal((await fetch(archive)).status,404);
   assert.equal((await fetch(archive,{method:'POST',body:'synthetic'})).status,405);

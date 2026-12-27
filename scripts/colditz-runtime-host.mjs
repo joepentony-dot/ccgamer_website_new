@@ -251,16 +251,54 @@ function getRange(value, size) {
   return [start, end, true];
 }
 
+// Use a dedicated allocation, not a small Buffer.from copy that may share
+// Node's pooled ArrayBuffer with a caller-owned buffer.
+function ownedByteCopy(bytes) {
+  const owned = Buffer.alloc(bytes.length);
+  owned.set(bytes);
+  return owned;
+}
+
+// A Map copy does not copy the Buffer backing stores. The private host must
+// serve only its own bounded byte snapshot, not buffers still owned by a
+// caller that may change while loading candidate records/source modules or
+// after the listener starts. In browser-local mode hash this exact snapshot
+// before deriving the local-only shell and worklet. No pin is substituted.
+function snapshotRuntimeForLaunch(runtime) {
+  const { rootName, files: supplied } = runtime;
+  if (!(supplied instanceof Map) || supplied.size < 1 || supplied.size > 200 ||
+      typeof rootName !== 'string') throw Error('Invalid private runtime snapshot');
+  // Validate the complete aggregate before allocating any binary copies.
+  const entries = [...supplied];
+  let total = 0;
+  for (const [, bytes] of entries) {
+    if (!Buffer.isBuffer(bytes) || bytes.length < 1)
+      throw Error('Invalid private runtime snapshot');
+    total += bytes.length;
+    if (total > MAX_RUNTIME_BYTES) throw Error('Runtime exceeds private rehearsal memory budget');
+  }
+  return {rootName, files:new Map(entries.map(([name,bytes])=>[name,ownedByteCopy(bytes)]))};
+}
+
 export async function launchLocalRuntime(runtime, applicationZip, { experimentalAudio = false, browserLocalFolder = false } = {}) {
   // Called only with readPinnedRuntime + buildLocalGamePackage in the CLI.
   // Tests may inject tiny synthetic buffers; public code never accepts network input.
+  if (browserLocalFolder && (applicationZip !== null || !experimentalAudio))
+    throw Error('Private browser folder mode must not receive server game bytes');
+  // Own the data before the first await. A caller may still mutate its
+  // original Map, Buffer views or rootName while this async launch proceeds.
+  const snapshot = snapshotRuntimeForLaunch(runtime);
   if (browserLocalFolder) {
-    if (applicationZip !== null || !experimentalAudio) throw Error('Private browser folder mode must not receive server game bytes');
-    // Also verify actual in-memory bytes here: exported/programmatic callers
+    // Also verify actual owned bytes here: exported/programmatic callers
     // cannot skip the complete bundle identity check by bypassing the CLI.
-    await assertRecordedBrowserBundle(runtime);
+    await assertRecordedBrowserBundle(snapshot);
+  } else {
+    if (!Buffer.isBuffer(applicationZip) || applicationZip.length < 1 ||
+        applicationZip.length > MAX_RUNTIME_BYTES)
+      throw Error('Invalid private application snapshot');
+    applicationZip = ownedByteCopy(applicationZip);
   }
-  const files = browserLocalFolder ? deriveLocalFolderRuntime(runtime.files) : new Map(runtime.files);
+  const files = browserLocalFolder ? deriveLocalFolderRuntime(snapshot.files) : snapshot.files;
   if (files.has(PRIVATE_APP)) throw Error('Reserved application path');
   if (files.has(workletName)) throw Error('Reserved worklet path');
   if (experimentalAudio) files.set(workletName, derivePinnedWorklet(files.get('boxedwine.js')));
@@ -282,7 +320,7 @@ export async function launchLocalRuntime(runtime, applicationZip, { experimental
   }
   const prefix = '/' + randomBytes(24).toString('hex') + '/';
   const params = new URLSearchParams({
-    root: runtime.rootName, app: PRIVATE_APP, p: fixedName,
+    root: snapshot.rootName, app: PRIVATE_APP, p: fixedName,
     w: 'c:/files', storage:'memory', rootfs:'memory', network:'off',
     auto:'false', 'jit-record':'false', 'wine-override':'nomono'
   });

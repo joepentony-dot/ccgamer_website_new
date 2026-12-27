@@ -225,6 +225,62 @@ test('private loopback startup contract, memory-only flags, exact bytes and requ
   assert.equal((await fetch(new URL('boxedwine.wasm',url))).headers.get('content-type'),'application/wasm');
 });
 
+test('private host serves a stable byte snapshot despite caller mutation during and after startup',async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const runtime=await readPinnedRuntime(dir,manifest);
+  const zip=Buffer.from('synthetic private application fixture');
+  const originalZip=Buffer.from(zip);
+  const html=runtime.files.get('boxedwine.html');
+  const engine=runtime.files.get('boxedwine.js');
+  const wasm=runtime.files.get('boxedwine.wasm');
+  const root=runtime.files.get('root.zip');
+  const launching=launchLocalRuntime(runtime,zip);
+  // Act before the listening promise resolves. Map-only cloning is not
+  // sufficient: mutable Buffer storage may still alias the caller's data.
+  html.fill(0);
+  engine.fill(1);
+  zip.fill(2);
+  const handle=await launching;
+  t.after(()=>handle.close());
+  // The runtime object and its original buffer views remain caller-owned
+  // and may be changed after launch too.
+  runtime.rootName='changed.zip';
+  runtime.files.clear();
+  wasm.fill(3);
+  root.fill(4);
+  const url=new URL(handle.url);
+  assert.equal(url.searchParams.get('root'),'root.zip');
+  for(const [name,expected] of Object.entries(fixture)){
+    const asset=name==='boxedwine.html'?url:new URL(name,url);
+    const result=await fetch(asset);
+    assert.equal(result.status,200);
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()),expected,name);
+  }
+  const app=new URL('ccg-colditz-private.zip',url);
+  const partial=await fetch(app,{headers:{Range:'bytes=2-9'}});
+  assert.equal(partial.status,206);
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()),originalZip.subarray(2,10));
+  assert.deepEqual(Buffer.from(await (await fetch(app)).arrayBuffer()),originalZip);
+});
+
+test('programmatic private startup rejects invalid buffers and aggregate oversize before listening',async()=>{
+  const app=Buffer.from('synthetic app');
+  const shared=Buffer.alloc(4*1024*1024);
+  // Only one 4 MiB fixture allocated; the 97 views would exceed the existing
+  // 384 MiB runtime budget if each were copied. Reject before making copies.
+  const over=new Map(Array.from({length:97},(_,i)=>['part-'+i+'.bin',shared]));
+  const cases=[
+    [{rootName:'root.zip',files:over},app,/memory budget/],
+    [{rootName:'root.zip',files:new Map([['boxedwine.html','not a byte buffer']])},app,/runtime snapshot/],
+    [{rootName:'root.zip',files:new Map(Object.entries(fixture))},new Uint8Array(4),/application snapshot/]
+  ];
+  for(const [runtime,application,expected] of cases)
+    await assert.rejects(async()=>{
+      const handle=await launchLocalRuntime(runtime,application);
+      await handle.close(); // Ensure unexpected success cannot leak a listener.
+    },expected);
+});
+
 test('local game package byte-for-byte matches already verified private ZIP', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async()=>{
   const output=await buildLocalGamePackage(process.env.COLDITZ_ORIGINAL_FOLDER);
   assert(output.length>1000000);
