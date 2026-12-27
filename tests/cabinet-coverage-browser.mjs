@@ -70,10 +70,16 @@ function media(entry){
   finally{fs.closeSync(fd);}
   return bytes;
 }
-const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:["--no-sandbox","--disable-dev-shm-usage"]});
-try{
- for(const mobile of [false,true]){
-  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile});
+for(const {mobile,width,height,scale,zoom} of [
+  {mobile:false,width:1440,height:900,scale:1,zoom:false},
+  {mobile:true,width:390,height:844,scale:1,zoom:false},
+  {mobile:true,width:360,height:703,scale:2.625,zoom:true}
+]){
+ // Device emulation alone doesn't reproduce fractional border snapping.
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,
+   args:["--no-sandbox","--disable-dev-shm-usage",...(zoom?["--force-device-scale-factor="+scale]:[])]});
+ try{
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:scale,isMobile:mobile,hasTouch:mobile});
   const errors=[],requests=[];
   page.on("pageerror",e=>errors.push(e.message));
   await observeCsp(page);
@@ -92,7 +98,7 @@ try{
   });
   await page.goto("http://localhost/");
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
-  await page.evaluate(async mobile=>{
+  await page.evaluate(async ({mobile,zoom})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
     const controls=[...cabinet.querySelectorAll("[data-mobile-playbar],[data-mobile-game-actions],.ccg-c64-touch-controls,.ccg-c64-touch-options,.ccg-c64-mobile-keyboard,.ccg-c64-mobile-vault")];
     const boxes=()=>[screenBezel,...controls].map(el=>el.getBoundingClientRect().toJSON());
@@ -101,6 +107,7 @@ try{
     if(mobile){
       document.body.classList.add("is-mobile-playing");
       cabinet.classList.add("is-mobile-playing");
+      if(zoom)cabinet.classList.add("is-mobile-zoomed");
       controls[0].hidden=controls[1].hidden=false;
       fitScreenToStage();
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -163,7 +170,7 @@ try{
       }
       if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
     };
-  },mobile);
+  },{mobile,zoom});
   for(const row of rows){
     const entry=verifiedSelections.get(row.slug);
     gameBytes=media(entry);
@@ -172,8 +179,8 @@ try{
     assert.deepEqual(requests.splice(0),["/resources/images/emulator-cabinets/"+row.slug+"/overlay.webp"]);
     assert.deepEqual(errors,[]);
   }
-  console.log(mobile?"390x844 touch portrait":"1440x900 desktop",rows.length,"verified selections, artwork and geometry");
+  console.log(zoom?"360x703 touch portrait 2.625x zoom on":mobile?"390x844 touch portrait":"1440x900 desktop",rows.length,"verified selections, artwork and geometry");
   await requireNoCspViolations(page);
   await page.close();
- }
-}finally{await browser.close();}
+ }finally{await browser.close();}
+}
