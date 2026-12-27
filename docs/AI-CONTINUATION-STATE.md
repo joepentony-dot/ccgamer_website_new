@@ -1,3 +1,11 @@
+## 27 December 2026 · Dungeon Carnage R499 after cabinet release #3453
+
+#3471 brings the one-jacket lesson onto main 80f59dc057c0ebe40e0bec683acf0dda163cb021. The only shared edit was this document. Preserve the cabinet release and all R494–R499 changes. Owner approved merging #3471 once all checks and independent review pass on the final revision, then verifying production with public access closed. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md) for the browser results and pending checks.
+
+## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
+
+Existing #3453 now covers desktop trim for all 448 approved overlays and portrait spare-space artwork for the same set plus four existing Arena cabinets. See [emulator](ai-work/browser-c64-emulator.md) and [Arena](ai-work/high-score-arena-crossfire.md). Includes two test repairs and a read-only cabinet coverage check for the candidate and the public release. Require fresh CI, independent review, coordinated merge and live verification.
+
 ## R499 · One jacket for lesson 2 · 27 December 2026
 
 On the existing R498 successor at 80c96176e4f9bdffd6603586e986c10a6c12c424, the owner's new request supersedes the four required actions. Open Items goes straight into the real inventory. Equip Jacket, the Body slot and the carried jacket share the normal transaction. Only successful P1 equipment in this lesson closes the panel and credits the objective. The existing course then advances automatically. Reopening Items retains guidance. No swap, removal, potion or separate return action is required. The campaign inventory, trading lesson, recovery potion protections, quest work and movement coverage are retained.

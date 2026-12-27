@@ -1,3 +1,11 @@
+## 27 December 2026 · R499 integration with #3453
+
+Reconcile #3471 (54d2ee6d7ea276c0a736b05280bce6de46966e62) with main 80f59dc057c0ebe40e0bec683acf0dda163cb021. Only docs/AI-CONTINUATION-STATE.md overlapped. No game, test or workflow changes in this reconciliation.
+
+On the Dungeon parent, GitHub focused run 52153595496 passed. Full run 52153595504 passed Node and browser groups 2–6, including audio playback, actual sale before purchase, safe hazard retries, five jacket viewports, the assisted 21 lessons and the assisted 15 floors. Group 1 lost the page context launching quest-basics at v10-42-r492-quest-journal.mjs line 196. The same test passed in the focused run. Local Chrome 159 passed that unmodified desktop script and three separate launch probes with no unexpected main-frame navigation. Cause unconfirmed. Require the complete suite on the new base.
+
+Local Node tests included v10-42-r499-one-jacket, the three R498 contracts, R297 merchant and R453 authored launches. Chrome passed v10-42-r493-equipment-guidance-and-walk, r495-hazard-guidance, r491-full-course and r490-assisted-campaign, plus a simulated controller check for held A, release and confirm. Local checkout lacks original MP3s, so the playlist assertion relies on the hosted result. No physical-device claim. Require fresh review, all checks, coordinated protected merge and production verification. Keep public access closed.
+
 ## R499 · Qualify from both actual live releases · 27 December 2026
 
 After #3469 and #3470, main is 5f84a93822eec50fe1291267a273f5c931015d03. R493 Pages 52146644753 and production smoke 52146644797 confirmed 20261227r493 behind the closed gate. #3470 Pages 52151870893 confirmed the exact new SHA. The 32 Dungeon changes preserve all 25 Arena changes and registration.

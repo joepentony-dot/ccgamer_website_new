@@ -56,6 +56,30 @@ async function sha256(win, bytes) {
   return Array.from(new Uint8Array(await win.crypto.subtle.digest("SHA-256",bytes)),
     b=>b.toString(16).padStart(2,"0")).join("");
 }
+// Sample a thumbnail once, after verification. Pick a vivid hue from the
+// painted wings only. Preserve a bright rim even for monochrome artwork.
+export function cabinetLight(doc,image){
+  try {
+    const canvas=doc.createElement("canvas");
+    canvas.width=40; canvas.height=22;
+    const ctx=canvas.getContext("2d");
+    ctx.drawImage(image,0,0,40,22);
+    const pixels=ctx.getImageData(0,0,40,22).data;
+    const hues=new Float32Array(24);
+    for(let y=4;y<19;y++) for(let x=1;x<39;x++){
+      if(x>8 && x<31) continue;
+      const i=(y*40+x)*4;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const high=Math.max(r,g,b),chroma=high-Math.min(r,g,b);
+      if(chroma<35 || high<68) continue;
+      const hue=high===r?(g-b)/chroma:high===g?2+(b-r)/chroma:4+(r-g)/chroma;
+      hues[(Math.round(hue*4)+24)%24]+=chroma;
+    }
+    const peak=Math.max(...hues);
+    if(peak>0) return "hsl("+hues.indexOf(peak)*15+" 95% 65%)";
+  } catch { /* Canvas sampling is optional. */ }
+  return "#53d7ff";
+}
 function unmountArt(stage){if(stage)mounts.get(stage)?.dispose();}
 export function unmountDesktopCabinet(stage) {
   if(stage)compilationMounts.get(stage)?.dispose();
@@ -93,6 +117,7 @@ async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fe
       if(applied && stage.getAttribute("data-ccg-desktop-cabinet")===row?.slug){
         stage.removeAttribute("data-ccg-desktop-cabinet");
         stage.style.removeProperty("--ccg-desktop-cabinet-art");
+        stage.style.removeProperty("--cabinet-light");
       }
     }
     link?.remove();
@@ -129,6 +154,7 @@ async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fe
     link.addEventListener("load",()=>{
       if(!current()){dispose();return;}
       stage.style.setProperty("--ccg-desktop-cabinet-art",'url("'+objectUrl+'")');
+      stage.style.setProperty("--cabinet-light",cabinetLight(doc,img));
       stage.setAttribute("data-ccg-desktop-cabinet",row.slug);
       applied=true;
     },{once:true});
