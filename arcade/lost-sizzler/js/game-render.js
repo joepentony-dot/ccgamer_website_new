@@ -3751,14 +3751,21 @@ function r286DrawCarriedTorch(p,cx,cy,d,now,still){
   }finally{ctx.restore()}
 }
 function drawPlayer(p,kind="p1"){
-  const now=performance.now(),s=ws(p.rx,p.ry),col=kind==="p2"?P.green:kind==="remote"?P.cyan:P.gold,moving=Math.abs((p.x??p.rx)-p.rx)+Math.abs((p.y??p.ry)-p.ry)>.025,still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r286PlayerPresentationPose(p,moving,now,still),phase=now/105+(String(p.id||kind).length%7),step=moving&&!still?Math.sin(phase)*3:0,bob=Number(pose.y||0),cx=s.x+C.tile/2+Number(pose.x||0),cy=s.y+C.tile/2+bob,d=p.dir||{x:1,y:0};ctx.save();ctx.imageSmoothingEnabled=false;
+  const now=performance.now(),s=ws(p.rx,p.ry),col=kind==="p2"?P.green:kind==="remote"?P.cyan:P.gold,moving=Math.abs((p.x??p.rx)-p.rx)+Math.abs((p.y??p.ry)-p.ry)>.025,reduced=typeof dungeonReducedMotion==="function"&&dungeonReducedMotion(),still=reduced||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich");
+  let pose=r286PlayerPresentationPose(p,moving,now,still);
+  // Adaptive quality used to freeze the gait along with cosmetic motion.
+  // Preserve two contrasting planted-foot frames (no extra bob/torch animation)
+  // in compact/lean quality; explicit reduced-motion preference still wins.
+  const compactWalk=!reduced&&still&&pose.state==="move";
+  if(compactWalk){const frame=Math.floor(now/125)%2?4:0;pose={...pose,...PLAYER_WALK_RENDER_SEQUENCE[frame],frame,x:0,y:0}}
+  const actorStill=still&&!compactWalk,phase=now/105+(String(p.id||kind).length%7),step=compactWalk?(pose.frame===4?2:-2):moving&&!still?Math.sin(phase)*3:0,bob=Number(pose.y||0),cx=s.x+C.tile/2+Number(pose.x||0),cy=s.y+C.tile/2+bob,d=p.dir||{x:1,y:0};ctx.save();ctx.imageSmoothingEnabled=false;
   r291ActorContact(s,C.tile);if(p.r315SmokeMs>0){ctx.save();ctx.fillStyle="rgba(163,169,174,.24)";for(const [x,y,r] of [[-.28,.12,.23],[.23,.16,.25],[0,-.13,.29]]){ctx.beginPath();ctx.arc(cx+x*C.tile,cy+y*C.tile,r*C.tile,0,Math.PI*2);ctx.fill()}ctx.restore()}ctx.shadowColor=col;ctx.shadowBlur=p.torchMs>0?13:6;
   // Whole-actor artwork: one prepared, bounded-cache sprite draw. Preserve
   // an explicitly owner-selected legacy sheet and other arcade game modes.
   const playerArt=window.CCGDungeonPlayerFrameArt,customSheet=Boolean(window.CCG_ASSET_OVERRIDES?.images?.visuals?.playerSheet);
   const specialPlayerMode=String(window.CCGLostSizzlerSpecialModes?.active?.type||document.body?.dataset?.specialMode||"");
   const weaponVisual=r286WeaponPresentation(p,now);
-  const prepared=(!customSheet&&!specialPlayerMode)?playerArt?.draw?.(ctx,p,{cx,cy,tile:C.tile,pose,visual:weaponVisual,now,still}):null;
+  const prepared=(!customSheet&&!specialPlayerMode)?playerArt?.draw?.(ctx,p,{cx,cy,tile:C.tile,pose,visual:weaponVisual,now:compactWalk?0:now,still:actorStill}):null;
   if(prepared){
     if(pose.state==="melee")r291DrawAuthoredMeleeSweep(p,cx,cy,now,still);
     if(pose.state==="fire"&&prepared.muzzle&&weaponVisual.firing){
@@ -3772,7 +3779,7 @@ function drawPlayer(p,kind="p1"){
     // is selected, or another arcade mode is active. No overlay on new art.
     playerArt?.forget?.(p);
   const replacement=lostSizzlerPixelAssets.playerReplacement,punyReady=replacement?.complete&&replacement.naturalWidth>=768&&replacement.naturalHeight>=256,sheet=punyReady?replacement:lostSizzlerPixelAssets.explorer,swingActive=pose.state==="melee",hurt=pose.state==="hurt";
-  if(punyReady){const cell=punyPlayerCell(pose,d,still?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else{
+  if(punyReady){const cell=punyPlayerCell(pose,d,actorStill?0:now);ctx.drawImage(sheet,cell.column*32,cell.row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else if(sheet?.complete&&sheet.naturalWidth>=192){const row=d.y>0?0:d.x>0?1:d.y<0?2:3,column=Math.max(0,Math.min(5,Number(pose.column)||0));ctx.drawImage(sheet,column*32,row*32,32,32,Math.round(s.x+Number(pose.x||0)),Math.round(s.y+bob),C.tile,C.tile);if(!hurt&&!swingActive)drawPlayerWeapon(p,cx,cy,d);}else{
     // Fallback uses the same eight-stage movement/attack offsets as the sheet.
     px(cx,cy,-8,-15,16,3,"#21182a");px(cx,cy,-7,-12,14,7,"#c49372");px(cx,cy,-6,-13,12,3,"#392641");px(cx,cy,-5,-9,2,2,"#1a111b");px(cx,cy,3,-9,2,2,"#1a111b");
     px(cx,cy,-11,-6-step*.25,4,15,"#32233d");px(cx,cy,7,-6+step*.25,4,15,"#32233d");px(cx,cy,-9,-6,18,17,"#56366e");px(cx,cy,-8,-5,4,13,"#79509b");px(cx,cy,4,-5,4,13,"#79509b");
