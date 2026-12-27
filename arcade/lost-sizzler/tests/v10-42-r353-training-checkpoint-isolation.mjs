@@ -713,3 +713,6 @@ await import("./v10-42-r492-generator-spawn-reservations.mjs");
 
 // R492: optional Iron Bellkeeper miniboss uses the final safe placement and damage owners.
 await import("./v10-42-r492-iron-bellkeeper.mjs");
+
+// R492: second optional miniboss, with mobile pursuit, fixed thrust and recovery.
+await import("./v10-42-r492-ashen-duelist.mjs");

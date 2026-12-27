@@ -926,6 +926,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
   SYS.prepareSanctuaryResident(world,host,run);
   SYS.r490RepairDoorwayPickups(world,host);
   SYS.r492PrepareBellkeeper(world,host,run);
+  SYS.r492PrepareDuelist(world,host,run);
   }
   const practiceSpawn=!preserve?(prepareTrainingCombat(world,host,run)||prepareTrainingEquipment(world,host,run)||prepareTrainingMerchant(world,host,run)||prepareTrainingTrap(world,host,run)||prepareTrainingRescue(world,host,run)||prepareTrainingWarden(world,host,run)||prepareTrainingAlchemy(world,host,run)||SYS.prepareTrainingPuzzle?.(world,host,run)||SYS.prepareTrainingBridge?.(world,host,run)||SYS.prepareTrainingHazard?.(world,host,run)||SYS.prepareTrainingWind?.(world,host,run)||SYS.prepareTrainingQuest?.(world,host,run)||SYS.prepareTrainingSecret?.(world,host,run)||prepareTrainingRecovery(world,host,run)||SYS.prepareTrainingGuardian?.(world,host,run)||prepareTrainingSanctuary(world,host,run)||prepareTrainingExit(world,host,run)||prepareTrainingSigil(world,host,run)):null;
   if(authored&&!r413InstallInstructor(world,host,run,practiceSpawn)){

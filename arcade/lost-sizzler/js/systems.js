@@ -1653,9 +1653,9 @@ window.CCGSystems=(()=>{
   }
   // R492 optional miniboss: enter only otherwise unreserved campaign rooms.
   // The final startWorld owner runs this after scenery, trials and NPC placement.
-  function r492PrepareBellkeeper(world,host,run){
-    if(![8,11,14].includes(Number(run?.floor))||run.tutorial||run.tutorialSandbox||run.daily||run.weekly||run.specialMode||host?.trainingFixture||!world?.start||!host?.enemies)return null;
-    if(host.enemies.some(e=>e.r492Bellkeeper))return null;
+  function r492MinibossCell(world,host,run){
+    if(!run||run.tutorial||run.tutorialSandbox||run.daily||run.weekly||run.specialMode||host?.trainingFixture||!world?.start||!host?.enemies)return null;
+    if(host.enemies.some(e=>e.r492Bellkeeper||e.r492AshenDuelist))return null;
     const forbidden=lootForbiddenCells(host),occupied=new Set(),busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,...(world.sanctuaryRooms||[])]);
     for(const rows of [host.items,host.chests,host.enemies,host.generators,host.blockingDecor,host.switches,host.shrines,host.shops,host.npcs,host.r414Residents,host.deathCaches,world.decor,world.wallLights,world.fireplaces,world.sanctuaryPads,[world.start,world.exit,host.guardian,host.rescue,host.stalker,host.trader,host.startShop,host.r349Questgiver,host.r383Resident]]){
       for(const q of rows||[])if(Number.isInteger(q?.x)&&Number.isInteger(q?.y))occupied.add(cell(q.x,q.y));
@@ -1680,9 +1680,20 @@ window.CCGSystems=(()=>{
       }
     }
     points.sort((a,b)=>b.depth-a.depth||a.centrality-b.centrality||a.roomId-b.roomId||a.y-b.y||a.x-b.x);
-    const q=points[0];if(!q)return null;
+    return points[0]||null;
+  }
+  function r492PrepareBellkeeper(world,host,run){
+    if(![8,11,14].includes(Number(run?.floor)))return null;
+    const q=r492MinibossCell(world,host,run);if(!q)return null;
     const hp=Math.max(10,Math.ceil((12+Number(run.floor))*PGR.difficulty(run).enemyHp));
     const e={id:"r492-bellkeeper-f"+run.floor,x:q.x,y:q.y,kind:"knight",champion:true,championName:"Iron Bellkeeper",r492Bellkeeper:true,r492BellRoom:q.roomId,hp,maxHp:hp,armor:3,maxArmor:3,alive:true,weakness:"shock",aiState:"idle",facing:{x:0,y:1},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:999999,attackCooldown:1500,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0};
+    host.enemies.push(e);host.revision=(host.revision||0)+1;return e;
+  }
+  function r492PrepareDuelist(world,host,run){
+    if(![6,9,12].includes(Number(run?.floor)))return null;
+    const q=r492MinibossCell(world,host,run);if(!q)return null;
+    const hp=Math.max(10,Math.ceil((10+Number(run.floor))*PGR.difficulty(run).enemyHp));
+    const e={id:"r492-ashen-duelist-f"+run.floor,x:q.x,y:q.y,kind:"knight",champion:true,championName:"Ashen Duelist",r492AshenDuelist:true,r492DuelRoom:q.roomId,hp,maxHp:hp,armor:2,maxArmor:2,alive:true,weakness:"ice",aiState:"idle",facing:{x:0,y:1},lastSeen:null,memoryMs:0,searchMs:0,moveCooldown:900,attackCooldown:1200,chargeCooldown:999999,healCooldown:999999,flash:0,hpBarMs:0};
     host.enemies.push(e);host.revision=(host.revision||0)+1;return e;
   }
   function inSanctuary(world,x,y){const id=W.roomAt(world,x,y);return (world.sanctuaryRooms||[]).includes(id)}
@@ -1743,5 +1754,5 @@ window.CCGSystems=(()=>{
     host.exitOpen=done&&Boolean(host.exitSigilCollected);return host.exitOpen;
   }
 
-  return{decorate,r492PrepareBellkeeper,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
+  return{decorate,r492PrepareBellkeeper,r492PrepareDuelist,lootForbiddenCells,r490RepairDoorwayPickups,r490EnsureSafeEmergencyGallery,prepareTrainingGuardian,prepareTrainingSecret,prepareTrainingQuest,prepareTrainingWind,prepareTrainingHazard,prepareTrainingBridge,prepareTrainingPuzzle,enforceDeathStalkerSingleton,isPermanentLit,prepareSanctuaryPads,prepareSanctuaryResident,sanctuaryPadAt,inSanctuary,trapActive,hazardCellState,r486AdvanceGalleryTriggers,lockRoomDoors,roomDoorIds,pathStep,objectiveText,updateObjective,sigilDefendersAlive};
 })();

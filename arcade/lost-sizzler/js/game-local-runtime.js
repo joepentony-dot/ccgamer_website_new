@@ -175,7 +175,7 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   power=elementalDamage(e,power,element);e.flash=160;e.hpBarMs=2800;e.hitStunMs=Math.max(e.hitStunMs||0,C.enemy.hitStunMs||1000);
   let hpDamage=power;
   if((e.armor||0)>0){const absorbed=Math.min(e.armor,hpDamage);e.armor-=absorbed;hpDamage-=absorbed;S.sfx("armour");burst(e.x,e.y,P.blue,7,1.0);ring(e.x,e.y,P.blue,18);floatText(e.x,e.y,`ARM -${absorbed}`,P.cyan)}
-  if(hpDamage>0){e.hp-=hpDamage;S.sfx("hit");burst(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:e.weakness===element?P.cyan:P.orange,8,1.2);ring(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:P.orange,20);floatText(e.x,e.y,`-${hpDamage}`,P.white);if(!e.r492Bellkeeper&&!isDeathStalkerEnemy(e)&&!(e.treasureGoblin&&e.hp<=0))knockEnemyAway(e,attacker)}
+  if(hpDamage>0){e.hp-=hpDamage;S.sfx("hit");burst(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:e.weakness===element?P.cyan:P.orange,8,1.2);ring(e.x,e.y,isDeathStalkerEnemy(e)?P.purple:P.orange,20);floatText(e.x,e.y,`-${hpDamage}`,P.white);if(!e.r492Bellkeeper&&!e.r492AshenDuelist&&!isDeathStalkerEnemy(e)&&!(e.treasureGoblin&&e.hp<=0))knockEnemyAway(e,attacker)}
   // Knockback can recursively apply lethal trap/vortex damage. If that call
   // already completed the death, it owns all defeat and reward accounting.
   if(!e.alive||e.hp>0)return;
@@ -194,6 +194,12 @@ function damageEnemy(e,power,element="energy",attacker=p1){
     const title=loot?.weapon?.displayName||loot?.name||"Bellkeeper Cache";
     const placed=r434PlaceGuaranteedLoot(e,attacker||p1,{id:"r492-bellkeeper-cache-"+e.id,kind:"loot",loot,active:true,title});
     showToast("IRON BELLKEEPER DEFEATED",placed?title+" placed on safe ground.":title+" reserved until safe ground is available.","gold",8000);
+  }
+  if(e.r492AshenDuelist){
+    const loot=PGR.lootForChest({depth:10+(run.floor||1)},run,()=>Math.random()*.72);
+    const title=loot?.weapon?.displayName||loot?.name||"Duelist Cache";
+    const placed=r434PlaceGuaranteedLoot(e,attacker||p1,{id:"r492-duelist-cache-"+e.id,kind:"loot",loot,active:true,title});
+    showToast("ASHEN DUELIST DEFEATED",placed?title+" placed on safe ground.":title+" reserved until safe ground is available.","gold",8000);
   }
   if(e.bridgeThief)recoverBridgeThiefStash(e,attacker||p1);
   if(e.treasureGoblin){

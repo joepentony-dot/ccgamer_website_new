@@ -1024,6 +1024,45 @@ window.CCGAI=(()=>{
     hooks.notice?.("<strong>IRON BELLKEEPER — "+(pattern==="cardinal"?"BELL CROSS":"DIAGONAL SHOCKWAVE")+"!</strong> Leave the marked tiles or interrupt the strike.","alert",e);
     return true;
   }
+  // Ashen Duelist: room-bound pursuit, a warned three-tile thrust, then
+  // a single safe retreat and recovery. No tracking a dodging player.
+  function r492DuelistStep(e,seen,players,dt,host,map,hooks,world){
+    const winding=e.r484WindupMs>0;
+    if(winding){e.r484WindupMs=Math.max(0,e.r484WindupMs-dt);if(e.r484WindupMs>0)return true;}
+    else if(!seen||seen.health<=0||(e.attackCooldown>0&&e.moveCooldown>0))return false;
+    const room=e.r492DuelRoom,forbidden=window.CCGSystems?.lootForbiddenCells?.(host)||new Set();
+    const safe=q=>r481SafeCell(q,room,host,map,world,forbidden);
+    const move=q=>safe(q)&&passable(e,host,map,q.x,q.y,world);
+    const lane=d=>{const cells=[];for(const q of r482Lane(e,d,room,host,map,world,forbidden,3)){if(occupied(host,q.x,q.y,e))break;cells.push(q)}return cells};
+    if(winding){
+      const origin=e.r484Origin,marked=e.r484Cells||[],d=e.r484Dir;r484ClearWindup(e);
+      e.attackCooldown=2200;e.moveCooldown=2200;
+      if(!r483Same(e,origin)||!safe(e)||!d)return true;
+      for(const q of lane(d)){
+        if(!marked.some(v=>r483Same(v,q)))break;
+        const p=(players||[]).find(p=>p.health>0&&r483Same(p,q));
+        if(p){hooks.melee?.(e,p,2);break;}
+      }
+      markAttackAnimation(e,"melee",450);
+      const back={x:e.x-d.x,y:e.y-d.y};
+      if(move(back)){e.x=back.x;e.y=back.y}
+      return true;
+    }
+    if(!safe(e)||!seen||seen.health<=0||!safe(seen))return false;
+    if(e.attackCooldown<=0&&(e.x===seen.x||e.y===seen.y)){
+      const d={x:Math.sign(seen.x-e.x),y:Math.sign(seen.y-e.y)},cells=lane(d);
+      if(cells.some(q=>r483Same(q,seen))){
+        e.r484Origin={x:e.x,y:e.y};e.r484Dir=d;e.r484Cells=cells;e.r484WindupMs=e.r484WindupDuration=1450;
+        e.aiState="chase";e.facing=d;markAttackAnimation(e,"melee",1450);
+        hooks.notice?.("<strong>ASHEN DUELIST — PIERCING THRUST!</strong> Sidestep the marked line, then strike during recovery.","alert",e);
+        return true;
+      }
+    }
+    if(e.moveCooldown>0)return false;
+    const options=DIRS.map(([dx,dy])=>({x:e.x+dx,y:e.y+dy,dx,dy})).filter(q=>move(q)&&man(q,seen)<man(e,seen)).sort((a,b)=>man(a,seen)-man(b,seen));
+    if(!options.length){e.moveCooldown=650;return false}
+    const q=options[0];e.x=q.x;e.y=q.y;e.facing={x:q.dx,y:q.dy};e.aiState="chase";e.moveCooldown=650;return true;
+  }
   function stepOne(e,host,map,players,dt,hooks,world){
     if(!e.alive)return false;if(e.kind==="shellbackBeetle")e.r482ShellOpenMs=Math.max(0,(Number(e.r482ShellOpenMs)||0)-dt);e.r335RallyMs=Math.max(0,(Number(e.r335RallyMs)||0)-dt);e.attackCooldown-=dt;e.chargeCooldown=(e.chargeCooldown||0)-dt;e.moveCooldown-=dt;e.tacticalDecisionMs=(e.tacticalDecisionMs||0)-dt;e.tacticalHoldMs=Math.max(0,(e.tacticalHoldMs||0)-dt);e.meleeSwingMs=Math.max(0,(e.meleeSwingMs||0)-dt);if(e.flash>0)e.flash=Math.max(0,e.flash-dt);
     const r484TrailWasActive=e.r484TrailMs>0;if(r484TrailWasActive)r484TrailTick(e,players,dt,host,map,hooks,world);
@@ -1036,6 +1075,7 @@ window.CCGAI=(()=>{
     if(e.r402ChargeDir&&e.chargeTelegraphMs>0){e.chargeTelegraphMs=Math.max(0,e.chargeTelegraphMs-dt);if(e.chargeTelegraphMs===0)r402VanguardCharge(e,host,map,players,hooks,world);return true}
     if((e.chargeTelegraphMs||0)>0){e.chargeTelegraphMs-=dt;if(e.chargeTelegraphMs<=0&&seen){const moved=executeCharge(e,seen,host,map,hooks);e.moveCooldown=chaseInterval(e);return moved||true}return true}
     if(e.r492Bellkeeper)return r492BellkeeperStep(e,seen,players,dt,host,map,hooks,world);
+    if(e.r492AshenDuelist)return r492DuelistStep(e,seen,players,dt,host,map,hooks,world);
     if(r484SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r483SpeciesStep(e,seen,players,dt,host,map,hooks,world))return true;
     if(r299Ordinary(e)&&!e.r115TrialTarget&&kind(e)==="stormIdol")return false; // rooted; do not churn host revisions while idle
