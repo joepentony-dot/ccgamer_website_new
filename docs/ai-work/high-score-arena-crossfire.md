@@ -1,3 +1,11 @@
+## 27 December 2026 — Aztec SWAP DISK at 24 confirmations passed offline
+
+Ran detached 7f2708e4741618ce42bb32462a4a34076aa619e2 with Node 24 read-only permissions, an external fetch blocker and the private image supplied locally. Command `node scripts/high-score-arena/qualify-aztec-owner-d64-local-loader.mjs <private-d64> --swap-boundary`. Used the actual app loader, SWAP DISK, frame observer and RESET with the local document and module fixtures.
+
+After PAL frame 1683, the original D64 had 24 confirmations. Reinserting the same bytes created a new disk object, preserved RAM and cleared the local cabinet. On frame 1684 an independent observer reached 25 with a local 10. Neither the disposed desktop nor phone panel adopted it, including a deliberately delayed callback. RESET did not remount the cabinet or queue an automatic start. The image remained f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94. Log SHA-256 137344f3e17c2f565029a6bf6fc132efebf586acc92306b88ed58b6643757597.
+
+Keep this detached. The D64 remains local-only and this does not establish eligibility or fair play. The focus correction still needs fresh cache reconciliation, review, CI and Master Control coordination before any release. Next offline work can check interrupted native FIRE admission on the Paradroid and Aztec CRT controllers. Genuine signed-in acceptance remains outstanding. No hosted calls from the tests, database or registration work, pilot, score writes or changes to refs.
+
 ## 27 December 2026 — Dropzone replay passed, original Aztec disk swap prepared
 
 Native test from 9837cbe99109a9fd575ee3c38d90da33e51c9e68 passed on the original Dropzone cartridge. Eight FIRE frames per start, first receipt cancelled on focus during activity, first GAME OVER local, early FIRE blocked, no adoption on re-enable, fresh FIRE at the legend and one fixture finish for the second 280. The public row remained while sign-out cleared the personal best. Log SHA-256 2cbae1efbe4be4f0c785f9995bc163e5ae4220e4eb3d963cfb724db7f5137650.
