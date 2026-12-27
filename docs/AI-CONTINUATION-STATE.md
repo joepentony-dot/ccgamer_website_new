@@ -1,3 +1,19 @@
+## 27 December 2026 — Registration security follow-up, #3406
+
+- Backend #55 installed. PR #3406 and backend #56 address compatibility-equivalent public identities. No reopening until all release checks and live database safeguards are confirmed. See [registration checkpoint](ai-work/member-registration-restoration-20261226.md).
+
+## 26 December 2026 — P0 registration gated reconciliation prepared (detached, not deployed)
+
+- Owner requests resolving shared Dungeon postpush test failure before #3406. Unified existing auth fallback checkpoint with test-only repair #3467 in a detached tree for future required exact-main qualification; preserves old review heads, no active ref moved, no competing Arena or Dungeon feature. Backend canonical identity migration is live and existing 38 accounts unchanged; real test mailbox accepted previously and unused, delivery/sign-in still unverified. 56/56 exact auth Node and 11/11 paint deterministic regressions passed, local native Chromium absent; fresh hosted/reviews/release gates mandatory. See registration and shared paint-gate checkpoints. £0.
+
+## 26 December 2026 — Registration restoration and notification qualification (PR #3406, NOT LIVE)
+
+- See [membership restoration checkpoint](ai-work/member-registration-restoration-20261226.md). Confirmed public maintenance page, actual provider email/registration and password configuration, active signed Resend-backed hook; 57/57 targeted Node regressions including canonical Unicode normalization, conflict feedback, optional notification choices and fail-closed readiness. Independent security review identified canonical username uniqueness gap; coordinated separate reviewed backend PR #53, authoritative DB protection must qualify before registration merge (no live SQL applied). Dungeon safeguards unchanged. Native local browser unavailable, hosted qualification and independent security review remain required. Read-only storage audit found 102.28 MB duplicate Dungeon assets; no deletion or production claim. £0.
+
+## 26 December 2026 — Website deployment storage exclusions (MERGED; LIVE VERIFICATION PENDING)
+
+- See [capacity checkpoint](ai-work/pages-storage-capacity-20261226.md). Successor to merged read-only audits #3449/#3454 implements exact anchored exclusions for two non-runtime artifacts (~1.24 MB expected), with fail-closed staged reference/absence check and 5/5 local storage tests. No game asset removal; ~102.28 MB Dungeon duplication requires coordinated route qualification. 12/12 exact-head hosted workflows and independent review passed; PR #3461 merged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Full staged inventory 901533890 bytes, 9355 files, exclusion guard passed; production deployment verification pending. £0.
+
 ## 26 December 2026 — shared registration P0 release gate repair (test only, not deployed)
 
 - Owner explicitly requested resolution of repeated shared Dungeon full qualification failure before #3406. See [shared gate checkpoint](ai-work/shared-registration-release-paint-gate-20261226.md). Preserved existing registration and R492 branches; exact main ae79592, prior identical-tree PR passed but postpush shard 4 failed twice. Actual resize clears canvas while old camera metadata can remain; test now requires two consecutive actual painted frames with unchanged >=8 colour/room/theme assertions, current camera and hard 1500 ms bound. Deterministic actual-function 11/11 local, native hosted and independent review pending. Test/doc-only; no gameplay/score/config changes, no live signup, £0.
