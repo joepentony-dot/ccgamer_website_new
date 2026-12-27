@@ -192,7 +192,8 @@ test('local disk release pins the complete emulator and Aztec import chain',()=>
   ['js/ccg-c64/arena/games/aztec-challenge/ranked-observer.mjs','./first-gauntlet-boundary.mjs'],
  ];
  for(const [p,path,count=1] of paths){
-  const text=src(p);assert.equal(text.split(path+'?ccg_rev='+rev).length-1,count,p);
+  const expected=['/js/ccg-c64/coi-bootstrap.js','/js/ccg-c64/app.js','./arena/view/future-cabinet.mjs','../games/aztec-challenge/ranked-cabinet.mjs','./native-ranked-controller.mjs'].includes(path)?'20261227_arena_results_v1':rev;
+  const text=src(p);assert.equal(text.split(path+'?ccg_rev='+expected).length-1,count,p);
   assert(!text.includes('20261226_aztec_vermin_d6_v2'),p);
   assert(!text.includes('20261226_aztec_owner_d64_local_v1'),p);
  }
@@ -200,8 +201,8 @@ test('local disk release pins the complete emulator and Aztec import chain',()=>
  // must replace the old browser-cached preview as well.
  for(const path of ['./arena/games/dropzone/preview.mjs','./arena-preview.js']){
   const appSource=src('js/ccg-c64/app.js');
-  assert.equal(appSource.split(path+'?ccg_rev=20261226_arena_closed_board_v1').length-1,1);
+  assert.equal(appSource.split(path+'?ccg_rev=20261227_arena_results_v1').length-1,1);
   assert(!appSource.includes(path+'?ccg_rev=20261220_arena_membership_v1'));
  }
- assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-27-public-code-v362";/);
+ assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-27-public-code-v363";/);
 });
