@@ -8,6 +8,8 @@ Local Node 24 passed v10-42-r500-minibosses (32/36 encounters, 19 single-entry c
 
 Local Chromium passed r490-generated-floor-census (30 worlds, 1,256 doors, 80 galleries and six additional desktop/compact encounter, warning and reward cases), assisted campaign through 15 with three keys and 55,170 score, all 21 assisted lessons and r493-equipment-guidance-and-walk at 320, 360, 390, 412 and 1280. The panel animation scaled a 44 px target down to 43.65. Setting its minimum to 45 kept the measured target at 44.64 or higher. Simulated held A preserved the manual jacket action. A separate installed-runtime sample found 10/12, 10/12 and 9/12 encounters respectively. Local checks do not establish hardware acceptance or replace hosted audio and full browser checks.
 
+Both desktop and mobile r492-quest-journal passed unchanged. In #3473 full run 52166276758 shard 5, the r496-wind-guidance walking route reached the draught early. Tracing showed a single input travelling up to three cells. A 45 ms press plus a 145 ms gap allowed a second press within the 280 ms dash window. The browser test now waits out DOUBLE_TAP_DASH_MS between walks and reports any unexpected dash. All existing assertions remain. Passed 390×844 and 320×568. No dash or wind runtime change.
+
 Owner approved R500 subject to final checks and independent review. Coordinate with #3473 and verify the exact production version and closed gate after merge. Keep itch packaging deferred. The wider roster, balance, artwork and physical controls still require work. Preserve the prior entries below.
 
 ## 27 December 2026 · R499 integration with #3453
