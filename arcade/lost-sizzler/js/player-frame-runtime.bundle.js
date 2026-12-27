@@ -469,10 +469,11 @@ function createPlayerFrameRuntime({
       }catch(_){/* Actual visible render owns fallback and error reporting. */}
     })}catch(_){finish()}
   }
-  function draw(ctx,p,{cx,cy,tile,pose,visual,now,still=false}={}){
+  function draw(ctx,p,{cx,cy,tile,pose,visual,now,still=false,freezeFlame=false}={}){
     try{
       if(!ctx||!p||typeof p!=="object"||![cx,cy,tile,now].every(Number.isFinite)||tile<=0){forget(p);return null;}
-      const state=actorState(p,pose,now,still,visual);
+      // Freeze only flame phase; the real draw timestamp owns anchor freshness.
+      const state=actorState(p,pose,freezeFlame?0:now,still,visual);
       const frame=cache.get(state),rect=actorBounds(cx,cy,tile);
       ctx.save();
       try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=Math.min(3,Math.max(0,Number(ctx.shadowBlur)||0));ctx.drawImage(frame.image,rect.x,rect.y,rect.side,rect.side)}finally{ctx.restore()}

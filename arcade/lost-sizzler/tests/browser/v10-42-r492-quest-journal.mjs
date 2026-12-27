@@ -23,6 +23,61 @@ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
+// Authored narration must remain readable when generic mobile inventory
+// typography is active. Fresh touch contexts exercise short and wide screens;
+// the main quest-journal context is never resized mid-run.
+async function assertBriefingTypography(page,mobile){
+ const size=page.viewportSize(),panel=page.locator("#r491-training-dialogue .panel");
+ await panel.waitFor({state:"visible"});
+ if(mobile){
+   // Replay the actual installed R51 animation, sampling even its first frame.
+   // Reduced-motion users have no animation; their static geometry is checked too.
+   const frames=await panel.evaluate(async p=>{
+     p.style.animation="none";void p.offsetWidth;p.style.removeProperty("animation");
+     void getComputedStyle(p).transform;await new Promise(r=>requestAnimationFrame(r));
+     const animation=p.getAnimations().find(a=>a.animationName==="r51PanelIn");
+     const sample=()=>{const r=p.getBoundingClientRect();return{transform:getComputedStyle(p).transform,top:r.top,bottom:r.bottom,left:r.left,right:r.right,buttons:[...p.querySelectorAll(":scope > button")].map(b=>b.getBoundingClientRect().height)}};
+     if(!animation)return[sample()];
+     animation.pause();
+     try{return [0,80,160].map(ms=>{animation.currentTime=ms;return sample()})}
+     finally{animation.finish()}
+   });
+   for(const frame of frames)assert.ok(frame.transform==="none"&&frame.top>=-1&&frame.bottom<=size.height+1&&frame.left>=-1&&frame.right<=size.width+1&&frame.buttons.every(h=>h>=45.9),"mobile opening geometry "+JSON.stringify(frame));
+ }
+ // Let the real R51 entry animation finish; the first frame can have
+ // unscaled geometry immediately before the CSS animation starts.
+ await panel.evaluate(async p=>{
+   void getComputedStyle(p).transform;
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await Promise.all(p.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));
+ });
+ await page.waitForFunction(()=>{
+   const p=document.querySelector("#r491-training-dialogue .panel");
+   return getComputedStyle(p).transform==="none"&&Array.from(p.querySelectorAll("button")).every(b=>Math.abs(b.getBoundingClientRect().height-b.offsetHeight)<0.15);
+ });
+ const layout=await panel.evaluate(p=>{
+   const rect=p.getBoundingClientRect(),speech=p.querySelector(":scope > p:first-of-type"),hint=p.querySelector(":scope > p:not(:first-of-type)");
+   const style=getComputedStyle(speech),bounds=node=>{const b=node.getBoundingClientRect();return{left:b.left,right:b.right,height:b.height}};
+   const touch=document.body.classList.contains("v104-touch-device");
+   return{touch,viewport:[innerWidth,innerHeight],mode,main:parseFloat(style.fontSize),line:parseFloat(style.lineHeight),hint:hint?parseFloat(getComputedStyle(hint).fontSize):null,panel:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,overflowX:p.scrollWidth-p.clientWidth},buttons:[...p.querySelectorAll(":scope > button")].map(b=>({...bounds(b),font:parseFloat(getComputedStyle(b).fontSize),minHeight:parseFloat(getComputedStyle(b).minHeight)}))};
+ });
+ const msg=JSON.stringify(layout);
+ assert.equal(layout.mode,"questdialogue",msg);
+ assert.deepEqual(layout.viewport,[size.width,size.height],msg);
+ if(mobile)assert.equal(layout.touch,true,msg);
+ assert.ok(layout.main>=16&&layout.line/layout.main>=1.54,"briefing narration too small "+msg);
+ if(layout.hint!==null)assert.ok(layout.hint>=14,msg);
+ assert.ok(layout.panel.left>=-1&&layout.panel.top>=-1&&layout.panel.right<=size.width+1&&layout.panel.bottom<=size.height+1&&layout.panel.overflowX<=1,msg);
+ assert.ok(layout.buttons.length>0&&layout.buttons.every(b=>b.font>=16&&b.minHeight>=46&&b.height>=45.9&&b.left>=layout.panel.left-1&&b.right<=layout.panel.right+1),msg);
+ for(const button of await panel.locator(":scope > button").all()){
+   await button.scrollIntoViewIfNeeded();
+   const visible=await button.evaluate(el=>{const bounds=el.getBoundingClientRect(),p=el.closest(".panel").getBoundingClientRect();return bounds.top>=Math.max(0,p.top)-1&&bounds.bottom<=Math.min(innerHeight,p.bottom)+1;});
+   assert.equal(visible,true,"briefing controls reachable "+msg);
+ }
+ await panel.evaluate(p=>{p.scrollTop=0});
+ console.log("authored training speech and reachable controls PASS",size,layout.main);
+}
+
 const mobile=process.env.CCG_MOBILE==="1";const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1});
 const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
 await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
@@ -139,7 +194,10 @@ try{
  });
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
- await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ await page.waitForSelector("#r491-training-dialogue");
+ // Check real authored dialogue without disturbing the keymap/movement context.
+ await assertBriefingTypography(page,mobile);
+ await page.click("#r491-training-dialogue button");
  // Real keyboard event uses the canonical gameplay broker; releasing the
  // configured extra key must release its movement rather than leave it held.
  const lessonStart=await page.evaluate(()=>({x:p1.x,y:p1.y}));
@@ -505,4 +563,32 @@ try{
  console.log("R492 native installed late-floor gallery generation and controlled actual resource-contact regression PASS",galleryResults);
 
  assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
+ // Exercise the guided (two-button) opening and the longest authored lesson
+ // in fresh touch contexts at narrow, typical and wide/landscape sizes.
+ if(mobile){
+   await page.evaluate(()=>quitToMenu());
+   for(const viewport of [{width:320,height:568},{width:360,height:640},{width:390,height:844},{width:412,height:915},{width:844,height:390}]){
+     const device=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+     const screen=await device.newPage(),deviceErrors=[];
+     screen.on("pageerror",e=>deviceErrors.push(String(e.stack||e)));
+     await device.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+     try{
+       await screen.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
+       await screen.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+       await screen.locator("#tutorial-zone-btn").click();
+       await screen.waitForSelector("#r491-training-dialogue");
+       assert.equal(await screen.locator("#r491-course-skip").isVisible(),true);
+       await assertBriefingTypography(screen,true);
+       await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
+       await screen.waitForFunction(()=>mode==="playing");
+       await screen.evaluate(()=>quitToMenu());
+       const longest=await screen.evaluate(()=>Array.from(R491_TRAINING_ORDER).filter(id=>id!=="combat-basics").sort((a,b)=>trainingChamberPlan(b).copy.length-trainingChamberPlan(a).copy.length)[0]);
+       assert.equal(await screen.evaluate(id=>startTrainingChamber(id),longest),true);
+       await assertBriefingTypography(screen,true);
+       await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
+       await screen.waitForFunction(()=>mode==="playing");
+       assert.deepEqual(deviceErrors,[]);
+     }finally{await device.close()}
+   }
+ }
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

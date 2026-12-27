@@ -1,0 +1,46 @@
+name: Cabinet coverage on desktop and portrait
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cabinet-coverage.yml'
+      - 'tests/cabinet-coverage-browser.mjs'
+      - 'tests/desktop-immersive-serving-release.mjs'
+      - 'emulator/c64/desktop-cabinets.json'
+      - 'resources/images/emulator-cabinets/**'
+      - 'js/ccg-c64/artwork/**'
+      - 'resources/css/ccg-c64-desktop-cabinets.css'
+      - 'resources/css/ccg-c64-emulator.css'
+  push:
+    branches: [main]
+    paths:
+      - 'emulator/c64/desktop-cabinets.json'
+      - 'resources/images/emulator-cabinets/**'
+      - 'js/ccg-c64/artwork/**'
+      - 'resources/css/ccg-c64-desktop-cabinets.css'
+      - 'resources/css/ccg-c64-emulator.css'
+permissions:
+  contents: read
+jobs:
+  verify-cabinets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify all approved cabinets in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ccg-cabinet-browser" --no-save --no-package-lock --ignore-scripts playwright-core@1.64.1
+          export CCG_BROWSER_MODULE="$RUNNER_TEMP/ccg-cabinet-browser/node_modules/playwright-core"
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            node tests/cabinet-coverage-browser.mjs --live
+          else
+            node tests/cabinet-coverage-browser.mjs
+          fi
