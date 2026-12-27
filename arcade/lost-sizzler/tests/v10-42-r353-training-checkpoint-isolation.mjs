@@ -656,7 +656,7 @@ function verifyInstalledTrainingPotion(read,assert){
  const source=read("v10-25-melee-ammo-balance.js"),core=read("game-core.js");
  const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
  const window={};for(const name of ["config.js","progression.js"])new Function("window",read(name))(window);
- const api=new Function("PGR",cut(source,"  function installSurvival(","\n  function ")+cut(core,"function noteTrainingPotion(","function noteTrainingMerchant(")+`
+ const api=new Function("PGR",cut(source,"  function installSurvival(","\n  function ")+cut(core,"function noteTrainingPotion(","function noteTrainingMerchant(")+cut(core,"function r492TrainingHudMode(","function sync(")+`
  let run={tutorialSandbox:true},host={trainingFixture:{id:"equipment-basics"}},delegated=0,refreshes=0;
  const installed={survival:false},S={sfx(){}},showToast=()=>{},sync=()=>{},renderInventoryPanel=()=>refreshes++;
  let usePotion=()=>{},useInventorySlot=()=>delegated++,hurtPlayer=()=>{};
@@ -672,6 +672,14 @@ function verifyInstalledTrainingPotion(read,assert){
    p.inventory=[{kind:"potion",qty:1}];p.health=2;api.state({}, {trainingFixture:fixture});api[method](p,0);assert.equal(p.health,10);assert.equal(fixture.potionUsed,false);
    p.inventory=[{kind:"potion",qty:1}];p.id="P2";api.state({tutorialSandbox:true},{trainingFixture:fixture});api[method](p,0);assert.equal(fixture.potionUsed,false);
  }
+ const practiceRun={tutorialSandbox:true,trainingChamber:"merchant-basics"},practiceHost={worldRef:{r413Training:true},trainingFixture:{id:"merchant-basics",merchantStage:0}};
+ const potionPlayer={id:"P1",health:2,maxHealth:20,inventory:[{kind:"potion",qty:2}]};
+ api.state(practiceRun,practiceHost);api.hotkey(potionPlayer,0);
+ assert.equal(potionPlayer.inventory[0].qty,1);
+ const health=potionPlayer.health;
+ api.hotkey(potionPlayer,0);api.slot(potionPlayer,0);
+ assert.equal(potionPlayer.health,health);assert.equal(potionPlayer.inventory[0].qty,1);
+ practiceHost.worldRef.r413Training=false;api.slot(potionPlayer,0);assert.equal(potionPlayer.inventory.length,0,"ordinary campaign is not restricted by stale practice flags");
  const before=api.counts()[0];api.slot({inventory:[{kind:"torch"}]},0);assert.equal(api.counts()[0],before+1);
 }
 verifyInstalledTrainingPotion(read,assert);

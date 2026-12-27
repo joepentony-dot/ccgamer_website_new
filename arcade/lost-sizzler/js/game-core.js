@@ -230,7 +230,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
-  if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Visit the merchant. Sell one potion, buy a potion, then buy a Magic Sack."};
+  if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open ITEMS (Tab on a keyboard). Follow the four-step checklist in Equipment & Inventory: equip the Rare Scavenger Jacket, upgrade to the Superior Archive Cuirass, unequip it from Body, then use a Restoration Potion. The next action is highlighted. Return to the game when all four are done."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"Combat and movement",copy:"You are safe here. Use the directional controls to walk into the arena. Attack with your sword, defeat the scout, then pick up the firearm cache, ammunition, health and torch. Fire again with your new weapon. Your normal run will not be affected."}:null;
 }
@@ -1146,6 +1146,21 @@ function noteTrainingPotion(run,host,player){
   if(f.id!=="equipment-basics")return false;
   f.potionUsed=true;return true;
 }
+// The authored supply desk owns the lesson, never a procedural merchant
+// carrying residual tutorial metadata.
+function r494MerchantPractice(runState,hostState,shop=null){
+  const f=hostState?.trainingFixture;
+  return r492TrainingHudMode(runState,hostState?.worldRef)&&runState.trainingChamber==="merchant-basics"&&f?.id==="merchant-basics"&&(!shop||shop.id===f.shopId)?f:null;
+}
+function r494MerchantPracticeProgress(f){
+  const completed=Math.min(3,Math.max(0,Math.floor(Number(f?.merchantStage)||0)));
+  const steps=[{tab:"sell",kind:"potion",label:"Sell one Restoration Potion"},{tab:"buy",kind:"potion",label:"Buy one Restoration Potion"},{tab:"upgrade",kind:"magicSack",label:"Buy a Magic Sack"}];
+  return {completed,steps,next:steps[completed]||null};
+}
+function r494MerchantPotionReserved(runState,hostState,player,item){
+  const f=r494MerchantPractice(runState,hostState);
+  return f?.merchantStage===0&&player?.id==="P1"&&item?.kind==="potion"&&PGR.inventoryKindCount(player,"potion")<=1;
+}
 function noteTrainingMerchant(run,host,shop,action,kind,quantity=1){
   const f=host?.trainingFixture;
   if(!run?.tutorialSandbox||f?.id!=="merchant-basics"||shop?.id!==f.shopId)return false;
@@ -1174,9 +1189,10 @@ function trainingObjective(run,host,player){
   if(f.id==="rescue-basics")return trainingRescueObjective(run,host,player);
   if(f.id==="trap-basics")return trainingTrapObjective(run,host,player);
   if(f.id==="merchant-basics"){
-    if(f.merchantStage===3)f.complete=true;
-    if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-    return "MERCHANT PRACTICE · "+(["Sell one potion","Buy one potion","Buy a Magic Sack"][f.merchantStage]||"Trade complete");
+    const progress=r494MerchantPracticeProgress(f);
+    if(progress.completed===3)f.complete=true;
+    if(f.complete)return "TRAINING COMPLETE · Merchant 3/3 · Return to game";
+    return "MERCHANT PRACTICE · "+progress.completed+"/3 · "+progress.next.label;
   }
   if(f.id==="equipment-basics"){
     const progress=r493EquipmentPracticeStatus(f);
@@ -1722,10 +1738,37 @@ function r297MerchantStatus(title,copy,tone="green"){
   showToast(title,copy,tone,6500);
   window.CCGLostSizzlerV142R55ShopFeedback?.setStatus?.(title,copy,tone,"merchant-transaction");
 }
+function r494RenderMerchantCoach(root,shop,practice){
+  if(!practice)return;
+  const progress=r494MerchantPracticeProgress(practice),next=progress.next;
+  const target=()=>{
+    if(!next)return document.getElementById("shop-close");
+    if(r297ShopTab!==next.tab)return root.querySelector('[data-merchant-tab="'+next.tab+'"]');
+    if(next.tab==="sell")return root.querySelector('[data-r494-sale-kind="potion"] .r345-sell-action');
+    return root.querySelector('[data-shop-buy="'+next.kind+'"]');
+  };
+  // Keep all actual shop categories visible for learning. Wrong transactions
+  // in the sandbox are disabled until they are the required action.
+  for(const b of root.querySelectorAll("[data-shop-buy]")){
+    if(!next||next.tab==="sell"||b.dataset.shopBuy!==next.kind){b.disabled=true;b.title="Complete the highlighted practice step first."}
+  }
+  const action=target();action?.classList.add("r494-merchant-action");
+  const panel=document.createElement("section");panel.className="r494-merchant-coach";panel.setAttribute("aria-label","Merchant practice progress");
+  panel.innerHTML=`<div role="status" aria-live="polite"><strong>Merchant practice · ${progress.completed}/3 complete</strong></div><ol>${progress.steps.map((step,i)=>`<li class="${i<progress.completed?"done":i===progress.completed?"current":""}"${i===progress.completed?' aria-current="step"':""}>${i<progress.completed?"✓":i===progress.completed?"➤":"○"} ${esc(step.label)}</li>`).join("")}</ol><p>${next?"Trade with practice Gold. Follow the highlighted action.":"All three trades complete. Return to the game to continue."}</p><button type="button" class="primary r494-merchant-next">${esc(next?(r297ShopTab===next.tab?next.label:"Go to "+next.tab.toUpperCase()+" — "+next.label):"Return to game")}</button>`;
+  root.prepend(panel);
+  const button=panel.querySelector("button");
+  if(!action||action.disabled){button.disabled=true;panel.querySelector("p").textContent="The required trade is unavailable. Restart this lesson if necessary.";return}
+  button.onclick=()=>{
+    if(mode!=="shop"||activeShop!==shop)return;
+    const current=target();if(!current||current.disabled)return;
+    current.click();if(next)requestAnimationFrame(()=>{if(mode==="shop"&&activeShop===shop)root.querySelector(".r494-merchant-next")?.focus({preventScroll:true})})
+  };
+}
 function r297RenderMerchantTabs(){
   if(!UI.shopItems)return;
   if(!activeShop||!p1||!run)return;
-  const root=UI.shopItems,shop=activeShop,player=p1;
+  const root=UI.shopItems,shop=activeShop,player=p1,practice=r494MerchantPractice(run,host,shop);
+  document.getElementById("shop-close")?.classList.remove("r494-merchant-action");
   const wallet=UI.shopScore?.parentElement;if(wallet?.firstChild)wallet.firstChild.textContent="GOLD ";
   UI.shopScore.textContent=String(PGR.merchantGoldBalance(run));
   const next=UI.shopNextPrice?.parentElement;if(next?.firstChild)next.firstChild.textContent="NEXT GOLD PRICE ";
@@ -1744,22 +1787,23 @@ function r297RenderMerchantTabs(){
     const upgrade=["inventorySlot","weapon","magicSack"].includes(key);
     if(r297ShopTab==="sell"||(r297ShopTab==="upgrade")!==upgrade)card.remove();
   }
-  if(r297ShopTab!=="sell")return;
+  if(r297ShopTab!=="sell"){r494RenderMerchantCoach(root,shop,practice);return;}
   const list=document.createElement("div");list.className="r297-merchant-sale-list";
   let count=0;
   for(const [index,item] of (player.inventory||[]).entries()){
     const q=PGR.merchantQuote(player,index,1);if(!q||(Number(run.floor)===7&&item.kind==="torch"))continue;count++;
-    const card=document.createElement("article");card.className="shop-item";
+    const card=document.createElement("article");card.className="shop-item";if(practice)card.dataset.r494SaleKind=item.kind;
     const icon=document.createElement("div");icon.className="shop-item-icon";icon.innerHTML=itemIconSVG(item.kind==="wearable"?"armour":item.kind,item.name||item.kind,item);
     const detail=document.createElement("div"),name=document.createElement("h3"),price=document.createElement("span"),sell=document.createElement("button");
     name.textContent=item.name||PGR.inventoryLabel(item);price.className="price";price.textContent=q.unit+" GOLD EACH · "+q.quantity+" HELD";
     const choices=document.createElement("div");choices.className="slot-actions r345-sale-quantity";
     let amount=1;const minus=document.createElement("button"),plus=document.createElement("button"),quantity=document.createElement("span");
     quantity.className="r345-quantity-value";sell.className="r345-sell-action";minus.type=plus.type=sell.type="button";minus.textContent="−";plus.textContent="+";minus.setAttribute("aria-label","Decrease sale quantity");plus.setAttribute("aria-label","Increase sale quantity");
-    const refresh=()=>{minus.disabled=amount<=1;plus.disabled=amount>=q.quantity;quantity.textContent=amount+" / "+q.quantity;sell.textContent="SELL "+amount+" · "+(amount*q.unit)+" GOLD"};
+    const refresh=()=>{minus.disabled=amount<=1;plus.disabled=Boolean(practice)||amount>=q.quantity;quantity.textContent=amount+" / "+q.quantity;sell.textContent="SELL "+amount+" · "+(amount*q.unit)+" GOLD";if(practice)sell.disabled=practice.merchantStage!==0||item.kind!=="potion"||amount!==1};
     minus.addEventListener("click",()=>{amount=Math.max(1,amount-1);refresh()});plus.addEventListener("click",()=>{amount=Math.min(q.quantity,amount+1);refresh()});
     sell.addEventListener("click",()=>{
       if(mode!=="shop"||activeShop!==shop||p1!==player)return;
+      const current=r494MerchantPractice(run,host,shop);if(current&&(current.merchantStage!==0||item.kind!=="potion"||amount!==1)){r297MerchantStatus("PRACTICE STEP","Follow the highlighted trade first.","cyan");return}
       const quote={...q,amount,proceeds:q.unit*amount},result=PGR.merchantSell(run,player,quote);
       if(!result){r297MerchantStatus("SALE BLOCKED","The item or quantity changed. Select it again.","red");renderShop();return}
       if(host)host.revision++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,shop,"sell",result.kind,result.quantity);S.sfx("pickup");r297MerchantStatus("ITEM SOLD",result.quantity+" × "+result.name+" · +"+result.proceeds+" Gold");
@@ -1768,7 +1812,7 @@ function r297RenderMerchantTabs(){
     refresh();choices.append(minus,quantity,plus);detail.append(name,price,choices,sell);card.append(icon,detail);list.append(card);
   }
   if(!count){const empty=document.createElement("p");empty.textContent="No eligible items to sell. Equipped items, quest items and Floor 7 torch reserves are protected.";list.append(empty)}
-  root.append(list);
+  root.append(list);r494RenderMerchantCoach(root,shop,practice);
 }
 function r397MerchantPortraitKind(shop){
   if(shop?.v142Alchemist||String(shop?.title||"").toUpperCase().includes("ALCHEMIST"))return "alchemist";
@@ -1791,7 +1835,9 @@ function renderShop(){if(!activeShop||!p1||!UI.shopItems)return;delete UI.shopIt
 function openShop(shop,p=p1){if(!shop?.active||!p||!UI.shop)return false;activeShop=shop;r297ShopTab="buy";try{const stage7=window.CCGLostSizzlerV142Stage7NpcMerchant;stage7?.enterShop?.(shop,stage7.contextFor?.(world,run,shop)||{})}catch(_){}mode="shop";input.clear();renderShop();UI.shop.classList.remove("hidden");requestAnimationFrame(()=>{const first=UI.shopItems?.querySelector?.("[data-shop-buy]:not([disabled])")||UI.shopItems?.querySelector?.("[data-merchant-tab]")||$("shop-close");first?.focus?.({preventScroll:true})});S.sfx("shrine");return true}
 function closeShop(){UI.shop?.classList.add("hidden");activeShop=null;if(mode==="shop")mode="playing";try{focusGameplayKeyboard()}catch(_){}sync()}
 function buyShopItem(id){
-  if(!activeShop||!p1)return false;activeShop.sold=activeShop.sold||{};
+  if(!activeShop||!p1)return false;
+  const practice=r494MerchantPractice(run,host,activeShop);if(practice&&!((practice.merchantStage===1&&id==="potion")||(practice.merchantStage===2&&id==="magicSack"))){r297MerchantStatus("PRACTICE STEP","Complete the highlighted trade before spending practice Gold.","cyan");return false}
+  activeShop.sold=activeShop.sold||{};
   if(id==="banishmentScore"){showToast("ESSENCE ONLY","Banishment Flasks are distilled from Essence. Score cannot buy them.","cyan",5200);return false}
   if(id==="banishment"){
     const isAlchemist=Boolean(activeShop?.v142Alchemist||String(activeShop?.title||"").includes("ALCHEMIST"));
