@@ -75,6 +75,21 @@ $expectedclaim$ and not prosecdef and provolatile='v' and proconfig @> array['se
   and not has_function_privilege('anon',guard_oid,'EXECUTE') and not has_function_privilege('anon',claim_oid,'EXECUTE')
   and not has_function_privilege('authenticated',guard_oid,'EXECUTE') and not has_function_privilege('authenticated',claim_oid,'EXECUTE'),false) as after_schema,
   (select relrowsecurity from pg_class where oid='public.content_announcements'::regclass)
+  -- Pin the authorization helper used by both the RLS policy and the reservation functions.
+  -- Existing production helper uses CRLF; normalize only line endings, not SQL semantics.
+  and coalesce((select replace(p.prosrc, chr(13)||chr(10), chr(10)) = $expectedadmin$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = p_user_id
+      and lower(coalesce(p.role, '')) in ('admin', 'superadmin')
+  )
+$expectedadmin$
+    and p.prosecdef and p.provolatile='s' and p.proconfig=array['search_path=public']
+    and p.prorettype='boolean'::regtype and p.proargnames=array['p_user_id']
+    and l.lanname='sql'
+    from pg_proc p join pg_language l on l.oid=p.prolang
+    where p.oid=to_regprocedure('public.ccg_is_admin(uuid)')), false)
   and has_table_privilege('service_role','public.content_announcements','SELECT')
   and has_table_privilege('service_role','public.content_announcements','INSERT')
   and has_table_privilege('service_role','public.content_announcements','UPDATE')

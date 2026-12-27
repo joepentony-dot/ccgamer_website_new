@@ -13,12 +13,23 @@ const actor = '00000000-0000-4000-8000-000000000001';
 const member = '00000000-0000-4000-8000-000000000002';
 const migration = readFileSync(new URL('../supabase/migrations/20260806150000_reliable_content_announcements.sql', import.meta.url), 'utf8');
 const proposal = readFileSync(new URL('../docs/ai-work/announcement-atomic-reservation-proposal.sql', import.meta.url), 'utf8');
+const preflightSource = readFileSync(new URL('../docs/ai-work/announcement-release-preflight-20261227.sql', import.meta.url), 'utf8');
 const docker = (args, input) => execFileSync('docker', args, {
   input, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
   stdio: ['pipe', 'pipe', 'pipe']
 }).trim();
 const psqlArgs = app => ['exec','-i','-e','PGAPPNAME='+app,name,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-U','postgres','-d','postgres'];
 const sql = (s, app='ccg_inspector') => docker(psqlArgs(app), s);
+// Run the actual read-only release verifier, never an imitation of its predicates.
+function expectPreflight(state, guard, rows) {
+  const values = sql(preflightSource).split('|');
+  assert.equal(values.length, 8, 'unexpected preflight output shape: '+values.join('|'));
+  assert.equal(values[0], state);
+  assert.equal(values[3], guard ? 't' : 'f');
+  if (state === 'BEFORE') assert.deepEqual(values.slice(1,3), ['t','f']);
+  if (state === 'AFTER') assert.deepEqual(values.slice(1,3), ['f','t']);
+  assert.equal(Number(values[6]), Number(rows));
+}
 const role = s => 'set role service_role;\n'+s;
 const literal = s => "'" + s.replaceAll("'", "''") + "'";
 const claim = (slug, id=actor) => 'select public.ccg_reserve_member_announcement('+literal(JSON.stringify({
@@ -100,8 +111,34 @@ try {
   sql(migration);
   // Synthetic stand-in for the deployed Supabase service grants: actual production parity remains a separate gate.
   sql('grant usage on schema public to service_role; grant select,insert,update on public.content_announcements to service_role;');
+  expectPreflight('BEFORE',true,0);
+  pass('actual release verifier recognizes intact baseline');
   sql(proposal);
   pass('actual checked-in base migration and exact proposal apply to synthetic PG17 fixture');
+  expectPreflight('AFTER',true,0);
+  pass('actual release verifier recognizes installed proposal');
+  // Deliberate catalog mutations exist only in the random, isolated Docker fixture.
+  sql('alter table public.content_announcements disable trigger ccg_member_announcement_claim_guard;');
+  expectPreflight('MISMATCH_STOP',true,0);
+  sql('alter table public.content_announcements enable trigger ccg_member_announcement_claim_guard;');
+  expectPreflight('AFTER',true,0);
+  pass('release verifier rejects a disabled claim trigger');
+  sql('create policy ccg_test_extra_policy on public.content_announcements for select to authenticated using (true);');
+  expectPreflight('MISMATCH_STOP',false,0);
+  sql('drop policy ccg_test_extra_policy on public.content_announcements;');
+  expectPreflight('AFTER',true,0);
+  pass('release verifier rejects an extra permissive audit policy');
+  sql('grant select (id) on public.content_announcements to anon;');
+  expectPreflight('MISMATCH_STOP',false,0);
+  sql('revoke select (id) on public.content_announcements from anon;');
+  expectPreflight('AFTER',true,0);
+  pass('release verifier rejects an anonymous column-only grant');
+  const originalHelper = sql("select pg_get_functiondef('public.ccg_is_admin(uuid)'::regprocedure);");
+  sql("create or replace function public.ccg_is_admin(p_user_id uuid) returns boolean language sql stable security definer set search_path=public as $select true$;");
+  expectPreflight('MISMATCH_STOP',false,0);
+  sql(originalHelper+';');
+  expectPreflight('AFTER',true,0);
+  pass('release verifier rejects a compromised admin helper and accepts the restored definition');
   await race('rpc-rpc',claim('rpc-rpc'),claim('rpc-rpc'),false);
   await race('legacy-rpc',legacy('legacy-rpc'),claim('legacy-rpc'),false);
   await race('rpc-legacy',claim('rpc-legacy'),legacy('rpc-legacy'),false);
@@ -148,6 +185,8 @@ try {
   assert.equal(sql("select count(*) from pg_catalog.pg_trigger where tgname='ccg_member_announcement_claim_guard';"),'0');
   assert.equal(sql("select to_regprocedure('public.ccg_guard_member_announcement_claim()') is null;"),'t');
   pass('rollback preserves audit rows and removes proposal objects');
+  expectPreflight('BEFORE',true,before);
+  pass('actual release verifier recognizes rollback and preserved audit row count');
   console.log('PASS '+passed+' qualification groups; synthetic disposable PostgreSQL only; no provider calls.');
 } finally {
   for(const p of processes) if(p.exitCode===null) p.kill();
