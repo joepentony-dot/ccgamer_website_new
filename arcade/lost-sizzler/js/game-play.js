@@ -418,6 +418,8 @@ function triggerRescue(p){const r=host.rescue;if(!r||r.rescued)return;if(!r.foll
 function triggerArena(p){for(const a of host.arenas||[])if(!a.triggered&&W.roomAt(world,p.x,p.y)===a.roomId){a.triggered=true;a.wave=1;SYS.lockRoomDoors(host,a.roomId,true);showToast("ARENA LOCKDOWN","Doors sealed. Survive the ambush to reopen them and earn a bonus chest.","red",7000);spawnArenaWave(a,4)}}
 function timedChamberCountdown(t=null){const node=document.getElementById("timed-chamber-countdown");if(!node)return;const active=t||((host?.timedRooms||[]).find(row=>row?.triggered&&!row?.cleared));if(!active){node.classList.add("hidden");node.textContent="TIMED CHAMBER · 30s";return}const seconds=Math.max(0,Math.ceil(Number(active.timeLeft||0)/1000));node.textContent=`TIMED CHAMBER · ${seconds}s`;node.classList.remove("hidden")}
 function triggerTimed(p){
+  // A defeated local explorer cannot start a survival trial.
+  if(!p||!(p.health>0))return;
   for(const t of host.timedRooms||[])if(!t.triggered&&!t.cleared&&W.roomAt(world,p.x,p.y)===t.roomId){
     t.triggered=true;t.timeLeft=30000;timedChamberCountdown(t);
     const stalker=(host.enemies||[]).find(e=>e.deathStalker&&e.voidStalker);
@@ -2126,7 +2128,7 @@ function updateArena(){
     showToast("ARENA CLEARED",placed?"The room doors open. A reward chest has appeared.":"The room doors open. Your reward chest is awaiting safe ground.","green");
   }
 }
-function updateTimed(dt){let active=null;for(const t of host.timedRooms||[])if(t.triggered&&!t.cleared){const p=localPlayers().find(p=>W.roomAt(world,p.x,p.y)===t.roomId),hunter=host.enemies.find(e=>e.id===t.hunterId);if(!p){if(hunter){hunter.aiState="search";hunter.memoryMs=5000}t.triggered=false;t.timeLeft=30000;timedChamberCountdown(null);showToast("TIMED CHALLENGE FAILED","You left the chamber before the timer expired. The Death Stalker remains somewhere on this floor.","red");continue}if(hunter){hunter.aiState="chase";hunter.lastSeen={x:p.x,y:p.y};hunter.memoryMs=999999}t.timeLeft-=dt;active=t;if(t.timeLeft<=0){t.cleared=true;t.triggered=false;active=null;if(hunter){hunter.aiState="search";hunter.memoryMs=5000}timedChamberCountdown(null);showToast("TIMED CHAMBER CLEARED","Thirty seconds survived. The Death Stalker remains until permanently destroyed with a Banishment Flask. Bonus armour awarded.","green");applyLoot({kind:"armour",amount:3,rarity:"SIZZLER",name:"SIZZLER Survival Plate"},p)}}timedChamberCountdown(active)}
+function updateTimed(dt){let active=null;for(const t of host.timedRooms||[])if(t.triggered&&!t.cleared){const p=localPlayers().find(p=>p&&p.health>0&&W.roomAt(world,p.x,p.y)===t.roomId),hunter=host.enemies.find(e=>e.id===t.hunterId);if(!p){if(hunter){hunter.aiState="search";hunter.memoryMs=5000}t.triggered=false;t.timeLeft=30000;timedChamberCountdown(null);showToast("TIMED CHALLENGE FAILED","You left the chamber before the timer expired. The Death Stalker remains somewhere on this floor.","red");continue}if(hunter){hunter.aiState="chase";hunter.lastSeen={x:p.x,y:p.y};hunter.memoryMs=999999}t.timeLeft-=dt;active=t;if(t.timeLeft<=0){t.cleared=true;t.triggered=false;active=null;if(hunter){hunter.aiState="search";hunter.memoryMs=5000}timedChamberCountdown(null);showToast("TIMED CHAMBER CLEARED","Thirty seconds survived. The Death Stalker remains until permanently destroyed with a Banishment Flask. Bonus armour awarded.","green");applyLoot({kind:"armour",amount:3,rarity:"SIZZLER",name:"SIZZLER Survival Plate"},p)}}timedChamberCountdown(active)}
 function generatorIlluminated(g){
   if(SYS.isPermanentLit(world,g.x,g.y))return true;
   const roomId=W.roomAt(world,g.x,g.y);
@@ -2341,6 +2343,20 @@ function r492LateRoomEvent(roll){
     }
     if(!gained)return false;
     showToast("EMBER RESURGENCE","Active flames recover up to six seconds of light. Reserve torches are unchanged.","gold",6500);
+    return true;
+  }
+  // Repair existing protection only; never create armour from zero.
+  if(roll<.99&&Number(run.floor)>=10){
+    let repaired=0;
+    for(const p of living){
+      if(!Number.isInteger(p.armor)||p.armor<=0)continue;
+      const cap=PGR.armourCap(p);
+      if(!Number.isInteger(cap)||cap<=p.armor)continue;
+      const add=Math.min(2,cap-p.armor);
+      p.armor+=add;repaired+=add;
+    }
+    if(!repaired)return false;
+    showToast("ARMOURER'S ECHO","Ancient forge magic restores up to two points of existing armour protection. Equipped gear is unchanged.","gold",6500);
     return true;
   }
   return false;

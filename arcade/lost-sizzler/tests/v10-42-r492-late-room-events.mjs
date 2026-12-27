@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const source=readFileSync(new URL("../js/game-play.js",import.meta.url),"utf8");
+const progression=readFileSync(new URL("../js/progression.js",import.meta.url),"utf8");
+const capStart=progression.indexOf("function armourCap("),capEnd=progression.indexOf("function wearableTorchBonus(",capStart);
+assert.ok(capStart>=0&&capEnd>capStart);
+const armourCap=new Function(progression.slice(capStart,capEnd)+";return armourCap;")();
 
 const start=source.indexOf("function r492LateRoomEvent(");
 const from=start<0?source.indexOf("function updateRoomEvents(dt)"):start;
@@ -16,7 +20,7 @@ function scenario(roll,change=()=>{},dt=1){
  change(state);
  const messages=[],randoms=[0,roll,0];
  const math=Object.create(Math);math.random=()=>randoms.shift()??0;
- const step=build(math,{}, {player:{torchMs:30000}}, {wearableTorchBonus:p=>p.gearTorchBonus||0},state,(title)=>messages.push(title),()=>({x:2,y:2}));
+ const step=build(math,{}, {player:{torchMs:30000}}, {wearableTorchBonus:p=>p.gearTorchBonus||0,armourCap},state,(title)=>messages.push(title),()=>({x:2,y:2}));
  step(dt);
  return {...state,messages};
 }
@@ -48,4 +52,24 @@ a=scenario(.1,s=>s.host.generators=[gen("gen0",4000)]);assert.deepEqual(a.messag
 a=scenario(.3,s=>s.host.enemies=[{alive:true,aiState:"idle"}]);assert.deepEqual(a.messages,["PATROL SHIFT"]);assert.equal(a.run.alert,58);assert.equal(a.host.enemies[0].aiState,"search");
 a=scenario(.6);assert.deepEqual(a.messages,["SUPPLY SIGNAL DETECTED"]);assert.equal(a.host.items[0].kind,"ammo");
 
+// Actual armourCap owner; independent living players, no resource spillover.
+a=scenario(.96,s=>{
+ s.players[0].armor=5;s.players[0].wearables={body:{armourBonus:4}};s.players[0].gold=9;
+ s.players.push({id:"P2",health:3,armor:15,wearables:{body:{armourBonus:4}}},{id:"P3",health:3,armor:0},{id:"P4",health:0,armor:3},{id:"P5",health:3,armor:12},{id:"P6",health:3,armor:19},{id:"P7",health:3,armor:NaN});
+});
+assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.deepEqual(a.players.map(p=>p.armor),[7,16,0,3,12,19,NaN]);
+assert.equal(a.players[0].wearables.body.armourBonus,4);assert.equal(a.players[0].gold,9);assert.equal(a.players[0].health,5);assert.equal(a.players[0].torchMs,10000);assert.equal(a.players[0].inventory[0].qty,2);assert.equal(a.run.alert,40);assert.equal(a.host.revision,1);
+for(const roll of [.96,.98,.989999]){
+ a=scenario(roll,s=>{s.run.floor=15;s.players[0].armor=11;});assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.players[0].armor,12);
+}
+for(const protect of [
+ s=>s.run.floor=9,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
+ s=>s.host.sigilLockdown=true,s=>s.host.memoryPuzzle={lockdownActive:true},
+ s=>s.host.r114BossFight={triggered:true,cleared:false},s=>s.host.timedRooms=[{triggered:true,cleared:false}],
+ s=>s.players[0].health=0]){
+ a=scenario(.97,s=>{s.players[0].armor=5;protect(s)});assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);
+}
+for(const roll of [.99,.999999]){a=scenario(roll,s=>s.players[0].armor=5);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);}
+for(const armor of [0,-2,12,14,NaN,2.5]){a=scenario(.97,s=>s.players[0].armor=armor);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.ok(Object.is(a.players[0].armor,armor));}
+a=scenario(.97,s=>{s.players[0].armor=20;s.players[0].wearables={head:{armourBonus:6},body:{armourBonus:9}}});assert.equal(a.players[0].armor,21);
 console.log("R492 late room events PASS");

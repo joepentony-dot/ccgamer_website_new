@@ -704,3 +704,5 @@ await import("./v10-42-r492-prism-survey.mjs");
 await import("./v10-42-r492-aegis-lattice.mjs");
 
 await import("./v10-42-r492-late-room-events.mjs");
+
+await import("./v10-42-r492-living-timed-trials.mjs");
