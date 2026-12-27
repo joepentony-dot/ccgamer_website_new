@@ -1035,8 +1035,8 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
   const panel=document.createElement("div");panel.id="r491-training-complete";panel.className="overlay";
   panel.setAttribute("role","status");panel.setAttribute("aria-live","polite");
   const card=document.createElement("div");card.className="panel";card.style.cssText="max-width:540px;text-align:center;padding:24px;background:#182320;border:2px solid #b8d69a;color:#f2ffe8";
-  const title=document.createElement("h2");title.textContent="Lesson complete";const copy=document.createElement("p");
-  copy.textContent=trainingChamberPlan(chapter).title+(courseMatch?" · "+(course.index+1)+" of "+R491_TRAINING_ORDER.length:"")+". "+(courseMatch&&course.index+1<R491_TRAINING_ORDER.length?"Next lesson starts automatically.":"Returning to the main menu.");
+  const title=document.createElement("h2");title.textContent=courseMatch?"Lesson "+(course.index+1)+" of "+R491_TRAINING_ORDER.length+" complete":"Lesson complete";const copy=document.createElement("p");
+  copy.textContent=trainingChamberPlan(chapter).title+". "+(courseMatch&&course.index+1<R491_TRAINING_ORDER.length?"Up next: "+trainingChamberPlan(R491_TRAINING_ORDER[course.index+1]).title+". Starting automatically.":courseMatch?"Course completed. Returning to the main menu.":"Returning to the main menu.");
   copy.style.cssText="font:400 18px/1.5 system-ui,sans-serif";card.append(title,copy);panel.append(card);(UI.shop?.parentElement||document.body).append(panel);
   setTimeout(async()=>{
     panel.remove();if(run!==owner||host!==fixtureHost||mode!=="trainingcomplete")return;
@@ -1048,11 +1048,11 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
       const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
       const failed=()=>{
         r491Course=null;r491CourseRetryIndex=next;
-        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select the full training course again to resume here.";
+        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select Tutorial to resume here.";
       };
       if(!onboarding){failed();return}
       const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
-      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed()}
+      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed();else r491CourseRetryIndex=null}
       catch(error){console.error("[Dungeon Carnage] training transition failed",error);failed()}
       finally{onboarding.choiceAccepted=old}
       return;

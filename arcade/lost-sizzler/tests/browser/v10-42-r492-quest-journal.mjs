@@ -29,6 +29,30 @@ await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentT
 try{
  await page.goto(origin+(mobile?"/arcade/c64-dungeon-carnage/":"/arcade/lost-sizzler/"),{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+ // Reproduce the reported portrait menu regression on the real public route.
+ const menuState=await page.evaluate(()=>{
+   const grid=document.querySelector("#menu .game-mode-buttons"),section=document.querySelector("#training-replay-section"),toggle=document.querySelector("#training-grounds-toggle"),panel=document.querySelector("#training-grounds-chambers");
+   return {primary:[...grid.querySelectorAll(":scope > button")].map(b=>b.id),contained:section.parentElement===grid.parentElement&&section.previousElementSibling===grid&&section.contains(toggle)&&section.contains(panel),collapsed:panel.classList.contains("hidden"),expanded:toggle.getAttribute("aria-expanded")};
+ });
+ assert.deepEqual(menuState,{primary:["continue-save-btn","solo-btn","tutorial-zone-btn"],contained:true,collapsed:true,expanded:"false"});
+ await page.locator("#training-grounds-toggle").click();
+ const replayLayout=await page.evaluate(()=>{
+   const panel=document.querySelector("#training-grounds-chambers"),toggle=document.querySelector("#training-grounds-toggle"),section=document.querySelector("#training-replay-section"),b=section.getBoundingClientRect(),nodes=[toggle,panel,...panel.querySelectorAll("button")];
+   return {expanded:toggle.getAttribute("aria-expanded"),count:panel.querySelectorAll("button").length,first:panel.firstElementChild.id,last:panel.lastElementChild.id,fits:nodes.every(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.left>=b.left-1&&r.right<=b.right+1&&n.scrollWidth<=n.clientWidth+1}),pseudo:getComputedStyle(toggle,"::before").content,columns:getComputedStyle(panel).gridTemplateColumns.split(" ").length};
+ });
+ assert.equal(replayLayout.expanded,"true");assert.equal(replayLayout.count,21);assert.equal(replayLayout.first,"training-combat-btn");assert.equal(replayLayout.last,"training-sigil-btn");assert.equal(replayLayout.fits,true);assert.equal(replayLayout.pseudo,"none");if(mobile)assert.equal(replayLayout.columns,1);
+ await page.locator("#training-grounds-toggle").click();
+ // Keyboard shortcuts remain usable without a connected controller, and the
+ // solo game must never show a second-player selector.
+ await page.locator("#controller-settings-menu-btn").click();
+ await page.waitForSelector("dialog.ccg-pad-settings[open]");
+ assert.equal(await page.getByLabel("Player",{exact:true}).isVisible(),false);
+ await page.locator("dialog.ccg-pad-settings summary").click();
+ await page.getByLabel("Extra key for Move up",{exact:true}).selectOption("KeyG");
+ assert.equal(await page.getByLabel("Extra key for Move up",{exact:true}).inputValue(),"KeyG");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ccg-dungeon-keyboard-shortcuts-v1")).bindings["Move up"]),"KeyG");
+ await page.getByRole("button",{name:"Done",exact:true}).click();
+ console.log("primary menu, bounded optional lesson replay and controller-independent keyboard settings PASS (desktop/portrait)");
  const manifest=JSON.parse(fs.readFileSync(path.join(repo,"arcade/lost-sizzler/version.json"),"utf8"));
  const identity=await page.evaluate(()=>({
   build:window.CCGLostSizzlerV142Bootstrap?.build,
@@ -110,6 +134,13 @@ try{
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ // Real keyboard event uses the canonical gameplay broker; releasing the
+ // configured extra key must release its movement rather than leave it held.
+ await page.keyboard.down("g");
+ assert.equal(await page.evaluate(()=>input.has("KeyW")),true);
+ await page.keyboard.up("g");
+ assert.equal(await page.evaluate(()=>input.has("KeyW")),false);
+
  const practiceMission=await page.evaluate(()=>{
    const fixture=host.trainingFixture;
    sync();const ready=UI.mission.textContent;

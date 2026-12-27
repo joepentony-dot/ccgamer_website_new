@@ -1132,13 +1132,14 @@ function r491InstructorDialogue(npc){
   panel.style.cssText="z-index:10150;display:flex;align-items:flex-end;justify-content:center;padding:clamp(10px,3vw,32px);box-sizing:border-box";
   const card=document.createElement("div");card.className="panel shop-panel-card";card.style.cssText="width:min(720px,100%);max-height:75vh;overflow:auto;text-align:left;background:#171b25;border:2px solid #d3ae70;border-radius:12px;padding:clamp(14px,3vw,26px);box-shadow:0 8px 40px #000b;color:#f7f0df";
   const add=(tag,copy)=>{const el=document.createElement(tag);el.textContent=copy;card.append(el);return el};
-  const name=add("div","Master Garrick · Training Grounds");name.style.cssText="color:#e6c88c;font:600 16px/1.4 system-ui,sans-serif";
+  const course=typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun();
+  const name=add("div",course?"Master Garrick · Lesson "+(r491Course.index+1)+" of "+R491_TRAINING_ORDER.length:"Master Garrick · Lesson replay");name.style.cssText="color:#e6c88c;font:600 16px/1.4 system-ui,sans-serif";
   const title=add("h2",npc.title);title.id="r491-training-title";title.style.cssText="font:700 clamp(19px,3vw,27px)/1.25 system-ui,sans-serif;margin:8px 0";
   const speech=add("p",npc.copy);speech.style.cssText="font:400 clamp(16px,2.5vw,20px)/1.55 system-ui,sans-serif;letter-spacing:normal;margin:12px 0;color:#faf7ee";
-  const hint=add("p","Move or attack only after closing this dialogue. Speak to me again for a reminder.");hint.style.cssText="font:400 14px/1.4 system-ui,sans-serif;color:#dfd2ba";
+  if(!course||r491Course.index===0){const hint=add("p","Speak to me again for a reminder.");hint.style.cssText="font:400 14px/1.4 system-ui,sans-serif;color:#dfd2ba";}
   const button=add("button","Begin practice");button.type="button";button.className="primary";button.style.cssText="min-height:46px;font:600 16px system-ui,sans-serif";button.onclick=r418CloseDialogue;
   const buttons=[button];
-  if(typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun()){
+  if(course){
     const skip=add("button","Skip tutorial");skip.id="r491-course-skip";skip.type="button";
     skip.style.cssText="min-height:46px;margin-inline-start:10px;font:600 16px system-ui,sans-serif";
     skip.onclick=()=>{void r491SkipCourse()};buttons.push(skip);

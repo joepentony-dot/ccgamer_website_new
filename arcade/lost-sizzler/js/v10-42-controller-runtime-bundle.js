@@ -1,7 +1,7 @@
-/* Generated from fourteen controller modules. Source identity b7c8fe39ccb69ef9e6c736a5afe2e669e670d418ce305aa9b566c9cfcd6b117d */
+/* Generated from fourteen controller modules. Source identity 8300c5335bfacf7b5e9a06add7e704ace4380c2aaea3a03e7d8f7cba87ffc54d */
 (()=>{
 "use strict";
-const build="b7c8fe39ccb69ef9e6c736a5afe2e669e670d418ce305aa9b566c9cfcd6b117d";
+const build="8300c5335bfacf7b5e9a06add7e704ace4380c2aaea3a03e7d8f7cba87ffc54d";
 const key="CCGDungeonControllerRuntime";
 if(Object.prototype.hasOwnProperty.call(globalThis,key)){if(globalThis[key]?.build===build)return;throw Error("Incompatible controller runtime already loaded");}
 const modules=Object.create(null);
@@ -429,7 +429,7 @@ const names={fire:'Attack / fire',dash:'Dash',potion:'Use potion',utility:'Use u
 const labels=['South (A / Cross)','East (B / Circle)','West (X / Square)','North (Y / Triangle)','Left shoulder','Right shoulder','Left trigger','Right trigger','View / Select','Menu / Start','Left stick press','Right stick press'];
 const label=n=>n===null?'Unassigned':labels[n]??`Button ${n+1}`;
 const activePhase=s=>!['idle','cancelled','applied'].includes(s.phase);
-function createControllerSettings({runtime,document:doc=globalThis.document,onRelease,onModalChange}={}){
+function createControllerSettings({runtime,document:doc=globalThis.document,onRelease,onModalChange,singlePlayer=false,keyboardShortcuts=null}={}){
   if(!runtime||!doc||typeof onRelease!=='function'||typeof onModalChange!=='function')throw new TypeError('Controller settings needs a runtime and host release/modal callbacks');
   let pads=[],slot=0,open=false,lastSignature='',notice='',confirmReset=false;
   const navigation=createSettingsNavigation();
@@ -438,9 +438,9 @@ function createControllerSettings({runtime,document:doc=globalThis.document,onRe
   doc.defaultView?.addEventListener('blur',clearNavigation);doc.addEventListener('visibilitychange',onVisibility);
   const el=(tag,text,attrs={})=>{const node=doc.createElement(tag);if(text!=null)node.textContent=text;for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);return node;};
   const dialog=el('dialog',null,{'aria-labelledby':'ccg-pad-settings-title',class:'ccg-pad-settings'});
-  const title=el('h2','Controller settings',{id:'ccg-pad-settings-title'});
-  const intro=el('p','Choose a player and change an action. Movement stays on the left stick or D-pad. In this menu, move with the D-pad or left stick, release A / Cross to select, and release B / Circle to go back. Use left or right on the player selector.');
-  const selector=el('select',null,{'aria-label':'Player'});for(const i of [0,1])selector.append(el('option',`Player ${i+1}`,{value:String(i)}));
+  const title=el('h2',singlePlayer?'Controls & keymap':'Controller settings',{id:'ccg-pad-settings-title',...(singlePlayer?{tabindex:'-1'}:{})});
+  const intro=el('p',singlePlayer?'Configure your controller or open Keyboard shortcuts below. D-pad / stick moves; A / Cross selects and B / Circle goes back.':'Choose a player and change an action. Movement stays on the left stick or D-pad. In this menu, move with the D-pad or left stick, release A / Cross to select, and release B / Circle to go back. Use left or right on the player selector.');
+  const selector=el('select',null,{'aria-label':'Player'});for(const i of singlePlayer?[0]:[0,1])selector.append(el('option',`Player ${i+1}`,{value:String(i)}));if(singlePlayer)selector.hidden=true;
   const device=el('p',null,{class:'ccg-pad-device'});
   const list=el('div',null,{class:'ccg-pad-bindings'});
   const deadzone=el('select',null,{'aria-label':'Movement deadzone'});for(const value of DEADZONE_PRESETS)deadzone.append(el('option',`${Math.round(value*100)}%${value===.28?' (default)':''}`,{value:String(value)}));
@@ -451,7 +451,31 @@ function createControllerSettings({runtime,document:doc=globalThis.document,onRe
   const button=(text,fn)=>{const b=el('button',text,{type:'button'});b.addEventListener('click',fn);return b;};
   const closeButton=button('Done',()=>close());
   const reset=button('Restore defaults',()=>{confirmReset=true;notice='';render(true);});
-  footer.append(reset,closeButton);dialog.append(title,intro,selector,device,list,deadzoneRow,status,controls,footer);doc.body.append(dialog);
+  footer.append(reset,closeButton);
+  dialog.append(title,intro,selector,device,list,deadzoneRow,status,controls);
+  if(keyboardShortcuts){
+    const details=el('details',null,{class:'ccg-keyboard-shortcuts'}),summary=el('summary','Keyboard shortcuts');
+    const help=el('p','Default keys always work, including during lessons. Assign optional extra gameplay keys below; touch controls are unchanged.');
+    const keyList=el('div',null,{class:'ccg-pad-bindings'}),feedback=el('p',null,{role:'status','aria-live':'polite'});
+    function renderKeys(){
+      keyList.replaceChildren();
+      for(const [action,defaultKey] of keyboardShortcuts.actions){
+        const row=el('label',null,{class:'ccg-pad-binding'});row.append(el('span',action+' · '+defaultKey));
+        const select=el('select',null,{'aria-label':'Extra key for '+action});
+        select.append(el('option','None',{value:''}));
+        const current=keyboardShortcuts.get(action);
+        for(const key of keyboardShortcuts.keys){
+          const option=el('option',key.slice(3),{value:key});option.disabled=key!==current&&keyboardShortcuts.isAssigned(key);select.append(option);
+        }
+        select.value=current||'';
+        select.addEventListener('change',()=>{const result=keyboardShortcuts.set(action,select.value);feedback.textContent=result.ok?(result.persisted?'Extra key saved.':'Extra key changed for this session.'):'Key already assigned.';renderKeys();Array.from(keyList.querySelectorAll('select')).find(node=>node.getAttribute('aria-label')==='Extra key for '+action)?.focus({preventScroll:true});});
+        row.append(select);keyList.append(row);
+      }
+    }
+    const clear=button('Clear extra keys',()=>{const result=keyboardShortcuts.clear();feedback.textContent=result.persisted?'Extra keys cleared.':'Extra keys cleared for this session.';renderKeys();});
+    details.append(summary,help,keyList,feedback,clear);dialog.append(details);renderKeys();
+  }
+  dialog.append(footer);doc.body.append(dialog);
   const selected=()=>{const key=runtime.reserved()[slot];const matches=pads.filter(p=>padIdentity(p)===key&&p&&p.connected!==false);return key!==null&&matches.length===1&&pads.filter(p=>p?.index===matches[0].index).length===1?matches[0]:null;};
   const supported=p=>p?.mapping==='standard'&&p.axes?.length>=2&&p.buttons?.length>=1&&Array.from(p.axes).every(v=>Number.isFinite(v)&&Math.abs(v)<=1)&&Array.from(p.buttons).every(b=>b&&typeof b.pressed==='boolean'&&Number.isFinite(b.value)&&b.value>=0&&b.value<=1);
   const refresh=()=>render(true);
@@ -461,14 +485,15 @@ function createControllerSettings({runtime,document:doc=globalThis.document,onRe
     const sig=JSON.stringify([slot,padIdentity(p),usable,bindings,usable?runtime.getDeadzone(slot,p):null,s,notice,confirmReset]);if(!force&&sig===lastSignature)return;lastSignature=sig;
     // Keep focus on an equivalent action after a state update when possible.
     const previous=doc.activeElement?.dataset?.focusKey;
-    device.textContent=p?`${p.id||'Controller'}${usable?'':' — unsupported mapping or invalid input'}`:'No controller assigned to this player.';
+    device.textContent=p?`${p.id||'Controller'}${usable?'':' — standard mapping unavailable'}`:singlePlayer?'No controller detected. Connect a controller and press a button to activate it.':'No controller assigned to this player.';
+    if(singlePlayer){deadzoneRow.hidden=!usable;reset.hidden=!usable;}
     deadzone.disabled=!usable||capturing||confirmReset;deadzone.value=String(usable?runtime.getDeadzone(slot,p):.28);selector.disabled=capturing||confirmReset;reset.disabled=!usable||capturing||confirmReset;
     list.replaceChildren();controls.replaceChildren();
     if(bindings)for(const [action,n] of Object.entries(bindings)){
       const row=el('div',null,{class:'ccg-pad-binding'});row.append(el('span',names[action]??action));
       const b=button(label(n),()=>{notice='';if(runtime.beginCapture(slot,selected(),action))refresh();else{notice='Cannot start capture for this controller.';refresh();}});b.dataset.focusKey=action;b.setAttribute('aria-label',`Change ${names[action]??action}: ${label(n)}`);b.disabled=capturing||confirmReset;row.append(b);list.append(row);
     }
-    let message=notice||(!usable?'Connect a standard-mapped controller to configure this player.':'Choose an action to change its button.');
+    let message=notice||(!usable?(singlePlayer?(p?'This device cannot be safely remapped with the browser’s controller profile. Existing compatible controls remain available.':'Controller remapping requires a detected standard-mapped controller. You can still use touch or configure keyboard shortcuts below.'):'Connect a standard-mapped controller to configure this player.'):'Choose an action to change its button.');
     if(capturing){
       const action=names[s.action]??s.action;
       const add=(text,fn,key)=>{const b=button(text,fn);b.dataset.focusKey=key;controls.append(b);};
@@ -497,11 +522,11 @@ function createControllerSettings({runtime,document:doc=globalThis.document,onRe
       if(activePhase(runtime.captureStatus())){runtime.cancelCapture();notice='Assignment unchanged.';render(true);}
       else if(confirmReset){confirmReset=false;render(true);}else close();return;
     }
-    const available=Array.from(dialog.querySelectorAll('button:not([disabled]),select:not([disabled])')).filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
+    const available=Array.from(dialog.querySelectorAll('button:not([disabled]),select:not([disabled]),summary')).filter(node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden');
     if(!available.length)return;
     const focused=doc.activeElement;
-    if(command==='confirm'){if(available.includes(focused)&&focused.tagName==='BUTTON')focused.click();return;}
-    if((focused===selector||focused===deadzone)&&(command==='left'||command==='right')){
+    if(command==='confirm'){if(available.includes(focused)&&['BUTTON','SUMMARY'].includes(focused.tagName))focused.click();return;}
+    if(focused?.tagName==='SELECT'&&(command==='left'||command==='right')){
       const index=focused.selectedIndex;focused.selectedIndex=(index+(command==='left'?-1:1)+focused.options.length)%focused.options.length;
       focused.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));return;
     }
@@ -509,7 +534,7 @@ function createControllerSettings({runtime,document:doc=globalThis.document,onRe
     const next=available[index<0?(step>0?0:available.length-1):(index+step+available.length)%available.length];
     next.focus({preventScroll:true});next.scrollIntoView({block:'nearest'});
   }
-  function show(){if(open)return false;clearNavigation();open=true;notice='';confirmReset=false;lastSignature='';onModalChange(true);onRelease(runtime.clear());try{dialog.showModal();render(true);selector.focus();return true;}catch(error){open=false;onModalChange(false);throw error;}}
+  function show(){if(open)return false;clearNavigation();open=true;notice='';confirmReset=false;lastSignature='';onModalChange(true);onRelease(runtime.clear());try{dialog.showModal();render(true);(singlePlayer?title:selector).focus();return true;}catch(error){open=false;onModalChange(false);throw error;}}
   function close(){if(!open)return false;clearNavigation();runtime.cancelCapture();onRelease(runtime.clear());open=false;confirmReset=false;dialog.close();onModalChange(false);return true;}
   deadzone.addEventListener('change',()=>{if(deadzone.disabled)return;const result=runtime.setDeadzone(slot,selected(),Number(deadzone.value));notice=result.ok?(result.persisted?'Movement deadzone saved.':'Movement deadzone changed for this session only.'):'Could not change movement deadzone.';refresh();});
   selector.addEventListener('change',()=>{runtime.cancelCapture();slot=Number(selector.value);notice='';confirmReset=false;refresh();});
@@ -652,28 +677,56 @@ modules["controller-r219-keyboard-port"]=(()=>{
  * lifecycle boundaries, BEFORE accepting another gameplay event. */
 const moveCodes=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyJ','KeyL','KeyI','KeyK']);
 const attackCodes=new Set(['Space','Numpad0','Enter']);
-function createKeyboardPort({externalPort,dispatch,isPlaying,defer=(fn)=>setTimeout(fn,0)}){
+// Optional additional keys, never replacing documented defaults or acquiring
+// ownership of native menu/navigation keys. A rejected storage record is inert.
+const shortcutActions=Object.freeze({
+ 'Move up':['W / ↑','KeyW'], 'Move down':['S / ↓','KeyS'],
+ 'Move left':['A / ←','KeyA'], 'Move right':['D / →','KeyD'],
+ 'Fire':['Space / Num 0','Space'], 'Dash':['Left Shift','dash'],
+ 'Potion':['E','potion'], 'Utility / torch':['Q','utility'],
+ 'Warp':['R','teleport'], 'Door':['C','door'], 'Banish':['B','banish'],
+ 'Inventory':['Tab','inventory'], 'Pause':['P / Esc','pause']
+});
+const extraKeys=Object.freeze(['KeyG','KeyH','KeyN','KeyU','KeyV','KeyY','KeyZ']);
+function createKeyboardShortcuts(storage){
+ const key='ccg-dungeon-keyboard-shortcuts-v1';let values={};
+ try{const raw=storage?.getItem(key);if(raw&&raw.length<=2048){const record=JSON.parse(raw),entries=Object.entries(record?.bindings||{});
+  if(record.version===1&&entries.every(([a,k])=>Object.hasOwn(shortcutActions,a)&&extraKeys.includes(k))&&new Set(entries.map(e=>e[1])).size===entries.length)values=Object.fromEntries(entries);
+ }}catch(_){}
+ function persist(){try{if(!storage?.setItem)return false;storage.setItem(key,JSON.stringify({version:1,bindings:values}));return true;}catch(_){return false;}}
+ function set(action,code){if(!Object.hasOwn(shortcutActions,action)||(code&&(!extraKeys.includes(code)||Object.entries(values).some(([a,k])=>a!==action&&k===code))))return {ok:false,persisted:false};
+  if(code)values[action]=code;else delete values[action];return {ok:true,persisted:persist()};}
+ return Object.freeze({actions:Object.freeze(Object.entries(shortcutActions).map(([a,[key]])=>Object.freeze([a,key]))),keys:extraKeys,get:a=>values[a]||'',isAssigned:k=>Object.values(values).includes(k),
+  resolve:code=>{const action=Object.keys(values).find(a=>values[a]===code);return action?shortcutActions[action][1]:null;},set,clear(){values={};return {ok:true,persisted:persist()};}});
+}
+function createKeyboardPort({externalPort,dispatch,isPlaying,defer=(fn)=>setTimeout(fn,0),shortcuts=null}){
  if(!externalPort?.replaceExternal||!externalPort?.releaseExternal||!dispatch?.armHeldAttack||!dispatch?.heldAttackToken||typeof isPlaying!=='function'||typeof defer!=='function')throw new TypeError('Missing keyboard input owner');
  const held=new Set(),blocked=new Set();let epoch=0;
- const manages=code=>moveCodes.has(code)||attackCodes.has(code);
+ const resolve=code=>shortcuts?.resolve(code)||code;
+ const manages=code=>moveCodes.has(code)||attackCodes.has(code)||Boolean(shortcuts?.resolve(code));
  const source=code=>`keyboard:${code}`;
  function down(event){
-  const code=event?.code;if(!manages(code))return {handled:false};
-  if(!isPlaying()||blocked.has(code))return {handled:true,accepted:false,fresh:false};
+  const physical=event?.code;if(!manages(physical))return {handled:false};
+  const code=resolve(physical);
+  if(!isPlaying()||blocked.has(physical))return {handled:true,accepted:false,fresh:false};
   const fire=attackCodes.has(code),slot=code==='Enter'?1:0;
-  if(held.has(code)){
+  if(held.has(physical)){
    if(event.repeat&&fire)dispatch.armHeldAttack(slot);
    return {handled:true,accepted:true,fresh:false};
   }
-  // A browser auto-repeat from a press in another context must not restart it.
   if(event.repeat)return {handled:true,accepted:false,fresh:false};
-  const accepted=externalPort.replaceExternal(source(code),[code],{attackPolicy:fire?'initial-keyboard':undefined});
+  if(!moveCodes.has(code)&&!fire){
+   // One-shot extra shortcut. The existing dispatcher owns action and mode changes.
+   held.add(physical);const result=dispatch.apply({keys:[],pulses:[{slot:0,action:code}]});
+   return {handled:true,accepted:result?.handled!==false,fresh:true};
+  }
+  const accepted=externalPort.replaceExternal(source(physical),[code],{attackPolicy:fire?'initial-keyboard':undefined});
   if(!accepted)return {handled:true,accepted:false,fresh:false};
-  held.add(code);
+  held.add(physical);
   if(fire&&event.isTrusted){const token=epoch,attackToken=dispatch.heldAttackToken(slot);defer(()=>{if(token===epoch&&isPlaying())dispatch.armHeldAttack(slot,attackToken);});}
-  return {handled:true,accepted:true,fresh:true,movement:moveCodes.has(code)};
+  return {handled:true,accepted:true,fresh:true,movement:moveCodes.has(code),...(shortcuts?.resolve(physical)?{movementCode:code}:{})};
  }
- function up(event){const code=event?.code;if(!manages(code))return false;blocked.delete(code);if(held.delete(code))externalPort.releaseExternal(source(code));return true;}
+ function up(event){const code=event?.code;if(!manages(code)&&!held.has(code)&&!blocked.has(code))return false;blocked.delete(code);if(held.delete(code))externalPort.releaseExternal(source(code));return true;}
  function reset({requireRelease=true}={}){
   epoch++;if(requireRelease){for(const code of held)blocked.add(code);}else blocked.clear();held.clear();
  }
@@ -695,7 +748,7 @@ function createMovementWatchdogPort({runtime,input,isPlaying,direction}){
  return Object.freeze({reassert,intent});
 }
 
-return Object.freeze({createKeyboardPort,createMovementWatchdogPort});
+return Object.freeze({createKeyboardShortcuts,createKeyboardPort,createMovementWatchdogPort});
 })();
 modules["controller-r220-legacy-bridge"]=(()=>{
 /* Fixed legacy R49 mappings, routed through the same held-key broker as
@@ -748,10 +801,10 @@ modules["controller-r219-host"]=(()=>{
 const {createControllerActionRuntime}=modules["controller-action-runtime"];
 const {createGameplayDispatch}=modules["controller-gameplay-dispatch"];
 const {createExternalPort}=modules["controller-r219-external-port"];
-const {createKeyboardPort,createMovementWatchdogPort}=modules["controller-r219-keyboard-port"];
+const {createKeyboardPort,createMovementWatchdogPort,createKeyboardShortcuts}=modules["controller-r219-keyboard-port"];
 const {createControllerSettings}=modules["controller-settings"];
 const {createLegacyPadBridge}=modules["controller-r220-legacy-bridge"];
-function createControllerHost({storage,document,mode,player,direction,input,setAttackHeldInput,queueAttack,actions,eligible,split=()=>false,context=()=>null,defer,settingsFactory=createControllerSettings,onModalChange=()=>{},legacyRouting=false,inputBlocked=()=>false}={}){
+function createControllerHost({storage,document,mode,player,direction,input,setAttackHeldInput,queueAttack,actions,eligible,split=()=>false,context=()=>null,defer,settingsFactory=createControllerSettings,onModalChange=()=>{},legacyRouting=false,inputBlocked=()=>false,singlePlayerSettings=false}={}){
  if(typeof eligible!=='function'||typeof split!=='function'||typeof context!=='function'||typeof onModalChange!=='function'||typeof inputBlocked!=='function')throw new TypeError('Missing canonical host context');
  const runtime=createControllerActionRuntime({storage});
  const legacy=legacyRouting?createLegacyPadBridge(runtime):null;
@@ -767,9 +820,10 @@ function createControllerHost({storage,document,mode,player,direction,input,setA
  function apply(frame){const result=dispatch.apply(frame);if(!result.handled){reset();return result;}sync();return result;}
  const guardedDispatch={apply,armHeldAttack:dispatch.armHeldAttack,heldAttackToken:dispatch.heldAttackToken};
  externalPort=createExternalPort({runtime,dispatch:guardedDispatch,isPlaying:sync});
- keyboardPort=createKeyboardPort({externalPort,dispatch:guardedDispatch,isPlaying:sync,defer});
+ const keyboardShortcuts=singlePlayerSettings?createKeyboardShortcuts(storage):null;
+ keyboardPort=createKeyboardPort({externalPort,dispatch:guardedDispatch,isPlaying:sync,defer,shortcuts:keyboardShortcuts});
  const watchdogPort=createMovementWatchdogPort({runtime,input,isPlaying:sync,direction});
- settings=settingsFactory({runtime,document,onRelease:()=>{/* settings clears runtime after host transition; no duplicate dispatch */},onModalChange(open){modal=Boolean(open);reset();onModalChange(modal);sync();}});
+ settings=settingsFactory({runtime,document,singlePlayer:singlePlayerSettings,keyboardShortcuts,onRelease:()=>{/* settings clears runtime after host transition; no duplicate dispatch */},onModalChange(open){modal=Boolean(open);reset();onModalChange(modal);sync();}});
  previous=readContext();
  function frame(pads){
   if(destroyed)return {handled:false,modal:false};
@@ -784,7 +838,7 @@ function createControllerHost({storage,document,mode,player,direction,input,setA
   const fixed=legacy?.sample(snapshot,options);
   if(fixed){result.keys.push(...fixed.keys);result.pulses.push(...fixed.pulses);}
   if(active){const applied=apply(result);if(applied.handled&&!applied.global&&sync())for(const i of fixed?.attackSlots??[])dispatch.armHeldAttack(i);}
-  if(!suspended)settings.update(standard);
+  if(!suspended)settings.update(singlePlayerSettings?snapshot:standard);
   return {handled:active,modal:modal||settings.isOpen(),reserved:runtime.reserved()};
  }
  // Guard tutorial taps with the same epoch/context and held-attack owner.
@@ -805,7 +859,7 @@ modules["controller-r220-game-install"]=(()=>{
  * No new polling loop, permission changes, gameplay simulation or global Set patches. */
 const {createControllerHost}=modules["controller-r219-host"];
 const EDITABLE="input,textarea,select,[contenteditable='true'],[contenteditable='']";
-function installGameController({window:win,document:doc,input,storage,mode,player,direction,runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,settingsFactory}={}){
+function installGameController({window:win,document:doc,input,storage,mode,player,direction,runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,settingsFactory,singlePlayerSettings=false}={}){
  if(win?.CCGDungeonControllerHost)throw new Error('Controller host already installed');
  if(!doc||!input?.clear||!input?.add||!input?.delete||!input?.has||typeof runIdentity!=='function'||typeof eligible!=='function')throw new TypeError('Missing canonical game owner');
  const launchers=['controller-settings-menu-btn','controller-settings-pause-btn'].map(id=>doc.getElementById(id));
@@ -826,7 +880,7 @@ function installGameController({window:win,document:doc,input,storage,mode,playe
   if(button?.isConnected&&!button.disabled&&button.getClientRects().length)button.focus({preventScroll:true});
  }
  function blocked(){const el=doc.activeElement;return Boolean(el?.matches?.(EDITABLE)||el?.closest?.(EDITABLE));}
- controller=createControllerHost({storage,document:doc,input:brokerInput,mode,player,direction,context:runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,inputBlocked:blocked,legacyRouting:true,settingsFactory,onModalChange});
+ controller=createControllerHost({storage,document:doc,input:brokerInput,mode,player,direction,context:runIdentity,eligible,split,setAttackHeldInput,queueAttack,actions,inputBlocked:blocked,legacyRouting:true,settingsFactory,onModalChange,singlePlayerSettings});
  const dialog=controller.settings.element;
  if(!dialog){controller.destroy();throw new Error('Missing controller settings dialog');}
  function open(event){
@@ -859,7 +913,7 @@ function installGameController({window:win,document:doc,input,storage,mode,playe
   doc.addEventListener('fullscreenchange',onFullscreen);
   for(const button of launchers)button.addEventListener('click',open);
   Object.defineProperty(win,'CCGDungeonControllerHost',{value:api,writable:false,configurable:false});
-  for(const button of launchers)button.disabled=false;
+  for(const button of launchers){button.disabled=false;if(singlePlayerSettings)button.textContent="Controls & Keymap";}
  }catch(error){destroy();throw error;}
  return api;
 }

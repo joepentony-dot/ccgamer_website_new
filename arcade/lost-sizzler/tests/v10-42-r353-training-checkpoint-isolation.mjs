@@ -493,7 +493,7 @@ function verifyExitPractice(read,assert){
   Object.assign(p,pos);api.floorComplete(p.name);assert(!f.complete);Object.assign(p,world.exit);api.floorComplete(p.name);assert(f.complete);assert.equal(api.wins(),1);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!run.floorComplete);assert.equal(run.floor,1);api.floorComplete(p.name);assert.equal(api.wins(),1);
   const normal=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingExit(world,host,normal),null);
  }
- assert(campaign.includes('if(UI?.mission&&!runState.tutorialSandbox)'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
+ assert(campaign.includes('if(UI?.mission&&(!runState.tutorialSandbox||(runState.trainingChamber&&typeof r492TrainingHudMode==="function"&&!r492TrainingHudMode(runState,world))))'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
 }
 verifyExitPractice(read,assert);
 console.log("R373 Threshold exit gate, real campaign stairs authorization and isolated completion PASS");
@@ -717,3 +717,29 @@ await import("./v10-42-r492-iron-bellkeeper.mjs");
 
 // R492: second optional miniboss, with mobile pursuit, fixed thrust and recovery.
 await import("./v10-42-r492-ashen-duelist.mjs");
+
+
+// Guided-course menu regression: optional replay has its own responsive
+// section, and no long lesson card is a peer of the primary mode cards.
+{
+ const guide=read("v10-23-tutorial-guidance.js"),core=read("game-core.js");
+ assert(guide.includes('row.insertAdjacentElement("afterend",section)'));
+ assert(guide.includes('section.appendChild(toggle)'));assert(guide.includes('section.appendChild(panel)'));
+ assert(guide.includes('grid-template-columns:minmax(0,1fr)'));
+ const order=JSON.parse(core.match(/const R491_TRAINING_ORDER=Object.freeze\((\[[^\]]+\])\)/)[1]);
+ const replayOrder=[...guide.match(/const lessons=\[\[button,[^\n]+/)[0].matchAll(/\[(\w+),"/g)].map(x=>x[1]);
+ assert.deepEqual(replayOrder,["button","equipment","merchant","traps","crossbow","boulder","wind","memory","torch","bridge","quest","secret","sanctuary","rescue","recovery","alchemy","death","count","guardian","exit","sigil"]);
+ assert.equal(replayOrder.length,order.length);
+ // Execute the exact course entry and menu-return functions against isolated
+ // state. Exiting an authored chapter retains its session index; leaving a
+ // normal campaign never changes it.
+ const main=read("game-main.js"),start=core.indexOf("const R491_TRAINING_ORDER="),end=core.indexOf("async function r491SkipCourse",start);
+ const q=main.indexOf("async function quitToMenu()"),qe=main.indexOf("// R357:",q);
+ const course=new Function(core.slice(start,end)+
+ 'let mode="menu",run=null,world=null,trainingLaunchPending=false;const opened=[];const node={classList:{add(){},remove(){}}};const UI={pause:node,floorComplete:node,levelUp:node,end:node,menu:node};const document={getElementById:()=>null};const S={setStalkerNear(){},startMusic(){}};const hideStaticPanels=()=>{},closeInventoryForMenu=()=>{},clearAbandonedRun=()=>{run=null;world=null},setRunPresentation=()=>{},refreshCollection=()=>{},syncFullscreenState=()=>{};async function startTrainingChamber(chamber){opened.push(chamber);run={tutorialSandbox:true,trainingChamber:chamber};world={r413Training:true};mode="playing";return true;}'+
+ main.slice(q,qe)+'return {start:r491StartCourse,quit:quitToMenu,opened,index:i=>{r491Course.index=i;run.trainingChamber=R491_TRAINING_ORDER[i]},resume:()=>r491CourseRetryIndex,campaign:()=>{mode="playing";run={floor:4};world={};}}')();
+ assert(await course.start());course.index(7);await course.quit();assert.equal(course.resume(),7);
+ course.campaign();await course.quit();assert.equal(course.resume(),7);
+ assert(await course.start());assert.equal(course.opened[1],order[7]);
+ console.log("R492 guided tutorial replay containment and session resume isolation PASS");
+}
