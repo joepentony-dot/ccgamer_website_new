@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import importlib.util
 import json
@@ -69,7 +70,7 @@ assert.equal(listeners.size,0,'temporary listener leaked');
 if (scenario==='valid') {
   assert.equal(result[0].status,'fulfilled');
   assert.deepEqual(result[0].value,{slot:'colditz_01.sav',size:100202,sha:args.sha});
-  assert.deepEqual(saved.get(path),Uint8Array.from(args.data));
+  assert.deepEqual(saved.get(path),Uint8Array.from(atob(args.data), c=>c.charCodeAt(0)));
   assert.equal(writes.length,1);
 } else if (scenario==='concurrent') {
   assert.equal(result.filter(r=>r.status==='fulfilled').length,1);
@@ -99,7 +100,7 @@ const path=ROOT+'/home/username/.wine/drive_c/files/colditz_01.sav';
 const start={hidden:scenario!=='pre-start',disabled:false,style:{},
   getClientRects:()=>scenario==='pre-start'?[{}]:[]};
 const document={getElementById:()=>start};
-let content=new Uint8Array(100202);content[100201]=117;
+let content=Uint8Array.from({length:100202},(_,i)=>i%256);content[100201]=117;
 let opened=0, closed=0;
 const FS={
   lstat: name=>{assert.equal(name,path);if(scenario==='missing')throw Error('No slot');
@@ -164,18 +165,53 @@ class SaveBoundary(unittest.TestCase):
         class SyntheticPage:
             def evaluate(self, source, args):
                 if scenario == "bad-browser-bytes":
-                    args["data"][0] = 1  # Simulate corruption in browser input.
+                    args["data"] = "B" + args["data"][1:]
+                elif scenario == "invalid-base64":
+                    args["data"] = "!" + args["data"][1:]
+                elif scenario == "short-base64":
+                    args["data"] = args["data"][:-4]
+                elif scenario == "wrong-type":
+                    args["data"] = list(data)
+                elif scenario == "noncanonical-base64":
+                    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+                    i = alphabet.index(args["data"][-2])
+                    args["data"] = args["data"][:-2] + alphabet[i+1] + "="
                 result = subprocess.run(
                     ["node", "--input-type=module", "-e", NODE_HARNESS],
                     input=json.dumps({"source":source, "args":args, "scenario":scenario}),
                     text=True, capture_output=True, timeout=15)
                 if result.returncode:
                     raise AssertionError(result.stderr)
-        data = bytes(MOD.SIZE)
+        data = bytes(i % 256 for i in range(MOD.SIZE))
         MOD.preload_first_slot(SyntheticPage(), data, hashlib.sha256(data).hexdigest())
 
+    def test_private_save_transport_is_bounded_and_byte_exact(self):
+        # A full-range synthetic save exercises NUL, high bytes and tail padding.
+        data = bytes(range(256)) * (MOD.SIZE // 256) + bytes(range(MOD.SIZE % 256))
+        sha = hashlib.sha256(data).hexdigest()
+        encoded = base64.b64encode(data).decode("ascii")
+
+        class CapturePage:
+            def evaluate(self, source, args):
+                self.args = args
+                self.source = source
+                return {"slot": MOD.SLOT, "size": MOD.SIZE, "sha": sha}
+
+        page = CapturePage()
+        MOD.preload_first_slot(page, data, sha)
+        self.maxDiff = 200
+        self.assertEqual(page.args, {"data": encoded, "sha": sha})
+        self.assertEqual(len(encoded), 133604)
+        self.assertEqual(base64.b64decode(encoded, validate=True), data)
+        # Compare compact JSON payload sizes, not latency or guest performance.
+        old = json.dumps(list(data), separators=(",", ":")).encode()
+        new = json.dumps(encoded, separators=(",", ":")).encode()
+        self.assertLess(len(new), len(old) * 0.4)
+        exported = SimpleNamespace(evaluate=lambda _: {"slot": MOD.SLOT, "data": encoded, "sha": sha})
+        self.assertEqual(MOD.read_first_slot(exported), (data, sha))
+
     def test_browser_exact_commit_and_readback(self):
-        for scenario in ("valid", "readback", "bad-browser-bytes"):
+        for scenario in ("valid", "readback", "bad-browser-bytes", "invalid-base64", "short-base64", "wrong-type", "noncanonical-base64"):
             with self.subTest(scenario=scenario):
                 self.run_browser_case(scenario)
 
@@ -204,7 +240,7 @@ class SaveBoundary(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 if scenario == "valid":
                     data, sha = MOD.read_first_slot(SyntheticPage())
-                    self.assertEqual(data[-1], 117)
+                    self.assertEqual(data, bytes(i % 256 for i in range(MOD.SIZE - 1)) + bytes([117]))
                     self.assertEqual(sha, hashlib.sha256(data).hexdigest())
                     with self.assertRaisesRegex(ValueError,"imported checkpoint"):
                         MOD.read_first_slot(SyntheticPage(), sha)
@@ -213,11 +249,15 @@ class SaveBoundary(unittest.TestCase):
                         MOD.read_first_slot(SyntheticPage())
 
     def test_export_rejects_corruption_or_malformed_browser_payload(self):
-        data = [0]*MOD.SIZE
-        sha = hashlib.sha256(bytes(data)).hexdigest()
+        data = bytes(MOD.SIZE)
+        sha = hashlib.sha256(data).hexdigest()
+        encoded = base64.b64encode(data).decode("ascii")
         for slot, values, digest in (
-            ("wrong.sav", data, sha), (MOD.SLOT, data[:-1], sha),
-            (MOD.SLOT, [True]+data[1:], sha), (MOD.SLOT, data, "a"*64)):
+            ("wrong.sav", encoded, sha), (MOD.SLOT, encoded[:-1], sha),
+            (MOD.SLOT, list(data), sha), (MOD.SLOT, encoded, "a"*64),
+            (MOD.SLOT, "!" + encoded[1:], sha), (MOD.SLOT, " " + encoded[1:], sha),
+            (MOD.SLOT, "é" + encoded[1:], sha), (MOD.SLOT, encoded[:-2] + "B=", sha),
+            (MOD.SLOT, encoded[:-1] + "A", sha), (MOD.SLOT, "B" + encoded[1:], sha)):
             with self.subTest(slot=slot, digest=digest):
                 page = SimpleNamespace(evaluate=lambda _: {"slot":slot,"data":values,"sha":digest})
                 with self.assertRaises(ValueError):

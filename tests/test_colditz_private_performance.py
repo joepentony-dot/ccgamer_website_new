@@ -893,6 +893,60 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
             finally:
                 browser.close()
 
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_private_save_wire_round_trip(self):
+        # Native Playwright serialization and browser crypto, synthetic first
+        # slot only. This is not the original runtime or a real game Save/Load.
+        from hashlib import sha256
+        from playwright.sync_api import sync_playwright
+        data = bytes(i % 256 for i in range(GAMEPLAY.save_transfer.SIZE))
+        digest = sha256(data).hexdigest()
+        origin = "http://127.0.0.1:9876"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                ctx = browser.new_context(service_workers="block")
+                try:
+                    ctx.route("**/*", lambda route: route.fulfill(content_type="text/html",
+                        body='<button id="startbtn">Start</button><link rel="icon" href="data:,">'))
+                    page = ctx.new_page()
+                    page.goto(origin + "/", timeout=5000)
+                    page.evaluate("""() => {
+                      globalThis.ROOT = '/root/app/ccg-colditz-private.zip';
+                      const slot = ROOT + '/home/username/.wine/drive_c/files/colditz_01.sav';
+                      let contents = null, writes = 0;
+                      globalThis.syntheticWrites = () => writes;
+                      globalThis.FS = {
+                        analyzePath: name => ({exists:name === slot && contents !== null}),
+                        mkdirTree: () => {},
+                        writeFile: (name, data, options) => {
+                          if (name !== slot || contents !== null || options.flags !== 193)
+                            throw Error('unexpected synthetic write');
+                          contents = data.slice(); writes++;
+                        },
+                        readFile: name => contents.slice(),
+                        lstat: name => ({mode:1,size:contents.length}),
+                        isFile: mode => mode === 1,
+                        open: () => ({node:{mode:1}}),
+                        read: (stream,buffer) => {buffer.set(contents); return contents.length},
+                        close: () => {}
+                      };
+                    }""")
+                    receipt = GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
+                    self.assertEqual(receipt, {"slot":"colditz_01.sav","size":len(data),"sha":digest})
+                    with self.assertRaisesRegex(Exception, "overwrite"):
+                        GAMEPLAY.save_transfer.preload_first_slot(page, data, digest)
+                    self.assertEqual(page.evaluate("syntheticWrites()"), 1)
+                    page.evaluate("document.getElementById('startbtn').hidden = true")
+                    self.assertEqual(GAMEPLAY.save_transfer.read_first_slot(page), (data,digest))
+                    with self.assertRaisesRegex(ValueError, "imported checkpoint"):
+                        GAMEPLAY.save_transfer.read_first_slot(page, digest)
+                    self.assertEqual(page.evaluate("syntheticWrites()"), 1)
+                finally:
+                    ctx.close()
+            finally:
+                browser.close()
+
     @unittest.skipUnless(os.environ.get("COLDITZ_ORIGINAL_FOLDER"), "optional private original folder")
     def test_genuine_local_package_receipt_matches_independent_pin(self):
         # Local only: no ZIP leaves Node, and no original file enters a fixture

@@ -4,6 +4,8 @@ No untrusted general save parser, no arbitrary guest path, no public endpoint
 or persistence. Use only with a save produced by the owner's own isolated
 Colditz session and an independently recorded exact SHA-256.
 """
+import base64
+import binascii
 import hashlib
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import re
 import stat
 
 SIZE = 100202
+WIRE_LENGTH = 4 * ((SIZE + 2) // 3)
 SLOT = "colditz_01.sav"
 SHA = re.compile(r"[a-f0-9]{64}")
 
@@ -58,7 +61,17 @@ def preload_first_slot(page, data: bytes, expected_sha: str):
         if (FS.analyzePath(path).exists) throw Error('Refusing to overwrite existing save');
       }
       assertSafeSlot();
-      const bytes = Uint8Array.from(data);
+      // Transfer a bounded canonical base64 string through the local browser
+      // driver, not a 100,202-element JSON number array. The original save
+      // bytes and digest are unchanged. This is not encryption.
+      let decoded;
+      if (typeof data !== 'string' || data.length !== 133604)
+        throw Error('Save checksum mismatch');
+      try { decoded = atob(data); }
+      catch (_) { throw Error('Save checksum mismatch'); }
+      if (decoded.length !== 100202 || btoa(decoded) !== data)
+        throw Error('Save checksum mismatch');
+      const bytes = Uint8Array.from(decoded, c => c.charCodeAt(0));
       const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
       start.addEventListener('click', markStarted, true);
       try {
@@ -79,7 +92,7 @@ def preload_first_slot(page, data: bytes, expected_sha: str):
       } finally {
         start.removeEventListener('click', markStarted, true);
       }
-    }""", {"data":list(data), "sha":expected_sha})
+    }""", {"data":base64.b64encode(data).decode("ascii"), "sha":expected_sha})
 
 
 def read_first_slot(page, imported_sha=None):
@@ -119,17 +132,30 @@ def read_first_slot(page, imported_sha=None):
       if (!bytes.every((value,i) => value === recheck[i]))
         throw Error('Save changed during export; retry after Save finishes');
       const sha = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
-      return {slot:'colditz_01.sav',data:Array.from(bytes),sha};
+      // Avoid spreading the complete save onto the JS call stack and avoid
+      // allocating a JSON number per byte in the driver. A short-lived
+      // binary string stays entirely in this private local browser session.
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 8192)
+        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      return {slot:'colditz_01.sav',data:btoa(binary),sha};
     }""")
     if not isinstance(snapshot, dict) or snapshot.get("slot") != SLOT:
         raise ValueError("Unexpected first-slot export")
-    values = snapshot.get("data")
+    encoded = snapshot.get("data")
     sha = snapshot.get("sha")
-    if (not isinstance(values, list) or len(values) != SIZE or
-            any(type(value) is not int or not 0 <= value <= 255 for value in values) or
+    if (not isinstance(encoded, str) or len(encoded) != WIRE_LENGTH or
             not isinstance(sha, str) or not SHA.fullmatch(sha)):
         raise ValueError("Malformed first-slot export")
-    data = bytes(values)
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError("Malformed first-slot export") from exc
+    # validate=True rejects non-alphabet bytes, but can still accept
+    # noncanonical padding bits. Never accept a different wire encoding or
+    # a different byte count as a valid original snapshot.
+    if len(data) != SIZE or base64.b64encode(data).decode("ascii") != encoded:
+        raise ValueError("Malformed first-slot export")
     if hashlib.sha256(data).hexdigest() != sha:
         raise ValueError("Export checksum mismatch")
     if imported_sha is not None and sha == imported_sha:
