@@ -33,7 +33,7 @@ function loadStyle(doc){
 }
 export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
   loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261227_arena_results_v1'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_arena_membership_v1'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261227_arena_results_v1'),
   loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261227_arena_results_v1')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   // A local upload has no catalogue/ranked identity. Re-verify the exact disk
