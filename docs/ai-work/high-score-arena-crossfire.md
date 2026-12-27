@@ -1,3 +1,11 @@
+## 27 December 2026 — consent between request and reply
+
+Detached from a79a2e12b5e51fb9df5ab43e97d7adea36c705f1. Website main d13a07e6cdd3f629eceae1816be78ee27c090807 adds one change since d04bc7dc with no C64 or service worker overlap. Keep the separate main history, documentation, cache and releases intact.
+
+The first 12 mounted Crossfire and Dropzone tests reproduced 10 failures before this change. A silent opt-out or storage failure let a delayed reply release F1 or FIRE. Withdrawal at game over, during the final session lookup, or after a definitive busy refusal let a finish or retry go out to the fixture. Both already-sent positive controls passed. Rechecked participation on receipt and before scoring, including after asynchronous session reads. Only a local pre-dispatch decision or an explicit busy refusal permits a withheld finish to retire the original receipt. No additional per-frame reads. Scoped pilot factories and access flags unchanged.
+
+`node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='silent withdrawal' tests/high-score-arena-sierra-heliohost-ui.test.mjs` now passes 16/16 including lost and malformed replies that stay status-only. No hosted requests. Next run affected shared regressions and pinned native replays for late opt-out and a fresh press. Still offline only.
+
 ## 27 December 2026 — offline session and original disk results
 
 At 840fa96266ddc572e3ce281b3c3d63cd830b6f4f, --reset-overlap passed with the command below. Two real RESET calls shared a stage. A late first stylesheet was removed once at frame 1683, leaving the second cabinet and both local displays intact. Frame 1684 confirmed the first local final of 10 at 25 frames. Another RESET mounted a clean cabinet. The local D64 stayed write-protected with its pinned digest, scoring closed. Log SHA-256 827623ff6b2cdc5e208f086bb649acb3e731702a46300373a3bf759e5e67475f.

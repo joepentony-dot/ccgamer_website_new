@@ -1186,3 +1186,71 @@ for(const game of ['Crossfire','Dropzone']){
   });
  }
 }
+
+// A different tab can remove consent before its storage event is delivered.
+for(const game of ['Crossfire','Dropzone']){
+ for(const boundary of ['start reply','unreadable at start','terminal','finish lookup','busy retry','sent finish','lost finish','invalid finish']){
+  test(game+' silent withdrawal / '+boundary,async t=>{
+   const start=boundary.includes('start'),sent=boundary.endsWith(' finish'),ambiguous=sent&&boundary!=='sent finish';
+   const hold=Promise.withResolvers(),read=Promise.withResolvers();
+   const x=setup({deferStart:start?hold.promise:null,deferFinish:sent?hold.promise:null});
+   const key='ccg.arena.participation.v1.'+ID;
+   let presses=0,lookups=0,retries=0,client;
+   const revoke=()=>x.win.localStorage.setItem(key,'no');
+   const fetch=x.scoreFetchImpl;
+   x.scoreFetchImpl=async(url,init)=>{
+    const request=JSON.parse(init.body).p_request;
+    if(boundary==='busy retry'&&request?.action==='finish'&&++retries===1){
+     revoke();return json({status:'busy'});
+    }
+    const reply=await fetch(url,init);
+    if(ambiguous&&request?.action==='finish'){
+     if(boundary==='lost finish')throw Error('reply lost');
+     // A response cannot impersonate the local pre-dispatch decision.
+     return json({status:'finish-withheld'});
+    }
+    return reply;
+   };
+   const drop=game==='Dropzone'?dropFixture(x):null;
+   const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),startF1:()=>{presses++;return true;},releaseF1(){}});
+   t.after(()=>{hold.resolve();read.resolve({data:{session:null}});c.dispose();});
+   await until(()=>actions(x).includes('board'),'board');
+   function ready(){if(drop)drop.title(c);else for(let i=0;i<33;i++)c.observe(ram(0,true),meta);}
+   ready();await startRanked(x,c);await until(()=>actions(x).includes('start'),'start dispatched');
+   if(start){
+    if(boundary==='unreadable at start')x.win.localStorage.getItem=()=>{throw Error('storage unavailable');};
+    else revoke();
+    hold.resolve();await turn();await turn();ready();
+    if(drop)assert.equal(c.filterNativeFire(255),255,'no stale FIRE');
+    assert.equal(presses,0,'no stale F1');
+   }else{
+    await until(()=>status(x,drop?'STARTING GAME':'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'admission');
+    if(drop){drop.tick(c,0);drop.tick(c,930);}
+    else{ready();c.observe(ram(0),meta);c.observe(ram(930),meta);}
+    if(boundary==='finish lookup'){
+     client=await x.win.ccgSupabase.getClient();
+     x.win.ccgSupabase.getClient=async()=>({auth:{getSession:()=>++lookups===1?read.promise:client.auth.getSession()}});
+    }
+    if(boundary==='terminal')revoke();
+    if(drop)drop.tick(c,930,true,25);else for(let i=0;i<25;i++)c.observe(ram(930,true),meta);
+    if(boundary==='finish lookup'){
+     await until(()=>lookups===1,'finish lookup');revoke();read.resolve(await client.auth.getSession());
+    }
+    if(boundary==='busy retry'){await until(()=>retries===1,'busy');await new Promise(r=>setTimeout(r,300));assert.equal(retries,1);}
+    if(sent){await until(()=>actions(x).includes('finish'),'already sent');revoke();hold.resolve();}
+   }
+   await turn();await turn();
+   const expected=ambiguous?['board','start','finish']:sent?['board','start','finish','board']:['board','start','cancel'];
+   assert.deepEqual(actions(x),expected);
+   if(ambiguous)assert.equal(entryControl(x,'CHECK SCORE STATUS')?.hidden,false);
+   if(!sent){
+    const {action,attemptId,nonce}=x.requests.at(-1).body.p_request;
+    assert.deepEqual({action,attemptId,nonce},{action:'cancel',attemptId:AID,nonce:'a'.repeat(64)});
+    assert(entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS'));
+    assert(!entryControl(x,'CHECK SCORE STATUS')||entryControl(x,'CHECK SCORE STATUS').hidden);
+   }
+   x.win.dispatchEvent(Object.assign(new Event('storage'),{key}));await turn();
+   assert.deepEqual(actions(x),expected,'delayed event cannot repeat cleanup');
+  });
+ }
+}

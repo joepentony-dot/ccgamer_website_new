@@ -61,6 +61,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let ack;startPending=true;
   try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
+  if(started&&!invalid&&!closed&&transport.hasConsent?.()===false)invalidate('consent-withdrawn');
   if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid){const rate=readArenaRateLimit(ack);notify('local-only',rate?{reason:'rate-limited',retryAfterSeconds:rate.retryAfterSeconds}:{reason:'admission-failed'});}return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
@@ -129,6 +130,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed||invalid||state!=='running'||finishing)return null;
   if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
   if(final.score===0)return completeZero({frameIndex,terminalObserved,stableFrames:final.stableFrames});
+  if(transport.hasConsent?.()===false){invalidate('consent-withdrawn');return null;}
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
   score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
   if(closed)return null;
@@ -136,6 +138,12 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed)return null;
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
+  // This local phase is possible only before dispatch or after a definitive
+  // busy refusal. Unknown replies still go through status-only recovery.
+  if(r===null&&transport.phase==='finish-withheld'){
+   submittedScore=null;finishing=false;reportResult();
+   invalidate('consent-withdrawn');return null;
+  }
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
   if(!applyReceipt(r,false)){if(closed)return null;receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
   if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}

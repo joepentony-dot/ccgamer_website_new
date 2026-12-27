@@ -53,13 +53,26 @@ export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{
  // matching refresh can replace the token, never the member or session.
  function makeTransport(options,open=createArenaSupabaseTransport){
   const epoch=startEpoch,owner=identity,name=state.displayName;
+  // The storage event can lag behind a reply in another tab. Check only
+  // at receipt boundaries, never in the per-frame observer.
+  function consentCurrent(){
+   if(disposed||epoch!==startEpoch||!owner)return false;
+   if(read(owner.id))return true;
+   const prior=identity,member=state;
+   invalidate();
+   if(member.memberId===owner.id){
+    identity=prior;
+    publish({...member,mode:"local",consent:false});
+   }
+   return false;
+  }
   function startIdentity(publishName){
    if(disposed||epoch!==startEpoch||!owner||state.mode!=="ranked"||state.consent!==true||
       state.memberId!==owner.id||identity?.sid!==owner.sid||name!==state.displayName||
-      publishName!==name||!read(owner.id))return null;
+      publishName!==name||!consentCurrent())return null;
    return {id:owner.id,sid:owner.sid};
   }
-  return open({...options,startIdentity});
+  return open({...options,startIdentity,consentCurrent});
  }
  function authChanged(e){if(e?.detail?.event==="TOKEN_REFRESHED"&&sameArenaSignIn(e,identity))return;
   if(sameArenaSignIn(e,identity)&&state.memberId===identity.id&&read(identity.id)===state.consent){void refresh();return;}
