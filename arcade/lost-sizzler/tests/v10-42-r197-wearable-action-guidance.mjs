@@ -7,7 +7,9 @@ const cut=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(st
 const effects=cut(source,"  function r345GearIcon(","  function makeWearable(");
 const selection=cut(source,"  function wearableSlot(","  function equipBestForSlot(");
 const comparison=cut(source,"  function wearableComparison(","  if(typeof itemInfoDetails");
-const render=cut(source,"  function renderLoadout(","  if(typeof renderInventoryPanel");
+const render=cut(source,"  function equipmentPractice(","  if(typeof renderInventoryPanel");
+const core=fs.readFileSync(new URL("../js/game-core.js",import.meta.url),"utf8");
+const practiceGuard=cut(core,"function r493EquipmentPracticeStatus(","function noteTrainingGear(")+cut(core,"function r492TrainingHudMode(","function sync(");
 const events=[],buttons=[];
 const strip={innerHTML:"",querySelectorAll:()=>[]},board={insertAdjacentElement(){}};
 const loadout={querySelector:s=>s===".r71-equipment-board"?board:s==="#r80-wearable-strip"?strip:null};
@@ -15,8 +17,8 @@ const actions={querySelector:()=>null,prepend:b=>buttons.push(b)};
 const slotNode={querySelector:s=>s===".slot-actions"?actions:null};
 const player={wearables:{head:{kind:"wearable",slot:"head",name:"RARE HELM",gearTier:"RARE",armourBonus:1},body:null,hands:null,feet:null,trinket:null},inventory:[{kind:"wearable",slot:"head",name:'ENCHANTED <VISOR> & "RUNE"',gearTier:"ENCHANTED",armourBonus:3,sightBonus:1},{kind:"wearable",slot:"feet",name:"ENCHANTED BOOTS",gearTier:"ENCHANTED",armourBonus:3,moveFactor:.95}]};
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const context={SLOT_ORDER:["head","body","hands","feet","trinket"],SLOT_LABELS:{head:"HEAD",body:"BODY",hands:"HANDS",feet:"FEET",trinket:"TRINKET"},gearTierFor:()=>({name:"COMMON"}),wearables:p=>p.wearables,currentPlayer:()=>player,escHtml,document:{getElementById:id=>id==="inventory-loadout"?loadout:id==="inventory-list"?{querySelectorAll:()=>[slotNode,slotNode]}:null,createElement:()=>({dataset:{},setAttribute(k,v){this[k]=v},addEventListener(k,v){events.push([k,v])}})},equipBestForSlot(){},equipWearable(){},unequipWearable(){}};
-vm.createContext(context);vm.runInContext([effects,selection,comparison,render].join("\n"),context);
+const context={run:{tutorialSandbox:false},host:{},world:{},SLOT_ORDER:["head","body","hands","feet","trinket"],SLOT_LABELS:{head:"HEAD",body:"BODY",hands:"HANDS",feet:"FEET",trinket:"TRINKET"},gearTierFor:()=>({name:"COMMON"}),wearables:p=>p.wearables,currentPlayer:()=>player,escHtml,document:{getElementById:id=>id==="inventory-loadout"?loadout:id==="inventory-list"?{querySelectorAll:()=>[slotNode,slotNode]}:null,createElement:()=>({dataset:{},setAttribute(k,v){this[k]=v},addEventListener(k,v){events.push([k,v])}})},equipBestForSlot(){},equipWearable(){},unequipWearable(){}};
+vm.createContext(context);vm.runInContext([effects,selection,comparison,practiceGuard,render].join("\n"),context);
 const before=JSON.stringify(player);
 const head=context.wearableActionDescription(player,player.inventory[0]),feet=context.wearableActionDescription(player,player.inventory[1]);
 for(const needle of ["HEAD SLOT","CURRENT: RARE HELM","ARMOUR CAP +1","NEW: ENCHANTED","ARMOUR CAP +3","+1 SIGHT","ACTION: UPGRADE"])assert.ok(head.includes(needle));
@@ -40,6 +42,38 @@ assert.equal(JSON.stringify(player),before);
 assert.equal(context.bestCarriedForSlot(player,"head").index,0);
 assert.equal(context.bestCarriedForSlot(player,"feet").index,1);
 console.log("PASS R197 equipment action comparison and accessible candidate details");
+
+// Exercise the real guarded helper and actual loadout renderer with stale campaign
+// metadata, then an authored practice lesson, including the guided weaker garment.
+player.inventory.push(
+  {kind:"wearable",slot:"body",name:"Rare Scavenger Jacket",gearTier:"RARE",armourBonus:1,trainingGearId:"rare-body"},
+  {kind:"wearable",slot:"body",name:"Superior Archive Cuirass",gearTier:"SUPERIOR",armourBonus:3,trainingGearId:"superior-body"}
+);
+context.run={tutorialSandbox:true,trainingChamber:"equipment-basics"};
+context.host={trainingFixture:{id:"equipment-basics",gearStage:0}};
+context.world={r413Training:false};
+assert.equal(context.equipmentPractice(),null);
+context.renderLoadout();
+assert.ok(!strip.innerHTML.includes("EQUIP JACKET"));
+assert.ok(strip.innerHTML.includes("Superior Archive Cuirass"));
+context.world={r413Training:true};
+assert.equal(context.equipmentPractice().completed,0);
+context.renderLoadout();
+assert.ok(strip.innerHTML.includes("EQUIP JACKET"));
+assert.ok(strip.innerHTML.includes("Rare Scavenger Jacket"));
+assert.equal(context.guidedBodyCandidate(player,context.equipmentPractice()).index,2);
+context.host.trainingFixture.gearStage=1;
+player.wearables.body=player.inventory[2];
+context.renderLoadout();
+assert.ok(strip.innerHTML.includes("SWAP TO CUIRASS"));
+assert.equal(context.guidedBodyCandidate(player,context.equipmentPractice()).index,3);
+context.host.trainingFixture.gearStage=2;
+player.wearables.body=player.inventory[3];
+context.renderLoadout();
+assert.ok(strip.innerHTML.includes('data-r80-unequip="body"'));
+assert.ok(!strip.innerHTML.includes('data-r80-equip-slot="body"'));
+assert.equal(context.equipmentPractice().completed,2);
+console.log("PASS R493 authored lesson loadout guidance and stale campaign metadata isolation");
 
 
 function verifyPixelEquipmentArt(source,assert){
