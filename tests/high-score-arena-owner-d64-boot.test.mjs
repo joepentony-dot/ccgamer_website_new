@@ -204,5 +204,5 @@ test('local disk release pins the complete emulator and Aztec import chain',()=>
   assert.equal(appSource.split(path+'?ccg_rev=20261227_arena_results_v1').length-1,1);
   assert(!appSource.includes(path+'?ccg_rev=20261220_arena_membership_v1'));
  }
- assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-27-public-code-v361";/);
+ assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-27-public-code-v363";/);
 });
