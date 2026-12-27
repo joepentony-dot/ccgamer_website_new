@@ -13,7 +13,8 @@ const shortcutActions=Object.freeze({
  'Warp':['R','teleport'], 'Door':['C','door'], 'Banish':['B','banish'],
  'Inventory':['Tab','inventory'], 'Pause':['P / Esc','pause']
 });
-const extraKeys=Object.freeze(['KeyG','KeyH','KeyN','KeyU','KeyV','KeyY','KeyZ']);
+// G is the existing Gambler interaction key, including its capture-phase owner.
+const extraKeys=Object.freeze(['KeyH','KeyN','KeyU','KeyV','KeyY','KeyZ']);
 export function createKeyboardShortcuts(storage){
  const key='ccg-dungeon-keyboard-shortcuts-v1';let values={};
  try{const raw=storage?.getItem(key);if(raw&&raw.length<=2048){const record=JSON.parse(raw),entries=Object.entries(record?.bindings||{});

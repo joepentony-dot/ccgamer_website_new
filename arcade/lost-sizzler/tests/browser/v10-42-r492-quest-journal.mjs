@@ -48,9 +48,9 @@ try{
  await page.waitForSelector("dialog.ccg-pad-settings[open]");
  assert.equal(await page.getByLabel("Player",{exact:true}).isVisible(),false);
  await page.locator("dialog.ccg-pad-settings summary").click();
- await page.getByLabel("Extra key for Move up",{exact:true}).selectOption("KeyG");
- assert.equal(await page.getByLabel("Extra key for Move up",{exact:true}).inputValue(),"KeyG");
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ccg-dungeon-keyboard-shortcuts-v1")).bindings["Move up"]),"KeyG");
+ await page.getByLabel("Extra key for Move up",{exact:true}).selectOption("KeyN");
+ assert.equal(await page.getByLabel("Extra key for Move up",{exact:true}).inputValue(),"KeyN");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ccg-dungeon-keyboard-shortcuts-v1")).bindings["Move up"]),"KeyN");
  await page.getByRole("button",{name:"Done",exact:true}).click();
  console.log("primary menu, bounded optional lesson replay and controller-independent keyboard settings PASS (desktop/portrait)");
  const manifest=JSON.parse(fs.readFileSync(path.join(repo,"arcade/lost-sizzler/version.json"),"utf8"));
@@ -136,9 +136,9 @@ try{
  await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
  // Real keyboard event uses the canonical gameplay broker; releasing the
  // configured extra key must release its movement rather than leave it held.
- await page.keyboard.down("g");
+ await page.keyboard.down("n");
  assert.equal(await page.evaluate(()=>input.has("KeyW")),true);
- await page.keyboard.up("g");
+ await page.keyboard.up("n");
  assert.equal(await page.evaluate(()=>input.has("KeyW")),false);
 
  const practiceMission=await page.evaluate(()=>{

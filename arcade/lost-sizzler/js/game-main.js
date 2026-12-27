@@ -113,7 +113,7 @@ function clearAbandonedRun(){
   const radar=$("radar-canvas"),radarContext=radar?.getContext?.("2d");radarContext?.clearRect(0,0,radar.width,radar.height);
 }
 async function quitToMenu(){
-  if(typeof r491Course!=="undefined"){if(r491CourseOwnsRun()&&world?.r413Training===true)r491CourseRetryIndex=r491Course.index;r491Course=null}document.getElementById("r491-training-complete")?.remove();
+  if(typeof r491Course!=="undefined"){if(r491Course&&r491CourseOwnsRun()&&r492TrainingHudMode(run,world))r491CourseRetryIndex=r491Course.index;r491Course=null}document.getElementById("r491-training-complete")?.remove();
   hideStaticPanels();closeInventoryForMenu();UI.pause.classList.add("hidden");UI.floorComplete?.classList.add("hidden");UI.levelUp?.classList.add("hidden");UI.end.classList.add("hidden");
   mode="menu";clearAbandonedRun();setRunPresentation(false);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.startMusic();UI.menu.classList.remove("hidden");refreshCollection();syncFullscreenState()
 }

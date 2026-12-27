@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {createControllerActionRuntime} from './controller-action-runtime.mjs';
 import {createGameplayDispatch} from './controller-gameplay-dispatch.mjs';
 import {createExternalPort} from './controller-r219-external-port.mjs';
@@ -34,20 +34,34 @@ test('trusted keyboard release before callback leaves newly joined touch FIRE ac
 
 test('solo extra shortcuts validate and persist independently of controller and campaign data',()=>{
  const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},s=createKeyboardShortcuts(storage);
- assert.equal(s.set('Move up','KeyG').persisted,true);
- assert.equal(s.set('Fire','KeyG').ok,false);assert.equal(s.set('Fire','KeyW').ok,false);assert.equal(s.set('unknown','KeyH').ok,false);
+ assert.equal(s.set('Move up','KeyG').ok,false);assert.equal(s.set('Move up','KeyN').persisted,true);
+ assert.equal(s.set('Fire','KeyN').ok,false);assert.equal(s.set('Fire','KeyW').ok,false);assert.equal(s.set('unknown','KeyH').ok,false);
  assert.equal(s.set('Fire','KeyH').ok,true);assert.equal(createKeyboardShortcuts(storage).resolve('KeyH'),'Space');
  assert.equal(data.size,1);assert.equal(s.clear().persisted,true);assert.equal(createKeyboardShortcuts(storage).resolve('KeyH'),null);
  data.set('ccg-dungeon-keyboard-shortcuts-v1',JSON.stringify({version:1,bindings:{Fire:'KeyW'}}));assert.equal(createKeyboardShortcuts(storage).resolve('KeyW'),null);
+ data.set('ccg-dungeon-keyboard-shortcuts-v1',JSON.stringify({version:1,bindings:{Fire:'KeyG'}}));assert.equal(createKeyboardShortcuts(storage).resolve('KeyG'),null);
 });
 test('configured aliases share physical-source ownership and release independently from default keyboard and touch',()=>{
- const s=createKeyboardShortcuts();s.set('Move up','KeyG');s.set('Fire','KeyH');const f=fixture(s);
- assert.equal(f.down('KeyG').movementCode,'KeyW');f.down('KeyW');f.up('KeyG');assert.equal(f.input.has('KeyW'),true);f.up('KeyW');assert.equal(f.input.has('KeyW'),false);
+ const s=createKeyboardShortcuts();s.set('Move up','KeyN');s.set('Fire','KeyH');const f=fixture(s);
+ assert.equal(f.down('KeyN').movementCode,'KeyW');f.down('KeyW');f.up('KeyN');assert.equal(f.input.has('KeyW'),true);f.up('KeyW');assert.equal(f.input.has('KeyW'),false);
  f.down('KeyH');f.down('Space');assert.equal(f.attacks.length,1);f.up('KeyH');assert.equal(f.input.has('Space'),true);f.up('Space');f.flush();assert.equal(f.held(),false);
- f.down('KeyG');f.reset();assert.equal(f.down('KeyG').accepted,false);f.up('KeyG');assert.equal(f.down('KeyG').accepted,true);f.up('KeyG');
+ f.down('KeyN');f.reset();assert.equal(f.down('KeyN').accepted,false);f.up('KeyN');assert.equal(f.down('KeyN').accepted,true);f.up('KeyN');
 });
 test('extra action key invokes the real dispatcher once per physical press and never in a modal',()=>{
  const s=createKeyboardShortcuts();s.set('Dash','KeyH');let dash=0;const f=fixture(s,{dash:()=>dash++});
  assert.equal(f.down('KeyH').accepted,true);f.down('KeyH',{repeat:true});assert.equal(dash,1);
  f.up('KeyH');f.down('KeyH');assert.equal(dash,2);f.up('KeyH');f.mode('paused');assert.equal(f.down('KeyH').accepted,false);assert.equal(dash,2);
+});
+
+// Reject future direct key-code owners colliding with the advertised extras.
+test('extra keys are unclaimed by the shipped game modules',()=>{
+ const s=createKeyboardShortcuts(),dir=new URL('../../js/',import.meta.url);
+ for(const code of s.keys){
+  const claim=new RegExp('\\b'+code+'\\b');
+  for(const name of fs.readdirSync(dir).filter(n=>n.endsWith('.js')&&n!=='v10-42-controller-runtime-bundle.js')){
+   assert.equal(claim.test(fs.readFileSync(new URL(name,dir),'utf8')),false,code+' already claimed in '+name);
+  }
+ }
+ assert.equal(s.keys.includes('KeyG'),false);
+ assert.match(fs.readFileSync(new URL('v10-41-gambler-devroom.js',dir),'utf8'),/event\.code==="KeyG"/);
 });

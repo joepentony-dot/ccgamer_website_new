@@ -735,11 +735,13 @@ await import("./v10-42-r492-ashen-duelist.mjs");
  // normal campaign never changes it.
  const main=read("game-main.js"),start=core.indexOf("const R491_TRAINING_ORDER="),end=core.indexOf("async function r491SkipCourse",start);
  const q=main.indexOf("async function quitToMenu()"),qe=main.indexOf("// R357:",q);
- const course=new Function(core.slice(start,end)+
+ const hudOwnerStart=core.indexOf("function r492TrainingHudMode("),hudOwnerEnd=core.indexOf("function sync(){",hudOwnerStart);assert(hudOwnerStart>=0&&hudOwnerEnd>hudOwnerStart);
+ const course=new Function(core.slice(start,end)+core.slice(hudOwnerStart,hudOwnerEnd)+
  'let mode="menu",run=null,world=null,trainingLaunchPending=false;const opened=[];const node={classList:{add(){},remove(){}}};const UI={pause:node,floorComplete:node,levelUp:node,end:node,menu:node};const document={getElementById:()=>null};const S={setStalkerNear(){},startMusic(){}};const hideStaticPanels=()=>{},closeInventoryForMenu=()=>{},clearAbandonedRun=()=>{run=null;world=null},setRunPresentation=()=>{},refreshCollection=()=>{},syncFullscreenState=()=>{};async function startTrainingChamber(chamber){opened.push(chamber);run={tutorialSandbox:true,trainingChamber:chamber};world={r413Training:true};mode="playing";return true;}'+
- main.slice(q,qe)+'return {start:r491StartCourse,quit:quitToMenu,opened,index:i=>{r491Course.index=i;run.trainingChamber=R491_TRAINING_ORDER[i]},resume:()=>r491CourseRetryIndex,campaign:()=>{mode="playing";run={floor:4};world={};}}')();
+ main.slice(q,qe)+'return {start:r491StartCourse,quit:quitToMenu,opened,index:i=>{r491Course.index=i;run.trainingChamber=R491_TRAINING_ORDER[i]},resume:()=>r491CourseRetryIndex,campaign:()=>{mode="playing";run={floor:4};world={};},stale:()=>{mode="playing";r491Course={index:3};run={floor:4,tutorialSandbox:true,trainingChamber:R491_TRAINING_ORDER[3]};world={};}}')();
  assert(await course.start());course.index(7);await course.quit();assert.equal(course.resume(),7);
  course.campaign();await course.quit();assert.equal(course.resume(),7);
+ course.stale();await course.quit();assert.equal(course.resume(),7,"procedural world with retained tutorial flags cannot overwrite the authentic retry point");
  assert(await course.start());assert.equal(course.opened[1],order[7]);
  console.log("R492 guided tutorial replay containment and session resume isolation PASS");
 }

@@ -1,7 +1,7 @@
-/* Generated from fourteen controller modules. Source identity 8300c5335bfacf7b5e9a06add7e704ace4380c2aaea3a03e7d8f7cba87ffc54d */
+/* Generated from fourteen controller modules. Source identity 893bca7cd8c3a6e6f81439439b35aaced2d1d4eccc1f21b2802df7badbe8d45d */
 (()=>{
 "use strict";
-const build="8300c5335bfacf7b5e9a06add7e704ace4380c2aaea3a03e7d8f7cba87ffc54d";
+const build="893bca7cd8c3a6e6f81439439b35aaced2d1d4eccc1f21b2802df7badbe8d45d";
 const key="CCGDungeonControllerRuntime";
 if(Object.prototype.hasOwnProperty.call(globalThis,key)){if(globalThis[key]?.build===build)return;throw Error("Incompatible controller runtime already loaded");}
 const modules=Object.create(null);
@@ -687,7 +687,8 @@ const shortcutActions=Object.freeze({
  'Warp':['R','teleport'], 'Door':['C','door'], 'Banish':['B','banish'],
  'Inventory':['Tab','inventory'], 'Pause':['P / Esc','pause']
 });
-const extraKeys=Object.freeze(['KeyG','KeyH','KeyN','KeyU','KeyV','KeyY','KeyZ']);
+// G is the existing Gambler interaction key, including its capture-phase owner.
+const extraKeys=Object.freeze(['KeyH','KeyN','KeyU','KeyV','KeyY','KeyZ']);
 function createKeyboardShortcuts(storage){
  const key='ccg-dungeon-keyboard-shortcuts-v1';let values={};
  try{const raw=storage?.getItem(key);if(raw&&raw.length<=2048){const record=JSON.parse(raw),entries=Object.entries(record?.bindings||{});
