@@ -1,3 +1,9 @@
+## R498 · Sanctuary full-health recovery · 27 December 2026
+
+Follow-up to 76aa452a150723470e443f75faebc2d578fa9da7 on dungeon/r498-guided-puzzles. Early Potion via real mobile control before entering Lesson 13 left health at 8/8, no potion and pad timer stuck at zero. Reproduced after nine seconds. Credit three uninterrupted seconds of rest at full health on the matching authored P1 Sanctuary pad only, with next action and countdown. No fake healing, no campaign changes.
+
+Passed node tests/browser/v10-42-r498-sanctuary-recovery.mjs (early touch potion, legal movement, automatic Lesson 14 on 390×844 and 320×568), node tests/v10-42-r498-sanctuary-rest.mjs (8/8) and isolated R353 Sanctuary practice/regeneration sections. Parent also passed the complete R353 aggregate and R492 mobile keymap/campaign isolation and R493 equipment/walking browser suites. R493 #3469 still open, focused Chromium failed R55 shop width measurement in job 161199084163. Reconcile its eventual fix before qualifying this branch. Keep all release gates and public closure.
+
 ## R498 · Guided memory and torch retries · 27 December 2026
 
 Development successor to R497 806338af183fda92fdad10b77789f7c797d0ab6b. R493 #3469 remains in qualification. This commit does not deploy or change that PR. Check current main and the production slot before release. Retain the public gate, £0 and all existing independent review, hosted CI and live verification requirements.

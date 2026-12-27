@@ -217,7 +217,7 @@ function r286AdoptScenery(w,h,r,profile){
 function trainingChamberPlan(chamber){
   if(chamber==="sigil-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"FINAL SIGIL PRACTICE",copy:"A practice version of the final escape on Floor 1. The main objective is prepared. Clear every defender, collect the Sigil and reach the real exit. No campaign progress is saved."};
   if(chamber==="exit-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"EXIT CHAMBER",copy:"The practice map and Exit Sigil are already prepared. Defeat the Guardian, then step onto the unlocked portal."};
-  if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Follow the short passage into the permanently lit Sanctuary. Stand on the green healing square to regain health, or use your restoration potion inside the refuge."};
+  if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Enter the lit Sanctuary. Rest on the green square for three seconds, even at full health, or drink your potion inside."};
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
   if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Stand on the ember tile until you die. Confirm respawn, then return to your death box and recover your potion, XP and score."};
   if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
@@ -718,11 +718,13 @@ function trainingSanctuaryObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="sanctuary-basics"||!player)return null;
   const w=host.worldRef,inside=Boolean(w&&W.roomAt(w,player.x,player.y)===f.roomId&&SYS.inSanctuary(w,player.x,player.y));
   if(inside)f.entered=true;
-  if(f.entered&&(f.potionUsed||f.padHealed))f.complete=true;
+  if(f.entered&&(f.potionUsed||f.padHealed||(w?.r413Training===true&&f.padRested===true)))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  if(!inside)return "SANCTUARY PRACTICE · Enter the permanently lit refuge";
-  if(!PGR.inventoryKindCount(player,"potion"))return "SANCTUARY PRACTICE · Stand on the green healing square";
-  return "SANCTUARY PRACTICE · Use your potion or stand on the green healing square";
+  if(!inside)return "SANCTUARY · 0/2 · Enter the lit refuge";
+  const pad=SYS.sanctuaryPadAt(w,host,player.x,player.y);
+  if(pad)return "SANCTUARY · 1/2 · Rest here "+Math.max(1,Math.ceil((3000-(player.sanctuaryHealMs||0))/1000))+"s";
+  if(player.health>=player.maxHealth||!PGR.inventoryKindCount(player,"potion"))return "SANCTUARY · 1/2 · Rest on green pad";
+  return "SANCTUARY · 1/2 · Use potion or green pad";
 }
 function seedTrainingGuardian(player,run,host){
   if(!run?.tutorialSandbox||!["guardian-basics","exit-basics","sigil-basics"].includes(host?.trainingFixture?.id)||!player)return false;

@@ -2469,9 +2469,19 @@ function updateEmergencyAmmo(p,dt){
 function updateSanctuaryRecovery(p,dt){
   if(!p)return false;
   const pad=SYS.sanctuaryPadAt(world,host,p.x,p.y);
-  if(!pad||p.health<=0||p.health>=p.maxHealth){p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;return Boolean(pad)}
+  // A learner can reach full health before entering. Credit one uninterrupted
+  // rest on the authored pad without inventing healing or granting a bonus.
+  const lesson=host.trainingFixture;
+  const practiceRest=pad&&p.health===p.maxHealth&&p.health>0&&p.id==="P1"&&world.r413Training===true&&
+    run?.tutorialSandbox===true&&run.trainingChamber==="sanctuary-basics"&&lesson?.id===run.trainingChamber&&
+    !lesson.complete&&pad.roomId===lesson.roomId;
+  if(!pad||p.health<=0||(p.health>=p.maxHealth&&!practiceRest)){p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;return Boolean(pad)}
   if(p.sanctuaryHealPad!==pad.id){p.sanctuaryHealPad=pad.id;p.sanctuaryHealMs=0}
   p.sanctuaryHealMs=(Number(p.sanctuaryHealMs)||0)+Math.max(0,Number(dt)||0);
+  if(practiceRest){
+    if(p.sanctuaryHealMs>=3000){lesson.entered=true;lesson.padRested=true;p.sanctuaryHealMs=0}
+    return true;
+  }
   const healed=Math.min(Math.floor(p.sanctuaryHealMs/3000),p.maxHealth-p.health);
   if(healed>0){
     p.sanctuaryHealMs-=healed*3000;p.health+=healed;p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+"+healed+" HP",P.green);
