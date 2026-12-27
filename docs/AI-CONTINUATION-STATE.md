@@ -1,3 +1,7 @@
+## 27 December 2026 — Arena offline session qualification
+
+[Offline Arena evidence](ai-work/high-score-arena-crossfire.md) covers session binding at native start across the four ordinary cabinet adapters, private transport preservation, retry safeguards, mounted sessions and overlapping local D64 resets. Detached development only. The newer website main and cache remain separate. Genuine member play and any production work remain outside this checkpoint.
+
 ## 27 December 2026 — Offline Arena FIRE and cabinet checks
 
 The [Arena checkpoint](ai-work/high-score-arena-crossfire.md) records a fix for Paradroid starting from a stale briefing and staged Aztec guidance when a short press leaves the original game waiting. Both mounted cartridge replays passed with isolated transport. No changes to production, access or registration.
