@@ -34,6 +34,11 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
  function observe(o,meta){
   if(!current())return null;
   const final=observer.observe(o,meta?.ran===true);
+  // A pending reservation belongs to one uninterrupted ready screen.
+  // A later briefing cannot restore an earlier press, even at the same score.
+  if(!nativeArmed&&!observer.canArm&&(run?.phase==='starting'||run?.phase==='booting')){
+   invalidate();return null;
+  }
   if(observer.phase==='invalid'&&['starting','booting','running'].includes(run?.phase)){invalidate();return null;}
   if(run?.phase!=='running')return final;
   if(!nativeArmed){if(!observer.canArm)invalidate();return null;}

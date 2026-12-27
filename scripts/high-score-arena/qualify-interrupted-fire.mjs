@@ -1,0 +1,143 @@
+// Offline cartridge and controller replay. Physical inputs only, no saves,
+// machine writes, hosted access, real accounts or persistent score storage.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {C64Machine} from '../../js/ccg-c64/core/machine.js';
+import {HOSTED_C64_ROMS} from '../../js/ccg-c64/hosted-roms.js';
+import {KEY_MAP} from '../../js/ccg-c64/core/cia.js';
+import {createArenaParticipation} from '../../js/ccg-c64/arena/client/arena-participation.mjs';
+import {createParadroidNativeController} from '../../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs';
+import {createAztecNativeControllerCandidate} from '../../js/ccg-c64/arena/games/aztec-challenge/native-ranked-controller.mjs';
+import {createAztecLocalAttempt} from '../../js/ccg-c64/arena/games/aztec-challenge/local-attempt.mjs';
+import {createLocalScoreReader} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
+
+const game=process.argv[2];
+assert(['paradroid','aztec-challenge'].includes(game),'Choose paradroid or aztec-challenge');
+const aztec=game==='aztec-challenge';
+const title=aztec?'Aztec Challenge':'Paradroid';
+const sha=aztec?'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795':
+ '996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8';
+const read=path=>readFileSync(new URL('../../emulator/c64/'+path,import.meta.url));
+function verified(path,size,digest){
+ const bytes=read(path);
+ assert.equal(bytes.length,size);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),digest);
+ return new Uint8Array(bytes);
+}
+const media='media/cartridge-replacements/';
+const catalog=JSON.parse(read(media+'active.json'));
+assert.equal(catalog.ownerRedistributionAttested,true);
+assert.deepEqual(catalog.games.filter(row=>row[1]===game+'.crt'),[[title,game+'.crt',65728,sha,19]]);
+const m=new C64Machine();
+m.loadROMs(Object.fromEntries(HOSTED_C64_ROMS.map(r=>[r.key,verified('firmware/'+r.file,r.bytes,r.sha256)])));
+assert.equal(m.loadCartridge(verified(media+game+'.crt',65728,sha)).hwType,19);
+m.joyPort1=m.joyPort2=255;
+
+// The same fixture account regains consent before the delayed start reply.
+// A controller must still discard that reply and wait for a fresh edge.
+const id='offline-member',name='Fixture Player';
+let consent=true,controller,release,active=null,serial=0,best=null;
+const calls=[],starts=[],boards=[],bests=[];
+const deferred=new Promise(resolve=>{release=resolve;});
+const turn=()=>new Promise(resolve=>setImmediate(resolve));
+const win=Object.assign(new EventTarget(),{
+ location:{origin:'https://www.cheekycommodoregamer.co.uk'},
+ localStorage:{getItem:key=>key==='ccg.arena.participation.v1.'+id&&consent?'yes':'no'},
+ ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session:{user:{id}}}})}})},
+ ccgCommunityAuth:{getProfile:()=>({id,display_name:name})}
+});
+const participation=createArenaParticipation({win,onInvalidate:()=>controller.participationChanged()});
+async function change(value){
+ consent=value;
+ assert(await participation.refresh());
+ assert.equal(participation.getState().mode,value?'ranked':'local');
+}
+const receipt=status=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
+function makeTransport(){
+ let ticket=null;
+ return {enabled:true,close(){},
+  async start({publishName,consent}){
+   assert.equal(publishName,name);assert.equal(consent,true);assert.equal(active,null);
+   active=ticket=++serial;calls.push('start '+ticket);
+   if(ticket===1)await deferred;
+   return receipt('started');
+  },
+  async cancel(){
+   assert(ticket&&ticket===active);calls.push('cancel '+ticket);active=null;return true;
+  },
+  async finish(final){
+   assert(ticket&&ticket===active);assert.equal(final.stableFrames,25);
+   calls.push('finish '+ticket);active=null;best=final.score;return receipt('recorded');
+  },
+  async status(){calls.push('unexpected status');return null;},
+  async board(limit){calls.push('board '+limit);return [{displayName:name,score:best}];},
+  async personalBest(){calls.push('best');return {score:best,achievedAt:'2026-12-27T00:00:00Z'};}
+ };
+}
+const create=aztec?createAztecNativeControllerCandidate:createParadroidNativeController;
+controller=create({enabled:true,mediaVerified:true,...(aztec?{freshMachine:true,aztecAdmission:true}:{}),
+ win,makeTransport,getParticipation:()=>participation.getState(),onStartStatus:s=>starts.push(s),
+ onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);},onBoard:rows=>boards.push(rows[0].score)});
+assert(controller);
+const reader=createLocalScoreReader(game),local=aztec?createAztecLocalAttempt():null;
+let frame=0,observed=null,final=null;
+function tick(byte=255){
+ frame++;
+ if(aztec&&(frame===950||frame===958))m.cia1.setKey(...KEY_MAP.F1,frame===950);
+ m.joyPort2=controller.filterNativeFire(byte);
+ const delivered=m.joyPort2;
+ assert.equal(m.runFrame(),true);
+ const v=m.vic2.regs;
+ const sample={ram:m.mem.ram,screenBase:(m.cia2.vicBank+((v[24]>>>4)&15)*1024)&65535,
+  vic:{d011:v[17],d016:v[22],d018:v[24]},ran:true};
+ observed=reader.observe(sample);
+ final=local?.observe(sample,observed);
+ controller.observe({...sample,observation:observed,meta:{ran:true,mask:255^delivered}});
+ return delivered;
+}
+try{
+ await change(true);
+ while(frame<(aztec?999:949))assert.equal(tick(),255);
+ assert(controller.canArm,'expected original ready screen');
+ assert.equal(tick(239),255);assert.deepEqual(calls,['start 1']);
+ await change(false);await change(true);
+ for(let i=0;i<25;i++)assert.equal(tick(239),255,'held FIRE escaped');
+ assert(controller.canArm,'ready screen lost before reply');
+ release();await turn();
+ assert.deepEqual(calls,['start 1','cancel 1']);
+ assert.equal(tick(239),255);assert.equal(tick(),255);
+ assert.equal(starts.includes('ranked-started'),false);
+ assert.equal(controller.filterNativeFire(239),255);
+ await turn();
+ assert.equal(controller.observerPhase,'armed');
+ for(let i=0;i<8;i++)assert.equal(tick(),239,'fresh start pulse');
+ assert.equal(tick(),255);
+ while(frame<1700&&controller.observerPhase==='armed')tick();
+ assert.equal(controller.observerPhase,'running');
+ const firstRunning=frame;
+ if(aztec){
+  while(frame<2100&&!final)tick();
+  await turn();
+  assert(final&&final.score>0&&final.stableFrames===25);
+  assert.equal(final.eligibleForSubmission,false);
+  assert.equal(best,final.score);
+  assert.deepEqual(calls,['start 1','cancel 1','start 2','finish 2','board 10','best']);
+  assert.deepEqual(boards,[best]);assert.deepEqual(bests,[best]);
+  const first=final;
+  for(let i=0;i<600;i++){assert.equal(tick(i>=160&&i<280?239:255),i>=160&&i<280?239:255);assert.equal(final,first);}
+  assert.equal(controller.canArm,false);
+  assert(observed?.players?.[0]?.score>best,'native continuation must advance beyond retained final');
+ }else{
+  assert.equal(observed?.score,0);
+  await change(false);await change(true);
+  for(let i=0;i<90;i++)assert.equal(tick(),255);
+  assert.equal(controller.canArm,false);
+  assert.deepEqual(calls,['start 1','cancel 1','start 2','cancel 2']);
+  assert.equal(best,null);assert.deepEqual(boards,[]);assert.deepEqual(bests,[]);
+ }
+ await turn();
+ assert.equal(active,null);assert.equal(serial,2);
+ assert.equal(starts.filter(s=>s==='ranked-started').length,1);
+ console.log(JSON.stringify({game,frame,firstRunning,calls,firstFinal:final?.score,continuation:observed?.players?.[0]?.score,network:false}));
+}finally{release();controller.dispose();participation.dispose();}

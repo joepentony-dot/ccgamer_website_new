@@ -1,3 +1,9 @@
+## 27 December 2026 — pending FIRE correction before native runs
+
+Detached follow-up to cd14aaba6f5e15ce26041e749def7f95e2139a4d. The shared Paradroid and Aztec host now invalidates a starting or booting reservation if the observer ceases to be ready before arming. The original four failing tests now pass 4/4. Each checks a single cancel, no injected FIRE and a fresh start on a new press. Acknowledged finishes are outside this change. No hosted or account actions.
+
+Added `scripts/high-score-arena/qualify-interrupted-fire.mjs` with pinned original cartridges and ROMs, the existing controllers and participation code, a fixture identity and disposable in-memory transport. Syntax passed. Next run with each game name and check that a delayed reply cannot start either game even after re-enabling. Check Paradroid opt-out during play and Aztec continuation after the first five losses. No claim of genuine member or public qualification. No cache change or release.
+
 ## 27 December 2026 — Paradroid delayed FIRE regression, isolated
 
 Current main 71325ee89ac392f8eccef89e1ea6a53b643f2409. Continuing from detached 7d5d9f266b48569a68ba95521c16c3b6fdbd919d. In the staged Paradroid controller a delayed reservation can survive an interrupted briefing if another 25 ready frames arrive before its acknowledgement. All four new fixture cases failed. After gameplay, terminal, score change or unreadable input the old request reported ranked start and injected FIRE (239 with physical input 255). No production incident inferred.
