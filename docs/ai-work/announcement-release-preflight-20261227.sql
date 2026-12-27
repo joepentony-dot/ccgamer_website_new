@@ -78,8 +78,24 @@ $expectedclaim$ and not prosecdef and provolatile='v' and proconfig @> array['se
   and has_table_privilege('service_role','public.content_announcements','SELECT')
   and has_table_privilege('service_role','public.content_announcements','INSERT')
   and has_table_privilege('service_role','public.content_announcements','UPDATE')
-  and not has_table_privilege('anon','public.content_announcements','INSERT,UPDATE,DELETE')
-  and not has_table_privilege('authenticated','public.content_announcements','INSERT,UPDATE,DELETE') as audit_access_guard
+  -- Require the exact admin-only SELECT policy, not merely an enabled RLS flag.
+  and (select count(*)=1 from pg_policy where polrelid='public.content_announcements'::regclass)
+  and exists (
+    select 1 from pg_policy
+    where polrelid='public.content_announcements'::regclass
+      and polname='content_announcements_admin_select'
+      and polcmd='r' and polpermissive
+      and polroles=array[(select oid from pg_roles where rolname='authenticated')]
+      and pg_get_expr(polqual,polrelid) in ('ccg_is_admin(auth.uid())','public.ccg_is_admin(auth.uid())')
+      and polwithcheck is null
+  )
+  and (select count(*)=2 and bool_and(not rolbypassrls and not rolsuper)
+       from pg_roles where rolname in ('anon','authenticated'))
+  and not has_table_privilege('anon','public.content_announcements','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+  and not has_any_column_privilege('anon','public.content_announcements','SELECT,INSERT,UPDATE,REFERENCES')
+  and has_table_privilege('authenticated','public.content_announcements','SELECT')
+  and not has_table_privilege('authenticated','public.content_announcements','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+  and not has_any_column_privilege('authenticated','public.content_announcements','INSERT,UPDATE,REFERENCES') as audit_access_guard
  from objects
 )
 select case when before_schema and audit_access_guard then 'BEFORE'
