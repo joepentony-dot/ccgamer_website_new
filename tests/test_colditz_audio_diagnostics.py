@@ -20,6 +20,61 @@ class AudioDiagnosticTests(unittest.TestCase):
         self.assertEqual(d["starvedOutputMs"], 77.007)
         self.assertAlmostEqual(d["renderedSeconds"], 590.489, places=2)
 
+    def test_latency_components_keep_queue_input_clock_and_browser_estimates_separate(self):
+        # Match the pinned upstream snapshot contract. queuedMs is a
+        # separate atomic read and can disagree as the worklet consumes data.
+        first = dict(snapshot(), baseLatencyMs=10.25, outputLatencyMs=25.5)
+        first["devices"][0].update(ready=True, closing=False, queuedFrames=2205,
+                                   queuedMs=190, targetQueueMs=30, maxQueuedMs=249.89)
+        components = diag.summarise(first)["latencyComponents"]
+        self.assertEqual(components, {
+            "browserBaseLatencyMs": 10.25, "browserOutputLatencyMs": 25.5,
+            "devices": [{"id": 1, "inputRate": 11025, "ready": True, "closing": False,
+                         "queuedDurationMs": 200, "targetQueueMs": 30,
+                         "cumulativeMaxQueuedMs": 249.89}]})
+        second = dict(snapshot(rendered=88200, starved=441), baseLatencyMs=11, outputLatencyMs=0)
+        second["devices"][0].update(ready=True, closing=False, queuedFrames=1102,
+                                    targetQueueMs=30, maxQueuedMs=249.89)
+        report = diag.timed_report(observation(1000, first), observation(2000, second))
+        endpoints = report["audio"]["latencyComponentSnapshots"]
+        self.assertEqual(endpoints["start"], components)
+        self.assertEqual(endpoints["end"]["devices"][0]["queuedDurationMs"], 99.955)
+        self.assertEqual(endpoints["end"]["browserOutputLatencyMs"], 0)
+        self.assertEqual(report["audio"]["starvedOutputMs"], 10)
+        self.assertNotIn("totalLatencyMs", endpoints)
+
+    def test_latency_components_do_not_invent_missing_or_invalid_observations(self):
+        first = dict(snapshot(), baseLatencyMs=float("nan"), outputLatencyMs=True)
+        first["devices"][0].update(ready=True, closing=False, queuedFrames=-1,
+                                   maxQueuedMs=float("inf"), targetQueueMs=-2)
+        out = diag.summarise(first)["latencyComponents"]
+        self.assertIsNone(out["browserBaseLatencyMs"])
+        self.assertIsNone(out["browserOutputLatencyMs"])
+        self.assertIsNone(out["devices"][0]["queuedDurationMs"])
+        self.assertIsNone(out["devices"][0]["targetQueueMs"])
+        self.assertIsNone(out["devices"][0]["cumulativeMaxQueuedMs"])
+        for changes in ({"ready":False}, {"closing":True}, {"inputRate":0},
+                        {"inputRate":True}, {"queuedFrames":False}):
+            with self.subTest(changes=changes):
+                candidate = snapshot()
+                candidate["devices"][0].update(
+                    {"ready":True, "closing":False, "queuedFrames":0, **changes})
+                self.assertIsNone(diag.summarise(candidate)["latencyComponents"]["devices"][0]["queuedDurationMs"])
+        candidate = snapshot()
+        candidate["devices"][0].update(ready=True, closing=False, queuedFrames=0)
+        self.assertEqual(diag.summarise(candidate)["latencyComponents"]["devices"][0]["queuedDurationMs"], 0)
+        self.assertIsNone(diag.summarise(snapshot())["latencyComponents"]["devices"][0]["queuedDurationMs"])
+        self.assertFalse(diag.report_interval(first, dict(first,state="suspended"))["available"])
+
+    def test_latency_component_snapshots_survive_device_reset_without_implying_continuity(self):
+        first = dict(snapshot(), baseLatencyMs=10)
+        second = dict(snapshot(rendered=100, id=2), baseLatencyMs=30)
+        result = diag.compare_samples(first, second)
+        self.assertTrue(result["deviceReset"])
+        self.assertEqual(result["latencyComponentSnapshots"]["start"]["browserBaseLatencyMs"],10)
+        self.assertEqual(result["latencyComponentSnapshots"]["end"]["browserBaseLatencyMs"],30)
+        self.assertNotIn("devices", result)
+
     def test_delta_and_reset_reported_not_hidden(self):
         a = snapshot()
         b = snapshot(rendered=88200,starved=441,episodes=1)
@@ -653,6 +708,60 @@ class AudioBrowserFixture(unittest.TestCase):
                     self.assertTrue(report["guestWarnings"]["definitelyObserved"])
                 finally:
                     diag.stop_monitor(page, token)
+            finally:
+                browser.close()
+
+    def test_native_audio_context_latency_estimates_and_synthetic_queue_are_separate(self):
+        # A real browser AudioContext with no audio sources or PCM. The
+        # queue and output counters below are synthetic, as no pinned guest
+        # runtime is required or accepted by this browser-only fixture.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.set_content("<button>Activate context</button>")
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    document.querySelector('button').addEventListener('click', async () => {
+                        window.testContext=new AudioContext();
+                        window.Module={boxedwineAudio:{context:testContext,
+                            snapshot:()=>({...testAudio,state:testContext.state,
+                                sampleRate:testContext.sampleRate,
+                                baseLatencyMs:testContext.baseLatency*1000,
+                                outputLatencyMs:testContext.outputLatency*1000})}};
+                        await testContext.resume();
+                    });
+                }""", snapshot())
+                page.get_by_role("button").click()
+                page.wait_for_function("window.testContext?.state === 'running'")
+                token = diag.start_monitor(page)
+                try:
+                    page.evaluate("""() => Object.assign(testAudio.devices[0],
+                        {ready:true,closing:false,queuedFrames:2425,
+                         queuedMs:150,targetQueueMs:30,maxQueuedMs:249.89})""")
+                    first = diag.observe(page)
+                    page.wait_for_timeout(40)
+                    page.evaluate("""() => {
+                        testAudio.devices[0].queuedFrames=1102;
+                        testAudio.devices[0].renderedFrames+=44100;
+                    }""")
+                    second = diag.observe(page)
+                    endpoints = diag.timed_report(first, second)["audio"]["latencyComponentSnapshots"]
+                    self.assertEqual(endpoints["start"]["devices"][0]["queuedDurationMs"],219.955)
+                    self.assertEqual(endpoints["end"]["devices"][0]["queuedDurationMs"],99.955)
+                    import math
+                    for label, receipt in (("start",first),("end",second)):
+                        for field, browser_field in (("browserBaseLatencyMs","baseLatencyMs"),
+                                                     ("browserOutputLatencyMs","outputLatencyMs")):
+                            value = receipt["audio"].get(browser_field)
+                            expected = value if (type(value) in (int,float) and
+                                                 math.isfinite(value) and value >= 0) else None
+                            self.assertEqual(endpoints[label][field], expected)
+                    self.assertNotIn("totalLatencyMs", endpoints)
+                finally:
+                    diag.stop_monitor(page,token)
+                    page.evaluate("testContext.close()")
             finally:
                 browser.close()
 

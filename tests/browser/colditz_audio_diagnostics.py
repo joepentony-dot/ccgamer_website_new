@@ -3,7 +3,56 @@
 The processor counts rendered and starved frames in the *output* quantum;
 the producer queue counts input-rate frames. Do not confuse these units.
 No audio is recorded, and a numerical pass is not an audible acceptance.
+Latency components are endpoint estimates, not an end-to-end measurement.
 """
+import math
+
+
+def latency_components(snapshot, devices):
+    """Expose the existing pinned worklet's numeric latency components.
+
+    The browser's base/output estimates and the per-device input-ring
+    duration describe different stages. Do not add them into a physical
+    latency figure or confuse target/cumulative-maximum with a current
+    queue depth. The worklet's separate queuedMs read can race consumption;
+    derive duration from one queuedFrames reading and the guest input rate.
+    """
+
+    def nonnegative(value):
+        # Reject booleans, nonfinite/malformed values and integers outside
+        # the representable browser numeric receipt range.
+        if type(value) is int:
+            return value if 0 <= value <= 2**53 - 1 else None
+        if type(value) is float and math.isfinite(value) and value >= 0:
+            return value
+        return None
+
+    result = {
+        "browserBaseLatencyMs": nonnegative(snapshot.get("baseLatencyMs")),
+        "browserOutputLatencyMs": nonnegative(snapshot.get("outputLatencyMs")),
+        "devices": [],
+    }
+    for row in devices:
+        rate = nonnegative(row.get("inputRate"))
+        # Runtime rates and ring frame counts are integer values; do not
+        # invent a queue duration for a malformed or unavailable device.
+        rate = rate if type(rate) is int and rate > 0 else None
+        frames = row.get("queuedFrames")
+        ready = row.get("ready") if type(row.get("ready")) is bool else None
+        closing = row.get("closing") if type(row.get("closing")) is bool else None
+        active = ready is True and closing is False and rate is not None
+        duration = (round(frames * 1000 / rate, 3)
+                    if active and type(frames) is int and nonnegative(frames) is not None
+                    else None)
+        result["devices"].append({
+            "id": row["id"], "inputRate": rate, "ready": ready, "closing": closing,
+            "queuedDurationMs": duration,
+            "targetQueueMs": nonnegative(row.get("targetQueueMs")) if active else None,
+            "cumulativeMaxQueuedMs": nonnegative(row.get("maxQueuedMs")) if active else None,
+        })
+    return result
+
+
 def summarise(snapshot):
     if not isinstance(snapshot, dict) or snapshot.get("backend") != "audio-worklet":
         raise ValueError("Expected the actual AudioWorklet backend")
@@ -33,7 +82,8 @@ def summarise(snapshot):
                             starvedOutputMs=round(device["starvedFrames"]*1000/output_rate, 3)))
     if not devices:
         raise ValueError("No actual audio device")
-    return {"outputRate": output_rate, "devices": devices}
+    return {"outputRate": output_rate, "devices": devices,
+            "latencyComponents": latency_components(snapshot, devices)}
 
 
 def compare_samples(previous, current):
@@ -41,22 +91,27 @@ def compare_samples(previous, current):
     first = summarise(previous)
     second = summarise(current)
     a, b = {d["id"]: d for d in first["devices"]}, {d["id"]: d for d in second["devices"]}
+    # Preserve the two independent component observations even if a device
+    # resets. No delta, sum or continuity assertion for the latency fields.
+    latency = {"start": first["latencyComponents"], "end": second["latencyComponents"]}
+    def reset(reason):
+        return {"deviceReset": True, "reason": reason, "latencyComponentSnapshots": latency}
     if first["outputRate"] != second["outputRate"] or a.keys() != b.keys():
-        return {"deviceReset": True, "reason": "output rate or device identity changed"}
+        return reset("output rate or device identity changed")
     if any(a[i].get("inputRate") != b[i].get("inputRate") for i in a):
-        return {"deviceReset": True, "reason": "input rate changed"}
+        return reset("input rate changed")
     keys = ("renderedFrames", "starvedFrames", "starvationEpisodes", "nonzeroSamples", "queueFailures")
     deltas = {i: {k: b[i][k]-a[i][k] for k in keys} for i in a}
     if any(v < 0 for row in deltas.values() for v in row.values()):
-        return {"deviceReset": True, "reason": "counter decreased"}
+        return reset("counter decreased")
     if any(row["starvedFrames"] > row["renderedFrames"] for row in deltas.values()):
-        return {"deviceReset": True, "reason": "inconsistent output-frame delta"}
+        return reset("inconsistent output-frame delta")
     for row in deltas.values():
         # A running context with no output advancement is not a clean interval.
         row["outputAdvanced"] = row["renderedFrames"] > 0
         row["renderedSeconds"] = round(row["renderedFrames"]/second["outputRate"], 3)
         row["starvedOutputMs"] = round(row["starvedFrames"]*1000/second["outputRate"], 3)
-    return {"deviceReset": False, "devices": deltas,
+    return {"deviceReset": False, "devices": deltas, "latencyComponentSnapshots": latency,
             "allDevicesAdvanced": all(row["outputAdvanced"] for row in deltas.values()),
             # Sum over devices, not elapsed interruption wall time if devices overlap.
             "starvedOutputMs": round(sum(d["starvedFrames"] for d in deltas.values())*1000/second["outputRate"], 3)}
