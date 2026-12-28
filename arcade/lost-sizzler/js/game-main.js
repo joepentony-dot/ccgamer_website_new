@@ -153,7 +153,7 @@ function r495RefreshHazardRetryCopy(){
   if(fixture){
     r495RetryCopyActive=true;
     if(!heading.dataset.r495Original){heading.dataset.r495Original=heading.textContent;copy.dataset.r495Original=copy.textContent}
-    const message="Damage taken. This lesson requires a safe attempt. Select Restart Practice to try the same lesson again.";
+    const message="Damage taken. Continue or Restart Practice will reset this lesson with full health. You keep your place in the course.";
     if(heading.textContent!=="Practice failed")heading.textContent="Practice failed";
     if(copy.textContent!==message)copy.textContent=message;
   }else if(heading.dataset.r495Original){
@@ -268,6 +268,9 @@ installInventoryAttackResumeBoundary();
 
 async function resumePausedRun(){
   if(mode!=="paused")return false;
+  // Continue, the pause key and the controller share this path. A spent
+  // boulder or a failed no-damage objective cannot be resumed in place.
+  if(r495FailedHazardPractice(run,world,host))return restartTrainingChamber();
   const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();
   if(!fullscreen)return false;
   clearPauseAttackCadence("handler-before-resume");
