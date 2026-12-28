@@ -3483,6 +3483,13 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
       box-sizing: border-box;
       border: 0;
       transition: none;
+      /* The stage owns vertical scrolling. Clip zoomed pixels without
+         creating another scrolling box between the finger and stage. */
+      overflow: clip;
+      touch-action: pan-y pinch-zoom;
+    }
+    & > .ccg-c64-screen-stage > .ccg-c64-screen-bezel > #ccg-c64-screen {
+      touch-action: pan-y pinch-zoom;
     }
     & > .ccg-c64-screen-stage::before,
     & > .ccg-c64-screen-stage::after {

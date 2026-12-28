@@ -280,13 +280,33 @@ async function checkKeyboardReading(page,zoom){
     assert.ok(a.screen.bottom<=s.bottom+2||a.scroll<0,"prompt within reach on open");
     if(a.range>24){
       await page.evaluate(()=>{screenStage.scrollTop=0});
+      // Synchronise with the resized and reset stage before real CDP input.
+      // Neither this check nor the timeout sets a negative scroll position.
+      const settled=await measure();
+      assert.equal(settled.scroll,0);
+      assert.deepEqual(settled.stage,s);
+      assert.deepEqual(settled.keys,k);
       const x=s.x+s.width/2,y=s.y+s.height*.25;
+      const hit=await page.evaluate(({x,y})=>{
+        const el=document.elementFromPoint(x,y);
+        return {tag:el?.tagName,onStage:screenStage.contains(el),
+          stageOverflow:getComputedStyle(screenStage).overflowY,
+          bezelOverflow:getComputedStyle(screenBezel).overflowY,
+          action:el&&getComputedStyle(el).touchAction};
+      },{x,y});
+      assert.ok(hit.onStage&&hit.stageOverflow==="auto"&&hit.bezelOverflow==="clip",
+        JSON.stringify({w,h,hit}));
       const send=(type,dy)=>session.send("Input.dispatchTouchEvent",{type,
         touchPoints:type==="touchEnd"?[]:[{x,y:y+dy,id:1}]});
       await send("touchStart",0);
       for(let n=1;n<=8;n++){await send("touchMove",n*s.height*.055);await sleep(20)}
       await send("touchEnd",0);
-      await page.waitForFunction(()=>screenStage.scrollTop < -1,null,{timeout:2500});
+      try{
+        await page.waitForFunction(()=>screenStage.scrollTop < -1,null,{timeout:2500});
+      }catch(error){
+        console.error("Keyboard pan failed",JSON.stringify({w,h,hit,settled,after:await measure()}));
+        throw error;
+      }
       const b=await measure();
       assert.deepEqual(b.keys,k,"typing panel moved");
       assert.ok(b.screen.top<=s.bottom&&b.screen.bottom>=s.top);
