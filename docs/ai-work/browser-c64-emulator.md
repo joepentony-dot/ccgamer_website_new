@@ -1,5 +1,9 @@
 ## 28 December 2026 · #3481 qualification
 
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
 Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
 
 ## 28 December 2026 · Cabinet score and launch candidate
