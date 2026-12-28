@@ -263,7 +263,47 @@ export function readLazarianDisplay(machine){
   return {score,high:null};
 }
 
+// Le Mans original selected 8K CRT. The title retains the complete numeric
+// sidebar, so require a real timed native race and the matching packed-decimal
+// score mirror. Do not mistake the native high, timer or speed for points.
+export function readLeMansDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0||
+     regs?.[17]!==16||regs[22]!==24||regs[24]!==30||
+     ram[0x12]!==0||ram[0x13]!==0||ram[0x2a]!==0x70||ram[0x2b]!==1)return null;
+  const cell=(r,c)=>ram[0x400+r*40+c];
+  const label=(r,c,bytes)=>bytes.every((v,i)=>cell(r,c+i)===v);
+  if(!label(1,33,[0x13,3,0x0f,0x12,5])||!label(4,34,[0x14,9,0x0d,5])||
+     !label(7,32,[8,9,0x1f,0x13,3,0x0f,0x12,5])||
+     !label(10,33,[0x13,0x10,5,5,4]))return null;
+  const digits=(row,first,last)=>{
+    let v=null;
+    for(let c=first;c<=last;c++){
+      const glyph=cell(row,c);
+      if(glyph===0x20&&v===null&&c<last)continue;
+      if(glyph<0x21||glyph>0x2a)return null;
+      v=(v??0)*10+glyph-0x21;
+    }
+    return v;
+  };
+  const bcd=byte=>byte>>4<=9&&(byte&15)<=9?(byte>>4)*10+(byte&15):null;
+  const time=bcd(ram[0x22]);
+  if(time===null||time===0||digits(5,32,36)!==time)return null;
+  const score=digits(2,32,38);
+  if(score===null)return null;
+  // The native score is held in tens; validate every packed decimal pair.
+  let mirror=0;
+  for(let i=0x0c;i>=0x0a;i--){
+    const pair=bcd(ram[i]);
+    if(pair===null)return null;
+    mirror=mirror*100+pair;
+  }
+  return mirror*10===score?{score,high:null}:null;
+}
+
 const localReaders=new Map([
+  ["le-mans",{id:"owner-crt-more-le-mans",sha256:"8f640f14ea179ce7ad5ebe6081db94605e0b66538b66f5d5cf40d21d983311c1",
+    bytes:8272,read:readLeMansDisplay,label:"GAME SCORE",highLabel:null,immediateScore:true}],
   ["lazarian",{id:"owner-crt-lazarian",sha256:"61bae5417576006d35f272e5377c01e8ff0b66deb655f4c15909d01c26400976",
     bytes:16464,read:readLazarianDisplay,label:"GAME SCORE",highLabel:null}],
   ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH",retainHigh:true}],
@@ -329,7 +369,9 @@ export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
         current.textContent="—";
         if(high)high.textContent="—";
         best=null;
-      }else if(next.score===prior?.score){
+      }else if(reader.immediateScore||next.score===prior?.score){
+        // Le Mans changes every few PAL frames and already requires a coherent
+        // HUD + packed mirror + timer. Do not wait 250ms for identical points.
         // A confirmed Uridium game high can rise, but not fall during a valid HUD.
         // Do not make an unverified assumption about the other titles' highs.
         if(next.high!==null&&next.high===prior.high&&(!reader.retainHigh||best===null||next.high>best))best=next.high;

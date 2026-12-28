@@ -622,3 +622,156 @@ Uridium local display is live; retention and other readers remain
 development-only. FaceOff excluded, owner-authorised reference DOS
 firmware remains unavailable. No public score, permission, pilot,
 backend, cache, branch/ref or production changes; £0.
+
+## 18:47 GMT continuation — Le Mans and real Chromium score diagnostics
+
+Development parent dbc7b007e40267d8134faffcf7171b9d148234ae,
+tree 81c7fab68a051e32ca56fedc5f3bcc23ba3100d5. All 13 exact source/test/doc
+paths were read from GitHub and local Git blob identities matched.
+All nine previous readers and Uridium's distinct-native-frame high
+retention are preserved. The #3482 keyboard function and its mandatory
+invoke remain byte-identical in the cumulative release harness.
+
+Shared production coordination: #3485 (9695a367592efac3600aee3a9d11aad3e929437a)
+finished 8/9, the known published keyboard geometry failure remains.
+Master Control has since merged #3486, actual main
+7c8e790ffad1ef4b7b4b7aea04ac689c778b6871. Pages 52359861649 job
+161948715832 verified that exact served release at 18:42:44 GMT.
+The first cabinet push run 52359861670 job 161948715147 failed before
+browser evaluation because the published CSS was still the prior SHA
+after five waits; expected a09d5d78c27259e59147f909adb2dd7c36e4bef5d0bb87c316e0104b20f219a2,
+actual afebe8ab0c9fa0219a93c9ea8265f8071716274137e51f9a73e2df2da55d925c.
+At 18:46 the same run had a new active job 161952113495 post-deployment,
+not started by this job. Keep healthy work under Master Control.
+Do not treat the publication delay as a geometry result or claim
+the keyboard correction is accepted until the actual full gate passes.
+The native-reader branchless checkpoint intentionally remains based on
+#3482 and two main revisions behind. Reconcile on actual accepted main
+only, preserve all later keyboard/CSS/cache files. No release/cache
+allocation, PR, ref, review request, account or ranking change.
+
+### New real Chromium examination of the nine previously native-tested readers
+
+A runnable existing local Chromium became available: Chromium 158.0.8127.0,
+Playwright 1.62.1, Node 24.24.0. Reconstructed actual #3482 checkout
+fixtures, matching 18 source/art/media Git blob identities plus 34 core,
+catalogue/manifest and three firmware identities (39/39). Actual approved
+selected media/artwork SHA-256 and byte lengths checked by the harness.
+For independent score-component diagnosis only, copied the unchanged
+cumulative browser test into an ephemeral same-directory diagnostic
+file, with exactly this single transformation of the separate keyboard
+call (NOT committed, no workflow change):
+
+    old = '  if(mobile){\n    await page.evaluate(maps=>{window.phoneKeyMaps=maps},{KEY_MAP,CHAR_MAP});'
+    new = old.replace('if(mobile)', 'if(mobile&&!focus)')
+    assert original.count(old) == 1
+    diagnostic = original.replace(old, new)
+
+The original full harness Git blob was 84467f178be71bbeedf44d50ed7bc207959247cf;
+the temporary diagnostic blob 065b1825c124938aca8de77690f04a018f9074f6.
+Invoked `CHROME_BIN=/tmp/chromium node tests/cabinet-native-browser-diagnostic.mjs --<slug>-native`
+separately for each title. All score, native-frame, selected-media,
+single artwork request, DOM geometry, controls, temporary portrait
+hide/restore, CSP, error and disposal assertions remained intact.
+The known separate keyboard gate was intentionally NOT run in this
+isolated diagnostic; it remains mandatory in the unchanged standard
+harness and current hosted release. Do not count this as a full gate,
+physical device test, deployed browser test or app bootstrap test.
+
+| Candidate | Read from actual native play in DOM | 1440x900 desktop | 390x844 touch | 360x703 touch zoom 2.625x |
+| --- | --- | --- | --- | --- |
+| Uridium | 0 to 10 to 110, 12,000 game high retained | pass | pass | pass |
+| Defender | 175 | pass | pass | pass |
+| Pitfall | 1,900 | pass | pass | pass |
+| Q-Bert | 175 | pass | pass | pass |
+| Omega Race | 350, game high 0 | pass | pass | pass |
+| Wizard of Wor | yellow 100 only | pass | pass | pass |
+| Gorf | 100 | pass | pass | pass |
+| Tapper | 50 | pass | pass | pass |
+| Lazarian | 40 | pass | pass | pass |
+
+All nine invocations exited 0, 27/27 actual browser/layout combinations.
+Uridium precisely confirmed the distinct-frame retention guard at each
+held frame and only changed after a further PAL frame. No repeat of
+an old completed browser test: earlier browser starts had failed before
+launch. No full 448 census repeated.
+
+### Le Mans — new exact native score candidate
+
+Existing approved selection owner-crt-more-le-mans, original 8K CRT,
+8,272 bytes SHA-256
+8f640f14ea179ce7ad5ebe6081db94605e0b66538b66f5d5cf40d21d983311c1.
+Approved artwork 62,336 bytes SHA-256
+feb85862a892300a908aeb8f38a97b02e00e631c085a933db9daf4be80e7c62b.
+Both exact blobs obtained from actual #3485 and checked locally. Core,
+firmware and catalogue were already verified as above. The actual
+native game uses Paddle A; ordinary SID paddle X/Y at 128 and paddle
+A fire (port-one LEFT line, not joystick FIRE) accelerate after F1.
+No score injection or save-state manipulation. The title has the same
+score/time/high/speed sidebar, so the reader requires game state,
+correct VIC mode, all four fixed labels, nonzero consistent countdown,
+right-aligned decimal glyphs and matching packed-decimal score in
+native RAM. Real score increments faster than the existing two-tick
+score confirmation, so only this exact reader uses immediate display of
+a coherent native frame; all other readers keep prior behaviour.
+Do not infer the native high, PB or any public rank: the high field is
+not registered, and the post-game sidebar is deliberately withheld.
+Partial updates or invalid timer state clear the local field. Observed
+scored range 0–12,940; no qualification beyond that range.
+
+- Final native replays against the new decoder (Node 24.24.0), all
+  exit 0: `node tests/le-mans-native-display.mjs play` 6,000 PAL
+  frames, 4,511 valid and 3,095 positively scored; sampled verified
+  current scores 0, 130, 340, 1,920, 5,640, 6,640, 8,460, 10,120,
+  12,000, peak 12,940. Frame 1500 withheld because the actual frame
+  score glyphs and packed mirror disagree during the native update.
+  Total 756 partial active race frames withheld. All 383 sampled
+  terminal-state frames in the expected interval withheld. Native
+  restart yielded 0 with retained **native-only** high 12,940,
+  followed by 1,180 and 5,280 in the second race (831 valid restart
+  zero frames, 702 valid new positive frames). The high is never
+  exposed by this reader. Actual framebuffer visually inspected
+  during exploratory race; display glyphs and mirror agree in the
+  asserted stable replay frames, not assumed from an earlier image.
+- `idle` 4,300 native frames all withheld. `port2` 4,300 frames,
+  actual unscored timed race with 3,350 valid zero frames and 127
+  partial frames withheld, no positive score. All three cold resets
+  clear. 14,600 final-source native frames; prior exploratory and
+  pre-strengthening replays excluded from this count.
+- Final `node --test tests/cabinet-scores.test.mjs` 23/23 passed.
+  Exact media isolation across both component arrangements and all
+  448 manifest rows, prior nine readers/Uridium retention, synthetic
+  malformed heading/digit/BCD/time/identity/stale owner, and new
+  immediate single-sample score changes all tested. Score module,
+  original browser harness and native test syntax checked. No
+  existing assertion removed except changing expected NOT TRACKED
+  to unavailable native field for the new exact registered ID.
+- Actual new focused Chromium score diagnostic on the final new
+  decoder and browser assertions: `--le-mans-native` exited 0.
+  Temporary diagnostic Git blob 8bf71cba67584568852766aed94147d7878ce684,
+  generated from new original harness
+  9a5a2275d1adf62f8a4da0c09a8ad047e8b26d31 by the same exact
+  one-site transformation recorded above. All three real Chromium
+  profiles passed; native 130 at frame 950, 340 at frame 1000,
+  no title value, correct GAME SCORE, validated selection/one artwork
+  request, preserved screen and controls, portrait restoration and
+  CSP/disposal. No keyboard acceptance claim; original release
+  harness and every release gate untouched. Ten readers now have
+  independent local Chromium component evidence (nine on exact
+  parent, Le Mans on this successor), totaling 30/30 profile
+  invocations. Normal exact-head browser qualification still required
+  after actual accepted keyboard repair and Master Control reconciliation.
+- New exploratory Jupiter Lander and Kickman cartridge runs reached
+  genuine game/start/end states, but sampled player score did not
+  establish a positive verified transition. Do not register either,
+  or repeat the same probes without concrete new evidence.
+
+TEN exact native-reader candidates now preserved (including original
+Uridium, its separate retention correction and nine new readers).
+438 remaining artwork selections explicitly untracked. Only original
+Uridium local display is live; the other nine and retention improvement
+remain developmental. Four primary Arena boards keep priority; no
+PB/account/rank or backend changes. FaceOff excluded, owner-authorised
+reference firmware still outstanding. All existing requirements,
+desktop/portrait/zoom/controls, no score submission, no paid expenditure,
+no new PR/ref/branch or production change. Source/test/docs only.
