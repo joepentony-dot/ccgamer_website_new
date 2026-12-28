@@ -147,11 +147,19 @@ START_MONITOR = """token => {
   // device later disappears. These count observations, not acoustic glitches,
   // devices, frame totals or elapsed interruption time.
   const faultPolls = {starvationPairs:0, queueFailurePairs:0};
+  // An increment of one output frame counts as advancement, but it is
+  // nowhere near a full second of normal rendering. Counter catch-up can
+  // conceal that pattern in a whole-interval ratio. Keep coarse, numeric
+  // observations of coherent periodic pairs (not measured acoustic lag).
+  const cadencePolls = {measuredPairs:0, unavailablePairs:0,
+    belowHalfRatePairs:0, aboveOneAndHalfRatePairs:0};
+  let priorPollMs = null;
   const counterKeys = ['renderedFrames','starvedFrames','starvationEpisodes','nonzeroSamples','queueFailures'];
   let priorDevices = null, lastObservedDevices = null;
   let manualCounterBreaks = 0;
   function clearDeviceBaseline() {
     priorDevices = lastObservedDevices = null;
+    priorPollMs = null;
   }
   // The pinned snapshot's ready flag is !!device.node; closing can be true
   // while a device is still draining and its counters advance. Running
@@ -202,7 +210,26 @@ START_MONITOR = """token => {
     }
     return {outcome, starvation, queueFailure};
   }
-  function inspectDeviceCounters(audio) {
+  function inspectCadence(previous, current, now) {
+    const elapsed = now === null || priorPollMs === null ? null : now-priorPollMs;
+    // An ordinary nominal one-second poll is the intended unit. Very
+    // short, late, or invalid observations cannot support this comparison.
+    if (elapsed === null || !Number.isFinite(elapsed) || elapsed < pollPeriodMs/2 || elapsed > lateGapMs) {
+      cadencePolls.unavailablePairs++;
+      return;
+    }
+    const expectedFrames = elapsed * current.rate / 1000;
+    let low = false, high = false;
+    for (const [id, device] of current.devices) {
+      const rendered = device.renderedFrames - previous.devices.get(id).renderedFrames;
+      low ||= rendered < expectedFrames * .5;
+      high ||= rendered > expectedFrames * 1.5;
+    }
+    cadencePolls.measuredPairs++;
+    if (low) cadencePolls.belowHalfRatePairs++;
+    if (high) cadencePolls.aboveOneAndHalfRatePairs++;
+  }
+  function inspectDeviceCounters(audio, now) {
     const current = captureDeviceCounters(audio);
     let outcome = 'unavailable';
     if (current) {
@@ -217,11 +244,13 @@ START_MONITOR = """token => {
         if (outcome === 'advanced' || outcome === 'stalled') {
           if (pair.starvation) faultPolls.starvationPairs++;
           if (pair.queueFailure) faultPolls.queueFailurePairs++;
+          inspectCadence(priorDevices,current,now);
         }
       }
     }
     devicePolls[outcome]++;
     priorDevices = lastObservedDevices = current;
+    priorPollMs = current ? now : null;
   }
   function inspectManualDeviceCounters(audio) {
     // A new periodic baseline is required after a manual break. Repeated
@@ -318,7 +347,7 @@ START_MONITOR = """token => {
         typeof audio.state !== 'string') polls.unavailable++;
     else if (audio.failed || audio.state !== 'running') polls.notRunning++;
     else polls.running++;
-    inspectDeviceCounters(audio);
+    inspectDeviceCounters(audio, lastPollMs);
   }
   // Page lifecycle interruptions can occur between two successful periodic
   // polls and need not change visibility. Never bridge a counter pair over
@@ -375,7 +404,8 @@ START_MONITOR = """token => {
         visibilityChanges, lifecycleChanges, lifecycleSuspended:pageHidden || frozen,
         longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
-        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls}, manualCounterBreaks, contextEvents};
+        deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls},
+        deviceCadencePolls:{...cadencePolls}, manualCounterBreaks, contextEvents};
     },
     stop() {
       active = false;
@@ -493,6 +523,7 @@ def timed_report(previous, current):
         "backendPolls": None,
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
+        "deviceCadencePolls": None,
         "manualCounterBreaks": None,
         "contextEvents": None,
         "guestWarnings": None,
@@ -605,6 +636,31 @@ def timed_report(previous, current):
                 "observedQueueFailure": bool(delta["queueFailurePairs"]),
                 "observationGap": (counter_delta["observationGap"] or
                                    bool(counter_delta["discontinuous"]))}
+    # A positive counter delta is not necessarily close to real-time
+    # advancement. These deliberately coarse (<0.5x and >1.5x) pair counts
+    # describe observed counter cadence; a pair can hit both bins across
+    # different devices. Never infer acoustic dropout or a physical latency
+    # measurement. Require exact coherence with the periodic counter groups.
+    pa, pb = previous.get("deviceCadencePolls"), current.get("deviceCadencePolls")
+    cadence_keys = ("measuredPairs", "unavailablePairs",
+                    "belowHalfRatePairs", "aboveOneAndHalfRatePairs")
+
+    def valid_cadence(row, counters):
+        return (isinstance(row, dict) and
+                all(type(row.get(k)) is int and row[k] >= 0 for k in cadence_keys) and
+                row["measuredPairs"] + row["unavailablePairs"] ==
+                counters["advanced"] + counters["stalled"] and
+                row["belowHalfRatePairs"] <= row["measuredPairs"] and
+                row["aboveOneAndHalfRatePairs"] <= row["measuredPairs"])
+
+    if (counter_delta is not None and valid_cadence(pa, ca) and valid_cadence(pb, cb)
+            and all(pb[k] >= pa[k] for k in cadence_keys)):
+        delta = {k: pb[k] - pa[k] for k in cadence_keys}
+        if valid_cadence(delta, counter_delta):
+            result["deviceCadencePolls"] = {
+                **delta, "observationGap": (counter_delta["observationGap"] or
+                    bool(counter_delta["discontinuous"] or delta["unavailablePairs"]) or
+                    not delta["measuredPairs"])}
     # The event listener has its own evidence coverage, independent of
     # periodic counter polls. Count delivered events without claiming the
     # duration or precise state history; a queued event may arrive late.
@@ -643,6 +699,8 @@ def timed_report(previous, current):
                     result["deviceCounterPolls"]["allObservedPairsAdvanced"] = False
                 if result["deviceFaultPolls"] is not None:
                     result["deviceFaultPolls"]["observationGap"] = True
+                if result["deviceCadencePolls"] is not None:
+                    result["deviceCadencePolls"]["observationGap"] = True
     # These are host-observed log-marker increments, not the time or
     # duration of a guest starvation event. Allow delivery while either
     # observation is in progress; missing/reset/malformed counts stay unknown.

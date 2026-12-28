@@ -701,6 +701,63 @@ end('a'); assert.equal(sample(),null);
             text=True,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_periodic_cadence_keeps_slow_then_burst_evidence(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null, time=1000, audio=first;
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'), sample=eval('('+read+')'), end=eval('('+stop+')');
+const poll=(ms,frames)=>{time+=ms;audio.devices[0].renderedFrames+=frames;timer()};
+begin('cadence');
+const firstReceipt=structuredClone(sample());
+poll(1000,1); // nonzero, but almost no observed output over a full second
+poll(1000,88199); // catch up: overall two-second endpoint ratio is exactly 1
+const secondReceipt=structuredClone(sample());
+assert.deepEqual(secondReceipt.deviceCadencePolls,
+  {measuredPairs:2,unavailablePairs:0,belowHalfRatePairs:1,aboveOneAndHalfRatePairs:1});
+assert.equal(secondReceipt.deviceCounterPolls.advanced,2);
+poll(2500,110250); // late interval cannot support cadence evidence
+poll(0,1); // no elapsed time
+poll(100,4410); // too short for this coarse periodic observation
+assert.equal(sample().deviceCadencePolls.unavailablePairs,3);
+const lateReceipt=structuredClone(sample());
+audio.devices[0].renderedFrames=10;poll(1000,0); // counter reset: no coherent pair
+assert.equal(sample().deviceCadencePolls.measuredPairs,2);
+end('cadence');
+console.log(JSON.stringify([firstReceipt,secondReceipt,lateReceipt]));
+"""
+        result=subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        first, second, late=json.loads(result.stdout)
+        for receipt in (first,second,late):
+            receipt.update(hostBeforeNs=receipt["before"]*1_000_000,
+                           hostAfterNs=receipt["after"]*1_000_000)
+        report=diag.timed_report(first,second)
+        self.assertEqual(report["audio"]["devices"][1]["renderedVsElapsedRatio"],1)
+        self.assertEqual(report["deviceCadencePolls"],{
+            "measuredPairs":2,"unavailablePairs":0,"belowHalfRatePairs":1,
+            "aboveOneAndHalfRatePairs":1,"observationGap":False})
+        missing=diag.timed_report(second,late)["deviceCadencePolls"]
+        self.assertEqual(missing,{"measuredPairs":0,"unavailablePairs":3,
+            "belowHalfRatePairs":0,"aboveOneAndHalfRatePairs":0,"observationGap":True})
+        for invalid in (None, {"measuredPairs":3,"unavailablePairs":0,
+                              "belowHalfRatePairs":1,"aboveOneAndHalfRatePairs":1},
+                        {"measuredPairs":2,"unavailablePairs":0,
+                         "belowHalfRatePairs":3,"aboveOneAndHalfRatePairs":1}):
+            self.assertIsNone(diag.timed_report(first,
+                dict(second,deviceCadencePolls=invalid))["deviceCadencePolls"])
+
     def test_context_events_survive_running_endpoints_and_reject_missing_coverage(self):
         def context(attached=True, attachments=1, detachments=0, events=0, nonrunning=0, state="running"):
             return dict(attached=attached, attachments=attachments, detachments=detachments,
@@ -1220,6 +1277,42 @@ class AudioBrowserFixture(unittest.TestCase):
                 finally:
                     diag.stop_monitor(page,token)
                 self.assertIsNone(page.evaluate(diag.READ_MONITOR))
+            finally:
+                browser.close()
+
+    def test_native_cadence_detects_slow_then_catch_up(self):
+        # Real Chromium timer; only synthetic numeric worklet counters.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(headless=True)
+            try:
+                page=browser.new_page()
+                page.set_content("<main>Private cadence fixture</main>")
+                page.evaluate("""initial => {
+                    window.testAudio=initial;
+                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                }""",snapshot())
+                token=diag.start_monitor(page)
+                try:
+                    before=diag.observe(page)
+                    page.evaluate("() => testAudio.devices[0].renderedFrames += 1")
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
+                        arg=before["deviceCounterPolls"]["advanced"],timeout=5000)
+                    slow=diag.observe(page)
+                    self.assertEqual(slow["deviceCadencePolls"]["belowHalfRatePairs"],1)
+                    page.evaluate("() => testAudio.devices[0].renderedFrames += 132300")
+                    page.wait_for_function(
+                        "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
+                        arg=slow["deviceCounterPolls"]["advanced"],timeout=5000)
+                    report=diag.timed_report(before,diag.observe(page))
+                    self.assertEqual(report["deviceCadencePolls"]["measuredPairs"],2)
+                    self.assertEqual(report["deviceCadencePolls"]["belowHalfRatePairs"],1)
+                    self.assertEqual(report["deviceCadencePolls"]["aboveOneAndHalfRatePairs"],1)
+                    self.assertEqual(report["deviceCounterPolls"]["stalled"],0)
+                    self.assertEqual(report["audio"]["starvedOutputMs"],0)
+                finally:
+                    diag.stop_monitor(page,token)
             finally:
                 browser.close()
 
