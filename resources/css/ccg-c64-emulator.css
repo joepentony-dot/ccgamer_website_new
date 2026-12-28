@@ -3502,7 +3502,18 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
     & > .ccg-c64-mobile-keyboard { grid-area: keys; align-self: stretch; }
     /* Measure rows from the available height, not the longest key label. */
     & .ccg-c64-mobile-keyboard-keys { flex: 1 1 0; min-height: 0; }
-    @media (max-height: 350px) {
+    @media (max-height: 375px) {
+      /* Let the keyboard span the action row as well as the picture.
+         Keep all four controls above the screen, clear of the keys. */
+      grid-template-areas: "bar bar" "actions keys" "picture keys";
+      & > .ccg-c64-mobile-game-actions {
+        gap: 2px;
+      }
+      & > .ccg-c64-mobile-game-actions > button {
+        font-size: 0.64rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
       padding-block: max(2px, env(safe-area-inset-top)) max(2px, env(safe-area-inset-bottom));
       & > .ccg-c64-mobile-keyboard { padding-block: 2px; }
     }

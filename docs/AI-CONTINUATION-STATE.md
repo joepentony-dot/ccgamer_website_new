@@ -1,3 +1,7 @@
+## 28 December 2026 · Keyboard beside the short landscape control row
+
+Job 161801281608 on 83f279b1df measured 209.21875px for the right panel at 568×320. Seven 24px rows, six gaps, header, padding and border need 225px. Keep all keys and game actions, letting the right column span both the action and picture tracks up to 375px tall. Keep the signed-off portrait and desktop layouts. Require the same browser checks and renewed reviews.
+
 ## 28 December 2026 · Short landscape keyboard fit
 
 The 568×320 browser check in job 161797511840 caught the bottom row extending below the panel on e047affc21. Size the seven grid tracks from the space left by the header, keeping their 24px minimum and the panel scroll fallback. Reclaim vertical padding in short landscape only, respecting safe insets. Retain all portrait, landscape, fractional zoom, real pan, matrix RETURN and restore assertions. Requalify before release.

@@ -267,6 +267,12 @@ async function checkKeyboardReading(page,zoom){
     const a=await measure(),s=a.stage,k=a.keys;
     assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
       (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
+    if(w>h&&h<=375){
+      const actions=await page.locator("[data-mobile-game-actions] button").evaluateAll(buttons=>
+        buttons.map(b=>b.getBoundingClientRect().toJSON()));
+      assert.equal(actions.length,4);
+      assert.ok(actions.every(b=>b.height>=31&&b.width>0&&b.right<=k.left+1&&b.bottom<=s.top+1),JSON.stringify(actions));
+    }
     assert.deepEqual(a.clipped,[],JSON.stringify({w,h,keys:k,clipped:a.clipped}));
     assert.ok(Math.abs(a.screen.width*272/384-a.screen.height)<2);
     assert.ok(a.screen.bottom<=s.bottom+2||a.scroll<0,"prompt within reach on open");
