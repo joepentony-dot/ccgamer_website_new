@@ -30,10 +30,12 @@ export function mountMobileCabinet({stage,screen,controls,current}){
   });
   const [upper,lower]=panels;
   let visible=false,disposed=false,selection=null,request=null,art=null,frame=null;
-  let tracker=null,timer=null,slot=null,scores=null;
+  let tracker=null,timer=null,slot=null,scores=null,libraryScores=null;
   function clear(){
     request?.abort();
     request=null;
+    libraryScores?.dispose();
+    libraryScores=null;
     scores?.dispose();
     scores=null;
     frame=null;
@@ -93,7 +95,16 @@ export function mountMobileCabinet({stage,screen,controls,current}){
     void loadMobileBezelArtwork({...owner,slot,win,isCurrent:active,signal:controller.signal})
       .then(result=>{
         if(!active()){result?.dispose();return;}
-        if(result){art=result;paint("library",art.url,art.light);}
+        if(result){
+          art=result;paint("library",art.url,art.light);
+          // Rotation hides the slots without retiring their verified media.
+          // Keep the same score owner until the artwork itself is cleared.
+          const live=()=>!disposed && selection===owner && art===result &&
+            current(owner) && !stage.hasAttribute("data-ccg-arena-frame");
+          if(owner.machine)void import("./cabinet-scores.mjs").then(({mountCabinetScores})=>{
+            if(live())libraryScores=mountCabinetScores({entry:owner.entry,slug:art.slug,machine:owner.machine,panels,isCurrent:live});
+          }).catch(()=>{});
+        }
       }).finally(()=>{if(request===controller) request=null;});
   }
   // Retain verified compilation identity across rotation. Observe only the

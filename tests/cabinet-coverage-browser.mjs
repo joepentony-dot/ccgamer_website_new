@@ -2,6 +2,7 @@
 // downloaded. Cartridge and disk bytes stay on the runner, including on live.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {KEY_MAP,CHAR_MAP} from "../js/ccg-c64/core/cia.js";
 import {createHash} from "node:crypto";
 import {createRequire} from "node:module";
 import {setTimeout as sleep} from "node:timers/promises";
@@ -39,7 +40,7 @@ const paths=["/js/ccg-c64/artwork/mobile-cabinet.mjs","/js/ccg-c64/app.js",
   "/js/ccg-c64/coi-bootstrap.js","/js/ccg-c64/game-catalog.js",manifest,
   "/resources/css/ccg-c64-desktop-cabinets.css","/resources/css/ccg-c64-emulator.css",
   ...["desktop-cabinet","mobile-bezel-artwork","mobile-bezel-geometry","mobile-bezel-observer",
-     "mobile-bezel-score-view","mobile-bezel-scores","turrican-selection"].map(n=>"/js/ccg-c64/artwork/"+n+".mjs")];
+     "cabinet-scores","mobile-bezel-score-view","mobile-bezel-scores","turrican-selection"].map(n=>"/js/ccg-c64/artwork/"+n+".mjs")];
 for(const path of paths)files.set(path,await publicFile(path,sha(read(path)),path===paths[0]?56:6,15000));
 const pageSource=(await publicFile("/emulator/c64/")).toString();
 for(const link of ['href="/resources/css/ccg-c64-emulator.css','src="/js/ccg-c64/coi-bootstrap.js']){
@@ -97,6 +98,19 @@ for(const {mobile,width,height,scale,zoom} of [
     return route.abort();
   });
   await page.goto("http://localhost/");
+  // The public shell is added at publication. Model its header on checkout
+  // only, keeping the actual served markup untouched for live qualification.
+  if(mobile&&!live)await page.evaluate(()=>{
+    if(!document.querySelector("body > header[data-ccg-header]")){
+      const header=document.createElement("header");
+      header.className="ccg-header";
+      header.setAttribute("data-ccg-header","");
+      document.body.prepend(header);
+    }
+  });
+  const header=page.locator("body > header.ccg-header[data-ccg-header]");
+  const headerDisplay=()=>header.evaluate(el=>getComputedStyle(el).display);
+  const initialDisplay=mobile?await headerDisplay():null;
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
   await page.evaluate(async ({mobile,zoom})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
@@ -119,7 +133,7 @@ for(const {mobile,width,height,scale,zoom} of [
     const bytes=async url=>new Uint8Array(await (await fetch(url)).arrayBuffer());
     window.checkCabinet=async({entry,slug,slot})=>{
       const data=await bytes("/selection");
-      let machine;
+      let machine={};
       const frames=n=>{for(let i=0;i<n;i++)if(!machine.runFrame())throw Error("CPU stopped");};
       if(slot){
         const {C64Machine}=await import("/js/ccg-c64/core/machine.js");
@@ -133,11 +147,12 @@ for(const {mobile,width,height,scale,zoom} of [
       if(mobile)handle.select(game);
       else handle=await (slot?mod.mountTurricanCabinet:mod.mountDesktopCabinet)(game);
       if(!handle)throw Error("No cabinet "+slug);
+      const status=()=>[...stage.querySelectorAll(".ccg-library-score,.ccg-c64-mobile-bezel-scores")];
       const panels=()=>[...stage.querySelectorAll('.ccg-c64-mobile-bezel-panel[data-cabinet="library"]')];
       if(slot){
         const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
         await new Promise(r=>setTimeout(r,750));
-        if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Premature cabinet");
+        if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Premature cabinet");
         const key=KEY_MAP["Digit"+slot];
         machine.cia1.setKey(...key,true);frames(5);machine.cia1.setKey(...key,false);
         frames(slot===1?1495:595);
@@ -148,7 +163,20 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       await new Promise(r=>requestAnimationFrame(r));
+      while(!status().length){
+        if(performance.now()>limit)throw Error("Missing verified cabinet status "+slug);
+        await new Promise(r=>requestAnimationFrame(r));
+      }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
+      const native=slug==="uridium";
+      if(status().length!==(native?2:1)||!status().at(-1).textContent.includes(native?"GAME HIGH":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      for(const node of status()){
+        const r=node.getBoundingClientRect();
+        if(!r.height||!r.width||r.left<bounds.left-1||r.right>bounds.right+1||
+           r.top<bounds.top-1||r.bottom>bounds.bottom+1||
+           !(r.left>=screen.right-1||r.right<=screen.left+1||r.top>=screen.bottom-1||r.bottom<=screen.top+1))
+          throw Error("Score panel obscures gameplay "+slug);
+      }
       if(mobile){
         if(before!==JSON.stringify(boxes()))throw Error("Moved screen or controls "+slug);
         for(const panel of panels()){
@@ -161,6 +189,23 @@ for(const {mobile,width,height,scale,zoom} of [
               (panel.dataset.mobileBezelPosition!=="upper"||
                 getComputedStyle(panel.querySelector(".ccg-bezel-centre")).backgroundImage.includes("blob:"))))throw Error("Portrait layout "+slug);
         }
+        if(native){
+          const nodes=status();
+          cabinet.classList.remove("is-mobile-playing");
+          window.dispatchEvent(new Event("resize"));
+          if(!panels().every(p=>p.hidden))throw Error("Expected hidden Uridium panels");
+          // Hold the same selection past two score ticks, then restore portrait.
+          await new Promise(r=>setTimeout(r,325));
+          cabinet.classList.add("is-mobile-playing");
+          fitScreenToStage();
+          window.dispatchEvent(new Event("resize"));
+          while(panels().some(p=>p.hidden)){
+            if(performance.now()>limit)throw Error("Missing restored Uridium slots");
+            await new Promise(r=>requestAnimationFrame(r));
+          }
+          if(panels().length!==2||status().length!==2||nodes.some(n=>!n.isConnected))
+            throw Error("Uridium lost verified scores while temporarily hidden");
+        }
         handle.select(null);
       }else{
         if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
@@ -168,7 +213,7 @@ for(const {mobile,width,height,scale,zoom} of [
            Math.abs(screen.height-screen.width*272/384)>1)throw Error("Desktop layout "+slug);
         handle.dispose();
       }
-      if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
+      if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
     };
   },{mobile,zoom});
   for(const row of rows){
@@ -180,7 +225,124 @@ for(const {mobile,width,height,scale,zoom} of [
     assert.deepEqual(errors,[]);
   }
   console.log(zoom?"360x703 touch portrait 2.625x zoom on":mobile?"390x844 touch portrait":"1440x900 desktop",rows.length,"verified selections, artwork and geometry");
+  if(mobile){
+    await page.evaluate(maps=>{window.phoneKeyMaps=maps},{KEY_MAP,CHAR_MAP});
+    await checkKeyboardReading(page,zoom);
+    await page.evaluate(()=>{
+      document.body.classList.remove("is-mobile-playing");
+      screenStage.closest(".ccg-c64-console").classList.remove("is-mobile-playing");
+    });
+    assert.equal(await headerDisplay(),initialDisplay,"restore site header on exit");
+    assert.deepEqual(errors,[]);
+  }
   await requireNoCspViolations(page);
   await page.close();
  }finally{await browser.close();}
+}
+
+// Run against the same page, real keyboard builder and FIT routine as the
+// cabinet checks. Record matrix transitions without booting or writing a game.
+async function checkKeyboardReading(page,zoom){
+  const app=files.get("/js/ccg-c64/app.js").toString();
+  function part(from,to){
+    const a=app.indexOf(from),b=app.indexOf(to,a);
+    assert.ok(a>=0&&b>a,from);
+    return app.slice(a,b);
+  }
+  await page.addScriptTag({content:`{
+    const {KEY_MAP,CHAR_MAP}=window.phoneKeyMaps, running=true,paused=false,setup=null;
+    const heldMatrixKeys=new Map(),touchFunctionKeyHolds=new Map(),pollGamepad=()=>{};
+    const shiftLeftPhysical=false,shiftRightPhysical=false;
+    window.phoneKeyEvents=[];
+    const machine={cia1:{setKey:(c,r,down)=>window.phoneKeyEvents.push([c,r,down])}};
+    ${part('const mobileKeyboardToggle =','const mobilePlayMedia =')}
+    ${part('const mobileVirtualHeld =','function syncMobileZoom()')}
+    ${part('mobileKeyboardToggle?.addEventListener','mobilePlayMedia?.addEventListener')}
+    ${part('if (mobileKeyboardKeys) {','// The same searchable game library')}
+    new ResizeObserver(fitScreenToStage).observe(screenStage);
+  }`});
+  const open=page.locator("[data-mobile-keyboard-toggle]");
+  const close=page.locator("[data-mobile-keyboard-close]");
+  const key=page.locator('[data-c64-vkey="Enter"]');
+  const measure=()=>page.evaluate(async()=>{
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    await Promise.all(screenBezel.getAnimations().map(a=>a.finished));
+    const rect=e=>e.getBoundingClientRect().toJSON();
+    const kb=document.querySelector(".ccg-c64-mobile-keyboard");
+    return {stage:rect(screenStage),screen:rect(screenBezel),keys:rect(kb),
+      help:rect(document.querySelector('[data-play-help]')),
+      pad:rect(document.querySelector(".ccg-c64-touch-controls")),
+      scroll:screenStage.scrollTop,range:screenStage.scrollHeight-screenStage.clientHeight,
+      clipped:[...kb.querySelectorAll("button")].filter(e=>{
+        const b=rect(e),k=rect(kb);
+        return b.width<1||b.height<23||b.bottom>k.bottom+1||b.left<k.left-1||b.right>k.right+1;
+      }).map(e=>e.textContent)};
+  });
+  const before=await measure();
+  await open.tap();
+  const session=await page.context().newCDPSession(page);
+  for(const [w,h] of (zoom?[[360,703],[703,360]]:[[390,844],[320,568],[568,320],[844,390]])){
+    await page.setViewportSize({width:w,height:h});
+    const a=await measure(),s=a.stage,k=a.keys;
+    assert.equal(await page.locator("body > header.ccg-header[data-ccg-header]").evaluate(el=>getComputedStyle(el).display),"none","site header above play area");
+    assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
+      (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
+    assert.equal(a.help.height,0,'desktop hint reserved space while typing');
+    if(w>h&&h<=375){
+      const actions=await page.locator("[data-mobile-game-actions] button").evaluateAll(buttons=>
+        buttons.map(b=>b.getBoundingClientRect().toJSON()));
+      assert.equal(actions.length,4);
+      assert.ok(actions.every(b=>b.height>=31&&b.width>0&&b.right<=k.left+1&&b.bottom<=s.top+1),JSON.stringify(actions));
+    }
+    assert.deepEqual(a.clipped,[],JSON.stringify({w,h,keys:k,clipped:a.clipped}));
+    assert.ok(Math.abs(a.screen.width*272/384-a.screen.height)<2);
+    assert.ok(a.screen.bottom<=s.bottom+2||a.scroll<0,"prompt within reach on open");
+    if(a.range>24){
+      await page.evaluate(()=>{screenStage.scrollTop=0});
+      // Synchronise with the resized and reset stage before real CDP input.
+      // Neither this check nor the timeout sets a negative scroll position.
+      const settled=await measure();
+      assert.equal(settled.scroll,0);
+      assert.deepEqual(settled.stage,s);
+      assert.deepEqual(settled.keys,k);
+      const x=s.x+s.width/2,y=s.y+s.height*.25;
+      const hit=await page.evaluate(({x,y})=>{
+        const el=document.elementFromPoint(x,y);
+        return {tag:el?.tagName,onStage:screenStage.contains(el),
+          stageOverflow:getComputedStyle(screenStage).overflowY,
+          bezelOverflow:getComputedStyle(screenBezel).overflowY,
+          action:el&&getComputedStyle(el).touchAction};
+      },{x,y});
+      assert.ok(hit.onStage&&hit.stageOverflow==="auto"&&hit.bezelOverflow==="clip",
+        JSON.stringify({w,h,hit}));
+      const send=(type,dy)=>session.send("Input.dispatchTouchEvent",{type,
+        touchPoints:type==="touchEnd"?[]:[{x,y:y+dy,id:1}]});
+      await send("touchStart",0);
+      for(let n=1;n<=8;n++){await send("touchMove",n*s.height*.055);await sleep(20)}
+      await send("touchEnd",0);
+      try{
+        await page.waitForFunction(()=>screenStage.scrollTop < -1,null,{timeout:2500});
+      }catch(error){
+        console.error("Keyboard pan failed",JSON.stringify({w,h,hit,settled,after:await measure()}));
+        throw error;
+      }
+      const b=await measure();
+      assert.deepEqual(b.keys,k,"typing panel moved");
+      assert.ok(b.screen.top<=s.bottom&&b.screen.bottom>=s.top);
+      await page.evaluate(()=>{screenStage.scrollTop=0});
+    }
+    await page.evaluate(()=>{window.phoneKeyEvents=[]});
+    await key.tap();
+    await page.waitForFunction(()=>window.phoneKeyEvents.some(e=>!e[2]));
+    assert.deepEqual(await page.evaluate(()=>window.phoneKeyEvents),[[...KEY_MAP.Enter,true],[...KEY_MAP.Enter,false]]);
+    console.log("Keyboard reading, matrix RETURN and screen travel",w,h,a.range);
+  }
+  await page.setViewportSize({width:zoom?360:390,height:zoom?703:844});
+  await close.tap();
+  const after=await measure();
+  assert.deepEqual(after.screen,before.screen);
+  assert.deepEqual(after.pad,before.pad);
+  assert.deepEqual(after.help,before.help);
+  assert.equal(after.scroll,0);
+  await session.detach();
 }

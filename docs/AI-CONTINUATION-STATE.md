@@ -1,3 +1,145 @@
+## 28 December 2026 · R505 inventory order and Alchemist directions
+
+Local Node qualification on 49f22edb49 caught the existing Warden interface contract. Restore compactInventory before any Inventory rendering, including the new saved-point action. The unchanged v10-42-warden-interface-consistency-contract.mjs now passes. A 390×844 Chromium touch traversal verified the Bronze Key pickup and spend, three shrine awards, Alchemist distillation and both doorway routes. Clarify shrine and Alchemist offsets in the HUD with distances. Assisted campaign cleared all 15 floors and the desktop and compact census covered 30 generated worlds on 49f22edb49. Repeat qualification and independent reviews on this correction. Master Control holds the merge through predecessor acceptance. £0.
+
+## 28 December 2026 · R505 training continuity on #3486
+
+#3486 merged at 7c8e790ffa. Pages 161948715832 served the repair and published rerun 161952113495 passed all 448 selections on three layouts and keyboard travel in both orientations. Reconciled #3487 at 94e5bf8681 with this base. Added four staggered crossbow lanes, a required Bronze Key and locked chest, and real shrine awards from an empty Vessel before distilling a Ward-Break Charge. Reduced practice Guardian HP to 8 and exit practice to 6. Marked safe routes to each next door, suppressed the practice greeting and provided Inventory and Pause access to deferred upgrade choices. Count Loadula now takes blade and projectile hits through the existing damage owner after ward break, including during movement stun. Practice actors cannot occupy the same tile.
+
+Local Chromium passed v10-42-r491-full-course.mjs (21 assisted objectives, 20 keyboard crossings, arrow paths, key spending, Essence, actual blade then point-blank fire, both Guardian HP checks and no page errors), R495 at 320 and 390 and R52 saved upgrades at 390 and desktop. R170 voice routing and the twelve PR site contracts passed. Require renewed hosted checks and independent reviews, accepted predecessor and fresh main before squash. Keep public access closed. No external distribution or expenditure.
+
+## 28 December 2026 · R505 gallery regression coverage
+
+Local full contracts on #3487 at 9686e03df9 exposed two old assumptions. R485 and its R353 importer expected the legacy fourth gallery even for new campaigns. R53 required a call without run state. Preserve the exact legacy roster and independently pin all twelve seed/floor expectations for new games. Reject an omitted run, stale planner or discarded obstacle set. Local R485 passed 43 generated worlds, 120 layout cases, 560 state cases and 24 frames. R53 passed. No game or workflow changes in this correction. Local Chromium assisted campaign completed 15/15 with all three keys. Desktop and compact census passed 30 worlds, 1,837 items, 1,256 doors and 80 galleries. Mobile control remap, disconnect, puzzle retries and Sanctuary recovery passed. Full requalification and refreshed independent reviews required, with #3486 verified live first. £0.
+
+## 28 December 2026 · R505 campaign integration after #3485
+
+Integrated five preserved commits through 306d409fa3 with main 9695a36759. Reconciled the continuation log and retained the five original source/test blobs. Updated both game entries, bootstrap and version metadata to V10.42 r505 / 20261228r505. Added v10-42-r505-supply-paths.mjs to cover the actual game path search, doors, hazards, NPCs, occupied loot and a second living or fallen player. Node passed eight supply cases, late room events, gallery mix and version checks. Route and protected play, member and tester gates passed. Local Chromium v10-42-r491-full-course.mjs passed 21 assisted objectives, 20 keyboard door crossings and completion with zero page errors. Independent reviews, full hosted qualification, fresh main and verification of the separate #3486 landscape repair are required before the owner-authorised merge. Keep public gate closed. No itch release or spend.
+
+## 28 December 2026 · R505 ambient patrol and reachable supply isolation
+
+Parent `0b5a5639aaa1e18669c5d3df4052ed731078df91`. Main observed `4e70a385442313e83e96f041766a4d2e713cf754`; compare found four main commits after cabinet, no Dungeon source overlap, shared continuation reconciliation pending. Patrol shift now affects at most four living idle ordinary generated enemies or ordinary generator spawns, not named/scripted encounters. Emergency ammo chooses only visited ordinary non-hazard/non-Sanctuary/non-Sigil/non-exit rooms; canonical reachable loot search must return a tile in that same room for a living player. No eligible location means no cache. Existing timing, alert and reward values retained. Actual-source isolated V8 amended room-event suite passed 691 assertions, original failed the amended contract; full gameplay syntax parsed. Reachability dependency isolated in event tests; native path/browser qualification remains necessary. Direct checkout DNS failed; no hosted rerun, PR, release, version or gate change. No new mechanism count claimed. Inventory canonical base caps confirmed 10 potions, 10 teleports, 5 torches plus sacks; no redundant change. £0.
+
+## 28 December 2026 · R505 deterministic late-gallery replay variety
+
+Existing R505 parent `e556831902f462df1e388303415a2e32d5f15fec`; current main observed `4e70a385442313e83e96f041766a4d2e713cf754`. The current campaign used the same gallery type schedule for every seed. New non-daily campaigns now choose one repeat gallery on each of floors 12–15 using a seed-derived hash, without drawing another PRNG value. Retain the existing four-gallery budget, crossbow and signature late gallery; reuse existing fully authored mechanics and the same placement safety owner. Legacy checkpoints without the new run flag and daily challenges retain their original schedule; the flag is persisted by the existing checkpoint clone. No new mechanical trap type claimed. Actual config/world/progression/systems paired isolated V8 generation: 32 late-floor pairs, 208 checks, 21 schedule differences, no failures; the added repository regression executed in isolated V8 (241 assertions), including saved/daily controls. No native Node/Chromium, full installed-runtime census, physical input or release qualification claimed. Branch only, no PR, version, public gate or spending change. Fresh-main integration and independent review remain outstanding; Master Control owns production. £0.
+
+## 28 December 2026 · R505 ambient nest event isolation
+
+Existing R505 branch parent `e859980fcf4163aa1ef5aace057f8f2bf4667183`. Actual source reproduced the legacy ambient wake selecting a scripted nest instead of the only eligible ordinary nest. Restrict wake to living, powered ordinary gen IDs outside the Sigil room with finite positive cooldown. Preserve event cadence and legitimate wake, leave dead, unpowered, already-due and scripted nests untouched. Modified canonical late-room-events suite passed 644/644 assertions in isolated V8 (old source failed new mixed-nest assertion); full game-play.js syntax parsed. No native Node/Chromium qualification, new event count, release approval, PR, cache or public access change. Current main observed 21e4bb257f51515169c95f0c4f4f583491d23a55; Master Control coordinates production. Next assess meaningful trap variation, cumulative targets and native qualification on fresh main. £0.
+
+## 28 December 2026 · R505 arena isolation and late-floor restorative event
+
+Parent `3c212fec4f4c48985289eebd89e87ac4cfa1ecd7` on the existing independent Dungeon branch. Current main observed `21e4bb257f51515169c95f0c4f4f583491d23a55`, three commits ahead of the cabinet base; no Dungeon source overlap, shared continuation document needs reconciliation later. Owner reports R504 fully live and 5/5, cabinet published 448x3 and publishing runner repair under Master Control; no duplicated postpush checks or competing release.
+
+Extend sealed event suspension to active two-wave arenas; cleared and untriggered arenas do not retain the lock. Add Restorative Draft on floors 13–15 only when the existing ember event cannot extend an active flame: one HP per living wounded player with valid integer health/cap, no revive, over-heal, potion use or gear changes. Ember takes priority; ordinary early-floor behavior retained. Actual-source isolated V8 suite: previous code fails new arena assertion, modified code passes 634/634 assertions, 40 sealed lock/resume cases and nine late-floor/roll cases plus boundary, invalid health, multiplayer, resource and protected scenarios. Full gameplay body syntax parsed. Native Node/Chromium, additional trap variety, cumulative acceptance audit, fresh-main integration and review still outstanding. No new trap count, version bump, PR, release or access change. £0.
+
+## 28 December 2026 · R505 campaign room-event isolation
+
+Base is merged cabinet #3481 `7d9fb99d02234a29755da31f1c2baa4d290803ab` (tree `de0bdd4da9ee139ad023337539f44fae37489158`) on complete R504 #3480. Interactive Master Control owns cabinet deployment/postpush and shared release slot through 14:00 GMT or handoff. Do not duplicate those checks or release work. New independent Dungeon candidate only; no release approval, version bump, access changes or new PR. R504 already includes the Sanctuary startup notification test correction, so do not repeat it.
+
+See [Dungeon runtime](ai-work/dungeon-carnage-runtime.md). Campaign event clock isolation implemented; 434 isolated assertions passed. No production action.
+
+## 28 December 2026 · Isolate the published header during mobile play
+
+Pages 161907785531 verified #3485 at 9695a36759. Published job 161909589680 verified 448 files, desktop and portrait, then failed at 844×390. Reproduced locally in Chromium with published HTML and pinned styles. The injected .ccg-header-actions sat over the canvas. Hide its header only while coarse-pointer mobile play owns the screen. Check header suppression at all six sizes, restore on exit and preserve the actual swipe threshold, timeout and matrix RETURN. Model the missing header in the checkout fixture only. CSS v3 / public cache v370. Local focused Chromium against the published shell with the proposed stylesheet passed all six sizes, and node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11. Full CI, independent reviews, current main and published qualification required before clearing the release queue. Keep R505 separate, gates closed and £0.
+
+## 28 December 2026 · Landscape swipe follow-up after #3482
+
+#3482 merged 4e70a385442313e83e96f041766a4d2e713cf754, 22/22 workflows, 54/54 checks and three independent review results clear. Prior six real gestures passed in 161807913793. Job 161847543006 received the prior stylesheet before Pages verified this SHA at 15:54:21 GMT. Published 161849282870 and diagnostic retry 161852936695 verified all 448 files, desktop, portrait and the first three touch sizes, then timed out waiting for negative native scroll at 844×390. Do not retry unchanged. Post-deployment qualification remains blocked. No installed handset claim.
+
+Candidate to test the nested scrolling and resize handoff. During typing only, the bezel clips zoomed pixels without becoming a scroll container. Permit vertical native touch and pinch on the canvas. Confirm geometry and an actual stage hit after resetting the prompt position. Preserve the real touch input, existing 2500ms timeout, scroll threshold, fixed keyboard, geometry, RETURN and close checks. Print measured bounds and hit target on failure. Root cause not established yet. Cache v369 and keyboard CSS v2 must be reconciled against actual main before integration. No server, media, scoring, input binding or workflow changes.
+
+Node 24.24.0 with filesystem-only permissions, no fetch. 11/11 high-score-arena-owner-d64-boot checks passed. Service worker and browser script syntax passed. Hosted Chromium and independent code/security reviews, owner authority, current main, predecessor disposition and live qualification still required. No companion release or access grants. £0.
+
+## 28 December 2026 · Wide landscape phones
+
+Job 161804619647 on 2c28732138 passed 568×320 including actual travel and matrix RETURN. The 844×390 keyboard measured only 120.44px. Above 760px the desktop READY/WARP hint also enters the grid. While the virtual keyboard is open, exclude that duplicate help block from the reading layout and assert it occupies no space. Check restoration on close. All prior checks remain required.
+
+## 28 December 2026 · Keyboard beside the short landscape control row
+
+Job 161801281608 on 83f279b1df measured 209.21875px for the right panel at 568×320. Seven 24px rows, six gaps, header, padding and border need 225px. Keep all keys and game actions, letting the right column span both the action and picture tracks up to 375px tall. Keep the signed-off portrait and desktop layouts. Require the same browser checks and renewed reviews.
+
+## 28 December 2026 · Short landscape keyboard fit
+
+The 568×320 browser check in job 161797511840 caught the bottom row extending below the panel on e047affc21. Size the seven grid tracks from the space left by the header, keeping their 24px minimum and the panel scroll fallback. Reclaim vertical padding in short landscape only, respecting safe insets. Retain all portrait, landscape, fractional zoom, real pan, matrix RETURN and restore assertions. Requalify before release.
+
+## 28 December 2026 · Mobile keyboard integration after publishing recovery
+
+#3483 passed all eight push workflows including the actual Crossfire browser launch in job 161782584195. #3484 deployed as 21e4bb257f51515169c95f0c4f4f583491d23a55 with the exact served release verified in job 161788764240 and live navigation and short links both successful. #3482 retains the seven intended paths from 2b01636475, identical to the detached f189ea33fc tree before reconciliation. Preserve the two publishing workflow changes, publication log and generated sitemaps. Cache v367 → v368. Initial stacked checks and reviews passed. Require fresh full qualification, independent reviews, current main and coordinated protected release. No scoring, account or access changes. £0.
+
+## 28 December 2026 · Mobile text-adventure keyboard development
+
+Owner requested a movable C64 display for text adventures. Separate successor to cabinet #3481 at 04cabb2e49 on R504. With the on-screen keyboard open on coarse pointers, reserve space below the screen in portrait or beside it in landscape. Use native pan within the stage, keep the PAL ratio and optical zoom, start clipped views at the command line. Reuse the existing keyboard and normal controls on close. No code changes to input, game logic or score readers. Bump the stylesheet revision and public code cache to v368 with the exact-token test kept in sync. Node 24 passed 17/17 checks across ccg-c64-mobile-layout, ccg-c64-mobile-consolidation, ccg-c64-mobile-in-game-vault and high-score-arena-owner-d64-boot. Browser script syntax and extracted setup parse passed. Added Chromium layout, swipe, RETURN matrix and restoration coverage at six sizes to the cabinet suite. Browser result, independent reviews and hosted release checks still required. Local Chromium launcher has no executable. No release until #3481 live and verified and separate authority confirmed. Reconcile with actual main and latest cache before integration. Keep closed gates and £0.
+
+## 28 December 2026 · Corrective publishing runner gate after #3481
+
+#3481 live exact 7d9fb99d02234a29755da31f1c2baa4d290803ab (Pages job 161744736172); Reliable Games Publishing run 52300142276/job 161744737429 passed the 73-step authoritative rebuild and stopped before browser execution because Playwright 1.56.0 cannot install Chromium on ubuntu26.04-x64. No generated output commit or publishing-merge step executed. Owner approved a separately qualified corrective release. Pin the existing publishing job to Ubuntu 24.04 and its conditional browser step to Python 3.12, matching the already-qualified short-link browser workflow. Preserve the pinned Playwright, real changed-target verification and all publication guards. Publishing-workflow changes now also require a real Crossfire launch on the producer and its existing read-only PR browser gate, even if route data is unchanged. Local YAML parse, four Git trigger cases, three dispatch cases and one fail-closed browser command passed. The dispatch fixture stubs only test invocation, not Chromium; require real hosted proof plus review, current main, all unrelated #3481 postpush gates, guarded corrective merge, and successful new publishing run before clearing #3481's blocker and proceeding with #3482. No catalogue, cache, score access or deployment changes in this candidate. £0.
+
+## 28 December 2026 · #3481 qualification
+
+#3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
+
+## 28 December 2026 · #3481 qualification
+
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
+Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
+
+## 28 December 2026 · Cabinet score and launch candidate
+
+Launch routing and local, unranked Uridium display in arena/cabinet-scores-uridium-direct-launch off #3478. See emulator checkpoint. Keep #3480 first and rebase safely after deployment. No approval to publish or activate this successor.
+
+## 28 December 2026 · R504 connected course 21/21 browser pass
+
+#3480 c31442c7a8 passed the assisted native 21-room course including 20 keyboard crossings. An older broad startup test waited for the retired auto-transition popup. Replace that expectation with real doorway movement. Full fresh checks and reviews remain required, access closed.
+
+The 320-wide equipment check crossed by touch then could not see campaign Items. Use the existing session's real tap and require visible activated controls. Fresh browser validation pending.
+
+## 28 December 2026 · R504 HUD regression harness
+
+#3480 at 900517ccc5 cleared R415, 21 authored starts and R504 doorway checks. Full qualification stopped in R93 at a missing course helper. Import the real course HUD functions in the extracted test and check the directions in addition to existing standalone and campaign assertions. Native Node R93 passed locally. Hosted checks and reviews must follow this new head.
+
+## 28 December 2026 · R504 memory replay framing
+
+Owner reported pad 1 disappeared on reset. Reproduced the training camera pan at 640 and 720. Keep all five pads and replay rune framed. Pending fresh exact-head reviews and hosted course checks on #3480. Closed access retained.
+
+## 28 December 2026 · R504 connected tutorial candidate #3480
+
+Both checks on 6de6b4ab failed at the same R415 open-floor expectation. Reproduced and corrected the blade-only contract, verified both release routes locally and updated the guided browser regressions for physical crossings. Owner authorised reviews and conditional merge after full clearance. Hosted qualification, current reviews and closed-gate production proof pending. See runtime checkpoint.
+
+## 28 December 2026 · R504 Warden qualification dependency
+
+Draft #3480 at 7a0e229649c809a33f672a89addb1e191713a65a passed the earlier R133 gate but both native Node workflows stopped at the R362 Warden fixture: its extracted harness omitted the canonical baseWeapon constructor now used by the R504 loadout. Import the real constructor into that harness and add explicit equipped Pulse Blaster, unlocked firearm and full usable ammo assertions. Eight Warden/difficulty cases and 181 assertions passed in isolated V8 after reproducing the exact ReferenceError. Existing combat assertions retained. No runtime, Sanctuary test, predecessor, public access or release change. Hosted native course remains pending.
+
+## 28 December 2026 · R504 qualification correction
+
+Both R504 draft #3480 Node gates failed at the existing R133 extracted movement owner (missing new training-only helper). Scope the three new dash, enemy-roster and Warp dispatches to authored tutorial worlds, keeping normal campaign callers outside the training-only helpers. Actual-source isolated reproduction corrected, 18 dash cases and 813 doorway/Warp assertions passed; native CI and Chromium remain outstanding. No predecessor check, access, version or release change. See runtime record.
+
+## 28 December 2026 · R504 hosted qualification integration
+
+Existing R504 branch reconciled with Arena #3478 main 7c957bc554169001402106f0edbeded323cffb76; both continuation histories retained. Prepare a single draft PR for native Chromium qualification, not a release. No release approval, access change, production merge or repeated predecessor checks. R504 build markers remain unchanged until release preparation.
+
+## 28 December 2026 · R504 course runtime validation preparation
+
+On existing branch only: doorway planning excludes solid merchants and residents; focused actual-source red/green checks passed. Updated the existing assisted course browser regression for real forward keyboard doorway crossings rather than timed automatic transitions. Native browser execution remains outstanding; see [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release authority or version bump.
+
+## 28 December 2026 · R504 movement-owned connected-room candidate
+
+Existing R504 branch only. Completed nonfinal course lessons unlock an actual forward threshold; a deliberate cardinal crossing queues the next lesson at the next simulation frame rather than using the old automatic menu cycle. The next authored room is streamed with an aligned doorway arrival, not its centre briefing spawn. Standalone and final course completion retain the existing menu owner. This is a development candidate: see Dungeon runtime record for source-executed tests and remaining visual/native acceptance. No release authority or version bump.
+
+## 28 December 2026 · R504 connected doorway topology and practice Warp guard
+
+Existing successor only. A completed authored fixture can plan and open an isolated two-cell threshold from its hazard-free reachable component. The doorway helper is not yet connected to course advancement. Authored P1 Warp use is denied before consuming the spell. See runtime record for 21 actual-layout topology checks and remaining movement integration. No version bump or release authority.
+
+## 28 December 2026 · R504 training work in progress
+
+Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
+
+R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
+
 ## 28 December 2026 — Arena cabinet refresh integration
 
 R503 #3477 merged at bb2f2e9e76715a74470790cc5b68a878d1ccc549 after 9/9 checks and renewed independent review. The reviewed and merged trees match. Preserve the closed game gate. [Arena](ai-work/high-score-arena-crossfire.md) integrates the 23-commit refresh and consent changes from 9f78c699d684642d277d0541af618bc01817dbb1 with this base. No scoring switches, production database changes or private windows. Require current reviews, CI, coordinated release and live verification.

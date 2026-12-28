@@ -1,6 +1,9 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 // R491 assisted native course qualification: use real objective, damage, inventory,
 // puzzle, cache and exit owners; controlled player repositioning and simulated ticks.
 // Never set an objective, lesson completion, course index or reward flag directly.
+// R504: objectives remain assisted, but every intermediate exit is traversed
+// using legal cardinal movement and a real keyboard-controlled final crossing.
 // Local tests can optionally select a preinstalled native Chromium executable.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -33,10 +36,13 @@ try{
  const order=await page.evaluate(()=>Array.from(R491_TRAINING_ORDER));assert.equal(order.length,21);
  await page.click("#tutorial-zone-btn");
  for(const [index,id] of order.entries()){
-     await page.waitForFunction(id=>run?.trainingChamber===id&&mode==="questdialogue",id,{timeout:20000});
+     const expectsDialogue=index===0||id==="equipment-basics";
+     await page.waitForFunction(({id,expectsDialogue})=>run?.trainingChamber===id&&mode===(expectsDialogue?"questdialogue":"playing"),{id,expectsDialogue},{timeout:20000});
      assert.equal(await page.evaluate(()=>r491Course?.index),index,id+" course index");
-     await page.waitForSelector("#r491-training-dialogue");
-     await page.click("#r491-training-dialogue button");
+     if(index>0)assert.ok(await page.evaluate(()=>Boolean(world.r504CourseArrival&&host.doors.some(d=>d.id==="training-course-arrival"&&d.open&&!d.locked))),id+" aligned arrival");
+     assert.equal(await page.evaluate(()=>Boolean(host.r504CourseExit)),false,id+" premature exit");
+     if(expectsDialogue){await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button")}
+     if(id==="death-stalker"||id==="count-loadula")assert.ok(await page.evaluate(()=>p1.firearmUnlocked===true&&p1.weapon?.id==="pulse"&&p1.mana>0&&PGR.inventoryKindCount(p1,"banishment")===1),id+" initial ranged loadout");
      const results=await page.evaluate(id=>{
        const f=host.trainingFixture;
        const go=q=>{if(!q||world.map[q.y]?.[q.x]!==0)throw Error("invalid assisted position "+JSON.stringify(q));p1.x=p1.rx=q.x;p1.y=p1.ry=q.y;};
@@ -49,7 +55,7 @@ try{
        else if(id==="equipment-basics")return {ui:"equipment"};
        else if(id==="merchant-basics"){openShop(host.shops[0],p1);return {ui:"merchant"}}
        else if(id==="trap-basics"||id==="crossbow-basics"){for(const q of f.crossings||[f.crossing])hazardSafe(q);for(const i of host.items.filter(i=>f.itemIds.includes(i.id)))pickup(i)}
-       else if(id==="boulder-basics"){triggerBoulder(p1);go(f.escape);for(let i=0;i<30&&host.boulderTrap.active;i++)updateBoulder(500)}
+       else if(id==="boulder-basics"){const b=host.boulderTrap;go(b.start);triggerBoulder(p1);if(!b.triggered)throw Error("boulder did not trigger in lane");go(f.escape);for(let i=0;i<30&&b.active;i++)updateBoulder(500)}
        else if(id==="wind-basics"){go(host.spiderNest.corridorCells[0]);triggerHauntedCorridor(p1);for(const i of host.items.filter(i=>f.itemIds.includes(i.id)))pickup(i)}
        else if(id==="memory-basics"){const z=host.memoryPuzzle;go(z.activator);triggerMemoryPuzzle(p1,true);updateMemoryPuzzle(z.sequence.length*760+500);for(const n of z.sequence){go(z.activator);updateMemoryPuzzle(1);go(z.tiles.find(t=>t.index===n));triggerMemoryPuzzle(p1,true)}}
        else if(id==="torch-basics"){const z=host.sequenceTorchPuzzle;for(const dir of z.sequence){go(z.torches.find(t=>t.dir===dir));triggerSequenceTorch(p1,true)}}
@@ -57,35 +63,73 @@ try{
        else if(id==="quest-basics"){const npc=host.r349Questgiver;go(adjacent(npc));r349QuestgiverInteraction(p1);return{ui:"quest"}}
        else if(id==="secret-basics"){const d=host.doors.find(d=>d.id===f.doorId);go(adjacent(d));tryDoor(p1,d.x,d.y);return{ui:"secret"}}
        else if(id==="sanctuary-basics"){go(f.target);usePotion(p1)}
-       else if(id==="rescue-basics"){const r=host.rescue;go(adjacent(r));triggerRescue(p1);const refuge=world.rooms.find(r=>r.sanctuary);go({x:refuge.x+3,y:refuge.y+3});for(let i=0;i<50&&!r.rescued;i++)updateRescue()}
+       else if(id==="rescue-basics"){
+         const r=host.rescue;if(f.route.length<13)throw Error("escort route too short");go(f.spawn);triggerRescue(p1);if(!r.following)throw Error("scout did not join");
+         for(const q of f.route.slice(0,-2).reverse()){movePlayer(p1,q.x-p1.x,q.y-p1.y);if(p1.x!==q.x||p1.y!==q.y)throw Error("escort route blocked");updateRescue()}
+         const refuge=world.rooms.find(r=>r.sanctuary),dest={x:refuge.x+3,y:refuge.y+3};
+         // Move deeper into the refuge so the following Scout can itself cross the boundary.
+         for(let i=0;i<30&&(p1.x!==dest.x||p1.y!==dest.y);i++){const next=SYS.pathStep(world,host,p1,dest,true);if(!next)throw Error("refuge path blocked");movePlayer(p1,next.x-p1.x,next.y-p1.y);updateRescue()}
+         for(let i=0;i<50&&!r.rescued;i++)updateRescue();
+         if(!r.rescued||!SYS.inSanctuary(world,r.x,r.y))throw Error("scout did not reach sanctuary");
+       }
        else if(id==="recovery-basics"){go(f.target);for(let i=0;i<80&&mode==="playing";i++){updateAlert(100);updateDedicatedHazards(100)}return{ui:"recovery",fixture:f,mode}}
-       else if(id==="alchemy-basics"){openShop(host.shops[0],p1);buyShopItem("banishment");closeShop()}
-       else if(id==="death-stalker"||id==="count-loadula"){let e=id==="count-loadula"?host.stalker:host.enemies.find(e=>e.id===f.wardenId);go(adjacent(e));activateBanishment(p1);if(id==="death-stalker")kill(e);else for(let i=0;i<8&&e.awake;i++){hitStalker({x:e.x,y:e.y,power:e.hp,owner:p1.id})}}
-       else if(id==="guardian-basics"){kill(host.guardian)}
-       else if(id==="exit-basics"){kill(host.guardian);updateFloorObjective();go(world.exit);floorComplete("test")}
+       else if(id==="alchemy-basics"){
+         if(p1.banishmentEssence!==0||host.shrines.length!==f.essenceCost)throw Error("Earn practice Essence from empty");
+         for(const shrine of host.shrines){go(shrine);triggerShrine(p1)}
+         return {ui:"alchemy"};
+       }
+       else if(id==="death-stalker"||id==="count-loadula"){let e=id==="count-loadula"?host.stalker:host.enemies.find(e=>e.id===f.wardenId);go(adjacent(e));activateBanishment(p1);if(id==="death-stalker")kill(e);else{
+         const dir={x:e.x-p1.x,y:e.y-p1.y},before=e.hp;
+         if(!e.v142WardBroken||!window.CCGLostSizzlerMeleeAmmoV125.meleeAttack(p1,dir)||e.hp>=before)throw Error("Count failed to take a direct sword hit");
+         const hp=e.hp;fire1=0;
+         if(!(e.stunMs>0)||!firePlayer(p1,dir))throw Error("Expected a shot during movement stun");
+         stepProjectiles();
+         if(e.hp>=hp||bullets.some(b=>b.owner===p1.id&&b.ttl>0))throw Error("Count missed a point-blank shot during stun");
+         for(let i=0;i<8&&e.awake;i++)hitStalker({x:e.x,y:e.y,power:e.hp,owner:p1.id});
+       }}
+       else if(id==="guardian-basics"){if(host.guardian.maxHp!==8)throw Error("Unexpected practice HP "+host.guardian.maxHp);kill(host.guardian)}
+       else if(id==="exit-basics"){if(host.guardian.maxHp!==6)throw Error("Unexpected exit HP "+host.guardian.maxHp);kill(host.guardian);updateFloorObjective();go(world.exit);floorComplete("test")}
        else if(id==="sigil-basics"){triggerSigilRoom(p1);for(const e of host.enemies.filter(e=>e.sigilDefender))kill(e);updateFloorObjective();const item=host.items.find(i=>i.kind==="exitSigil"&&i.active);if(item)pickup(item);updateFloorObjective();go(world.exit);floorComplete("test")}
        sync();return{fixture:f,mode}
      },id);
      if(results.ui==="equipment"){
        await page.locator(".r493-equipment-coach .r493-practice-next").click();
-       await page.waitForSelector("#r491-training-complete");
+       await page.waitForFunction(()=>host?.trainingFixture?.complete&&Boolean(host.r504CourseExit),null,{timeout:20000});
      }else if(results.ui==="merchant"){
        await page.locator('[data-merchant-tab="sell"]').click();await page.locator('.r345-sell-action').first().click();
        await page.evaluate(()=>{buyShopItem("potion");buyShopItem("magicSack");closeShop()});
      }else if(results.ui==="quest"){
        await page.evaluate(()=>r418Dialogue.buttons[0].click());
        await page.waitForTimeout(650);await page.evaluate(()=>{const s=host.shrines.find(s=>s.id===host.trainingFixture.shrineId);p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1);r418Dialogue.buttons[0].click();sync()});
+     }else if(results.ui==="alchemy"){
+       await page.waitForFunction(()=>p1.banishmentEssence===host.trainingFixture.essenceCost,null,{timeout:5000});
+       await page.evaluate(()=>{openShop(host.shops[0],p1);buyShopItem("banishment");closeShop()});
      }else if(results.ui==="secret"){
-       await page.waitForTimeout(1600);await page.evaluate(()=>{requestAnimationFrame(()=>{});updateDoors();const c=host.chests.find(c=>c.id===host.trainingFixture.chestId);p1.x=p1.rx=c.x-1;p1.y=p1.ry=c.y;tryChest(p1,c.x,c.y);sync()});
+       await page.waitForTimeout(1600);await page.evaluate(()=>{requestAnimationFrame(()=>{});updateDoors();const c=host.chests.find(c=>c.id===host.trainingFixture.chestId);const key=host.items.find(i=>i.id===host.trainingFixture.bronzeId);
+         if(!c.locked||!key?.active||p1.bronzeKeys)throw Error("missing locked training chest");
+         p1.x=p1.rx=c.x-1;p1.y=p1.ry=c.y;tryChest(p1,c.x,c.y);
+         if(!c.locked||c.opened)throw Error("opened without key");
+         p1.x=p1.rx=key.x;p1.y=p1.ry=key.y;requestCollect(key,p1);
+         if(p1.bronzeKeys!==1)throw Error("key unavailable");
+         p1.x=p1.rx=c.x-1;tryChest(p1,c.x,c.y);
+         if(p1.bronzeKeys!==0||c.locked)throw Error("key was not spent exactly once");sync()});
      }else if(results.ui==="recovery"){await page.waitForFunction(()=>mode==="respawning",null,{timeout:10000});await page.evaluate(()=>finishPendingDeathRespawn({playerId:"P1"}));await page.evaluate(()=>{const cache=host.deathCaches.find(c=>c.id===host.trainingFixture.cacheId);p1.x=p1.rx=cache.x;p1.y=p1.ry=cache.y;triggerDeathCache(p1);sync()})}
      if(await page.evaluate(()=>mode==="levelup"))await page.click("#level-up-later");
      await page.evaluate(()=>sync());
      const final=await page.evaluate(()=>({id:run?.trainingChamber,mode,fixture:host?.trainingFixture,mission:UI.mission.textContent}));
      assert.ok(final.fixture?.complete||final.mode==="menu",JSON.stringify(final));
      console.log("ASSISTED NATIVE OBJECTIVE PASS",id);
-     if(index+1<order.length)await page.waitForFunction(next=>run?.trainingChamber===next&&mode==="questdialogue",order[index+1],{timeout:20000});
+     if(index+1<order.length){
+       await page.waitForFunction(()=>mode==="playing"&&Boolean(host?.r504CourseExit),null,{timeout:20000});
+       // A completed objective must not advance by timer or menu reset.
+       await page.waitForTimeout(1900);
+       assert.equal(await page.evaluate(()=>run?.trainingChamber),id,id+" waits for physical crossing");
+       assert.ok(await page.evaluate(()=>host.r504CourseExit?.r505Path?.length>=2),id+" has a visible arrow route");
+       await crossDoor(page,order[index+1],index+1);
+       console.log("NATIVE KEYBOARD THRESHOLD PASS",id,"->",order[index+1]);
+     }
      else await page.waitForFunction(()=>mode==="menu"&&!run&&Boolean(document.getElementById("ccg-tutorial-complete-banner")),null,{timeout:20000});
  }
  assert.equal(await page.evaluate(()=>localStorage.getItem("ccg-lost-sizzler-tutorial-complete-v1")),"true");
- assert.deepEqual(errors,[]);console.log("ASSISTED NATIVE GUIDED COURSE 21/21 PASS; complete banner and first-run completion flag verified; zero page errors");
+ assert.deepEqual(errors,[]);console.log("ASSISTED NATIVE GUIDED COURSE 21/21 PASS; 20 physical keyboard thresholds; complete banner and first-run completion flag verified; zero page errors");
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

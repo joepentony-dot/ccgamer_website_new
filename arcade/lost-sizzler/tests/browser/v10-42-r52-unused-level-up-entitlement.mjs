@@ -19,12 +19,19 @@ const server=http.createServer((req,res)=>{
 server.on("connection",socket=>{sockets.add(socket);socket.on("close",()=>sockets.delete(socket))});
 await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
 const origin=`http://127.0.0.1:${server.address().port}`;
-const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
 try{
   const context=await browser.newContext({viewport:{width:1600,height:900}});
   await context.addInitScript(()=>{try{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true")}catch(_){}});
   const page=await context.newPage();
+  // A fullscreen headless shell can ignore window resizing. Check the
+  // actual CSS viewport before testing each menu at its target size.
+  const cdp=await context.newCDPSession(page);
+  const resize=async(width,height)=>{
+    await cdp.send("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+    await page.waitForFunction(w=>window.innerWidth===w,width);
+  };
   page.setDefaultTimeout(45000);
   const errors=[];page.on("pageerror",error=>errors.push(String(error?.stack||error)));
 
@@ -62,7 +69,7 @@ try{
   // The R95 progression cells must never cover the deferred upgrade action.
   // Inspect real hit-testing before the existing real click/entitlement checks.
   for(const width of [1600,1440]){
-    await page.setViewportSize({width,height:900});
+    await resize(width,900);
     const layout=await page.evaluate(()=>{
       const button=document.getElementById("quick-level-up"),xp=button.closest(".priority-xp");
       const r=button.getBoundingClientRect(),box=xp.getBoundingClientRect();
@@ -84,6 +91,20 @@ try{
       `XP and run statistics must not overlap at ${width}px: ${JSON.stringify(layout)}`);
   }
 
+  // Exercise actual menu buttons on narrow and large screens. Reopening
+  // and dismissing repeatedly must never spend or duplicate a point.
+  for(const [width,height] of [[390,844],[1440,900]]){
+    await resize(width,height);
+    await page.evaluate(()=>toggleInventory());
+    await page.locator("#inventory-upgrades").click({timeout:4000});
+    await page.waitForFunction(()=>mode==="levelup"&&p1.pendingLevels===1);
+    await page.click("#level-up-later");
+    await page.evaluate(()=>openPauseMenu());
+    await page.locator("#pause-upgrades").click({timeout:4000});
+    await page.waitForFunction(()=>mode==="levelup"&&p1.pendingLevels===1);
+    await page.click("#level-up-later");
+    assert.equal(await page.evaluate(()=>p1.pendingLevels),1);
+  }
   await page.click("#quick-level-up");
   await page.waitForFunction(()=>mode==="levelup"&&!document.getElementById("level-up").classList.contains("hidden"));
   await page.locator("#level-up-choices button").first().click();

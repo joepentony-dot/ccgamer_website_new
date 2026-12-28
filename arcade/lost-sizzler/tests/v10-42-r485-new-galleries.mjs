@@ -57,12 +57,23 @@ for(const type of advanced)for(let v=0;v<3;v++)for(const [w,h] of [[6,6],[8,7],[
  for(let x=3;x<=11;x++)map[6][x]=0;map[6][2]=0;map[6][12]=0;
  for(const type of advanced)assert.equal(isolated.r462SafeGallery(room,map,type,0).length,0,"reject a mechanism that severs the only corridor");
 }
+// Golden fourth gallery for R485-galleries-0/1/2, independent of the
+// production scheduler. Exercise both save generations on every late floor.
+const fourth={
+ 12:["counterweight","siphonGrate","runeMine"],
+ 13:["counterweight","counterweight","runeMine"],
+ 14:["siphonGrate","siphonGrate","counterweight"],
+ 15:["aegisLattice","flameJet","runeMine"]
+};
 let generated=0,units=0;
-for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++){
+for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++)for(const legacy of (floor>=12?[true,false]:[false])){
  const run=PGR.makeRun({seed:"R485-galleries-"+seed,difficulty:"ARCADE"});run.floor=floor;box.run=run;
+ if(legacy)delete run.r505GalleryMix;
  const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);SYS.decorate(w,h,run);generated++;
  const target=floor>=12?4:floor>=8?3:floor>=3?2:1,actual=h.hazardRooms;
- assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),plan(floor,target).sort(),"F"+floor+" seed"+seed+" intended gallery roster");
+ const expected=plan(floor,target);
+ if(floor>=12&&!legacy)expected[3]=fourth[floor][seed];
+ assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),expected.sort(),"F"+floor+" seed"+seed+" legacy="+legacy+" intended gallery roster");
  const protectedIds=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,h.rescue?.roomId,h.memoryPuzzle?.roomId,h.sequenceTorchPuzzle?.roomId,h.weightBridge?.roomId,h.bloodClue?.roomId]);
  for(const hz of actual.filter(q=>advanced.includes(q.type))){
   counts[hz.type]++;const room=w.rooms.find(r=>r.id===hz.roomId);assert(!protectedIds.has(hz.roomId));assert(!room.sanctuary&&!room.sigilRoom);

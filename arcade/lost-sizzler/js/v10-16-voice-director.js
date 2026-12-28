@@ -524,7 +524,10 @@
   function onAuthoritativeRunStarted(event){
     const detail=event?.detail||{},activeRun=detail.run||(typeof run==="object"?run:null);
     if(!activeRun||announcedRun===activeRun)return;
-    announcedRun=activeRun;pendingWelcomeRun=activeRun;resetRunVoiceState();
+    announcedRun=activeRun;pendingWelcomeRun=null;resetRunVoiceState();
+    // Consecutive practice rooms each get their own run object.
+    if(activeRun.tutorialSandbox)return;
+    pendingWelcomeRun=activeRun;
     setTimeout(()=>{
       try{
         if(run!==activeRun||mode!=="playing")return;
