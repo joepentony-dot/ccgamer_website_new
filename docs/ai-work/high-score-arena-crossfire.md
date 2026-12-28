@@ -1,3 +1,9 @@
+## 28 December 2026 — Offline board and personal best ordering failures
+
+Detached parent 18ebf662d7c24570922e6b369ac0c775898964ba. Main remains e4eedf7955dba620b4738d9aa0cd4e6719d726eb. Matched eight related files to the parent. Added in-memory timing tests across four game profiles, using the real three hosts and shared panel. Synthetic test boundaries only, with no production calls, eligibility or score writes.
+
+`node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern="overlapping|out-of-order|pending private" tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-shared-board-reader.test.mjs` produced 20 passes and 20 failures before any implementation change. In each game a slower automatic board could replace a newer manual result, including an empty board. If the automatic reply arrived first it could suppress the later manual result. A delayed settlement personal best could overwrite a fresher focus read or invalidate it before delivery. Sign-out and member replacement tests passed. Next order by request start and successful delivery, preserve failure recovery and member isolation, then qualify related local suites. No branch movement or release.
+
 ## 28 December 2026 — Paradroid consecutive games passed offline
 
 Tested detached 04bda8266c23d28d65010f5856711b134e5f737f, Node v24.24.0. Matched 58 loaded JS dependencies to that tree by Git blob ID and verified that reinserting the extracted helper reproduces the prior qualification script byte for byte. Pinned Paradroid CRT SHA-256 996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8. Both scenarios used normal joystick input, a single cold boot each, original record-entry menus and a fresh receipt at the second briefing. Same-session token rotation and repeat sign-in notifications preserved both runs.
