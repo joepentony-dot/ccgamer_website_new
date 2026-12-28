@@ -23,12 +23,97 @@ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
+// Authored narration must remain readable when generic mobile inventory
+// typography is active. Fresh touch contexts exercise short and wide screens;
+// the main quest-journal context is never resized mid-run.
+async function assertBriefingTypography(page,mobile){
+ const size=page.viewportSize(),panel=page.locator("#r491-training-dialogue .panel");
+ await panel.waitFor({state:"visible"});
+ if(mobile){
+   // Replay the actual installed R51 animation, sampling even its first frame.
+   // Reduced-motion users have no animation; their static geometry is checked too.
+   const frames=await panel.evaluate(async p=>{
+     p.style.animation="none";void p.offsetWidth;p.style.removeProperty("animation");
+     void getComputedStyle(p).transform;await new Promise(r=>requestAnimationFrame(r));
+     const animation=p.getAnimations().find(a=>a.animationName==="r51PanelIn");
+     const sample=()=>{const r=p.getBoundingClientRect();return{transform:getComputedStyle(p).transform,top:r.top,bottom:r.bottom,left:r.left,right:r.right,buttons:[...p.querySelectorAll(":scope > button")].map(b=>b.getBoundingClientRect().height)}};
+     if(!animation)return[sample()];
+     animation.pause();
+     try{return [0,80,160].map(ms=>{animation.currentTime=ms;return sample()})}
+     finally{animation.finish()}
+   });
+   for(const frame of frames)assert.ok(frame.transform==="none"&&frame.top>=-1&&frame.bottom<=size.height+1&&frame.left>=-1&&frame.right<=size.width+1&&frame.buttons.every(h=>h>=45.9),"mobile opening geometry "+JSON.stringify(frame));
+ }
+ // Let the real R51 entry animation finish; the first frame can have
+ // unscaled geometry immediately before the CSS animation starts.
+ await panel.evaluate(async p=>{
+   void getComputedStyle(p).transform;
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await Promise.all(p.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})));
+ });
+ await page.waitForFunction(()=>{
+   const p=document.querySelector("#r491-training-dialogue .panel");
+   return getComputedStyle(p).transform==="none"&&Array.from(p.querySelectorAll("button")).every(b=>Math.abs(b.getBoundingClientRect().height-b.offsetHeight)<0.15);
+ });
+ const layout=await panel.evaluate(p=>{
+   const rect=p.getBoundingClientRect(),speech=p.querySelector(":scope > p:first-of-type"),hint=p.querySelector(":scope > p:not(:first-of-type)");
+   const style=getComputedStyle(speech),bounds=node=>{const b=node.getBoundingClientRect();return{left:b.left,right:b.right,height:b.height}};
+   const touch=document.body.classList.contains("v104-touch-device");
+   return{touch,viewport:[innerWidth,innerHeight],mode,main:parseFloat(style.fontSize),line:parseFloat(style.lineHeight),hint:hint?parseFloat(getComputedStyle(hint).fontSize):null,panel:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,overflowX:p.scrollWidth-p.clientWidth},buttons:[...p.querySelectorAll(":scope > button")].map(b=>({...bounds(b),font:parseFloat(getComputedStyle(b).fontSize),minHeight:parseFloat(getComputedStyle(b).minHeight)}))};
+ });
+ const msg=JSON.stringify(layout);
+ assert.equal(layout.mode,"questdialogue",msg);
+ assert.deepEqual(layout.viewport,[size.width,size.height],msg);
+ if(mobile)assert.equal(layout.touch,true,msg);
+ assert.ok(layout.main>=16&&layout.line/layout.main>=1.54,"briefing narration too small "+msg);
+ if(layout.hint!==null)assert.ok(layout.hint>=14,msg);
+ assert.ok(layout.panel.left>=-1&&layout.panel.top>=-1&&layout.panel.right<=size.width+1&&layout.panel.bottom<=size.height+1&&layout.panel.overflowX<=1,msg);
+ assert.ok(layout.buttons.length>0&&layout.buttons.every(b=>b.font>=16&&b.minHeight>=46&&b.height>=45.9&&b.left>=layout.panel.left-1&&b.right<=layout.panel.right+1),msg);
+ for(const button of await panel.locator(":scope > button").all()){
+   await button.scrollIntoViewIfNeeded();
+   const visible=await button.evaluate(el=>{const bounds=el.getBoundingClientRect(),p=el.closest(".panel").getBoundingClientRect();return bounds.top>=Math.max(0,p.top)-1&&bounds.bottom<=Math.min(innerHeight,p.bottom)+1;});
+   assert.equal(visible,true,"briefing controls reachable "+msg);
+ }
+ await panel.evaluate(p=>{p.scrollTop=0});
+ console.log("authored training speech and reachable controls PASS",size,layout.main);
+}
+
 const mobile=process.env.CCG_MOBILE==="1";const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1280,height:800},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1});
 const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
 await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
 try{
  await page.goto(origin+(mobile?"/arcade/c64-dungeon-carnage/":"/arcade/lost-sizzler/"),{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+ // Reproduce the reported portrait menu regression on the real public route.
+ const menuState=await page.evaluate(()=>{
+   const grid=document.querySelector("#menu .game-mode-buttons"),section=document.querySelector("#training-replay-section"),toggle=document.querySelector("#training-grounds-toggle"),panel=document.querySelector("#training-grounds-chambers");
+   return {primary:[...grid.querySelectorAll(":scope > button")].map(b=>b.id),contained:section.parentElement===grid.parentElement&&section.previousElementSibling===grid&&section.contains(toggle)&&section.contains(panel),collapsed:panel.classList.contains("hidden"),expanded:toggle.getAttribute("aria-expanded")};
+ });
+ assert.deepEqual(menuState,{primary:["continue-save-btn","solo-btn","tutorial-zone-btn"],contained:true,collapsed:true,expanded:"false"});
+ await page.locator("#training-grounds-toggle").click();
+ const replayLayout=await page.evaluate(()=>{
+   const panel=document.querySelector("#training-grounds-chambers"),toggle=document.querySelector("#training-grounds-toggle"),section=document.querySelector("#training-replay-section"),b=section.getBoundingClientRect(),nodes=[toggle,panel,...panel.querySelectorAll("button")];
+   const menuPanel=section.closest(".panel"),grid=document.querySelector("#menu .game-mode-buttons"),frame=menuPanel.getBoundingClientRect();
+   const bounds=n=>{const r=n.getBoundingClientRect();return {id:n.id,left:r.left,right:r.right,width:r.width,scrollWidth:n.scrollWidth,clientWidth:n.clientWidth}};
+   const replayNodes=nodes.map(bounds),primaryNodes=[grid,...grid.querySelectorAll(":scope > button")].filter(n=>n.getClientRects().length).map(bounds);
+   const inside=(n,r)=>n.width>0&&n.left>=r.left-1&&n.right<=r.right+1&&n.scrollWidth<=n.clientWidth+1;
+   return {expanded:toggle.getAttribute("aria-expanded"),count:panel.querySelectorAll("button").length,first:panel.firstElementChild.id,last:panel.lastElementChild.id,fits:replayNodes.every(n=>inside(n,b)),menuFits:[bounds(section),...primaryNodes].every(n=>inside(n,frame)),horizontalOverflow:menuPanel.scrollWidth-menuPanel.clientWidth,menuFrame:{left:frame.left,right:frame.right},replayNodes,primaryNodes,pseudo:getComputedStyle(toggle,"::before").content,columns:getComputedStyle(panel).gridTemplateColumns.split(" ").length};
+ });
+ assert.equal(replayLayout.expanded,"true");assert.equal(replayLayout.count,21);assert.equal(replayLayout.first,"training-combat-btn");assert.equal(replayLayout.last,"training-sigil-btn");
+ assert.equal(replayLayout.fits,true,JSON.stringify(replayLayout));assert.equal(replayLayout.menuFits,true,JSON.stringify(replayLayout));assert.ok(replayLayout.horizontalOverflow<=1,JSON.stringify(replayLayout));
+ assert.equal(replayLayout.pseudo,"none");if(mobile)assert.equal(replayLayout.columns,1);
+ await page.locator("#training-grounds-toggle").click();
+ // Keyboard shortcuts remain usable without a connected controller, and the
+ // solo game must never show a second-player selector.
+ await page.locator("#controller-settings-menu-btn").click();
+ await page.waitForSelector("dialog.ccg-pad-settings[open]");
+ assert.equal(await page.getByLabel("Player",{exact:true}).isVisible(),false);
+ await page.locator("dialog.ccg-pad-settings summary").click();
+ await page.getByLabel("Extra key for Move up",{exact:true}).selectOption("KeyN");
+ assert.equal(await page.getByLabel("Extra key for Move up",{exact:true}).inputValue(),"KeyN");
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("ccg-dungeon-keyboard-shortcuts-v1")).bindings["Move up"]),"KeyN");
+ await page.getByRole("button",{name:"Done",exact:true}).click();
+ console.log("primary menu, bounded optional lesson replay and controller-independent keyboard settings PASS (desktop/portrait)");
  const manifest=JSON.parse(fs.readFileSync(path.join(repo,"arcade/lost-sizzler/version.json"),"utf8"));
  const identity=await page.evaluate(()=>({
   build:window.CCGLostSizzlerV142Bootstrap?.build,
@@ -109,7 +194,34 @@ try{
  });
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
  assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
- await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ await page.waitForSelector("#r491-training-dialogue");
+ // Check real authored dialogue without disturbing the keymap/movement context.
+ await assertBriefingTypography(page,mobile);
+ await page.click("#r491-training-dialogue button");
+ // Real keyboard event uses the canonical gameplay broker; releasing the
+ // configured extra key must release its movement rather than leave it held.
+ const lessonStart=await page.evaluate(()=>({x:p1.x,y:p1.y}));
+ await page.keyboard.down("n");
+ try{
+   assert.equal(await page.evaluate(()=>input.has("KeyW")),true);
+   await page.waitForFunction(start=>mode==="playing"&&p1.y<start.y&&p1.x===start.x,lessonStart,{timeout:5000});
+   assert.equal(await page.locator("#r491-training-dialogue").count(),0,"movement must not immediately reopen the briefing");
+ }finally{await page.keyboard.up("n")}
+ assert.equal(await page.evaluate(()=>input.has("KeyW")),false);
+ // The instructor remains solid and a deliberate adjacent bump still opens
+ // the reminder; merely walking in the free starting lane does not.
+ await page.evaluate(()=>{const n=host.r413Instructor;p1.x=p1.rx=n.x+1;p1.y=p1.ry=n.y;});
+ await page.keyboard.down("a");
+ try{await page.waitForSelector("#r491-training-dialogue",{timeout:5000})}finally{await page.keyboard.up("a")}
+ await page.click("#r491-training-dialogue button");
+
+ const practiceMission=await page.evaluate(()=>{
+   const fixture=host.trainingFixture;
+   sync();const ready=UI.mission.textContent;
+   try{delete host.trainingFixture;sync();return {ready,missing:UI.mission.textContent,authored:world.r413Training===true}}
+   finally{host.trainingFixture=fixture;sync()}
+ });
+ assert.equal(practiceMission.authored,true);assert.match(practiceMission.ready,/QUEST PRACTICE/);assert.equal(practiceMission.missing,"TRAINING UNAVAILABLE · Return to menu to retry");
  // Actual native practice HUD should not display unrelated Warden work
  // or replace unchanged nodes on repeated synchronous quest updates.
  const steadyHud=await page.evaluate(()=>{
@@ -322,6 +434,24 @@ try{
    return {started,seenBefore,completeBefore,completeAfter:api.isTutorialComplete(),mode,seed:run?.seed,sandbox:Boolean(run?.tutorialSandbox)};
  });
  assert.deepEqual(campaignLaunch,{started:true,seenBefore:false,completeBefore:false,completeAfter:false,mode:"playing",seed:"r491-orphan-journal-native",sandbox:false},"practice must not complete onboarding; the seeded campaign must really start");
+ // Desktop and portrait both use the actual mission node. A campaign with
+ // accidentally retained lesson metadata must never show a training error
+ // or an available restart-practice action.
+ const missionIsolation=await page.evaluate(()=>{
+   sync();const normal=UI.mission.textContent,authored=world.r413Training===true;
+   const snapshot={floor:run.floor,score,gold:run.gold,health:p1.health},lessonKeys=["tutorialSandbox","trainingChamber"],old=lessonKeys.map(key=>[key,Object.getOwnPropertyDescriptor(run,key)]);
+   try{
+     UI.mission.textContent="TRAINING UNAVAILABLE · Return to menu to retry";sync();const recovered=UI.mission.textContent;
+     run.tutorialSandbox=true;run.trainingChamber="combat-basics";sync();
+     const stale=UI.mission.textContent,restart=document.getElementById("training-restart-btn"),restartHidden=!restart||restart.classList.contains("hidden")&&restart.disabled;
+     return {normal,recovered,stale,authored,restartHidden,unchanged:JSON.stringify(snapshot)===JSON.stringify({floor:run.floor,score,gold:run.gold,health:p1.health})};
+   }finally{for(const [key,descriptor] of old){if(descriptor)Object.defineProperty(run,key,descriptor);else delete run[key]}sync()}
+ });
+ assert.equal(missionIsolation.authored,false);assert.ok(missionIsolation.normal);assert.doesNotMatch(missionIsolation.normal,/TRAINING|PRACTICE/i);
+ assert.equal(missionIsolation.recovered,missionIsolation.normal);assert.doesNotMatch(missionIsolation.stale,/TRAINING|PRACTICE/i);
+ assert.equal(missionIsolation.stale,missionIsolation.normal,"stale metadata retains the exact current campaign objective");
+ assert.equal(missionIsolation.restartHidden,true);assert.equal(missionIsolation.unchanged,true);
+ console.log("native campaign/training mission and practice-action isolation PASS");
  const campaignSearch=await page.evaluate(()=>{
    const trace=[];
    for(let floor=2;floor<=5;floor++){
@@ -388,5 +518,77 @@ try{
  const next=await page.evaluate(()=>{const plan=r418ContractPlan(p1,{npc:host.r349Questgiver,kind:"quest"},{journal:true});return {action:plan?.action,stat:plan?.quest?.stat}});
  assert.notEqual(next?.stat,campaignOffer.stat,"withdrawn quest cannot be reissued");
  console.log("native generated campaign missing-owner recovery, stale click, keyboard withdrawal, no reward, archive and replacement guard PASS");
+
+ // R492 actual installed startWorld owner, including later zone decorators.
+ // Controlled contact is not a natural movement or full campaign playthrough.
+ assert.equal(await page.evaluate(()=>{quitToMenu();return beginRun({seed:"R492-installed-gallery-browser"})}),true);
+ const galleryResults=await page.evaluate(()=>{
+   const result=[];
+   for(const [floor,type] of [[12,"aegisLattice"],[13,"echoSeal"],[14,"flameJet"],[15,"gloomPrism"]]){
+     run.floor=floor;run.modifier=PGR.chooseFloorModifier(run);
+     startWorld(PGR.floorSeed(run),false,true,false);
+     const h=host.hazardRooms.find(q=>q.type===type);
+     if(!h){result.push({floor,type,missing:true});continue}
+     const forbidden=SYS.lootForbiddenCells(host);
+     const row={floor,type,cells:h.cells.length,legal:h.cells.every(q=>world.map[q.y]?.[q.x]===0&&W.roomAt(world,q.x,q.y)===h.roomId&&!SYS.inSanctuary(world,q.x,q.y)&&forbidden.has(q.x+","+q.y))};
+     if(type==="aegisLattice"||type==="gloomPrism"){
+       let contact=null;
+       for(let t=0;t<h.period*2&&!contact;t+=10)for(const cell of h.cells){
+         if(SYS.hazardCellState(h,cell.x,cell.y,t).active){contact={cell,t};break}
+       }
+       if(contact){
+         p1.x=p1.rx=contact.cell.x;p1.y=p1.ry=contact.cell.y;
+         p1.armor=5;p1.torchMs=20000;host.floorElapsed=contact.t;
+         const health=p1.health,gear=JSON.stringify(p1.wearables),items=JSON.stringify(p1.inventory);
+         updateDedicatedHazards(16);
+         const first=[p1.armor,p1.torchMs];
+         updateDedicatedHazards(16);
+         row.contact={first,repeat:[p1.armor,p1.torchMs],healthStable:p1.health===health,gearStable:JSON.stringify(p1.wearables)===gear,itemsStable:JSON.stringify(p1.inventory)===items};
+       }
+     }
+     result.push(row);
+   }
+   return result;
+ });
+ assert.equal(galleryResults.length,4);
+ for(const row of galleryResults){
+   assert.ok(!row.missing&&row.cells>0&&row.legal,"installed gallery placement "+JSON.stringify(row));
+   if(row.type==="aegisLattice"||row.type==="gloomPrism"){
+     const expected=row.type==="aegisLattice"?[3,20000]:[5,12000];
+     assert.deepEqual(row.contact?.first,expected,row.type+" real contact");
+     assert.deepEqual(row.contact?.repeat,expected,row.type+" no duplicate drain");
+     assert.ok(row.contact.healthStable&&row.contact.gearStable&&row.contact.itemsStable,row.type+" protection invariants");
+   }
+ }
+ console.log("R492 native installed late-floor gallery generation and controlled actual resource-contact regression PASS",galleryResults);
+
  assert.deepEqual(errors,[]);console.log("native quest journal, NPC directory, pre-accept shrine guard, progress, large single completion banner, reward and automatic menu return PASS");
+ // Exercise the guided (two-button) opening and the longest authored lesson
+ // in fresh touch contexts at narrow, typical and wide/landscape sizes.
+ if(mobile){
+   await page.evaluate(()=>quitToMenu());
+   for(const viewport of [{width:320,height:568},{width:360,height:640},{width:390,height:844},{width:412,height:915},{width:844,height:390}]){
+     const device=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+     const screen=await device.newPage(),deviceErrors=[];
+     screen.on("pageerror",e=>deviceErrors.push(String(e.stack||e)));
+     await device.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+     try{
+       await screen.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
+       await screen.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+       await screen.locator("#tutorial-zone-btn").click();
+       await screen.waitForSelector("#r491-training-dialogue");
+       assert.equal(await screen.locator("#r491-course-skip").isVisible(),true);
+       await assertBriefingTypography(screen,true);
+       await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
+       await screen.waitForFunction(()=>mode==="playing");
+       await screen.evaluate(()=>quitToMenu());
+       const longest=await screen.evaluate(()=>Array.from(R491_TRAINING_ORDER).filter(id=>id!=="combat-basics").sort((a,b)=>trainingChamberPlan(b).copy.length-trainingChamberPlan(a).copy.length)[0]);
+       assert.equal(await screen.evaluate(id=>startTrainingChamber(id),longest),true);
+       await assertBriefingTypography(screen,true);
+       await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
+       await screen.waitForFunction(()=>mode==="playing");
+       assert.deepEqual(deviceErrors,[]);
+     }finally{await device.close()}
+   }
+ }
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

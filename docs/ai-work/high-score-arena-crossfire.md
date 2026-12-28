@@ -1,3 +1,263 @@
+## 28 December 2026 — Cabinet switch and disposal protection
+
+Integrate 9f78c699d684642d277d0541af618bc01817dbb1 with R503 bb2f2e9e76715a74470790cc5b68a878d1ccc549. Only the shared continuation log overlapped the 25-path Arena change. Preserve main's newer D64 test and service worker. Advance the complete Arena import chain to 20261228_arena_refresh_v1 and the numeric public code cache from v365 to v366. Recheck if main changes.
+
+Mounted Paradroid and staged Aztec with their actual controllers and isolated in-memory board transports. Start a focus read, then dispose or switch to the other game on the same desktop, phone and lower boards. A delayed higher score must not replace any existing element. Check Top 10 limits and single transport cleanup. These cases do not enable the CRT or qualify the local D64.
+
+Node 24.24.0, filesystem reads only and a local fetch-denying preload. Ran node --test-isolation=none --test on tests/arena-supabase-result-cache.test.mjs, tests/desktop-artwork-production-bootstrap.test.mjs and tests/high-score-arena-owner-d64-boot.test.mjs. 49 passed, one lacked local input JSON. Retrieved the four pinned repository fixtures, then ran only the missing owner disk stage-progression case successfully. Ran --test-name-pattern='pending cabinet refresh' on tests/high-score-arena-paradroid-ranked-cabinet.test.mjs, 4/4 passed. node --check and git diff --check passed for the integration edits. Prior offline results are separate from current hosted acceptance.
+
+Production read-only game settings showed Crossfire read/intake enabled, Dropzone and Paradroid disabled and no Aztec row. No active pilots. Old #51 targets the CRT and must not be installed for the D64. Preserve all scores. Await coordinated current-head reviews, CI and verification. Real authenticated gameplay, private test readiness and per-game activation remain separate.
+
+## 28 December 2026 — Original Crossfire and consecutive Dropzone refresh checks passed
+
+Offline checkpoint bc2512b4907a9eda53a7cd20762cf509b8173826. `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='actual (Sierra|Dropzone) CRT' tests/high-score-arena-sierra-heliohost-ui.test.mjs` passed both tests. Crossfire completed a positive run after one F1 press/release. Dropzone completed consecutive 280s from fresh zero with the early FIRE guard intact. In both cabinets the final automatic board was held back. The private best updated, a manual public read displayed the native score, and releasing the earlier snapshot caused no additional repaint or submission. The tests use original pinned CRTs and in-memory RPC only. Across the three commands, 546 checks passed. Compared 19 test files and 72 static JS dependencies to Git blobs at this checkpoint, all 91 matched. The optional live configuration module was not loaded.
+
+Local log SHA-256
+
+```
+cdc84881d4a882b3769d72c6117c38dc306decc0002dd12438dcbc0ed9755834  preflight/shared.log
+bfdb9f1f013a2c41475e262441ea697f01464a074d3d96c1b86f9e8960db4a3e  preflight/uiRegression.log
+8bbd2ba55ce460b9d5118b47934447b9396aba2a4220a0a79f8b1c262796c8d6  preflight/refresh-native.log
+```
+
+Next extend the mounted late-refresh cases to the Paradroid and Aztec CRT displays, especially disposal and pending reads when switching games. The shared code checks used test boundaries on those games this round. The original Aztec D64 stays local only. Genuine authenticated acceptance is still outstanding. No backend, registration, access, pilot, score storage, deployment or ref changes. Preserve newer main and recalculate the entire Arena cache chain before any future authorised production integration with independent review, CI and Master Control.
+
+## 28 December 2026 — Mounted refresh proof and native preparation
+
+At c2f8fe649efdcbc55adef46e7a76459c83bb15f9 the following local commands passed with the global fetch guard. Counts include the new ordering tests.
+
+- 444/444 shared, lifecycle and cache tests. `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test tests/arena-{supabase-{ranked-run,transport,result-cache},top5-host,top5-dropzone-host}.test.mjs tests/high-score-arena-{participation,aztec-staged-integration,aztec-private-pilot,paradroid-*,pilot-cabinet-mount,native-*,shared-board-reader,auto-refresh}.test.mjs`
+- 100/100 selected cabinet and diagnostic tests. `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-skip-pattern='actual (Sierra|Dropzone) CRT|native (Crossfire|Dropzone) opt-out|Dropzone early FIRE through' tests/high-score-arena-sierra-heliohost-ui.test.mjs tests/high-score-arena-result-diagnostics.test.mjs`
+
+Extended the two existing positive original cartridge tests to delay the final automatic board while allowing the member best to arrive. The manual refresh must render the original score, then the older response must cause no additional cabinet repaint even for identical values. No gameplay, thresholds or admission changes. Syntax passed. Next run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='actual (Sierra|Dropzone) CRT' tests/high-score-arena-sierra-heliohost-ui.test.mjs` to qualify the new check, still isolated with no external access.
+
+## 28 December 2026 — Order successful refreshes across Arena hosts
+
+Detached offline work only. The board reader now allocates a sequence when a settlement or other refresh starts. A later successful response wins in either arrival order, including valid empty boards. Failed reads do not supersede successful reads. The automatic entry panel retains its per-member and per-attempt checks and lets later focus reads settle independently. No new requests, no active flags or scoring policy changes.
+
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern="overlapping|out-of-order|pending private" tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-shared-board-reader.test.mjs` passed 40/40 after the fix.
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern="newer focus snapshot" tests/high-score-arena-sierra-heliohost-ui.test.mjs` passed 6/6 through the mounted Crossfire and Dropzone fixtures. The same new tests against the original runtime in preflight/before failed 4/6 (930 replaced or obscured 1250), with both sign-outs passing. An initial symlink to that runtime was denied by the sandbox, so the comparison used a local copy.
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern=arena-board-reader tests/arena-supabase-result-cache.test.mjs` reproduced three stale imports, then passed 3/3 after aligning the reader to the existing detached Arena revision. All six changed modules passed node --check. This is not a release revision. Recalculate all imports and service worker on a separately approved future integration with real main.
+
+Next run the shared, UI and diagnostic regressions with external fetch disabled. Signed-in production acceptance, the closed games and original local-only Aztec disk remain separate.
+
+## 28 December 2026 — Offline board and personal best ordering failures
+
+Detached parent 18ebf662d7c24570922e6b369ac0c775898964ba. Main remains e4eedf7955dba620b4738d9aa0cd4e6719d726eb. Matched eight related files to the parent. Added in-memory timing tests across four game profiles, using the real three hosts and shared panel. Synthetic test boundaries only, with no production calls, eligibility or score writes.
+
+`node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern="overlapping|out-of-order|pending private" tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-shared-board-reader.test.mjs` produced 20 passes and 20 failures before any implementation change. In each game a slower automatic board could replace a newer manual result, including an empty board. If the automatic reply arrived first it could suppress the later manual result. A delayed settlement personal best could overwrite a fresher focus read or invalidate it before delivery. Sign-out and member replacement tests passed. Next order by request start and successful delivery, preserve failure recovery and member isolation, then qualify related local suites. No branch movement or release.
+
+## 28 December 2026 — Paradroid consecutive games passed offline
+
+Tested detached 04bda8266c23d28d65010f5856711b134e5f737f, Node v24.24.0. Matched 58 loaded JS dependencies to that tree by Git blob ID and verified that reinserting the extracted helper reproduces the prior qualification script byte for byte. Pinned Paradroid CRT SHA-256 996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8. Both scenarios used normal joystick input, a single cold boot each, original record-entry menus and a fresh receipt at the second briefing. Same-session token rotation and repeat sign-in notifications preserved both runs.
+
+| Mode | First stable final at PAL 5004 | Fresh GAME ON at 6633 | Second stable final at 19984 | Local request sequence |
+| --- | --- | --- | --- | --- |
+| --repeat | 50 accepted | 0 | 75 accepted | start, finish, start, finish |
+| --repeat-withdraw | 50 local only | 0 after opt-in | 75 accepted | start, cancel, start, finish |
+
+Both exited 0. The second case silently changed stored consent after a positive display, without a storage or focus notification. Receipt one was cancelled once without a score. Re-enabling never adopted the old result. Each accepted score refreshed the three Top 10 views and private personal best exactly once. The test checked anonymous board vs authenticated private requests, current session, receipt identity, nonce, score and 25 stable frames. All RPC responses were in memory.
+
+Commands from isolated workspace with this local preflight (global fetch denied, any attempted call fails the process):
+
+```js
+let calls=0;
+globalThis.fetch=()=>{calls++;throw new Error('External fetch denied');};
+process.on('exit',()=>{if(calls){console.error('Unexpected fetch',calls);process.exitCode=1;}});
+```
+
+```sh
+node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --repeat
+node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --repeat-withdraw
+```
+
+Local SHA-256 evidence
+
+```
+88c103952829db6c523dc6e70fd5f6d9c00fcaa32858cea809778d123a62bf23  preflight/repeat.log
+b47a7ed7240c1439a7fb0d44f154c25ee10feacf233f261ecf710a1a721d55dd  preflight/repeat-withdraw.log
+1cbf356aeba69d6ca0eb4f3d6905a828e12f3b85044f8c166dc53775297b1e5d  preflight/offline.mjs
+```
+
+Next offline case to check is an earlier delayed board refresh returning after a consecutive game has already refreshed the board, with a member change during a pending private best read. Preserve the public rows and clear private state. Genuine member acceptance remains separate. No hosted gameplay, enrollment, pilot, database actions, access, production scores, branch or cadence changes. Keep the original Aztec D64 strictly local and reconcile main, documentation and cache at any future coordinated integration.
+
+## 28 December 2026 — Paradroid two-game offline replay prepared
+
+Detached from a8d5340d5f7120566d680ab85696782690c16e49. Main e4eedf7955dba620b4738d9aa0cd4e6719d726eb advanced one commit from d13a07e6 with no Arena, C64 or service worker paths. This older development chain must never replace intervening main work. No ref, deployment, backend, account or access changes.
+
+Extracted the existing joystick heuristic unchanged into paradroid-offline-input.mjs. Added two modes to qualify-interrupted-fire.mjs to measure two original CRT finals, fresh zero, same-session rotation and opt-out without an event. The real cabinet and transport use an in-memory RPC fixture. No account, stored scores or machine state injection. All three scripts passed node --check. Native evidence pending. Next run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid` with each of `--repeat` and `--repeat-withdraw` in the isolated workspace with global fetch denied. Keep authenticated acceptance and the original Aztec disk separate.
+
+## 27 December 2026 — late withdrawal verified offline
+
+Runtime f0713b3b4973ac123dfa506325de136ce662c4db. Added four replacement-session safeguards to the UI tests and assertions distinguishing observed, submitted and uncertain scores. Final command `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-skip-pattern='actual (Sierra|Dropzone) CRT|native (Crossfire|Dropzone) opt-out|Dropzone early FIRE through' tests/high-score-arena-sierra-heliohost-ui.test.mjs tests/high-score-arena-result-diagnostics.test.mjs` passed 94/94, including 20 silent withdrawal cases. The earlier 88 are included. The separate 369 shared tests also passed. A changed account or new session stopped cleanup at the session read. No cancellation was sent through the replacement identity. An already dispatched, unconfirmed finish retained status-only recovery. All client calls were confined to local fixtures.
+
+- Original Crossfire and Dropzone CRTs passed the two native opt-out variants described at 20a6b18b. Used separate Node processes with --test-name-pattern='native Crossfire opt-out' and 'native Dropzone opt-out'. Both first games stayed local and required fresh input after re-enabling. Each second game produced one fixture finish and one board refresh. Dropzone reached 280 twice with only the fresh result shown as the best. Sign-out cleared that private display and retained the public projection.
+- Original Paradroid and Aztec CRTs passed --withdraw at 529c1b718945deac704a855fd14df206f6af1ac8. Both delayed first replies led to cancellation of the correct receipt with no pulse. After re-enabling and a new press, Paradroid entered gameplay on PAL 1000 and cancelled on focus at 1050. This run did not reach Paradroid game over. Aztec started at 1170 and retained a first local final of 10 on frame 1536 after 25 confirmations. Neither published any result. Replay log SHA-256 b29a135fb525396af3390e3c119ade190ba9a56ee1081e5d447da9b71c8b4cbc and 3e2983c81de3b1959672d74a3e4d01d0906f91c9a7ba2872f081a0a26356538d respectively.
+
+Next verify the original Paradroid positive terminal and repeat-play route against the updated transport under delayed preference changes. Keep the original D64 local-only. The new browser preference check covers ordinary participation transports. No new private pilot qualification is implied. Preserve separate scoped admission and server controls. No real member acceptance, credentials, production access, scoring, registration, ref, release or schedule changes. Reconcile intervening main changes and cache revisions before any separately coordinated review and release.
+
+## 27 December 2026 — delayed consent replay for Paradroid and Aztec
+
+Added --withdraw to the pinned mounted CRT replay. Use separate in-memory receipt identifiers for late admission, fresh FIRE and cleanup. The first attempted start silently loses consent before its reply. Check that the old press is discarded, the controls return to local play and only a new press can start a game. Check Aztec through a native first final with participation switched off and exercise focus cleanup during active Paradroid play. No real accounts, disk image, new access paths or score storage. Node syntax passed. Next run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --withdraw` and the equivalent aztec-challenge case. Crossfire and Dropzone silent withdrawal runs use the preceding temporary test copy with each game selected separately.
+
+## 27 December 2026 — before native withdrawal checks
+
+At f0713b3b4973ac123dfa506325de136ce662c4db the 16 shared suites passed 369/369 and the mounted Crossfire/Dropzone cases passed 88/88 including the 16 targeted tests. Commands with Node 24 and a local fetch-denying preload:
+
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test tests/arena-{supabase-{ranked-run,transport},top5-host,top5-dropzone-host}.test.mjs tests/high-score-arena-{participation,aztec-staged-integration,aztec-private-pilot,paradroid-*,pilot-cabinet-mount,native-*,shared-board-reader,auto-refresh}.test.mjs`
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-skip-pattern='actual (Sierra|Dropzone) CRT|native (Crossfire|Dropzone) opt-out|Dropzone early FIRE through' tests/high-score-arena-sierra-heliohost-ui.test.mjs`
+
+Next exercise native input with the original verified Crossfire and Dropzone CRTs. Temporary offline copy of the mounted suite at tests/offline-withdrawal.mjs, SHA-256 6dd77579f8dfed9d782d7e806dee0ba0626dfe2446399c01caac9909bc1733b8. In the two native opt-out tests only, omit the focus dispatch and immediate wait for cancellation directly after setting the preference to no. Verified four lines removed. Retain all completion, cancellation, fresh input, refresh and result assertions. Run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='native (Crossfire|Dropzone) opt-out' tests/offline-withdrawal.mjs`. Do not ship a second copy of the suite. This is a silent withdrawal variant, separate from the original focus cases.
+
+## 27 December 2026 — consent between request and reply
+
+Detached from a79a2e12b5e51fb9df5ab43e97d7adea36c705f1. Website main d13a07e6cdd3f629eceae1816be78ee27c090807 adds one change since d04bc7dc with no C64 or service worker overlap. Keep the separate main history, documentation, cache and releases intact.
+
+The first 12 mounted Crossfire and Dropzone tests reproduced 10 failures before this change. A silent opt-out or storage failure let a delayed reply release F1 or FIRE. Withdrawal at game over, during the final session lookup, or after a definitive busy refusal let a finish or retry go out to the fixture. Both already-sent positive controls passed. Rechecked participation on receipt and before scoring, including after asynchronous session reads. Only a local pre-dispatch decision or an explicit busy refusal permits a withheld finish to retire the original receipt. No additional per-frame reads. Scoped pilot factories and access flags unchanged.
+
+`node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='silent withdrawal' tests/high-score-arena-sierra-heliohost-ui.test.mjs` now passes 16/16 including lost and malformed replies that stay status-only. No hosted requests. Next run affected shared regressions and pinned native replays for late opt-out and a fresh press. Still offline only.
+
+## 27 December 2026 — offline session and original disk results
+
+At 840fa96266ddc572e3ce281b3c3d63cd830b6f4f, --reset-overlap passed with the command below. Two real RESET calls shared a stage. A late first stylesheet was removed once at frame 1683, leaving the second cabinet and both local displays intact. Frame 1684 confirmed the first local final of 10 at 25 frames. Another RESET mounted a clean cabinet. The local D64 stayed write-protected with its pinned digest, scoring closed. Log SHA-256 827623ff6b2cdc5e208f086bb649acb3e731702a46300373a3bf759e5e67475f.
+
+- The earlier mounted UI process on 4d460b4f passed 77/77. Command `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='^(?!actual |native .*opt-out|Dropzone early FIRE)' tests/high-score-arena-sierra-heliohost-ui.test.mjs`. The negative filter also matched via suite context, so five native tests actually ran, including Crossfire F1 and opt-out, Dropzone early input, two consecutive completions with board refresh, and opt-out with fresh FIRE. The transport responses were in memory.
+- After restoring the private factory, `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-skip-pattern='actual (Sierra|Dropzone) CRT|native (Crossfire|Dropzone) opt-out|Dropzone early FIRE through' tests/high-score-arena-sierra-heliohost-ui.test.mjs` passed 72/72. Those cases overlap the 77 and do not add to them. The five long UI cartridge cases were on the earlier variant only. Separately the corrected runtime passed the 364 shared tests, five new retry cases and both original Paradroid/Aztec CRT --session replays recorded below. All fetched code and test changes were read back against the detached tree. This is offline evidence, with no hosted calls from the game tests.
+
+Next investigate a consent withdrawal after dispatch but before a delayed acknowledgement when focus and storage events have not yet arrived. Distinguish pre-dispatch prevention from safe disposal of a confirmed receipt. Retain the approved scoped transport, closed non-Crossfire gates, local-only D64 and separate signed-in acceptance. Future integration must reconcile current main, documentation and cache imports and obtain independent review, CI and Master Control coordination. No refs, deployment, registration, database, scores, access, pilot or schedule changes.
+
+## 27 December 2026 — overlapping local Aztec RESET mounts
+
+New --reset-overlap harness case. Hold the first real cabinet's stylesheet promise across a second RESET on the same stage and deliver it on confirmation 24. Check stale disposal and the second cabinet's frame 25 on both surfaces. Original local disk remains write-protected, ineligible and outside the repository. Syntax passed. Next run `node --permission --allow-fs-read=. --allow-fs-read='../disk27-private/Aztec Challenge.d64' --import ./preflight/offline.mjs scripts/high-score-arena/qualify-aztec-owner-d64-local-loader.mjs '../disk27-private/Aztec Challenge.d64' --reset-overlap`. This only changes the offline script. The newer main's D64 test pins v365. Never carry over the old detached cache or overwrite that test.
+
+## 27 December 2026 — mounted session replay and busy retries
+
+Candidate 14e61206fc76203d22ac946cf1adf02bcad6bcaf passed `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test tests/arena-{supabase-{ranked-run,transport},top5-host,top5-dropzone-host}.test.mjs tests/high-score-arena-{participation,aztec-staged-integration,aztec-private-pilot,paradroid-*,pilot-cabinet-mount,native-*,shared-board-reader,auto-refresh}.test.mjs` (364/364, 16 suites matching the parent, including the private Paradroid identity assertion). Added five retry cases to tests/high-score-arena-participation.test.mjs, 5/5 with --test-name-pattern='pending start retry'. A definitive busy reply allowed a repeat only for unchanged participation. Silent opt-out, opt-out then opt-in, rename and disposal all prevented it. A mismatched display name was refused before dispatch.
+
+Node 24, fetch denied, `node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --session` and the same for aztec-challenge. Original verified CRTs with the actual emulator, mounted controllers and transport, local DOM, fixture sessions and in-memory responses. No wire request from the first press when a different session resolved. A fresh press survived rotation and repeated sign-in. One start with the refreshed token and eight request fields. Observed gameplay at PAL 985 (Paradroid) and 1155 (Aztec). Same-session renewal stayed active. Replacement of the session for the same member returned each host to idle, no finish or cancel under the new session, no board result or best over the next 100 frames. Output SHA-256 04a8f255777e69ebc2440e46f778773cdc4889951c43522ccc73d7f3108d801c and f81b2d385b2c41d4ed38a8c6851850e8fe0fc60e9e92b5afa941e356dbaa4371 respectively.
+
+Pending mounted Crossfire/Dropzone suite from 4d460b4f, including genuine CRT input against in-memory replies. Preserve separate pilot and game eligibility requirements. No production or authenticated acceptance.
+
+## 27 December 2026 — preserve the separately bound private transport
+
+Offline candidate 4d460b4f8233f3af4a9eb13b80c9a3fdf5598f94 passed 363/364 shared tests. The private Paradroid cabinet contract requires forwarding its exact scoped transport. Restored the original private factory for all three closed cabinets and removed changes inside openArenaHostedPilot. The new start binding is confined to ordinary cabinet starts. The original scoped path already enforces the admitted session. The unchanged private transport check and all 12 new pending-read cases passed together with --test-name-pattern='private Paradroid cabinet|pending membership'.
+
+Added optional --session replay to scripts/high-score-arena/qualify-interrupted-fire.mjs using the actual client transport with in-memory fetch, inert identities and pinned original CRTs. Syntax passed. Next verify held input across a silent session change, token renewal before and after dispatch and mid-game replacement, then rerun the affected lifecycle tests. This remains offline evidence only.
+
+## 27 December 2026 — session ownership at native start, before cartridge replay
+
+Detached from 67fc5138ef5dbb2e9531af003356e341582005e9. Compared 71325ee8 to d04bc7dcdf2e184a3b1431fab30fd35ec91653b6, two newer commits, no overlap in the six Arena runtime files or this UI suite. Main has independent cache, D64 test and documentation changes. Preserve them separately. No branch or access changes.
+
+The mounted Crossfire and Dropzone fixtures each lost a valid press to a repeat sign-in or refresh before getSession resolved. Each also sent an in-memory start request for a different account, replacement session, late sign-out or silent opt-out. No server acceptance implied. The four cabinets now capture participation at transport creation. The transport binds before waiting and rechecks before each start dispatch, keeping prior receipt cleanup and server admission intact. No credentials added to payloads, diagnostics or state.
+
+Node 24 with the fetch-denying preload, `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='pending membership' tests/high-score-arena-sierra-heliohost-ui.test.mjs` failed 12/12 on the prior code, then passed 12/12. Next test token rotation and replacement in mounted original CRTs and check lifecycle, private admission and settlement regressions. No production qualification, service worker version, pilot, score or signup changes.
+
+## 27 December 2026 — interrupted FIRE and mounted cabinet results
+
+Detached candidate 2727b2c150cf93d69282164d75ea29f3073fe633 on the earlier offline consent work. No ref changes. Replayed the repository's verified original CRTs and ROMs through the actual emulator, automatic participation panel and controller with a minimal document, local fixture account and in-memory transport. No real authentication or native browser layout claim.
+
+- Paradroid reached GAME ON at zero on frame 986. After a consent change, the late first reply was cancelled once and the held press stayed suppressed. A release and fresh press started the second game. Opting out in play cancelled it. No finish, board publication or restart in the following 90 frames. Log SHA-256 5e36b8508d83cc570280d95c1d50e7b9b7dde1cc3bfb4ed38d49a3b346ad4ba7.
+- Aztec Challenge CRT stayed on the card after eight input frames. The updated staged panel prompted a hold. A deliberate physical hold on the second reservation reached gameplay by frame 1155. One five-loss finish refreshed three Top 10 displays and personal best once. The retained first final was 10 while native continuation reached 20 at frame 2098. No third start. Log SHA-256 2a3bc6332cc1ef05d2e37b0ed35d790d00bcb7fdf7bdd73170c8a5ebbdcd15a9.
+- Shared host revision e9330aa4 passed 125/125, including the four formerly failing cases. Verified all 75 local C64 JavaScript modules and nine suites against that tree. With the later cabinet update, six focused cases passed including the three new prompt tests. The two additional delayed settlement regressions from d83ff318d00500f434e077a3eb2eac6da54d9dc0 also passed with the updated host. Keep those test files as comparison sources only when integrating.
+
+Local commands used Node 24 with `--permission --allow-fs-read=. --import ./preflight/offline.mjs` and a local fetch-denying preload. Run `node scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid` and the same with `aztec-challenge`. The shared regression command was `node --test-isolation=none --test tests/high-score-arena-{paradroid*,aztec-staged*,aztec-private*,native*,pilot*}.test.mjs`. The mounted harness, native fixture scripts and staged tests do not grant pilot access.
+
+Next check native Paradroid start continuity under delayed same-session refresh and hard session replacement. Keep the original D64 local-only, independent of the disabled CRT path. For any future release reconcile main, consent work and cache chain, obtain independent review and full CI and coordinate with Master Control. Live signed-in play and separate activation remain outside this offline checkpoint.
+
+## 27 December 2026 — staged Aztec FIRE prompt before mounted cartridge replay
+
+With 01c280748ccaec05f79d03dc99dc78b0519622a8 a separate deliberate FIRE hold started the original Aztec cartridge by PAL frame 1155. The local first five-loss final stayed at 10 through a continuation to 20. Only the fresh request reached the fixture finish, board and member best. The first delayed request was cancelled. No automatic retry was added.
+
+Three new cabinet tests initially failed because an acknowledged reservation displayed active scoring while the native game was waiting. The detached cabinet now displays HOLD FIRE TO START THE GAME until the observer detects gameplay. Retry, timeout and opt-out passed 3/3 using `node --test --test-name-pattern="Aztec pending FIRE prompt" tests/high-score-arena-aztec-staged-integration.test.mjs`. Native score rules, timeout and physical controls are unchanged.
+
+Extended the read-only native replay to use both actual cabinet adapters, local document fixtures and window focus. Syntax passed. Next verify real cartridge frames, prompt change, disposal of stale requests and mirrored board updates. Offline only. No eligibility, access, release or media changes.
+
+## 27 December 2026 — native short FIRE result and explicit retry probe
+
+e9330aa4df2bf5390db5c6ae362cb098f8983ddb passed 125/125 Node tests across nine suites for the shared observed host and its adapters. Original Paradroid passed, reaching GAME ON zero at frame 986 on the new request. A second opt-out during play cancelled the new receipt, leaving 90 frames free of automatic restart. The first delayed reply had already been cancelled exactly once.
+
+The Aztec CRT rejected the same short tap sequence. The native observer armed but the cartridge stayed on its zero card from PAL 1028 through timeout at 1628. The receipt cancelled, no finish. An isolated diagnostic replay reproduced this, trace SHA-256 ec15e61657ecb81a8aed96d9d303bcbcd6d58ae11554b9620e2477691da99d0e. Next test a deliberate second physical hold after 60 neutral frames with no automatic pulse or new reservation. Keep the eight-frame failure visible and preserve disabled scoring. No hosted activity.
+
+## 27 December 2026 — pending FIRE correction before native runs
+
+Detached follow-up to cd14aaba6f5e15ce26041e749def7f95e2139a4d. The shared Paradroid and Aztec host now invalidates a starting or booting reservation if the observer ceases to be ready before arming. The original four failing tests now pass 4/4. Each checks a single cancel, no injected FIRE and a fresh start on a new press. Acknowledged finishes are outside this change. No hosted or account actions.
+
+Added `scripts/high-score-arena/qualify-interrupted-fire.mjs` with pinned original cartridges and ROMs, the existing controllers and participation code, a fixture identity and disposable in-memory transport. Syntax passed. Next run with each game name and check that a delayed reply cannot start either game even after re-enabling. Check Paradroid opt-out during play and Aztec continuation after the first five losses. No claim of genuine member or public qualification. No cache change or release.
+
+## 27 December 2026 — Paradroid delayed FIRE regression, isolated
+
+Current main 71325ee89ac392f8eccef89e1ea6a53b643f2409. Continuing from detached 7d5d9f266b48569a68ba95521c16c3b6fdbd919d. In the staged Paradroid controller a delayed reservation can survive an interrupted briefing if another 25 ready frames arrive before its acknowledgement. All four new fixture cases failed. After gameplay, terminal, score change or unreadable input the old request reported ranked start and injected FIRE (239 with physical input 255). No production incident inferred.
+
+Run `node --test --test-name-pattern="Paradroid stale admission" tests/high-score-arena-paradroid-native-controller.test.mjs` with Node 24 read-only and fetch blocked. Failure log SHA-256 de1f83ceec037bf20eb929fae6e04e18dbee8b48881bf11e9b168a66e8c88f50. Next retire an unarmed reservation when its qualified boundary is lost, preserve valid starts and qualify both controllers with original media offline. No refs, deployment, pilot or live account activity.
+
+## 27 December 2026 — Aztec SWAP DISK at 24 confirmations passed offline
+
+Ran detached 7f2708e4741618ce42bb32462a4a34076aa619e2 with Node 24 read-only permissions, an external fetch blocker and the private image supplied locally. Command `node scripts/high-score-arena/qualify-aztec-owner-d64-local-loader.mjs <private-d64> --swap-boundary`. Used the actual app loader, SWAP DISK, frame observer and RESET with the local document and module fixtures.
+
+After PAL frame 1683, the original D64 had 24 confirmations. Reinserting the same bytes created a new disk object, preserved RAM and cleared the local cabinet. On frame 1684 an independent observer reached 25 with a local 10. Neither the disposed desktop nor phone panel adopted it, including a deliberately delayed callback. RESET did not remount the cabinet or queue an automatic start. The image remained f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94. Log SHA-256 137344f3e17c2f565029a6bf6fc132efebf586acc92306b88ed58b6643757597.
+
+Keep this detached. The D64 remains local-only and this does not establish eligibility or fair play. The focus correction still needs fresh cache reconciliation, review, CI and Master Control coordination before any release. Next offline work can check interrupted native FIRE admission on the Paradroid and Aztec CRT controllers. Genuine signed-in acceptance remains outstanding. No hosted calls from the tests, database or registration work, pilot, score writes or changes to refs.
+
+## 27 December 2026 — Dropzone replay passed, original Aztec disk swap prepared
+
+Native test from 9837cbe99109a9fd575ee3c38d90da33e51c9e68 passed on the original Dropzone cartridge. Eight FIRE frames per start, first receipt cancelled on focus during activity, first GAME OVER local, early FIRE blocked, no adoption on re-enable, fresh FIRE at the legend and one fixture finish for the second 280. The public row remained while sign-out cleared the personal best. Log SHA-256 2cbae1efbe4be4f0c785f9995bc163e5ae4220e4eb3d963cfb724db7f5137650.
+
+Two new delayed admission cases passed for Crossfire and Dropzone. Restoring consent before a late reply gave one cancellation and no stale native input. All four member display tests passed for old focus replies arriving after a new member signed in. One compact board test passed for withholding private and closed projections. These use a local document, fixture sessions and RPC and inspect the cabinet event data, without testing actual browser layout.
+
+Node 24 with read-only permissions and a fetch-denying preload. Run node --test with --test-name-pattern='native Dropzone opt-out|delayed admission cannot start|cabinet paint cannot|compact cabinet drops' on tests/high-score-arena-sierra-heliohost-ui.test.mjs. The native test ran separately before the seven short tests were appended.
+
+Next use the previous offline D64 harness with the new --swap-boundary option. Node syntax passed. Test a same-byte reinsertion before the decisive PAL frame and RESET after the swap. No image or firmware included. All 75 locally loaded C64 JS and MJS sources checked against main 71325ee89ac392f8eccef89e1ea6a53b643f2409, with just the detached participation fix different. No release or live gameplay qualification.
+
+## 27 December 2026 — offline Dropzone consent replay prepared
+
+Detached on 71325ee89ac392f8eccef89e1ea6a53b643f2409. Carried the participation correction and focused tests from d83ff318d00500f434e077a3eb2eac6da54d9dc0. The previous UI and participation suites were append-only against this baseline. Kept current cabinet views and new display events. Added a two-game original Dropzone CRT replay to check focus opt-out, local completion, restart gating, a fresh FIRE, refresh and personal best clearing. Node syntax passed and the 82,144-byte CRT matches SHA-256 0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7.
+
+Next run the new case in the read-only Node harness with external fetch denied. Simulated member and RPC only. No production changes, registration, pilot, hosted jobs or branch updates. This comparison object has no release cache revisions and must stay offline. Real signed-in qualification remains outstanding.
+
+## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
+
+Presentation only on #3453. The compact board supplies its public model and the existing automatic participation panel supplies its validated personal best for the active game. No added score service, account lookup, eligibility or submission change. Private and closed models are withheld. No authoritative personal rank field is available, so no personal rank is inferred. Chromium mobile-bezel-browser.mjs passed with fixture scores including member clearing and private withdrawal. Reconcile app.js, arena-entry-panel.mjs and cache with #3470 before protected release. Live signed-in acceptance remains outstanding.
+
+## 27 December 2026 — Arena #3470 cabinet startup qualification
+
+On e66f11babf, hosted run 52141477131 failed at the exact desktop bootstrap URL. HTML and bootstrap already use 20261227_arena_results_v1. Reproduced the stale URL failure under Node 24.24.0 using those three actual runtime files. Updated only the two expected URLs in the desktop artwork bootstrap test. The exact import, off switch, compatibility and protected-game checks passed 4/4 locally. No production code, admission policy, media or scoring changes in this correction. Keep all hosted checks and obtain fresh reviews for the final commit. Check main and v363 again before release.
+
+## 27 December 2026 — checkpoint for the next coordinated Arena release
+
+Continue on the existing `fix/arena-dropzone-board-status` branch. Source checkpoint `3423ba0bdb778c82148865141d8805f5f02a21e1` followed by `692992bf41bc1b083a0eae9104626e6db964d595`, which only renames the unchanged cache test so the existing CI filter and command pick it up. Relative to website main `0431cfba876b86287c538b70a9f3f6d13f5c56d0`, the rehearsal covers 24 paths including this workstream record. Keep the isolated v361 and prior v363 numbers out of release decisions. Recompute against real main and preserve every intervening change after Master Control confirms live readiness. No registration work or release action in this checkpoint.
+
+Offline checks used Node 24 with filesystem reads only, test isolation disabled and a preload denying and counting global fetch attempts. Counts below overlap and must not be added together.
+
+- The existing `node --test tests/arena-supabase-*.test.mjs tests/arena-top5-*.test.mjs` selection passed 256/256 locally, including all 32 cache tests. No workflow change.
+- Host, participation, cabinet admission, result diagnostics, preview integration, automatic refresh, native FIRE/start and board-reader checks passed 54/54.
+- The mounted Sierra/Dropzone UI, Paradroid ranked cabinet and Aztec staged integration suites passed 135/135 with zero unexpected global fetch calls. This includes one original Crossfire and two consecutive original Dropzone cartridge runs with mocked scoring, guest F1, personal-best and logout coverage. The prior 28 blocked calls are resolved. Local run log SHA-256 `ee62d4c9a6de41db3477ec245a0b73006103972cc76d93bb2f77712b06b7dedd`.
+
+Read-only comparison matched all three installed games against the client profiles for media, catalogue, final type, score bounds, rules and terminal frames. No duplicate owner per game, invalid slot or score above the corresponding best. No score or access mutations.
+
+For manual LOAD after separate eligibility and consent, the catalogue selections are `/emulator/c64/?game=owner-crt-more-dropzone` and `/emulator/c64/?game=owner-crt-more-paradroid`. A qualified private test would also require exactly one `arena-pilot=1` parameter and a valid server grant. The Aztec catalogue link `/emulator/c64/?game=owner-crt-more-aztec-challenge` selects the closed CRT, never the local-only D64. No qualified signed-in Aztec route yet. No autoplay, grants or game starts on production during this check.
+
+Next verify fresh main and cache compatibility in the coordinated slot, obtain full CI and independent review on the real candidate and verify the protected merge and served assets. Separate genuine signed-in attempts and physical-device evidence remain outstanding. No automatic pilot, public enablement or incompatible database installation.
+
+## 27 December 2026 — isolate member best reads with the existing score client
+
+At `cf1ab7b73ea546a7fa25eb2e84c2994262307e7d`, 175/175 focused tests passed including the cache, staged cabinets, D64 and controller tests. The earlier `f1a7b3d15eee48ed0c0d67d04b799cddcab05c85` five-suite pass of 268 assertions was **not clean**. The offline guard blocked 28 global fetch calls and exited 1. Reproduced on both Crossfire and Dropzone. A trace identified the entry panel's private personal-best read outside the injected score client.
+
+Passed each preview's existing fetch implementation through the automatic panel. Preserve the normal default transport and the separate pilot factory. Added a private-best fixture separate from public board data, member-only initial and focus-read assertions, logout and guest checks, and checks of PB labels on consecutive higher and lower finishes. The two new reader tests failed before the change and passed afterwards. Both consecutive-game PB cases passed with the new assertions. Next run the modified mounted suite including original cartridges with global fetch denied, then reconcile before release. No live submissions, approvals, grants or flag changes.
+
+## 27 December 2026 — complete the observed-game import chain
+
+On `f1a7b3d15eee48ed0c0d67d04b799cddcab05c85` the new offline session and guest cases passed 83/83. Extending the cache test then exposed nine stale or unversioned imports on the two staged routes (23/32 passed before repair). Pinned Paradroid and Aztec cabinet/controller paths through the shared observed host to the same result modules as Crossfire and Dropzone. All 32 cache cases now pass. No new eager dependency, scoring flag, media or admission changes. Next check the staged and local-only cabinets and controllers with the network denied.
+
+Live guest check on the existing site at 1363 CSS pixels wide used the catalogue game links without autoplay, then manual LOAD. Crossfire showed the local-score guest notice and both boards had 4 filled slots of 10 including the known score. REFRESH TOP 10 showed a pending state, then cooldown and re-enabled with both boards intact and no horizontal overflow. Dropzone, Paradroid and Aztec each displayed SCORING CLOSED in both views. The Aztec catalogue link selects CRT, separate from local D64. These checks cover the deployed baseline only. The protected backend uses the authenticated member and session proof, restricts private best reads to the same member, and replaces the best on improvement within a matching media and rules version. Live signed-in play remains unverified.
+
+## 27 December 2026 — Arena result refresh and ownership rehearsal
+
+Detached checkpoint only. Website main `0431cfba876b86287c538b70a9f3f6d13f5c56d0` has no Arena or service-worker overlap across the 31 intervening commits since #3443. Reconciled all 18 paths of `ac0ea2536f42cc7db5d5c4d9180b509395c88ab0` by Git blob with main. Main is v360. Use v361 only for this standalone comparison. Discard that number and recalculate from actual main after the coordinated release. The earlier isolated v363 result (216 tests) included an unmerged dependency and cannot qualify this commit.
+
+Added offline coverage for rapid guest F1 across two Crossfire games and bound parallel board and personal-best reads on Dropzone and Paradroid. Distinct receipt IDs and nonces cover old responses arriving on either side of a new refresh, prior finish replay, recovery by status only and replacement sessions. Both modified suites pass Node syntax checks. Next run targeted tests with external network denied.
+
+Read-only Supabase checks found all four expected pre-Aztec function source hashes, four RLS tables, no direct table privileges for anon or authenticated, and no active pilot. Under anon, limits 10/1/0/100 gave Crossfire 4/1/0/4 rows and zero for each other game. The known Crossfire and Paradroid scores remain stored. The Aztec registry and migration are absent. #3443 is a closed local D64 path. Do not install the incompatible CRT candidate or grant access. No real signed-in completion evidence added. Release still needs fresh main and cache reconciliation, Master Control coordination, exact-head review, CI and served checks.
+
 ## 26 December 2026 — fresh-main reconciliation and all-three native consecutive evidence (branch only)
 
 Fresh website main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5` includes Master Control #3461 storage exclusions. Backend main remains `8e22d34e586ef9cd109ae8f788724cd608579c05`. Storage changes affect seven workflow/script/document paths only; no Arena runtime changes. Prepared two-parent reconciliations #3387 `41f216561657f10722e213ab0fba088f77206ee0`, #3458 `69318402a6b94f7e3ae72b6167f42f2cd9f1fc46`, #3443 `453b28d61f3b24ff4c6e4a1afe387ab1877283d3`. Actual Git compares against new main contain exactly the original 14, 7 and 2 intended paths respectively; compares against old candidate heads contain precisely the seven storage paths. Shared continuation doc was an exact independent prepend on each side; combined both unchanged prefixes plus identical historical suffix. PR refs remain held while old hosted workflows run; fresh reviews and exact new-head qualification still required. Do not overwrite the Master Control storage release or restart already-running expensive CI. Fresh main postpush deployment pending; #3387 must precede #3443. Current #3387 18/23 hosted success, #3458 5/6, #3443 4/4 on prior reviewed heads; no failures at capture. No protected merge/deployment in this continuation.

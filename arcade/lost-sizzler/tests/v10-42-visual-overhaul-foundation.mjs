@@ -62,7 +62,7 @@ assert.match(renderer,/PUNY_ENEMY_ATTACK_COLUMNS=Object\.freeze\(\[4,5,6,7\]\)/,
 assert.match(renderer,/PUNY_ENEMY_HURT_COLUMNS=Object\.freeze\(\[18,19,20\]\)/,"enemy hurt state must use authored Puny frames");
 assert.match(renderer,/PUNY_ENEMY_DEATH_COLUMNS=Object\.freeze\(\[21,22,23\]\)/,"enemy death state must use authored Puny frames");
 assert.match(renderer,/ghost\.__defeatProgress=progress;if\(!drawPunyEnemySprite\(ghost,cx,cy\)&&!drawAuthoredDungeonEnemySprite\(ghost,cx,cy\)\)drawPixelEnemySprite\(ghost,cx,cy\)/,"defeat visuals must attempt authored Puny death frames before procedural fallback");
-assert.match(renderer,/if\(!drawGrotesqueBossSprite\(e,cx,cy\)&&!drawPunyEnemySprite\(e,cx,cy\)&&!drawAuthoredDungeonEnemySprite\(e,cx,cy\)\)drawPixelEnemySprite\(e,cx,cy\)/,"live enemies must prefer bespoke grotesque bosses, then richer Puny/authored animation, before procedural fallback");
+assert.match(renderer,/if\(!r500DrawChampion\(e,cx,cy\)&&!r492DrawDuelist\(e,cx,cy\)&&!r492DrawBellkeeper\(e,cx,cy\)&&!drawGrotesqueBossSprite\(e,cx,cy\)&&!drawPunyEnemySprite\(e,cx,cy\)&&!drawAuthoredDungeonEnemySprite\(e,cx,cy\)\)drawPixelEnemySprite\(e,cx,cy\)/,"live enemies must prefer the R500 and R492 miniboss silhouettes, preserve grotesque boss and Puny/authored precedence, and keep procedural fallback");
 assert.match(renderer,/chestReplacement:make\(selected\("chestSheet"\)\)/,"chest replacement must be optional and layered above the fallback");
 assert.match(renderer,/enemyAtlasAReplacement:make\(selected\("enemyAtlasA"\)\)/,"enemy atlas A replacement slot must remain optional");
 assert.match(renderer,/enemyAtlasBReplacement:make\(selected\("enemyAtlasB"\)\)/,"enemy atlas B replacement slot must remain optional");
@@ -129,7 +129,7 @@ vm.runInContext(combatOwner.slice(shieldStart,shieldEnd)+ "\n"+renderer,stoneSan
   const originalCtx=stoneSandbox.ctx;
   const canvasSpy={
     save(){},restore(){},beginPath(){},ellipse(){},fill(){draws.push("fill")},
-    fillRect(){},fillText(){},strokeRect(){},closePath(){},
+    fillRect(...args){draws.push({kind:"pixel",args})},fillText(){},strokeRect(){},closePath(){},
     arc(...args){draws.push({kind:"arc",args})},
     moveTo(...args){draws.push({kind:"arrow",args})},
     lineTo(){},stroke(){draws.push("stroke")}
@@ -150,14 +150,32 @@ vm.runInContext(combatOwner.slice(shieldStart,shieldEnd)+ "\n"+renderer,stoneSan
     tileInRenderView=()=>true;
     label=()=>{};
     drawTransientHealth=()=>{};
+    // Call the real R492 painters, recording the route and whether it
+    // actually submits pixels before the existing fallback chain.
+    const originalChampion=r500DrawChampion;
+    r500DrawChampion=(e,cx,cy)=>{r131Draws.push("sprite:champion");return originalChampion(e,cx,cy)};
+    const originalDuelist=r492DrawDuelist,originalBellkeeper=r492DrawBellkeeper;
+    r492DrawDuelist=(e,cx,cy)=>{r131Draws.push("sprite:duelist");return originalDuelist(e,cx,cy)};
+    r492DrawBellkeeper=(e,cx,cy)=>{r131Draws.push("sprite:bellkeeper");return originalBellkeeper(e,cx,cy)};
     drawGrotesqueBossSprite=()=>{r131Draws.push("sprite:boss");return r131Route==="boss"};
     drawPunyEnemySprite=()=>{r131Draws.push("sprite:puny");return r131Route==="puny"};
     drawAuthoredDungeonEnemySprite=()=>{r131Draws.push("sprite:authored");return r131Route==="authored"};
     drawPixelEnemySprite=()=>{r131Draws.push("sprite:procedural")};
   `,stoneSandbox);
-  for(const route of ["boss","puny","authored","procedural"]){
+  const routes=["champion","duelist","bellkeeper","boss","puny","authored","procedural"];
+  for(const route of routes){
+    // Synthetic enemy identity only; use the actual R492 painter behaviour.
+    // Unmarked ordinary actors must fall through to the original hierarchy.
+    stoneSandbox.r131Charger.r500Miniboss=route==="champion"?"tide":null;
+    stoneSandbox.r131Charger.r492AshenDuelist=route==="duelist";
+    stoneSandbox.r131Charger.r492Bellkeeper=route==="bellkeeper";
     stoneSandbox.r131Route=route;draws.length=0;
     assert.equal(vm.runInContext("drawEnemy(r131Charger)",stoneSandbox),undefined);
+    assert.deepEqual(draws.filter(row=>typeof row==="string"&&row.startsWith("sprite:")),routes.slice(0,routes.indexOf(route)+1).map(name=>"sprite:"+name),route+" must select exactly one sprite with no later fallback");
+    if(route==="champion"||route==="duelist"||route==="bellkeeper"){
+      const start=draws.indexOf("sprite:"+route),firstWarning=draws.findIndex(row=>typeof row==="object"&&row.kind==="arc");
+      assert.ok(draws.slice(start+1,firstWarning).filter(row=>row?.kind==="pixel").length>=15,route+" must submit the actual detailed pixel silhouette before the warning");
+    }
     const arcs=draws.filter(row=>typeof row==="object"&&row.kind==="arc");
     const arrows=draws.filter(row=>typeof row==="object"&&row.kind==="arrow");
     assert.equal(arcs.length,2,route+" must paint both static charge warning ring outlines");

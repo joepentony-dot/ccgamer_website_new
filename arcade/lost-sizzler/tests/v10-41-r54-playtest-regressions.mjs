@@ -39,3 +39,20 @@ assert.match(r54,/move2<min.*move2=min/,"player-two split movement must receive 
 assert.match(r54,/fire1=0;fire2=0;fireBuffer1=0;fireBuffer2=0/,"resume must rearm both attack inputs after repeated pauses");
 
 console.log("Lost Sizzler V10.41 r54 playtest regression contract passed.");
+
+// R503: delayed door clearing must not leave a ghost furniture entry that
+// the collision repair pass could later restore over the doorway.
+{
+  const pile={id:"pile",x:3,y:2,type:"chestPile",blocking:true};
+  const crate={id:"crate",x:4,y:2,type:"crate",blocking:true};
+  const light={id:"light",x:3,y:2,type:"candleSconce",blocking:false};
+  const world={map:Array.from({length:5},()=>Array(7).fill(0)),decor:[pile,crate,light],doorFrameCells:[{x:3,y:2}]};
+  const host={blockingDecor:[{...pile},{...crate}]};
+  const clear=new Function("world","host",r54.slice(r54.indexOf("function clear(x,y)"),r54.indexOf("function dirs(d)"))+";return clear")(world,host);
+  assert.equal(clear(3,2),true);
+  assert.deepEqual(world.decor,[crate,light]);
+  assert.deepEqual(host.blockingDecor,[crate]);
+  assert.deepEqual(world.doorFrameCells,[]);
+  assert.equal(clear(3,2),false);
+  console.log("R503 paired threshold furniture and collision cleanup PASS");
+}

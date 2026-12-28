@@ -76,7 +76,7 @@ assert.equal(node.writes,stable,"unchanged final keyring must not receive interm
 assert.deepEqual([UI.keys.writes,UI.room.writes,UI.mission.writes],readoutSteady,"unchanged campaign objective readouts must never republish intermediate text");
 run.objective="Gate open";invoke();assert.equal(UI.mission.value,"Gate open");assert.equal(UI.mission.writes,readoutSteady[2]+1);
 run.tutorialSandbox=true;invoke();assert.equal(UI.mission.value,"TRAINING · Activate shrine");const trainingWrites=UI.mission.writes;invoke();assert.equal(UI.mission.writes,trainingWrites);
-delete run.tutorialSandbox;invoke();assert.equal(UI.mission.value,"Gate open");
+run.trainingChamber="combat-basics";invoke();assert.equal(UI.mission.value,"Gate open","composed campaign HUD overrides stale explicit lesson metadata");delete run.trainingChamber;delete run.tutorialSandbox;invoke();assert.equal(UI.mission.value,"Gate open");
 run.keys.push("bone");run.seals=2;run.warden.resolved=true;
 assert.equal(invoke(),"base receipt");assert.equal(node.writes,stable+1,"one combined keyring change per sync");
 assert.equal(node.value,"CAMPAIGN KEYS 2/3 • IRON · BONE • SEALS 2/10 • CACHE FRAGMENT UNCLAIMED");
@@ -103,6 +103,7 @@ assert.equal(node.value,beforeFailure);assert.equal(UI.keys.value,beforeKeys);as
 // Execute the actual whole base sync, with real text/attribute assignments,
 // controlled gameplay state, and counting element adapters. No mock renderer.
 const wholeSync=core.slice(core.indexOf("function sync(){"),core.indexOf("function floorChallengeSpec(){"));
+const actualTrainingObjective=core.slice(core.indexOf("function trainingObjective("),core.indexOf("// Base, campaign, and Warden owners"));
 const attrs=new Map(),attrsWrites={count:0},fixedGold=tracked(),statusFields=["health","p2","mana","score","kills","time","alert","bronze","bronzeHub","quickPotion","quickLevel","quickXpText","quickXpNext","quickLevelUp","quickUtility","net","sound"];
 const statusUI=Object.fromEntries([...statusFields,"keys","room","mission","weapon","power","quickKeyring","quickSpecials","loadout","list","quickXpFill"].map(key=>[key,tracked()]));
 statusUI.net.classList={remove(){}};
@@ -113,15 +114,35 @@ statusUI.quickXpFill.style={};
 const statsPlayer={id:"P1",health:8,maxHealth:10,armor:2,mana:12,maxMana:60,level:2,xp:30,totalXp:100,bronzeKeys:1,pendingLevels:1,torchMs:2000,inventory:[{kind:"potion"}]};
 const statsRun={floor:2,elapsed:10000,alert:0,gold:42,score:17,stats:{kills:3}};
 const statsHost={keysCollected:1,objective:{type:"keys"},exitSigilCollected:false};
-const preferences={sound:true},state={cap:5,score:17};
-const syncStats=new Function("UI","p1","run","host","goldNode","preferences","state",helper+wholeSync+`
+const preferences={sound:true},state={cap:5,score:17,world:{},trainingCompletions:0};
+const syncStats=new Function("UI","p1","run","host","goldNode","preferences","state",actualTrainingObjective+helper+wholeSync+`
  const PGR={roomCompletion:()=>0,merchantGoldBalance:r=>r.gold,floorLevelCap:()=>state.cap,xpNeed:()=>100,inventoryKindCount:(p,kind)=>p.inventory.filter(i=>i.kind===kind).length,floorInfo:()=>({name:"TEST FLOOR"})};
- const SYS={objectiveText:()=>"Find gate"},C={keyTarget:3},explored=new Map(),world={},baseWeapon=()=>({name:"Pulse",power:2}),pad=n=>String(n).padStart(6,"0"),formatRunTime=ms=>String(Math.floor(ms/1000)),pendingLevelCount=p=>p.pendingLevels,renderInventoryHudIfChanged=()=>{},trainingObjective=()=>null,esc=s=>s,inventoryText=()=>"",updateQuests=()=>{};
+ const SYS={objectiveText:()=>"Find gate"},C={keyTarget:3},explored=new Map(),world=state.world,baseWeapon=()=>({name:"Pulse",power:2}),pad=n=>String(n).padStart(6,"0"),formatRunTime=ms=>String(Math.floor(ms/1000)),pendingLevelCount=p=>p.pendingLevels,renderInventoryHudIfChanged=()=>{},r491ScheduleTrainingCompletion=()=>{state.trainingCompletions++},esc=s=>s,inventoryText=()=>"",updateQuests=()=>{};
  const $=()=>goldNode,document={documentElement:null,querySelector:()=>null},S={isEnabled:()=>preferences.sound},window={};let score=state.score;
  return ()=>{score=state.score;sync()};
 `)(statusUI,statsPlayer,statsRun,statsHost,fixedGold,preferences,state);
 syncStats();
 assert.equal(statusUI.health.value,"8/10");assert.equal(statusUI.p2.value,"2");assert.equal(statusUI.mana.value,"12/60");
+assert.equal(statusUI.mission.value,"TEST FLOOR — Find gate");
+// The campaign HUD is the same owner used by the portrait/mobile mission rail.
+// Stale lesson metadata must never supersede a real procedural world.
+statsRun.tutorialSandbox=true;statsRun.trainingChamber="combat-basics";syncStats();
+assert.equal(statusUI.mission.value,"TEST FLOOR — Find gate","normal world with stale training flags still shows the floor objective");
+statsHost.trainingFixture={id:"combat-basics",spawn:{x:1,y:1},itemIds:[],complete:true};syncStats();
+assert.equal(statusUI.mission.value,"TEST FLOOR — Find gate");
+assert.equal(state.trainingCompletions,0,"a stale completed lesson cannot schedule a campaign return");
+state.world.r413Training=true;delete statsHost.trainingFixture;syncStats();
+assert.equal(statusUI.mission.value,"TRAINING UNAVAILABLE · Return to menu to retry","a genuine authored chamber with a missing fixture still offers recovery");
+statsHost.trainingFixture={id:"other-lesson",complete:true};syncStats();
+assert.equal(statusUI.mission.value,"TRAINING UNAVAILABLE · Return to menu to retry","a substituted fixture cannot drive a different lesson");
+assert.equal(state.trainingCompletions,0);
+statsHost.trainingFixture={id:"combat-basics",spawn:{x:1,y:1},itemIds:["a"],collectedIds:[],moved:false,defeated:false,complete:false};statsPlayer.x=1;statsPlayer.y=1;syncStats();
+assert.match(statusUI.mission.value,/COMBAT PRACTICE · Move 0\/1/);
+const practiceWrites=statusUI.mission.writes;syncStats();assert.equal(statusUI.mission.writes,practiceWrites);
+statsHost.trainingFixture.complete=true;syncStats();
+assert.match(statusUI.mission.value,/TRAINING COMPLETE/);assert.equal(state.trainingCompletions,1);
+delete statsHost.trainingFixture;delete state.world.r413Training;delete statsRun.tutorialSandbox;delete statsRun.trainingChamber;syncStats();
+assert.equal(statusUI.mission.value,"TEST FLOOR — Find gate","return to ordinary gameplay restores the campaign objective");
 assert.equal(statusUI.score.value,"000017");assert.equal(fixedGold.value,"42");assert.equal(statusUI.bronze.value,"BRONZE 1");
 assert.equal(statusUI.quickLevelUp.value,"LEVEL-UP AVAILABLE");assert.equal(attrs.get("aria-label"),"Choose your unused level-up");
 const statusWrites=()=>[...statusFields.map(k=>statusUI[k].writes),fixedGold.writes,attrsWrites.count];

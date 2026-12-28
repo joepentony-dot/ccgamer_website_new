@@ -14,11 +14,11 @@ import { readSierraCrossfireScreenScores } from "./arena/read-sierra-crossfire-s
 import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs?ccg_rev=20261216_terminal_v1";
 import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sierra-one-click-launch.mjs";
 
-import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261220_rate_limit_v4";
+import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261228_arena_refresh_v1";
 
-import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261220_arena_membership_v1";
+import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261228_arena_refresh_v1";
 import {createArenaNativeStartGate} from "./arena/client/arena-native-start-gate.mjs";
-import {createArenaParticipation} from "./arena/client/arena-participation.mjs?ccg_rev=20261220_rate_limit_v4";
+import {createArenaParticipation} from "./arena/client/arena-participation.mjs?ccg_rev=20261228_arena_refresh_v1";
 const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261220_rate_limit_v4";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
@@ -183,7 +183,7 @@ export async function mountCrossfirePreview({
       if(!win.CCG_SUPABASE_URL)await import("../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../ccg-supabase-client.js");
       if(disposed||!isCurrent())return;
-      top5=createArenaTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,observer:localRun,isCurrent,prepareStart:async()=>{
+      top5=createArenaTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,makeTransport:participation.makeTransport,observer:localRun,isCurrent,prepareStart:async()=>{
         if(disposed||!isCurrent()||!localRun.sawGameOver||!["attract","completed","invalid"].includes(localRun.phase))return false;
         autoStarter?.cancel();rankedStarter?.cancel();
         rankedStarter=new SierraOneClickStarter({onArm:()=>localRun.armFromUserF1(),onPress:startF1,onRelease:releaseF1});return true;
@@ -198,7 +198,7 @@ export async function mountCrossfirePreview({
   rankedStart?.addEventListener("click",beginRanked);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();if(!pendingReceipt())top5?.invalidate();}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",gameKey:GAME_KEY,win,participation,checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Crossfire",gameKey:GAME_KEY,win,fetchImpl:scoreFetchImpl,participation,checkStatus:()=>void top5?.checkStatus()});
   }
   statusCheck?.addEventListener("click",()=>{void top5?.checkStatus();});
   let lastVisibleScore=null;

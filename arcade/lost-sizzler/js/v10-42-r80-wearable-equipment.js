@@ -281,7 +281,9 @@
     }
     clearSlotEffect(player,slot);
     slots[slot]=next;applySlotEffect(player,slot,next);state.equips++;
-    try{if(typeof noteTrainingGear==="function")noteTrainingGear(run,host,player,"equip",next,old)}catch(_){}
+    const learned=typeof noteTrainingGear==="function"&&equipmentPractice()&&
+      noteTrainingGear(run,host,player,"equip",next,old);
+    if(learned&&mode==="inventory")returnToGameFromPanel();
     try{S?.sfx?.("armour")}catch(_){}
     wearableEquipNotice(`${SLOT_LABELS[slot]} ${old?"REPLACED":"EQUIPPED"}`,old?`${next.name} equipped. ${old.name} returned to inventory.`:`${next.name}. ${effectText(next)}.`,"green");
     try{if(typeof sync==="function")sync()}catch(_){}
@@ -401,21 +403,94 @@
     };
   }
 
+  // Authored lesson 2 only: keep the real inventory actions and make their
+  // jacket easy to equip from the top of the real inventory.
+  function equipmentPractice(){
+    return typeof r493EquipmentPracticeActive==="function"&&r493EquipmentPracticeActive(run,host,world)
+      ?r493EquipmentPracticeStatus(host.trainingFixture):null;
+  }
+  function guidedBodyCandidate(player,practice){
+    const next=practice?.next;if(next?.action!=="equip")return null;
+    const index=player.inventory?.findIndex(item=>item?.trainingGearId===next.id)??-1;
+    return index>=0?{item:player.inventory[index],index}:null;
+  }
+  function renderEquipmentPractice(player){
+    const objective=document.getElementById("inventory-objective"),practice=equipmentPractice();
+    document.getElementById("inventory-close-top")?.classList.remove("r493-practice-action");
+    if(!objective||!practice)return;
+    const list=document.getElementById("inventory-list"),next=practice.next;
+    const candidate=guidedBodyCandidate(player,practice);
+    const action=candidate&&list?.querySelector(`[data-r80-equip="${candidate.index}"]`);
+    action?.classList.add("r493-practice-action");
+    action?.closest(".inventory-slot")?.classList.add("r493-practice-target");
+    const body=document.querySelector('#r80-wearable-strip [data-r80-equip-slot="body"]');
+    body?.classList.add("r493-practice-action");
+    body?.closest(".r80-wearable-card")?.classList.add("r493-practice-target");
+    list?.querySelectorAll("[data-drop]").forEach(button=>{
+      if(r493TrainingDropProtected(run,host,world,player,player.inventory?.[Number(button.dataset.drop)])){
+        button.disabled=true;button.title="Keep this item for the equipment lesson.";
+      }
+    });
+    objective.innerHTML=`<section class="r493-equipment-coach" aria-label="Equipment practice progress">
+      <div role="status" aria-live="polite"><strong>${next?"Scavenger Jacket · +2 max armour · 0/1":"Jacket equipped · 1/1"}</strong></div>
+      ${next?'<button type="button" class="r493-practice-next primary">Equip Jacket</button>':""}
+      </section>`;
+    if(!next)return;
+    const owner=run,button=objective.querySelector(".r493-practice-next");
+    button.onclick=()=>{
+      if(run!==owner||mode!=="inventory")return;
+      const current=guidedBodyCandidate(player,equipmentPractice());
+      if(current)equipWearable(player,current.index);
+    };
+  }
+  function renderBridgePractice(player){
+    const f=typeof r497BridgePractice==="function"?r497BridgePractice(run,world,host):null;
+    const objective=document.getElementById("inventory-objective");
+    if(!f||!objective||!player)return;
+    const p=r497BridgePracticeStatus(f,host.weightBridge,player),list=document.getElementById("inventory-list"),ix=player.inventory.findIndex(i=>i?.kind==="potion");
+    const needsDrop=p.completed===0,drop=needsDrop?list?.querySelector(`[data-drop="${ix}"]`):null;
+    const target=drop||document.getElementById("inventory-close-top");
+    target?.classList.add("r493-practice-action");
+    drop?.closest(".inventory-slot")?.classList.add("r493-practice-target");
+    if(ix>=0&&r497BridgePotionReserved(run,world,host,player,player.inventory[ix])){
+      const use=list?.querySelector(`[data-use="${ix}"]`);
+      if(use){use.disabled=true;use.title="Keep this potion for the bridge exercise."}
+    }
+    objective.innerHTML=`<section class="r493-equipment-coach r497-bridge-coach" aria-label="Bridge practice progress">
+      <div role="status" aria-live="polite"><strong>Bridge practice · ${p.completed}/5 complete</strong></div>
+      <ol>${p.steps.map(step=>`<li class="${step.done?"done":step===p.next?"current":""}"${step===p.next?' aria-current="step"':""}><span aria-hidden="true">${step.done?"✓":step===p.next?"➤":"○"}</span> ${escHtml(step.label)}</li>`).join("")}</ol>
+      <p>${needsDrop?"Drop the practice potion, not USE.":"Return to the game to follow the current step."}</p>
+      <button type="button" class="r493-practice-next primary">${drop?"Drop Restoration Potion":"Back to Game"}</button></section>`;
+    const button=objective.querySelector(".r493-practice-next");
+    button.disabled=!target;button.onclick=()=>target?.click();
+  }
+  function renderRecoveryPractice(player){
+    if(!player||typeof r498RecoveryPotionReserved!=="function")return;
+    document.getElementById("inventory-list")?.querySelectorAll("[data-use],[data-drop]").forEach(button=>{
+      const index=Number(button.dataset.use??button.dataset.drop);
+      if(r498RecoveryPotionReserved(run,world,host,player,player.inventory?.[index])){
+        button.disabled=true;button.title="Keep the last potion for death-cache recovery.";
+      }
+    });
+  }
   function renderLoadout(){
     const player=currentPlayer(),loadout=document.getElementById("inventory-loadout");if(!player||!loadout)return;
     const board=loadout.querySelector(".r71-equipment-board");if(!board)return;
     let strip=loadout.querySelector("#r80-wearable-strip");
     if(!strip){strip=document.createElement("div");strip.id="r80-wearable-strip";strip.className="r80-wearable-strip";board.insertAdjacentElement("afterend",strip)}
-    const slots=wearables(player);
+    const slots=wearables(player),practice=equipmentPractice();
     strip.innerHTML=SLOT_ORDER.map(slot=>{
-      const item=slots[slot],candidate=bestCarriedForSlot(player,slot),action=candidate?(item?({UPGRADE:"SWAP BEST",DOWNGRADE:"KEEP CURRENT",REPLACE:"COMPARE / SWAP","TRADE-OFF":"COMPARE / SWAP"})[equipmentSwapLabel(item,candidate.item,player)]:"EQUIP BEST"):"";
+      const item=slots[slot],guided=practice&&slot==="body",candidate=guided?guidedBodyCandidate(player,practice):bestCarriedForSlot(player,slot),action=candidate?(guided?"EQUIP JACKET":item?({UPGRADE:"SWAP BEST",DOWNGRADE:"KEEP CURRENT",REPLACE:"COMPARE / SWAP","TRADE-OFF":"COMPARE / SWAP"})[equipmentSwapLabel(item,candidate.item,player)]:"EQUIP BEST"):"";
       const equipButton=candidate?`<button type="button" data-r80-equip-slot="${slot}" aria-label="${escHtml(action+" "+candidate.item.name+" in "+SLOT_LABELS[slot]+" slot. "+wearableActionDescription(player,candidate.item))}" title="${escHtml(wearableActionDescription(player,candidate.item))}" >${action}</button>`:"";
       const unequipButton=item?`<button type="button" data-r80-unequip="${slot}" aria-label="${escHtml("Unequip "+item.name)}">UNEQUIP</button>`:"";
       return `<article class="r80-wearable-card ${item?"equipped":"empty"}" data-r80-slot="${slot}"><span>${SLOT_LABELS[slot]}</span>${r345GearIcon(slot,item)}<b>${escHtml(item?.name||"EMPTY")}</b><small>${escHtml(item?effectText(item).replace(/^[^·]+ · /,""):candidate?"CARRIED: "+candidate.item.name:"FIND IN CHESTS")}</small><div class="r80-wearable-actions">${equipButton}${unequipButton}</div></article>`
     }).join("");
     strip.querySelectorAll("[data-r80-equip-slot]").forEach(button=>button.addEventListener("click",event=>{
       event.preventDefault();event.stopPropagation();
-      equipBestForSlot(player,String(button.dataset.r80EquipSlot||""))
+      const slot=String(button.dataset.r80EquipSlot||""),practice=equipmentPractice();
+      if(slot==="body"&&practice){
+        const candidate=guidedBodyCandidate(player,practice);if(candidate)equipWearable(player,candidate.index);
+      }else equipBestForSlot(player,String(button.dataset.r80EquipSlot||""))
     }));
     strip.querySelectorAll("[data-r80-unequip]").forEach(button=>button.addEventListener("click",()=>unequipWearable(player,String(button.dataset.r80Unequip||""))));
     const frame=loadout.querySelector(".r71-character-frame");
@@ -464,7 +539,7 @@
       // the same equipment slot after an Enter-driven equip/swap/unequip.
       const focusedSlot=document.activeElement?.closest?.("#r80-wearable-strip [data-r80-slot]")?.dataset.r80Slot||null;
       const result=baseRender.apply(this,args);
-      renderLoadout();decorateInventory();
+      renderLoadout();decorateInventory();renderEquipmentPractice(currentPlayer());renderBridgePractice(currentPlayer());renderRecoveryPractice(currentPlayer());
       if(focusedSlot){
         const next=document.querySelector(`#r80-wearable-strip [data-r80-slot="${focusedSlot}"] button`)
           ||document.getElementById("inventory-close-top");

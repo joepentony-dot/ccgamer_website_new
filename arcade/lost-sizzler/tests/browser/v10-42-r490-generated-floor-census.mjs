@@ -65,6 +65,57 @@ try{
         assert.ok(horde.id&&horde.depth>1&&!horde.sanctuary&&!horde.gallery&&horde.actors>0&&horde.valid&&horde.supplies>0&&horde.badSupplies.length===0,"Floor 7 live horde missing or unsafe: "+JSON.stringify(horde));
         console.log("HORDE "+JSON.stringify({label,...horde}));
       }
+      // A real late-decorated floor reserves many more rooms than the
+      // isolated generator. Confirm each fight remains available and optional.
+      for(const [floor,type,sample] of [[4,"briar"],[7,"tide"],[13,"reaper"],
+        [3,"emberback",0],[6,"glasswing",0],[8,"marshal",0],[11,"oracle",0],[14,"stormhart",4]]){
+        const result=await page.evaluate(({floor,sample})=>{
+          // Pin incidental scatter only for the new fixtures. Sample 4 on
+          // floor 14 placed sanctuary overflow inside the challenge chamber.
+          const random=Math.random;
+          try{
+            if(sample!=null){
+              let n=100*sample+floor;
+              Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+            }
+            beginRun({seed:sample==null?"R500-3":"R502-"+sample});
+            run.floor=floor;run.deepest=floor;run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+            startWorld(PGR.floorSeed(run),false,true,false);
+          }finally{Math.random=random}
+          const opponents=host.enemies.filter(e=>e.r500Miniboss);
+          const e=opponents[0];if(!e)return {missing:true,floor};
+          const room=world.rooms[e.r500Room],edge=world.edges.find(edge=>edge.b===room.id);
+          const trial=host.floorTrial;
+          const avoid=SYS.lootForbiddenCells(host);
+          const before=JSON.stringify([host.objective,trial,host.doors]);
+          const extra=SYS.r500PrepareMiniboss(world,host,run);
+          return {type:e.r500Miniboss,count:opponents.length,extra,
+            valid:!host.enemies.some(o=>o!==e&&(o.r492Bellkeeper||o.r492AshenDuelist||
+              (o.alive&&W.roomAt(world,o.x,o.y)===room.id)))&&room.r500Challenge===true&&room.optional===true&&room.id===W.roomAt(world,e.x,e.y)&&
+              !avoid.has(e.x+","+e.y)&&!SYS.inSanctuary(world,e.x,e.y)&&edge?.path.every(p=>W.playerWalkable(world.map,p.x,p.y,host)),
+            unchanged:before===JSON.stringify([host.objective,trial,host.doors]),
+            trialSafe:!(trial?.roomIds||[]).includes(room.id)&&
+              (floor!==7||(trial?.kind==="crypt-braziers"&&trial.nodes.length===10&&
+                trial.nodes.every(q=>Math.abs(q.x-edge.path[0].x)+Math.abs(q.y-edge.path[0].y)>3)))};
+        },{floor,sample});
+        assert.deepEqual(result,{type,count:1,extra:null,valid:true,unchanged:true,trialSafe:true},label+" floor "+floor+" "+JSON.stringify(result));
+        // Approach with the real cooldowns, rather than forcing an instant
+        // attack. Keep the host's normal damage scaling and loot placement.
+        const combat=await page.evaluate(()=>{
+          const e=host.enemies.find(enemy=>enemy.r500Miniboss);
+          p1.x=e.x+2;p1.y=e.y;
+          for(let i=0;i<100&&!e.r484WindupMs;i++)hostEnemyStep(50);
+          const marked=e.r484Cells?.some(q=>q.x===p1.x&&q.y===p1.y);
+          const start=run.stats.kills,champions=run.stats.champions||0;
+          damageEnemy(e,1000,e.weakness,p1);
+          damageEnemy(e,1000,e.weakness,p1);
+          const loot=host.items.filter(q=>q.id==="r500-cache-"+e.id);
+          return {marked,dead:!e.alive,kills:run.stats.kills-start,champions:run.stats.champions-champions,
+            safe:loot.length===1&&loot[0].active&&!SYS.lootForbiddenCells(host).has(loot[0].x+","+loot[0].y)};
+        });
+        assert.deepEqual(combat,{marked:true,dead:true,kills:1,champions:1,safe:true},label+" "+type+" "+JSON.stringify(combat));
+        console.log(sample==null?"R500 optional chamber, attack and reward PASS":"R502 optional chamber, attack and reward PASS",label,floor,type);
+      }
       assert.deepEqual(errors,[]);
     }finally{await context.close()}
   }

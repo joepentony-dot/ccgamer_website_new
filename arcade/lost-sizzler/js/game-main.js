@@ -113,7 +113,7 @@ function clearAbandonedRun(){
   const radar=$("radar-canvas"),radarContext=radar?.getContext?.("2d");radarContext?.clearRect(0,0,radar.width,radar.height);
 }
 async function quitToMenu(){
-  if(typeof r491Course!=="undefined")r491Course=null;document.getElementById("r491-training-complete")?.remove();
+  if(typeof r491Course!=="undefined"){if(r491Course&&r491CourseOwnsRun()&&r492TrainingHudMode(run,world))r491CourseRetryIndex=r491Course.index;r491Course=null}document.getElementById("r491-training-complete")?.remove();
   hideStaticPanels();closeInventoryForMenu();UI.pause.classList.add("hidden");UI.floorComplete?.classList.add("hidden");UI.levelUp?.classList.add("hidden");UI.end.classList.add("hidden");
   mode="menu";clearAbandonedRun();setRunPresentation(false);S.setStalkerNear(false);S.setNamedEnemy?.(null);S.startMusic();UI.menu.classList.remove("hidden");refreshCollection();syncFullscreenState()
 }
@@ -121,7 +121,7 @@ async function quitToMenu(){
 function syncTrainingRestartButton(){
   const quit=$("pause-quit-btn");if(!quit)return;
   let button=$("training-restart-btn");
-  const available=Boolean(run?.tutorialSandbox&&trainingChamberPlan(run.trainingChamber));
+  const available=Boolean(r492TrainingHudMode(run,world)&&trainingChamberPlan(run.trainingChamber));
   if(!button&&available){
     button=document.createElement("button");button.id="training-restart-btn";button.type="button";button.textContent="Restart Practice";
     button.addEventListener("click",()=>{void restartTrainingChamber()});
@@ -136,11 +136,50 @@ function syncTrainingRestartButton(){
     quit.insertAdjacentElement("beforebegin",skip);
   }
   if(skip){skip.classList.toggle("hidden",!canSkip);skip.disabled=!canSkip}
+  r495RefreshHazardRetryCopy();
+}
+// A failed no-damage lesson is already impossible to complete. Offer the
+// existing same-lesson restart once, rather than leave the learner stranded.
+function r495FailedHazardPractice(runState,worldState,hostState){
+  const f=hostState?.trainingFixture;
+  return r492TrainingHudMode(runState,worldState)&&["trap-basics","crossbow-basics","boulder-basics"].includes(runState.trainingChamber)&&f?.id===runState.trainingChamber&&f.failed&&!f.complete?f:null;
+}
+let r495RetryCopyActive=false;
+function r495RefreshHazardRetryCopy(){
+  const fixture=r495FailedHazardPractice(run,world,host);
+  if(!fixture&&!r495RetryCopyActive)return;
+  const panel=UI.pause?.querySelector(".panel"),heading=panel?.querySelector("h2"),copy=panel?.querySelector("p");
+  if(!heading||!copy)return;
+  if(fixture){
+    r495RetryCopyActive=true;
+    if(!heading.dataset.r495Original){heading.dataset.r495Original=heading.textContent;copy.dataset.r495Original=copy.textContent}
+    const message="Damage taken. Continue or Restart Practice will reset this lesson with full health. You keep your place in the course.";
+    if(heading.textContent!=="Practice failed")heading.textContent="Practice failed";
+    if(copy.textContent!==message)copy.textContent=message;
+  }else if(heading.dataset.r495Original){
+    heading.textContent=heading.dataset.r495Original;copy.textContent=copy.dataset.r495Original;
+    delete heading.dataset.r495Original;delete copy.dataset.r495Original;
+    r495RetryCopyActive=false;
+  }
+}
+function r495OfferHazardRetry(){
+  const fixture=r495FailedHazardPractice(run,world,host);
+  if(!fixture||fixture.r495RetryOffered||fixture.r495RetryPending||mode!=="playing")return;
+  const owner=run,ownerHost=host,ownerWorld=world;
+  fixture.r495RetryPending=true;
+  queueMicrotask(()=>{
+    fixture.r495RetryPending=false;
+    if(mode!=="playing"||run!==owner||host!==ownerHost||world!==ownerWorld||r495FailedHazardPractice(run,world,host)!==fixture)return;
+    if(!openPauseMenu())return;
+    fixture.r495RetryOffered=true;
+    syncTrainingRestartButton();
+    requestAnimationFrame(()=>{if(mode==="paused"&&run===owner&&host===ownerHost)$("training-restart-btn")?.focus({preventScroll:true})});
+  });
 }
 let trainingRestartPending=false;
 async function restartTrainingChamber(){
   const previousRun=run,chamber=run?.trainingChamber,course=r491Course;
-  if(trainingRestartPending||mode!=="paused"||!run?.tutorialSandbox||!trainingChamberPlan(chamber))return false;
+  if(trainingRestartPending||mode!=="paused"||!r492TrainingHudMode(run,world)||!trainingChamberPlan(chamber))return false;
   trainingRestartPending=true;
   try{
     const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();
@@ -155,7 +194,7 @@ async function restartTrainingChamber(){
     try{started=beginRun({trainingChamber:chamber});if(started===false)r491Course=null}
     catch(error){r491Course=null;throw error}
     finally{if(onboarding)onboarding.choiceAccepted=accepted}
-    if(started!==false){settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
+    if(started!==false){if(course&&r491Course===course)r491CourseRetryIndex=null;settlePauseAttackCadence("practice-restart");focusGameplayKeyboard()}
     return started;
   }finally{trainingRestartPending=false}
 }
@@ -209,7 +248,7 @@ function installInventoryAttackResumeBoundary(){
       if(!returningFromInventory&&mode==="inventory"&&UI.inventory&&!UI.inventory.classList.contains("hidden")){
         // TAB opens the modal from gameplay. Give keyboard users a real
         // starting point inside it, favouring an available wearable action.
-        const first=["#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"]
+        const first=[".r493-equipment-coach .r493-practice-next","#r80-wearable-strip button","#inventory-list button","#inventory-close-top","#inventory-close"]
           .map(selector=>UI.inventory.querySelector(selector))
           .find(button=>button&&!button.disabled&&button.getClientRects().length);
         try{first?.focus({preventScroll:true})}catch(_){}
@@ -229,6 +268,9 @@ installInventoryAttackResumeBoundary();
 
 async function resumePausedRun(){
   if(mode!=="paused")return false;
+  // Continue, the pause key and the controller share this path. A spent
+  // boulder or a failed no-damage objective cannot be resumed in place.
+  if(r495FailedHazardPractice(run,world,host))return restartTrainingChamber();
   const fullscreen=document.fullscreenElement?true:await requestPlayFullscreen();
   if(!fullscreen)return false;
   clearPauseAttackCadence("handler-before-resume");
@@ -343,7 +385,7 @@ addEventListener("keydown",e=>{
   const keyboard=controllerHost?.ownsGameplayContext()?controllerHost.keyboardPort:null;
   if(keyboard?.manages(e.code)){
     const result=keyboard.down(e);
-    if(result.accepted&&result.fresh&&result.movement&&p1)maybeDoubleTapDash(p1,e.code);
+    if(result.accepted&&result.fresh&&result.movement&&p1)maybeDoubleTapDash(p1,result.movementCode||e.code);
     return;
   }
   if(p1)setDir(p1,e.code);

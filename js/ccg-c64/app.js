@@ -132,11 +132,38 @@ const screenStage = document.querySelector(".ccg-c64-screen-stage");
 
 // Desktop artwork has an independent lifecycle; never change Arena, input,
 // score or media ownership. The reviewed release flag is OFF by default.
-// No manifest, import, styling or image network work on mobile or Arena.
+// Desktop mounts and phone panels have separate eligibility checks.
 let desktopArtworkGeneration = 0;
 let desktopArtworkModule = null;
+let mobileBezelPresentation = null;
+let mobileBezelMountPending = false;
+let mobileArtworkSelection = null;
+
+// Begin only on entry to touch play. The optional module owns all decoration.
+// It can arrive before or after verified library or Arena selection.
+async function mountMobileBezelPresentation() {
+  if (mobileBezelPresentation || mobileBezelMountPending || !mobilePlayMedia?.matches ||
+      !mobilePlayActive || !screenStage || !screenBezel) return;
+  mobileBezelMountPending = true;
+  try {
+    const {mountMobileCabinet} = await import("./artwork/mobile-cabinet.mjs");
+    if (!mobilePlayActive || !mobilePlayMedia.matches) return;
+    mobileBezelPresentation = mountMobileCabinet({
+      stage: screenStage, screen: screenBezel,
+      controls: [mobilePlaybar, mobileGameActions, mobileKeyboardPanel, mobileVaultPanel,
+        ...document.querySelectorAll(".ccg-c64-touch-controls, .ccg-c64-touch-options")].filter(Boolean),
+      current: selection => running && selection === mobileArtworkSelection &&
+        selection.machine === machine && activeLibraryEntryId === selection.entry.id &&
+        currentSessionGame.gameKey === "library:" + selection.entry.id
+    });
+    mobileBezelPresentation?.select(mobileArtworkSelection);
+  } catch { /* Optional artwork must never prevent play. */ }
+  finally { mobileBezelMountPending = false; }
+}
 function clearDesktopArtwork() {
   desktopArtworkGeneration++;
+  mobileArtworkSelection = null;
+  mobileBezelPresentation?.select(null);
   desktopArtworkModule?.unmountDesktopCabinet(screenStage);
 }
 function canMountDesktopArtwork(entry) {
@@ -149,6 +176,11 @@ function canMountDesktopArtwork(entry) {
       String(entry.title || "").toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(name));
 }
 async function mountSelectedDesktopArtwork(entry, bytes) {
+  if (typeof mobilePlayMedia !== "undefined" && mobilePlayMedia?.matches &&
+      window.CCG_DESKTOP_CABINETS_ENABLED === true && entry?.approved && entry.id !== "blast-0448") {
+    mobileArtworkSelection = {entry, bytes, machine};
+    mobileBezelPresentation?.select(mobileArtworkSelection);
+  }
   if (!canMountDesktopArtwork(entry)) return;
   const generation = desktopArtworkGeneration;
   const verifiedMachine = machine;
@@ -217,7 +249,7 @@ const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
 // The verified local disk uses the existing cabinet and first-final reader.
 // This path never carries a catalogue identity or ranked/pilot admission.
-async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2")) {
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1")) {
   if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
       mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
   const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
@@ -243,7 +275,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261226_arena_closed_board_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261228_arena_refresh_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -269,7 +301,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -294,7 +326,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261226_arena_closed_board_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261228_arena_refresh_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -483,6 +515,7 @@ function setMobilePlaying(active, label = "") {
   }
   if (!enabled && mobileVaultPanel && !mobileVaultPanel.hidden) closeMobileVaultPanel();
   mobilePlayActive = enabled;
+  if (enabled && typeof mountMobileBezelPresentation === "function") void mountMobileBezelPresentation();
   // In the immersive mobile view FIRE and UP-to-jump must always be available,
   // regardless of an older per-game toggle preference.
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
@@ -4077,9 +4110,15 @@ async function bootWithHostedFirmware() {
 }
 hostedFirmwareReadyPromise = bootWithHostedFirmware();
 
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
   clearArenaPreview();
+  const restoreSelection = event?.persisted && typeof mobileArtworkSelection !== "undefined" ? mobileArtworkSelection : null;
+  if (typeof mobileBezelPresentation !== "undefined") {
+    mobileBezelPresentation?.dispose();
+    mobileBezelPresentation = null;
+  }
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
+  if (restoreSelection) mobileArtworkSelection = restoreSelection;
   releaseAllInput();
   setAudioPaused(true);
   stopFrameLoop();
@@ -4087,6 +4126,7 @@ window.addEventListener("pagehide", () => {
 
 window.addEventListener("pageshow", event => {
   if (!event.persisted || !running || !machine || frameHandle) return;
+  if (typeof mountMobileBezelPresentation === "function") void mountMobileBezelPresentation();
   setAudioPaused(paused || warpLoadActive);
   if (!document.hidden) sidAudio.resume();
   frameHandle = requestAnimationFrame(frameLoop);

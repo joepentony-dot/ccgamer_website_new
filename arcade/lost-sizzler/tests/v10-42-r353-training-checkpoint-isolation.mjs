@@ -105,8 +105,9 @@ async function verifyPracticeProgressAndRestart(){
  const run={tutorialSandbox:true,trainingChamber:"combat-basics"},h={trainingFixture:{spawn:{x:1,y:1},enemyId:"e",itemIds:["a","b","c"],collectedIds:[]}},p={id:"P1",x:1,y:1};
  assert.equal(api.trainingObjective({},h,p),null);assert(api.trainingObjective(run,h,p).includes("Move 0/1"));assert(!api.noteTrainingPickup(run,h,{id:"a"},{id:"P2"}));assert(!api.noteTrainingPickup(run,h,{id:"other"},p));assert(api.noteTrainingPickup(run,h,{id:"a"},p));assert(!api.noteTrainingPickup(run,h,{id:"a"},p));assert(!api.noteTrainingDefeat(run,h,{id:"e",alive:true},p));assert(!api.noteTrainingDefeat(run,h,{id:"other",alive:false},p));assert(api.noteTrainingDefeat(run,h,{id:"e",alive:false},p));assert(api.noteTrainingPickup(run,h,{id:"b"},p));assert(api.noteTrainingPickup(run,h,{id:"c"},p));assert(!h.trainingFixture.complete);p.x=2;assert(api.trainingObjective(run,h,p).startsWith("TRAINING COMPLETE"));assert(h.trainingFixture.complete);assert(api.trainingObjective(run,h,p).startsWith("TRAINING COMPLETE"));
  const c=main.indexOf("function syncTrainingRestartButton("),d=main.indexOf("function showRulebook(",c);assert(c>=0&&d>c);
- const rapi=new Function('let run={tutorialSandbox:true,trainingChamber:"combat-basics"},mode="paused",calls=[],allowed=true,r491Course=null;const R491_TRAINING_ORDER=["combat-basics"],window={};const document={fullscreenElement:null},trainingChamberPlan=x=>x==="combat-basics"?{}:null,requestPlayFullscreen=()=>Promise.resolve(allowed),quitToMenu=async()=>{calls.push("quit");run=null;mode="menu"},beginRun=o=>{calls.push(o.trainingChamber);mode="playing";return true},settlePauseAttackCadence=()=>calls.push("settle"),focusGameplayKeyboard=()=>calls.push("focus");'+main.slice(c,d)+'return {restart:restartTrainingChamber,calls,set:(r,m)=>{run=r;mode=m},allow:v=>allowed=v}')();
- rapi.allow(false);assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.length,0);rapi.allow(true);const aa=rapi.restart(),bb=rapi.restart();assert.equal(await bb,false);assert.equal(await aa,true);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus");rapi.set({floor:1},"paused");assert.equal(await rapi.restart(),false);
+ const hudModeStart=core.indexOf("function r492TrainingHudMode("),hudModeEnd=core.indexOf("function sync(){",hudModeStart);assert(hudModeStart>=0&&hudModeEnd>hudModeStart);
+ const rapi=new Function(core.slice(hudModeStart,hudModeEnd)+'let run={tutorialSandbox:true,trainingChamber:"combat-basics"},world={r413Training:true},mode="paused",calls=[],allowed=true,r491Course=null;const R491_TRAINING_ORDER=["combat-basics"],window={};const document={fullscreenElement:null},trainingChamberPlan=x=>x==="combat-basics"?{}:null,requestPlayFullscreen=()=>Promise.resolve(allowed),quitToMenu=async()=>{calls.push("quit");run=null;mode="menu"},beginRun=o=>{calls.push(o.trainingChamber);mode="playing";return true},settlePauseAttackCadence=()=>calls.push("settle"),focusGameplayKeyboard=()=>calls.push("focus");'+main.slice(c,d)+'return {restart:restartTrainingChamber,calls,set:(r,m,w={r413Training:true})=>{run=r;mode=m;world=w},allow:v=>allowed=v}')();
+ rapi.allow(false);assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.length,0);rapi.allow(true);const aa=rapi.restart(),bb=rapi.restart();assert.equal(await bb,false);assert.equal(await aa,true);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus");rapi.set({floor:1},"paused");assert.equal(await rapi.restart(),false);rapi.set({floor:1,tutorialSandbox:true,trainingChamber:"combat-basics"},"paused",{});assert.equal(await rapi.restart(),false);assert.equal(rapi.calls.join(","),"quit,combat-basics,settle,focus","stale metadata in a procedural room cannot restart or discard a campaign");
  assert(local.includes("noteTrainingDefeat(run,host,e,attacker)"));assert(local.includes("noteTrainingPickup(run,host,i,p)"));assert(core.includes("r492WriteHudText(UI.mission,trainingText||"));
 }
 await verifyPracticeProgressAndRestart();
@@ -122,8 +123,18 @@ function verifyEquipmentPractice(read,assert){
   const plan=api.trainingChamberPlan("equipment-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.prepareTrainingEquipment(world,host,run);assert(pos);assert(api.SYS.inSanctuary(world,pos.x,pos.y));assert(api.W.playerWalkable(world.map,pos.x,pos.y,host));
-  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingEquipment(p,run,host));assert.equal(p.inventory.length,3);assert.equal(api.PGR.inventoryKindCount(p,"potion"),2);
-  const [rare,superior]=api.makeTrainingKit();assert.equal(rare.armourBonus,2);assert.equal(superior.armourBonus,3);assert.equal(superior.armourBonus-rare.armourBonus,1);assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(api.noteTrainingGear(run,host,p,"equip",superior,rare));assert(api.noteTrainingGear(run,host,p,"unequip",superior));assert(!host.trainingFixture.complete);assert(api.noteTrainingPotion(run,host,p));assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(host.trainingFixture.complete);
+  const p={id:"P1",inventory:[],inventorySlots:5,inventoryCapacityVersion:2};assert(api.seedTrainingEquipment(p,run,host));assert.equal(p.inventory.length,1);assert.equal(api.PGR.inventoryKindCount(p,"potion"),0);
+  const [rare,superior]=api.makeTrainingKit();assert.equal(rare.armourBonus,2);assert.equal(superior.armourBonus,3);
+  assert.match(api.trainingObjective(run,host,p),/0\/1.*Equip Jacket/);
+  assert(!api.noteTrainingGear(run,host,p,"equip",rare),"a click alone cannot complete practice");
+  assert(!api.noteTrainingGear(run,host,p,"equip",superior));assert(!host.trainingFixture.complete);
+  p.wearables={body:rare};
+  assert(!api.noteTrainingGear({...run,tutorialSandbox:false},host,p,"equip",rare));
+  assert(!api.noteTrainingGear(run,host,{...p,id:"P2"},"equip",rare));
+  assert(!api.noteTrainingGear(run,host,p,"unequip",rare));
+  assert(api.noteTrainingGear(run,host,p,"equip",rare));assert(host.trainingFixture.complete);
+  assert(!api.noteTrainingGear(run,host,p,"equip",rare));assert.match(api.trainingObjective(run,host,p),/^TRAINING COMPLETE.*1\/1/);
+  assert(!host.trainingFixture.potionUsed);
  }
  assert(gear.includes('noteTrainingGear(run,host,player,"equip",next,old)'));
  assert(gear.includes('noteTrainingGear(run,host,player,"unequip",old)'));
@@ -308,18 +319,20 @@ function verifyBridgePractice(read,assert){
  const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+cut(play,"function weightBridgeCell(","function bossFightState(")+cut(play,"function activateSwitch(","function triggerSwitch(")+cut(local,"function recoverBridgeThiefStash(","const r302ImpactOrigins=")+`
  let world,host,run,p1,score=0,shake=0;const localPlayers=()=>[p1],S={sfx(){}},P={red:"red",gold:"gold"},showToast=()=>{},floatText=()=>{},burst=()=>{},ring=()=>{},updateQuests=()=>{},performance={now:()=>2000};
  const puzzleFloorCells=()=>[],bridgeThiefRecoveryCells=()=>[];
- return {W,PGR,SYS,trainingChamberPlan,seedTrainingBridge,trainingObjective,weightBridgeBlocks,triggerWeightBridge,activateSwitch,recoverBridgeThiefStash,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;score=0},score:()=>score};
+ return {W,PGR,SYS,trainingChamberPlan,seedTrainingBridge,trainingObjective,r497BridgePotionReserved,r497BridgePracticeStatus,weightBridgeBlocks,triggerWeightBridge,activateSwitch,recoverBridgeThiefStash,set:(w,h,r,p)=>{world=w;host=h;run=r;p1=p;score=0},score:()=>score};
  `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
   const plan=api.trainingChamberPlan("bridge-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.SYS.prepareTrainingBridge(world,host,run);assert(pos);const f=host.trainingFixture,b=host.weightBridge,p={id:"P1",...pos,inventory:[],inventorySlots:5,inventoryCapacityVersion:2,maxHealth:12,maxMana:100,weapon:{id:"pulse"}};api.set(world,host,run,p);
-  assert(api.seedTrainingBridge(p,run,host));assert(api.trainingObjective(run,host,p).includes("Drop"));assert(api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));assert(api.weightBridgeBlocks(p,b.pitTiles[0].x,b.pitTiles[0].y));
-  const item=api.PGR.inventoryRemove(p,0);host.items.push({id:"dropped-training-potion",...pos,kind:"potion",active:true,carriedItem:item});assert(!api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));Object.assign(p,f.landing);api.triggerWeightBridge(p);
-  assert(b.crossed&&b.collapsed);assert.equal(b.stolenItems.length,1);assert.equal(api.score(),500);assert(api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));assert(api.trainingObjective(run,host,p).includes("Shoot"));
+  assert(api.seedTrainingBridge(p,run,host));assert.match(api.trainingObjective(run,host,p),/0\/5.*Drop/);
+  const authored={...world,r413Training:true},potion=p.inventory[0];
+  assert(api.r497BridgePotionReserved(run,authored,host,p,potion));assert(!api.r497BridgePotionReserved(run,world,host,p,potion));assert(!api.r497BridgePotionReserved({...run,tutorialSandbox:false},authored,host,p,potion));assert(!api.r497BridgePotionReserved(run,authored,{...host,weightBridge:null},p,potion));assert(!api.r497BridgePotionReserved(run,authored,host,{...p,id:"P2"},potion));assert(!api.r497BridgePotionReserved(run,authored,host,p,{kind:"torch"}));assert(api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));assert(api.weightBridgeBlocks(p,b.pitTiles[0].x,b.pitTiles[0].y));
+  const item=api.PGR.inventoryRemove(p,0);host.items.push({id:"dropped-training-potion",...pos,kind:"potion",active:true,carriedItem:item});assert.match(api.trainingObjective(run,host,p),/1\/5.*Cross/);assert(!api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));Object.assign(p,f.landing);api.triggerWeightBridge(p);
+  assert(b.crossed&&b.collapsed);assert.equal(b.stolenItems.length,1);assert.equal(api.score(),500);assert(api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));assert.match(api.trainingObjective(run,host,p),/2\/5.*Shoot/);
   const sw=host.switches.find(s=>s.id===b.switchId);assert(!api.activateSwitch(sw,p,false));assert(api.activateSwitch(sw,p,true));assert(b.rebuilt&&!b.collapsed);assert(!api.weightBridgeBlocks(p,b.bridgeTiles[0].x,b.bridgeTiles[0].y));
-  const thief=host.enemies.find(e=>e.id===b.thiefId);assert(thief);assert(api.trainingObjective(run,host,p).includes("Thief"));thief.alive=false;api.recoverBridgeThiefStash(thief,p);
-  assert(b.thiefDefeated&&b.stolenItems.length===0);assert.equal(api.PGR.inventoryKindCount(p,"potion"),1);assert.equal(api.score(),1250);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!api.recoverBridgeThiefStash(thief,p));assert.equal(api.score(),1250);
+  const thief=host.enemies.find(e=>e.id===b.thiefId);assert(thief);assert.match(api.trainingObjective(run,host,p),/3\/5.*Thief/);thief.alive=false;api.recoverBridgeThiefStash(thief,p);
+  assert(b.thiefDefeated&&b.stolenItems.length===0);assert.equal(api.PGR.inventoryKindCount(p,"potion"),1);assert.equal(api.score(),1250);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(api.r497BridgePracticeStatus(f,b,p).completed,5);assert(!api.r497BridgePotionReserved(run,authored,host,p,p.inventory[0]));assert(!api.recoverBridgeThiefStash(thief,p));assert.equal(api.score(),1250);
  }
  assert(read("v10-23-tutorial-guidance.js").includes('bridge.id="training-bridge-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("bridge-basics")'));
 }
@@ -333,14 +346,22 @@ function verifyWindPractice(read,assert){
  const wi=play.indexOf("function triggerHauntedCorridor("),wj=play.indexOf("\nfunction ",wi+1);assert(wi>=0&&wj>wi);
  const api=new Function("window","localStorage",["config.js","world.js","progression.js","systems.js"].map(read).join("\n")+"\nconst W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems,C=window.CCG_CONFIG;"+cut(core,"function trainingChamberPlan(","function startWorld(")+cut(core,"function noteTrainingPickup(","function sync(){")+play.slice(wi,wj)+cut(local,"function r297AutoTorchPickup(","function floorItemCarryCandidate(")+`
  let host,run;const particles=[],S={sfx(){},windWhistle(){}},P={cyan:"cyan"},showToast=()=>{},floatText=()=>{};
- return {W,PGR,SYS,trainingChamberPlan,trainingObjective,noteTrainingPickup,triggerHauntedCorridor,r297AutoTorchPickup,r297IgniteCollectedTorch,set:(h,r)=>{host=h;run=r}};
+ return {W,PGR,SYS,trainingChamberPlan,trainingObjective,noteTrainingPickup,triggerHauntedCorridor,r297AutoTorchPickup,r297IgniteCollectedTorch,r496WindPracticePending,r496WindPracticePickupBlock,set:(h,r)=>{host=h;run=r}};
  `)({}, {getItem:()=>null,setItem:()=>{throw Error("unexpected storage write")}});
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"]){
   const plan=api.trainingChamberPlan("wind-basics"),run=api.PGR.makeRun({difficulty,seed:plan.seed});run.tutorialSandbox=true;run.trainingChamber=plan.id;
   const world=api.W.generate(api.PGR.floorSeed(run));world.floor=1;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);api.W.reconcileSolidFurniture(world,host);api.W.placeWoodenObjectives(world,host);
   const pos=api.SYS.prepareTrainingWind(world,host,run);assert(pos);const f=host.trainingFixture,p={id:"P1",...pos,torchMs:56000,inventory:[{kind:"torch",qty:1}]};api.set(host,run);
   assert.equal(host.spiderNest.corridorCells.length,4);assert(api.trainingObjective(run,host,p).includes("Enter"));api.triggerHauntedCorridor(p);assert.equal(p.torchMs,56000);
+  const authored={...world,r413Training:true},replacement=host.items.find(it=>it.id===f.itemIds[0]);
+  assert.equal(api.r496WindPracticePending(run,world,host,p),null,"generated or stale campaign world must not protect the demonstration flame");
+  assert.equal(api.r496WindPracticePickupBlock(run,world,host,p,replacement),null);
+  assert.equal(api.r496WindPracticePending(run,authored,host,p),f);
+  assert.equal(api.r496WindPracticePickupBlock(run,authored,host,p,replacement).title,"WIND PRACTICE");
+  assert.equal(api.r496WindPracticePickupBlock(run,authored,host,p,{id:"unrelated-torch"}),null);
+  assert.equal(api.r496WindPracticePending(run,authored,host,{...p,id:"P2"}),null);
   Object.assign(p,host.spiderNest.corridorCells[0]);api.triggerHauntedCorridor(p);assert.equal(p.torchMs,0);assert.equal(api.PGR.inventoryKindCount(p,"torch"),1);assert(api.trainingObjective(run,host,p).includes("Collect"));
+  assert.equal(api.r496WindPracticePending(run,authored,host,p),null);assert.equal(api.r496WindPracticePickupBlock(run,authored,host,p,replacement),null);
   Object.assign(p,f.goal);const torch=host.items.find(it=>it.id===f.itemIds[0]);assert(api.r297AutoTorchPickup(torch));api.noteTrainingPickup(run,host,torch,p);assert(!api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));api.r297IgniteCollectedTorch(p);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert.equal(api.PGR.inventoryKindCount(p,"torch"),1);
   Object.assign(p,host.spiderNest.corridorCells[0]);api.triggerHauntedCorridor(p);assert(p.torchMs>0);
  }
@@ -492,7 +513,7 @@ function verifyExitPractice(read,assert){
   Object.assign(p,pos);api.floorComplete(p.name);assert(!f.complete);Object.assign(p,world.exit);api.floorComplete(p.name);assert(f.complete);assert.equal(api.wins(),1);assert(api.trainingObjective(run,host,p).startsWith("TRAINING COMPLETE"));assert(!run.floorComplete);assert.equal(run.floor,1);api.floorComplete(p.name);assert.equal(api.wins(),1);
   const normal=api.PGR.makeRun({difficulty,seed:plan.seed});assert.equal(api.prepareTrainingExit(world,host,normal),null);
  }
- assert(campaign.includes('if(UI?.mission&&!runState.tutorialSandbox)'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
+ assert(campaign.includes('if(UI?.mission&&(!runState.tutorialSandbox||(runState.trainingChamber&&typeof r492TrainingHudMode==="function"&&!r492TrainingHudMode(runState,world))))'));assert(play.includes('if(host.exitOpen){floorComplete(p.name);return}'));assert(read("v10-23-tutorial-guidance.js").includes('exit.id="training-exit-btn"'));assert(read("v10-42-bootstrap.js").includes('startTrainingChamber("exit-basics")'));
 }
 verifyExitPractice(read,assert);
 console.log("R373 Threshold exit gate, real campaign stairs authorization and isolated completion PASS");
@@ -582,8 +603,10 @@ function verifyR382Contracts(read,assert){
  `)(window,{getItem:()=>null,setItem:()=>{throw Error("unexpected write")}});
  const wearable=read("v10-42-r80-wearable-equipment.js"),effectSource=wearable.slice(wearable.indexOf("  function rarityIndex("),wearable.indexOf("  function escHtml("))+wearable.slice(wearable.indexOf("  function gearTierFor("),wearable.indexOf("  function r345GearIcon("));
  window.CCGLostSizzlerV142R80WearableEquipment={effectValues:new Function("PGR",effectSource+"return effectValues")(api.PGR)};
- const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,26);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
- assert.equal(titles.size,26);assert.equal(names.size,7);
+ // R492 adds two contracts; require every earlier contract and both additions.
+ const expectedStats=["wardens","arena","rescue","memory","torches","bridge","timed","champions","generators","shrines","secrets","nest","horde","boulder","expedition","runes","stone","brake","sluice","relicSeals","cryptBraziers","forgeValves","oathbreakers","mirrorSeals","merchantEscort","rooms","prismSurvey","twilightHunt"].sort();
+ const titles=new Set(),names=new Set();for(let floor=2;floor<=8;floor++){const rows=api.catalogue(floor);assert.equal(rows.length,expectedStats.length);assert.deepEqual(rows.map(row=>row.stat).sort(),expectedStats);for(const row of rows){titles.add(row.title);names.add(row.name);assert(row.goal>0&&row.gold>0)}}
+ assert.equal(titles.size,expectedStats.length);assert.equal(names.size,7);
  let offers=0;const offered=new Set();
  for(const difficulty of ["CASUAL","ARCADE","SIZZLER","GOLD MEDAL"])for(let floor=2;floor<=15;floor++){
    const run=api.PGR.makeRun({difficulty,seed:"R382-encounters-"+difficulty+"-"+floor});run.floor=floor;const world=api.W.generate(api.PGR.floorSeed(run));world.floor=floor;const host=api.W.createHostState(world);api.SYS.decorate(world,host,run);
@@ -653,7 +676,7 @@ function verifyInstalledTrainingPotion(read,assert){
  const source=read("v10-25-melee-ammo-balance.js"),core=read("game-core.js");
  const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
  const window={};for(const name of ["config.js","progression.js"])new Function("window",read(name))(window);
- const api=new Function("PGR",cut(source,"  function installSurvival(","\n  function ")+cut(core,"function noteTrainingPotion(","function noteTrainingMerchant(")+`
+ const api=new Function("PGR",cut(source,"  function installSurvival(","\n  function ")+cut(core,"function noteTrainingPotion(","function noteTrainingMerchant(")+cut(core,"function r492TrainingHudMode(","function sync(")+`
  let run={tutorialSandbox:true},host={trainingFixture:{id:"equipment-basics"}},delegated=0,refreshes=0;
  const installed={survival:false},S={sfx(){}},showToast=()=>{},sync=()=>{},renderInventoryPanel=()=>refreshes++;
  let usePotion=()=>{},useInventorySlot=()=>delegated++,hurtPlayer=()=>{};
@@ -669,6 +692,14 @@ function verifyInstalledTrainingPotion(read,assert){
    p.inventory=[{kind:"potion",qty:1}];p.health=2;api.state({}, {trainingFixture:fixture});api[method](p,0);assert.equal(p.health,10);assert.equal(fixture.potionUsed,false);
    p.inventory=[{kind:"potion",qty:1}];p.id="P2";api.state({tutorialSandbox:true},{trainingFixture:fixture});api[method](p,0);assert.equal(fixture.potionUsed,false);
  }
+ const practiceRun={tutorialSandbox:true,trainingChamber:"merchant-basics"},practiceHost={worldRef:{r413Training:true},trainingFixture:{id:"merchant-basics",merchantStage:0}};
+ const potionPlayer={id:"P1",health:2,maxHealth:20,inventory:[{kind:"potion",qty:2}]};
+ api.state(practiceRun,practiceHost);api.hotkey(potionPlayer,0);
+ assert.equal(potionPlayer.inventory[0].qty,1);
+ const health=potionPlayer.health;
+ api.hotkey(potionPlayer,0);api.slot(potionPlayer,0);
+ assert.equal(potionPlayer.health,health);assert.equal(potionPlayer.inventory[0].qty,1);
+ practiceHost.worldRef.r413Training=false;api.slot(potionPlayer,0);assert.equal(potionPlayer.inventory.length,0,"ordinary campaign is not restricted by stale practice flags");
  const before=api.counts()[0];api.slot({inventory:[{kind:"torch"}]},0);assert.equal(api.counts()[0],before+1);
 }
 verifyInstalledTrainingPotion(read,assert);
@@ -695,3 +726,50 @@ await import("./v10-42-r486-triggered-galleries.mjs");
 
 // R487: actual native quest dialogue and R49 frame ownership regression.
 await import("./v10-42-r487-dialogue-controller-owner.mjs");
+
+// R492: new gameplay contracts run inside the existing native qualification.
+await import("./v10-42-r492-hazard-feedback.mjs");
+await import("./v10-42-r492-late-gallery-mechanisms.mjs");
+await import("./v10-42-r492-gloom-prism.mjs");
+await import("./v10-42-r492-prism-survey.mjs");
+await import("./v10-42-r492-aegis-lattice.mjs");
+
+await import("./v10-42-r492-late-room-events.mjs");
+
+await import("./v10-42-r492-living-timed-trials.mjs");
+
+await import("./v10-42-r492-generator-spawn-reservations.mjs");
+
+// R492: optional Iron Bellkeeper miniboss uses the final safe placement and damage owners.
+await import("./v10-42-r492-iron-bellkeeper.mjs");
+
+// R492: second optional miniboss, with mobile pursuit, fixed thrust and recovery.
+await import("./v10-42-r492-ashen-duelist.mjs");
+
+
+// Guided-course menu regression: optional replay has its own responsive
+// section, and no long lesson card is a peer of the primary mode cards.
+{
+ const guide=read("v10-23-tutorial-guidance.js"),core=read("game-core.js");
+ assert(guide.includes('row.insertAdjacentElement("afterend",section)'));
+ assert(guide.includes('section.appendChild(toggle)'));assert(guide.includes('section.appendChild(panel)'));
+ assert(guide.includes('grid-template-columns:minmax(0,1fr)'));
+ const order=JSON.parse(core.match(/const R491_TRAINING_ORDER=Object.freeze\((\[[^\]]+\])\)/)[1]);
+ const replayOrder=[...guide.match(/const lessons=\[\[button,[^\n]+/)[0].matchAll(/\[(\w+),"/g)].map(x=>x[1]);
+ assert.deepEqual(replayOrder,["button","equipment","merchant","traps","crossbow","boulder","wind","memory","torch","bridge","quest","secret","sanctuary","rescue","recovery","alchemy","death","count","guardian","exit","sigil"]);
+ assert.equal(replayOrder.length,order.length);
+ // Execute the exact course entry and menu-return functions against isolated
+ // state. Exiting an authored chapter retains its session index; leaving a
+ // normal campaign never changes it.
+ const main=read("game-main.js"),start=core.indexOf("const R491_TRAINING_ORDER="),end=core.indexOf("async function r491SkipCourse",start);
+ const q=main.indexOf("async function quitToMenu()"),qe=main.indexOf("// R357:",q);
+ const hudOwnerStart=core.indexOf("function r492TrainingHudMode("),hudOwnerEnd=core.indexOf("function sync(){",hudOwnerStart);assert(hudOwnerStart>=0&&hudOwnerEnd>hudOwnerStart);
+ const course=new Function(core.slice(start,end)+core.slice(hudOwnerStart,hudOwnerEnd)+
+ 'let mode="menu",run=null,world=null,trainingLaunchPending=false;const opened=[];const node={classList:{add(){},remove(){}}};const UI={pause:node,floorComplete:node,levelUp:node,end:node,menu:node};const document={getElementById:()=>null};const S={setStalkerNear(){},startMusic(){}};const hideStaticPanels=()=>{},closeInventoryForMenu=()=>{},clearAbandonedRun=()=>{run=null;world=null},setRunPresentation=()=>{},refreshCollection=()=>{},syncFullscreenState=()=>{};async function startTrainingChamber(chamber){opened.push(chamber);run={tutorialSandbox:true,trainingChamber:chamber};world={r413Training:true};mode="playing";return true;}'+
+ main.slice(q,qe)+'return {start:r491StartCourse,quit:quitToMenu,opened,index:i=>{r491Course.index=i;run.trainingChamber=R491_TRAINING_ORDER[i]},resume:()=>r491CourseRetryIndex,campaign:()=>{mode="playing";run={floor:4};world={};},stale:()=>{mode="playing";r491Course={index:3};run={floor:4,tutorialSandbox:true,trainingChamber:R491_TRAINING_ORDER[3]};world={};}}')();
+ assert(await course.start());course.index(7);await course.quit();assert.equal(course.resume(),7);
+ course.campaign();await course.quit();assert.equal(course.resume(),7);
+ course.stale();await course.quit();assert.equal(course.resume(),7,"procedural world with retained tutorial flags cannot overwrite the authentic retry point");
+ assert(await course.start());assert.equal(course.opened[1],order[7]);
+ console.log("R492 guided tutorial replay containment and session resume isolation PASS");
+}

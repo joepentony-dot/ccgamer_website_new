@@ -2,11 +2,11 @@
  * Must be explicitly admitted with exact verified media and a fresh machine.
  * Never attach a receipt to a later local continuation.
  */
-import {createAztecNativeControllerCandidate} from './native-ranked-controller.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2';
-import {createArenaParticipation} from '../../client/arena-participation.mjs';
-import {createArenaSupabaseTransport} from '../../client/arena-supabase-transport.mjs';
+import {createAztecNativeControllerCandidate} from './native-ranked-controller.mjs?ccg_rev=20261228_arena_refresh_v1';
+import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261228_arena_refresh_v1';
+import {createArenaSupabaseTransport} from '../../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1';
 import {arenaRateLimitMessage} from '../../client/arena-rate-limit.mjs';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261228_arena_refresh_v1';
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs';
 import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs';
 
@@ -47,10 +47,12 @@ export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,low
   entry?.status(s,text??words[s]??'LOCAL PLAY ONLY',score,personalBest);
  }
  controller=makeController({enabled:true,aztecAdmission,mediaVerified,freshMachine,win,isCurrent:current,
-  getParticipation:()=>participation.getState(),makeTransport:transport,onBoard:showRows,
+  getParticipation:()=>participation.getState(),makeTransport:pilot?transport:opts=>participation.makeTransport(opts,transport),onBoard:showRows,
   onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},
   onStatus:s=>{if(s.phase!=='local-only'||s.reason)rateLimitWords=s.phase==='local-only'&&s.reason==='rate-limited'?arenaRateLimitMessage(s.retryAfterSeconds):null;
-   status(s.phase,rateLimitWords??words[s.phase],s.localScore,s.personalBest);},
+   // The receipt can be running while the cartridge is still on its card.
+   const waiting=s.phase==='running'&&controller?.observerPhase!=='running';
+   status(s.phase,waiting?'HOLD FIRE TO START THE GAME':rateLimitWords??words[s.phase],s.localScore,s.personalBest);},
   onStartStatus:s=>{
    if(s==='preparing')rateLimitWords=null;
    if(s==='not-ready'||s==='start-failed')status('local-only',rateLimitWords??'SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');
@@ -77,7 +79,9 @@ export function mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,low
   scoreNote:o=>current()&&o&&controller.observerPhase==='running'&&phase==='running'?'AUTOMATIC SCORING ACTIVE':null,
   scoreNoteForFirstFailure,syncMobileVisibility,observe(frame){
    if(!current())return null;
+   const wasArmed=controller.observerPhase==='armed';
    const result=controller.observe(frame);
+   if(wasArmed&&controller.observerPhase==='running'&&phase==='running')status('running');
    const final=frame.firstFailure;
    if(final&&!firstFailure){firstFailure=final;entry.finish(final.score);}
    entry.sync(controller.canArm,controller.observerPhase==='running');

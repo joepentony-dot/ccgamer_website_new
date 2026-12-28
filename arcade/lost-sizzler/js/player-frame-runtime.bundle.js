@@ -2,7 +2,7 @@
 (()=>{
 "use strict";
 if(window.CCGDungeonPlayerFrameArt)return;
-// Dungeon Carnage: original full-frame sprite art experiment, independent of active R489.
+// Dungeon Carnage: original whole-frame character art, including R501 directional silhouettes.
 // All artwork is freshly authored as fitted pixel geometry; no external assets.
 // This module has no game state mutation, network access or DOM side effects.
 const SIZE=64;
@@ -139,6 +139,10 @@ function boot(a,x,y,index,side=false){
   a.rect(x-Math.floor(w/2)+1,y-5,w-1,4,m);
   a.line(x-Math.floor(w/2)+1,y-6,x+Math.floor(w/2)-1,y-6,h);
   a.line(x-Math.floor(w/2),y+1,x+Math.floor(w/2)+toe-1,y+1,m);
+  const tip=x+Math.floor(w/2)+toe;
+  a.line(x-2,y,tip-2,y,h);a.line(x-1,y-1,tip-3,y-1,m);
+  a.put(x-2,y,hi);a.rect(tip-1,y+1,1,2,s);
+  if(index<2){a.line(x-2,y-5,x+1,y-4,s);a.line(x-1,y-3,x+2,y-4,h)}
   if(index>=1)a.line(x-Math.floor(w/2)+1,y-3,x+Math.floor(w/2)-1,y-3,trim);
   if(index>=2){a.rect(x-1,y-4,2,4,h);a.put(x,y-4,hi)}
   if(index===4){a.rect(x-1,y-6,2,2,trim);a.put(x,y-6,hi)}
@@ -153,6 +157,7 @@ function hand(a,x,y,index,back=false){
   const w=index>=3?8:6;
   a.poly([[x-w/2,y-3],[x+w/2,y-3],[x+w/2+1,y+1],[x+2,y+4],[x-3,y+4],[x-w/2-1,y]],s,O);
   a.rect(x-2,y-2,4,4,m);a.line(x-2,y-2,x+2,y-2,h);
+  a.line(x-2,y+1,x,y+1,s);a.put(x+1,y-1,h);
   if(index>=1)a.line(x-3,y+2,x+3,y+2,trim);
   if(index>=2){a.rect(x-1,y-1,3,2,h);a.put(x,y-1,hi)}
   if(index===4)a.put(x+2,y,trim);
@@ -188,6 +193,16 @@ function weapon(a,x,y,id,tier,refinement,angle){
       line([5,-width+1],[len-5,-width+1],highlight);
       line([5,0],[len-4,0],n===2?"#a47039":"#5e778d");
     }
+    // Expose the crossguard beyond the glove at tile scale. The blade
+    // and all ornaments rotate about the same grip as the striking arm.
+    for(const sign of [-1,1]){
+      const span=sign*(width+3),tip=n===1?4:n===3?8:6;
+      line([3,sign*3],[tip,span],O,4);
+      line([3,sign*3],[tip,span],n===0?GOLD:highlight,2);
+      a.put(...v(tip-1,span),metal);
+    }
+    if(n===2)poly([[7,-2],[10,0],[7,2],[5,0]],"#ba3d52");
+    if(n===1)line([6,1],[10,0],"#21799e");
     a.put(...v(-5,0),GOLD_HI);
     return;
   }
@@ -201,6 +216,12 @@ function weapon(a,x,y,id,tier,refinement,angle){
   if(id==="shock"){for(let t=5;t<barrel-2;t+=4)line([t,-5],[t,5],accent,2)}
   if(id==="pierce"){line([9,0],[barrel,0],accent,2);line([10,-2],[barrel-2,-2],shine)}
   if(id==="repeater"){poly([[6,2],[10,2],[10,7],[5,7],[5,4]],"#676054");line([6,6],[9,6],accent)}
+  // A dark collar gives the glowing centre contrast against light stone.
+  line([barrel-1,-2],[barrel-1,2],INK,2);
+  line([barrel-1,-1],[barrel-1,1],accent);
+  a.put(...v(barrel,0),"#fff5ce");
+  if(id==="fire"){for(let i=7;i<=13;i+=3)line([i,-3],[i,-2],GOLD_HI)}
+  if(id==="shock"){for(let i=5;i<barrel-2;i+=4)a.put(...v(i,-4),"#faf6ff")}
   if(tier>=3)line([1,-4],[5,-4],shine,2);
   if(tier>=5)line([barrel-3,-3],[barrel-3,3],GOLD_HI);
   for(let i=0;i<refinement;i++)a.put(...v(2+i*3,1),GOLD_HI);
@@ -209,10 +230,12 @@ function weapon(a,x,y,id,tier,refinement,angle){
 function torch(a,x,y,flame){
   a.line(x,y+6,x,y-12,O,5);a.line(x,y+5,x,y-11,"#815335",3);a.line(x-1,y+4,x-1,y-9,"#c69455");
   a.rect(x-3,y-12,7,4,"#57372b");a.line(x-2,y-10,x+2,y-10,GOLD);
-  const shift=[-1,1,0][flame];
+  const shift=[-2,2,0][flame];
+  a.line(x-2,y-11,x-2,y-9,GOLD_HI);
+  a.line(x-1,y-7,x+1,y-6,"#643123");
   a.poly([[x-4,y-12],[x-5,y-17],[x-2,y-21],[x+shift,y-25],[x+2,y-19],[x+5,y-17],[x+4,y-12]],"#d45625",O);
-  a.poly([[x-3,y-13],[x-3,y-16],[x,y-22],[x+2,y-17],[x+3,y-14],[x+2,y-12]],"#ff9f3c");
-  a.poly([[x-1,y-13],[x-1,y-16],[x+1,y-19],[x+2,y-14],[x+1,y-12]],"#ffe888");
+  a.poly([[x-3,y-13],[x-3,y-16],[x+shift,y-22],[x+2,y-17],[x+3,y-14],[x+2,y-12]],"#ff9f3c");
+  a.poly([[x-1,y-13],[x-1,y-16],[x+1+Math.sign(shift),y-19],[x+2,y-14],[x+1,y-12]],"#ffe888");
   a.put(x,y-14,"#fff8d2");
 }
 function torso(a,body,side,back,palette=null){
@@ -225,8 +248,17 @@ function torso(a,body,side,back,palette=null){
   a.line(L+2,28,L+4,33,h,2);a.line(26,27,side?35:37,27,h);
   if(body<0){
     a.line(29,26,29,36,h,3);a.line(36,27,36,36,m,3);
-    if(!back){a.line(L+2,28,39,39,"#b59061",2);a.put(34,33,GOLD_HI)}
-    else {a.line(25,29,39,38,"#352843",2);a.line(27,29,38,36,h)}
+    a.line(37,32,37,37,s,2);a.put(27,36,hi);a.line(31,37,33,37,h);
+    if(back||side){
+      // Leather field pack with a buckled flap on the unarmoured tunic.
+      const x=side?21:26;
+      a.poly([[x,29],[x+10,29],[x+11,37],[x+9,39],[x+1,39],[x-1,37]],"#633838",O);
+      a.rect(x+1,31,8,6,"#91543b");a.line(x,33,x+9,33,"#502e2f");
+      a.line(x+1,30,x+8,30,"#e09b50");a.rect(x+4,32,2,3,GOLD_HI);
+    }
+    if(!back){a.line(side?32:L+2,28,39,39,"#b59061",2);a.put(34,33,GOLD_HI)}
+    a.poly([[24,26],[32,25],[40,26],[39,28],[33,30],[26,28]],"#a33839",O);
+    a.line(27,27,33,28,"#fa7941");a.line(34,28,38,27,"#d54435");
   }else if(body===0){
     for(let y=29;y<38;y+=3){a.line(L+3,y,R-3,y,s);for(let x=L+4;x<R-3;x+=4)a.put(x+(y%2),y-1,h)}
     a.line(L+2,29,28,27,hi);
@@ -249,7 +281,29 @@ function torso(a,body,side,back,palette=null){
   a.rect(25,39,14,3,"#4d362b");a.line(26,39,37,39,trim);
   a.rect(30,39,5,4,trim);a.rect(31,40,3,2,s);a.put(31,39,hi);
 }
-function head(a,index,side,back){
+// The split hem sits behind the legs. Its displacement follows the existing
+// stride phases, independent of frame rate and suppressed for reduced motion.
+function mantle(a,q,side,palette){
+  const [s,m,h,hi,trim]=palette||pfor(q.outfit.body);
+  const stride=q.action==="move"&&!q.still?[1,2,3,2,0,1,2,1][q.phase]:0;
+  const edge=side?17-stride:17, hem=side?44-Math.floor(stride/2):44;
+  const lining=q.outfit.body<0&&!palette?"#983c3f":s;
+  a.poly([[26,25],[36,25],[side?36:46,hem],[37,42],[34,40],
+    [31,43],[26,41],[edge,hem+2],[edge+2,hem-3],[edge-1,hem-2],[23,32]],lining,O);
+  a.line(24,31,edge+2,hem-4,m,2);
+  a.line(edge+1,hem,23,hem-2,trim);a.put(edge+2,hem,hi);
+  if(!side){a.line(39,33,44,42,m);a.line(40,41,44,42,trim)}
+  else{a.line(23,37,edge+4,hem-3,h);a.line(24,39,edge+6,hem-2,s)}
+}
+function eyes(a,x,y,side,flinch){
+  for(const i of side?[x]:[x,64-x]){
+    const d=i<32?1:-1;
+    a.line(i-d,y-2,i+d,y-1,HAIR);
+    if(flinch){a.line(i-d,y+1,i+d,y,INK);continue}
+    a.rect(i-1,y,3,2,INK);a.put(i-d,y,SKIN_HI);
+  }
+}
+function head(a,index,side,back,flinch){
   const [s,m,h,hi,trim,g]=pfor(index);
   // The baseline human has a readable profile and warm face; equipment changes
   // the whole head silhouette instead of blitting an item icon over the face.
@@ -264,7 +318,24 @@ function head(a,index,side,back){
   }
   if(index<0){
     a.poly(side?[[24,15],[26,10],[35,10],[40,13],[39,17],[34,14],[30,17],[27,20],[24,19]]:[[24,15],[26,10],[36,10],[40,13],[41,17],[37,16],[35,14],[29,17],[25,20],[23,18]],HAIR,O);
-    a.line(27,12,35,12,HAIR_HI,2);a.line(27,13,25,16,HAIR_HI);return;
+    a.line(27,12,35,12,HAIR_HI,2);a.line(27,13,25,16,HAIR_HI);
+    if(back){
+      a.poly([[24,16],[29,14],[35,12],[39,14],[39,21],[36,25],[26,23]],HAIR);
+      a.line(30,15,34,13,HAIR_HI);a.line(27,17,29,16,HAIR_HI);
+    }
+    a.poly([[23,18],[22,13],[25,13],[24,9],[29,10],[33,7],[37,10],[31,12],[26,17]],HAIR,O);
+    a.line(25,11,28,12,HAIR_HI);a.line(30,11,33,9,HAIR_HI);a.line(30,13,34,12,"#be8051");
+    a.line(24,17,25,22,HAIR,2);
+    if(back){a.line(26,19,28,23,HAIR_HI);a.line(38,18,37,22,HAIR_HI)}
+    else{
+      eyes(a,side?38:28,20,side,flinch);
+      a.line(side?30:26,19,side?31:26,21,HAIR);
+      if(!side)a.line(39,18,38,22,HAIR);
+      a.line(side?33:27,17,side?35:29,16,HAIR_HI);
+      a.line(side?33:28,24,side?38:36,24,HAIR_HI);a.line(side?35:30,25,side?38:34,25,HAIR);
+      a.line(side?34:30,23,side?37:33,23,SKIN_HI);
+    }
+    return;
   }
   if(index<=1){
     a.poly([[22,18],[24,12],[28,9],[36,8],[41,12],[43,18],[40,25],[38,28],[26,28],[23,24]],s,O);
@@ -272,9 +343,19 @@ function head(a,index,side,back){
     a.line(25,15,28,11,h,2);a.line(30,10,35,10,hi);
     if(!back){a.poly(side?[[31,16],[37,15],[40,19],[40,23],[36,25],[31,24],[29,20]]:[[27,16],[37,16],[40,19],[38,24],[32,26],[26,24],[24,19]],O);
       a.poly(side?[[33,17],[37,17],[39,20],[38,23],[32,24],[31,20]]:[[28,18],[36,18],[38,20],[36,23],[29,24],[26,20]],SKIN_LIGHT);
-      a.put(side?37:29,20,INK);if(!side)a.put(35,20,INK);
+      eyes(a,side?37:29,20,side,flinch);
+      a.line(side?32:27,23,side?38:37,23,s);a.line(side?33:29,24,side?37:35,24,m);
     }else{a.line(32,11,32,25,h);a.line(27,25,37,25,m)}
-    if(index===1){a.line(24,17,27,14,trim);a.line(37,14,40,17,trim);a.put(32,10,trim)}
+    if(index===0){
+      a.poly([[24,15],[21,16],[23,12],[27,9],[31,8],[35,9],[28,11]],m,O);
+      a.line(25,12,30,9,h);a.put(29,10,hi);
+      a.line(23,19,25,24,m);a.line(24,18,27,15,h);
+    }
+    if(index===1){
+      a.poly([[23,15],[21,10],[26,11],[32,6],[39,11],[36,11],[32,10],[28,13]],s,O);
+      a.line(26,12,32,8,h);a.line(33,9,37,11,m);
+      a.poly([[31,12],[33,10],[35,12],[33,15]],trim,s);a.put(33,12,g);
+      a.line(24,17,27,14,trim);a.line(37,14,40,17,trim);a.put(32,10,trim)}
     return;
   }
   if(index===2){
@@ -283,21 +364,54 @@ function head(a,index,side,back){
     a.line(28,11,35,10,h,2);a.line(24,17,40,17,hi);
     if(!back){a.rect(side?32:26,19,side?10:13,3,O);a.line(side?33:27,19,39,19,g);a.rect(30,23,5,2,h);}
     else a.line(32,11,32,25,h,2);
-    a.rect(30,8,5,4,trim);a.put(32,9,hi);return;
+    const ridge=side?37:32;
+    a.poly([[ridge-3,13],[ridge-2,7],[ridge+2,7],[ridge+3,13]],h,O);
+    a.line(ridge-1,8,ridge-1,12,hi);
+    a.rect(ridge-2,13,5,4,s);a.rect(ridge-1,13,3,3,trim);a.put(ridge,14,hi);
+    if(!back){
+      a.rect(ridge,18,1,6,h);
+      for(let i=-3;i<=3;i+=2)a.rect(ridge+i,23,1,3,O);
+      a.line(side?24:23,18,side?29:25,18,h);a.put(side?27:24,20,trim);
+    }
+    return;
   }
   if(index===3){
     a.poly([[23,16],[24,11],[27,14],[31,8],[34,13],[39,9],[41,15],[43,17],[41,20],[23,20]],m,O);
-    a.line(24,16,41,16,h,2);a.line(24,15,40,15,hi);a.rect(30,12,5,5,s);a.put(32,13,g);a.put(32,14,hi);
-    if(!back){a.put(side?38:28,21,INK);if(!side)a.put(36,21,INK);}
+    a.line(24,16,41,16,h,2);a.line(24,15,40,15,hi);
+    if(!back){
+      const x=side?37:32;
+      a.poly([[x-3,14],[x,10],[x+3,14],[x,18]],trim,O);
+      a.rect(x-1,13,3,3,"#8a3655");a.put(x,13,hi);a.put(x-1,14,g);
+    }else{a.line(29,14,35,14,s);a.put(32,16,trim)}
+    if(!back){
+      a.line(26,19,39,19,SKIN);a.rect(side?32:27,20,side?7:11,3,SKIN_LIGHT);
+      eyes(a,side?37:28,21,side,flinch);
+      a.line(31,23,34,23,SKIN_HI);
+    }
+    for(const dx of [-1,1]){
+      const x=32+dx*9;
+      a.poly([[x,18],[x+dx*4,11],[x+dx*3,18],[x+dx,21]],h,O);
+      a.line(x,17,x+dx*2,15,hi);
+    }
     a.rect(23,19,3,5,m);a.rect(39,19,3,5,m);return;
   }
   a.poly([[21,17],[23,12],[28,8],[32,6],[37,9],[41,12],[43,17],[42,25],[37,28],[27,28],[22,24]],s,O);
   a.poly([[23,16],[27,11],[32,9],[37,11],[41,16],[40,23],[36,26],[28,26],[24,23]],m);
   a.line(27,11,32,8,hi,2);a.line(33,10,39,14,h,2);
   if(!back){a.poly([[24,17],[39,17],[41,20],[38,23],[26,22],[23,20]],O);
-    a.line(25,19,39,19,g,2);a.line(27,18,37,18,hi);a.rect(30,24,5,2,trim);
+    const bridge=side?38:32;
+    a.line(side?31:25,18,bridge-2,20,g,2);a.line(bridge+1,20,41,18,g,2);
+    a.line(bridge-4,19,bridge-2,20,hi);a.put(bridge+2,19,hi);
+    a.poly([[bridge-2,17],[bridge,15],[bridge+2,17],[bridge,24]],trim,s);
+    a.put(bridge,17,hi);a.line(bridge-3,24,bridge,26,h);
+    if(!side)a.line(bridge,26,bridge+3,24,h);
   }else{a.line(32,11,32,25,h,2);a.line(26,24,38,24,trim)}
-  a.line(22,17,25,14,trim);a.line(39,14,42,17,trim);
+  for(const dx of side?[-1]:[-1,1]){
+    const x=32+dx*9;
+    a.poly([[x,23],[x+dx*4,19],[x+dx*2,18],[x+dx*5,11],[x+dx*4,6],[x+dx,12],[x-dx,14]],s,O);
+    a.line(x,16,x+dx*4,9,h,2);a.line(x,18,x+dx*3,16,trim);
+    a.put(x+dx*3,11,hi);a.put(x,17,hi);
+  }
 }
 function pendant(a,i,side,back){
   if(i<0)return;
@@ -376,12 +490,13 @@ function renderFrame(state={}){
   const q=normalize(state),r=raster(),g=geometry(q),{side,back,mirror,dy,weaponGrip,torchGrip,angle,left,right,ws,ts}=g;
   const a=transform(r,mirror,dy),gear=q.outfit;
   const body=q.protection?Math.min(4,q.protection-1):gear.body,palette=q.protection?protectionPalettes[q.protection-1]:null;
+  mantle(a,q,side,palette);
   leg(a,...left,gear.feet,side);leg(a,...right,gear.feet,side);
   arm(a,ts,torchGrip,body,gear.hands,side,palette);
   if(q.torch)torch(a,...torchGrip,q.flame);
   hand(a,...torchGrip,gear.hands,back);
   torso(a,body,side,back,palette);pendant(a,gear.trinket,side,back);charmVisual(a,q,side,back);
-  head(a,gear.head,side,back);
+  head(a,gear.head,side,back,q.action==="hurt"&&!q.still&&q.phase<2);
   arm(a,ws,weaponGrip,body,gear.hands,side,palette);
   const gun=weapon(a,...weaponGrip,q.weapon,q.tier,q.refinement,angle);
   hand(a,...weaponGrip,gear.hands,back);
@@ -469,10 +584,11 @@ function createPlayerFrameRuntime({
       }catch(_){/* Actual visible render owns fallback and error reporting. */}
     })}catch(_){finish()}
   }
-  function draw(ctx,p,{cx,cy,tile,pose,visual,now,still=false}={}){
+  function draw(ctx,p,{cx,cy,tile,pose,visual,now,still=false,freezeFlame=false}={}){
     try{
       if(!ctx||!p||typeof p!=="object"||![cx,cy,tile,now].every(Number.isFinite)||tile<=0){forget(p);return null;}
-      const state=actorState(p,pose,now,still,visual);
+      // Freeze only flame phase; the real draw timestamp owns anchor freshness.
+      const state=actorState(p,pose,freezeFlame?0:now,still,visual);
       const frame=cache.get(state),rect=actorBounds(cx,cy,tile);
       ctx.save();
       try{ctx.imageSmoothingEnabled=false;ctx.shadowBlur=Math.min(3,Math.max(0,Number(ctx.shadowBlur)||0));ctx.drawImage(frame.image,rect.x,rect.y,rect.side,rect.side)}finally{ctx.restore()}

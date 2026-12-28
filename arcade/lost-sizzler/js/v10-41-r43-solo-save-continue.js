@@ -201,7 +201,14 @@
     if(state.summaryNode?.isConnected)return state.summaryNode;
     const buttons=document.querySelector("#menu .game-mode-buttons");if(!buttons)return null;
     let node=document.getElementById("solo-save-summary");
-    if(!node){node=document.createElement("p");node.id="solo-save-summary";node.className="collection-summary solo-save-summary hidden";buttons.insertAdjacentElement("afterend",node)}
+    if(!node){
+      node=document.createElement("p");node.id="solo-save-summary";node.className="collection-summary solo-save-summary hidden";
+      // R492: do not insert save metadata between the mode grid and its
+      // optional replay section when tutorial guidance initialized first.
+      const replay=document.getElementById("training-replay-section");
+      const anchor=replay&&replay.parentElement===buttons.parentElement?replay:buttons;
+      anchor.insertAdjacentElement("afterend",node);
+    }
     state.summaryNode=node;return node
   }
 

@@ -46,7 +46,7 @@ try{
        const hazardSafe=q=>{const hazard=host.hazardRooms.find(h=>h.id===f.hazardId);for(let i=0;i<150&&SYS.hazardCellState(hazard,q.x,q.y,host.floorElapsed).active;i++)updateAlert(100);go(q);sync()};
        go(f.spawn);
        if(id==="combat-basics"){const room=world.rooms[f.roomId];go({x:room.x+2,y:room.y+2});sync();kill(host.enemies.find(e=>e.id===f.enemyId));for(const i of host.items.filter(i=>f.itemIds.includes(i.id)))pickup(i);fire1=0;executeAuthoritativeFire(p1,{x:1,y:0},"native-assisted");}
-       else if(id==="equipment-basics"){const gear=window.CCGLostSizzlerV142R80WearableEquipment;gear.equipWearable(p1,p1.inventory.findIndex(i=>i.trainingGearId==="rare-body"));gear.equipWearable(p1,p1.inventory.findIndex(i=>i.trainingGearId==="superior-body"));gear.unequipWearable(p1,"body");usePotion(p1)}
+       else if(id==="equipment-basics")return {ui:"equipment"};
        else if(id==="merchant-basics"){openShop(host.shops[0],p1);return {ui:"merchant"}}
        else if(id==="trap-basics"||id==="crossbow-basics"){for(const q of f.crossings||[f.crossing])hazardSafe(q);for(const i of host.items.filter(i=>f.itemIds.includes(i.id)))pickup(i)}
        else if(id==="boulder-basics"){triggerBoulder(p1);go(f.escape);for(let i=0;i<30&&host.boulderTrap.active;i++)updateBoulder(500)}
@@ -66,7 +66,10 @@ try{
        else if(id==="sigil-basics"){triggerSigilRoom(p1);for(const e of host.enemies.filter(e=>e.sigilDefender))kill(e);updateFloorObjective();const item=host.items.find(i=>i.kind==="exitSigil"&&i.active);if(item)pickup(item);updateFloorObjective();go(world.exit);floorComplete("test")}
        sync();return{fixture:f,mode}
      },id);
-     if(results.ui==="merchant"){
+     if(results.ui==="equipment"){
+       await page.locator(".r493-equipment-coach .r493-practice-next").click();
+       await page.waitForSelector("#r491-training-complete");
+     }else if(results.ui==="merchant"){
        await page.locator('[data-merchant-tab="sell"]').click();await page.locator('.r345-sell-action').first().click();
        await page.evaluate(()=>{buyShopItem("potion");buyShopItem("magicSack");closeShop()});
      }else if(results.ui==="quest"){
