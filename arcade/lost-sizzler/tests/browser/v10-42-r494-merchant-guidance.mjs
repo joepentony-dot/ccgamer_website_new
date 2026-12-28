@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -91,7 +92,7 @@ try{
     assert.equal(await buy("magicSack").evaluate(e=>e.classList.contains("r494-merchant-action")),true);
     await tap(coach.locator(".r494-merchant-next"));await stage(3,/Return to game/i);state=await snapshot();
     assert.equal(state.sacks,initial.sacks+1);assert.equal(state.score,initial.score);assert.ok(state.gold>=0);
-    await tap(coach.locator(".r494-merchant-next"));await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="trap-basics"&&r491Course.index===3,null,{timeout:20000});
+    await tap(coach.locator(".r494-merchant-next"));await crossDoor(page,"trap-basics",3);
     // Start a new real campaign; use its authentic ordinary merchant handler
     // with a supply-desk fixture (floor 1 normally has an alchemist).
     await page.reload({waitUntil:"domcontentloaded"});
@@ -113,7 +114,7 @@ try{
     await tap(buy("magicSack"));
     const ordinary=await page.evaluate(()=>({gold:run.gold,score,sacks:PGR.magicSackTier(p1)}));
     assert.deepEqual(ordinary,{gold:90,score:1234,sacks:1});
-    assert.deepEqual(errors,[]);console.log("MERCHANT lesson legitimate path and actions, progression 0–3/3, automatic Lesson 4 PASS",viewport,state);
+    assert.deepEqual(errors,[]);console.log("MERCHANT lesson legitimate path and actions, progression 0–3/3, doorway to Lesson 4 PASS",viewport,state);
   }finally{await context.close()}
  }
 }finally{await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

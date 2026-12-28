@@ -1563,7 +1563,13 @@ function updateBossFight(dt){
     fight.attackMs=phase===3?1850:phase===2?2450:3100;
   }
 }
-function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
+function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;
+  // The briefing doorway is outside the rolling lane. Start the warning
+  // only when the learner steps into the path that must be dodged.
+  if(world.r413Training&&run?.tutorialSandbox&&host.trainingFixture?.boulderId===b.id&&
+     (p.x<Math.min(b.start.x,b.end.x)||p.x>Math.max(b.start.x,b.end.x)||
+      p.y<Math.min(b.start.y,b.end.y)||p.y>Math.max(b.start.y,b.end.y)))return;
+  const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
 // R340: preserve warning time and roll cadence across slow frames. Every
 // crossed cell is checked, with a bounded catch-up window and no off-lane roll.
 function updateBoulder(dt){
@@ -1616,8 +1622,19 @@ function movementTriggers(p,deliberate=false){
   r413InstructorInteraction(p);r418RecordQuestDeparture(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
+// R504: a two-cell dash must not skip the dedicated gallery's simulation
+// sample or its ordered safe-crossing credit. Stop on the first actual
+// lesson hazard tile; normal walking and campaign dash remain unchanged.
+function r504TrainingDashBoundary(runState,worldState,hostState,player,x,y){
+  const f=hostState?.trainingFixture;
+  if(!runState?.tutorialSandbox||!worldState?.r413Training||player?.id!=="P1"||
+     !["trap-basics","crossbow-basics"].includes(runState.trainingChamber)||
+     f?.id!==runState.trainingChamber)return false;
+  const h=(hostState.hazardRooms||[]).find(row=>row.id===f.hazardId);
+  return Boolean(h?.cells?.some(q=>q.x===x&&q.y===y));
+}
 function movePlayer(p,dx,dy,dash=false){
-  if(mode!=="playing"||!p||(p.hitStunMs||0)>0)return;
+  if(mode!=="playing"||!p||(p.hitStunMs||0)>0||host?.r504CourseHandoff)return;
   const direction=W.movementDirection?.(dx,dy,p.dir)||{x:dx,y:dy};dx=direction.x;dy=direction.y;if(!dx&&!dy)return;p.dir={x:dx,y:dy};const ox=p.x,oy=p.y;
   for(let n=0;n<(dash?2:1);n++){
     if(dx&&dy&&!diagonalClear(dx,dy,p)){if(n===0)S.sfx("wall");break}
@@ -1643,7 +1660,9 @@ function movePlayer(p,dx,dy,dash=false){
       if(result==="solved"){showToast("STONEWORK VAULT OPEN","The pressure plate releases the supply chest.","gold",6000);updateQuests()}
     }
     if(!r417PlayerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
-    p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
+    p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;
+    if(typeof r504QueueCourseHandoff==="function"&&r504QueueCourseHandoff(p,{x:nx-dx,y:ny-dy}))return;
+    for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
     const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}
     if(host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)hurtPlayer(p,C.stalker.hitDamage,false,C.stalker.name);
     if((!world.r413Training||world.exitRoomId>=0)&&nx===world.exit.x&&ny===world.exit.y){
@@ -1655,7 +1674,8 @@ function movePlayer(p,dx,dy,dash=false){
       r492QuestAfterCommit("prism survey",()=>floatText(p.x,p.y,"PRISM SURVEYED",P.cyan));
       r492RefreshCommittedQuest();
     }
-    updateRoomMessage(p,false);reveal(p);movementTriggers(p,true)
+    updateRoomMessage(p,false);reveal(p);movementTriggers(p,true);
+    if(dash&&world?.r413Training&&run?.tutorialSandbox&&r504TrainingDashBoundary(run,world,host,p,nx,ny))break;
   }
   if(dash){S.sfx("dash");trailBetween(ox,oy,p.x,p.y,p===p2?P.green:P.cyan)}
 }
@@ -1808,6 +1828,7 @@ function furnitureAmbushCell(blocker,attacker){
   return open[0];
 }
 function furnitureAmbush(blocker,attacker){
+  if(run?.tutorialSandbox&&world?.r413Training)return false;
   if(!["barrel","bookcase"].includes(blocker?.type)||host.v131FurnitureEnemyReleased||Math.random()>=FURNITURE_ENEMY_CHANCE)return false;
   const spawn=furnitureAmbushCell(blocker,attacker);if(!spawn)return false;
   const kind=blocker.type==="bookcase"?"ambusher":"scout",floor=Math.max(1,Number(run?.floor||1)),hp=2+floor;
@@ -2495,11 +2516,23 @@ function updateSanctuaryRecovery(p,dt){
   return true;
 }
 function updateLastResortHealth(p,dt){const healthRemains=(host.items||[]).some(i=>i.active&&i.kind==="health");if(healthRemains||p.health>=p.maxHealth){p.healthRegenMs=0;return}p.healthRegenMs=(p.healthRegenMs||0)+dt;if(p.healthRegenMs<120000)return;p.healthRegenMs-=120000;p.health=Math.min(p.maxHealth,p.health+1);p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+1 HP",P.green);showToast("LAST-RESORT RECOVERY","No health pickups remain on this floor. Two minutes survived: +1 health.","green",7000)}
+function restrictTrainingEnemies(runState,worldState,h){
+  if(!runState?.tutorialSandbox||!worldState?.r413Training||!h?.trainingEnemyIds||
+     h.trainingFixture?.id!==runState.trainingChamber)return;
+  for(let i=h.enemies.length-1;i>=0;i--){
+    const e=h.enemies[i];
+    if(h.trainingEnemyIds.has(e.id))continue;
+    if(runState.trainingChamber==="bridge-basics"&&e.bridgeThief&&e.id===h.weightBridge?.thiefId)continue;
+    h.enemies.splice(i,1);h.revision++;
+  }
+}
 function update(dt){
   if(mode==="questdialogue"){fireBuffer1=fireBuffer2=0;r418DialoguePad();return}
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
+  if(host?.r504CourseHandoff&&typeof r504CommitCourseHandoff==="function"&&r504CommitCourseHandoff())return;
   for(const p of localPlayers())if(p&&Number(p.health)<=0)enforceCanonicalDeathState(p);
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
+  if(world?.r413Training&&run?.tutorialSandbox)restrictTrainingEnemies(run,world,host);
   // Pick up teleport/knockback changes made outside a deliberate movement.
   reconcileSequenceTorchOccupants();
   if(host.r434PendingLoot?.length){host.r434LootRetryMs=(host.r434LootRetryMs||0)-dt;if(host.r434LootRetryMs<=0){host.r434LootRetryMs=1000;r434RetryGuaranteedLoot(localPlayers().find(p=>p.health>0));}}
@@ -2514,6 +2547,7 @@ function update(dt){
   }else projectileCD=Math.max(0,projectileCD-dt);
   const p1BufferedAtFrameStart=fireBuffer1>0,p2BufferedAtFrameStart=fireBuffer2>0;
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
+  if(host?.r504CourseHandoff)return;
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0&&!(typeof r496WindPracticePending==="function"&&r496WindPracticePending(run,world,host,p)))p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
@@ -2524,6 +2558,7 @@ function update(dt){
   // Movement is the first keyboard gameplay action in the frame. A busy or faulting
   // combat path must never stop an already-held movement command being serviced.
   if(move1<=0){const d=d1();if(d){movePlayer(p1,d.x,d.y);move1=C.player.moveDelay*(p1.moveMultiplier||1)}}if(p2&&move2<=0){const d=d2();if(d){movePlayer(p2,d.x,d.y);move2=C.player.moveDelay*(p2.moveMultiplier||1)}}
+  if(host?.r504CourseHandoff)return;
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   const p1HeldAttack=isAttackHeldInput(p1)&&(input.has("Space")||input.has("Numpad0")),p2HeldAttack=Boolean(p2&&isAttackHeldInput(p2)&&input.has("Enter"));
   if((p1HeldAttack||p1BufferedAtFrameStart||fireBuffer1>0)&&fire1<=0){const fired=executeAuthoritativeFire(p1,d1(),"buffered");if(fired)fireBuffer1=0;else fire1=0}if(p2&&(p2HeldAttack||p2BufferedAtFrameStart||fireBuffer2>0)&&fire2<=0){const fired=executeAuthoritativeFire(p2,d2(),"buffered");if(fired)fireBuffer2=0;else fire2=0}

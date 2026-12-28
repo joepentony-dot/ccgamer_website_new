@@ -1,3 +1,51 @@
+## 28 December 2026 · R504 connected course 21/21 browser pass
+
+#3480 c31442c7a8 passed the assisted native 21-room course including 20 keyboard crossings. An older broad startup test waited for the retired auto-transition popup. Replace that expectation with real doorway movement. Full fresh checks and reviews remain required, access closed.
+
+The 320-wide equipment check crossed by touch then could not see campaign Items. Use the existing session's real tap and require visible activated controls. Fresh browser validation pending.
+
+## 28 December 2026 · R504 HUD regression harness
+
+#3480 at 900517ccc5 cleared R415, 21 authored starts and R504 doorway checks. Full qualification stopped in R93 at a missing course helper. Import the real course HUD functions in the extracted test and check the directions in addition to existing standalone and campaign assertions. Native Node R93 passed locally. Hosted checks and reviews must follow this new head.
+
+## 28 December 2026 · R504 memory replay framing
+
+Owner reported pad 1 disappeared on reset. Reproduced the training camera pan at 640 and 720. Keep all five pads and replay rune framed. Pending fresh exact-head reviews and hosted course checks on #3480. Closed access retained.
+
+## 28 December 2026 · R504 connected tutorial candidate #3480
+
+Both checks on 6de6b4ab failed at the same R415 open-floor expectation. Reproduced and corrected the blade-only contract, verified both release routes locally and updated the guided browser regressions for physical crossings. Owner authorised reviews and conditional merge after full clearance. Hosted qualification, current reviews and closed-gate production proof pending. See runtime checkpoint.
+
+## 28 December 2026 · R504 Warden qualification dependency
+
+Draft #3480 at 7a0e229649c809a33f672a89addb1e191713a65a passed the earlier R133 gate but both native Node workflows stopped at the R362 Warden fixture: its extracted harness omitted the canonical baseWeapon constructor now used by the R504 loadout. Import the real constructor into that harness and add explicit equipped Pulse Blaster, unlocked firearm and full usable ammo assertions. Eight Warden/difficulty cases and 181 assertions passed in isolated V8 after reproducing the exact ReferenceError. Existing combat assertions retained. No runtime, Sanctuary test, predecessor, public access or release change. Hosted native course remains pending.
+
+## 28 December 2026 · R504 qualification correction
+
+Both R504 draft #3480 Node gates failed at the existing R133 extracted movement owner (missing new training-only helper). Scope the three new dash, enemy-roster and Warp dispatches to authored tutorial worlds, keeping normal campaign callers outside the training-only helpers. Actual-source isolated reproduction corrected, 18 dash cases and 813 doorway/Warp assertions passed; native CI and Chromium remain outstanding. No predecessor check, access, version or release change. See runtime record.
+
+## 28 December 2026 · R504 hosted qualification integration
+
+Existing R504 branch reconciled with Arena #3478 main 7c957bc554169001402106f0edbeded323cffb76; both continuation histories retained. Prepare a single draft PR for native Chromium qualification, not a release. No release approval, access change, production merge or repeated predecessor checks. R504 build markers remain unchanged until release preparation.
+
+## 28 December 2026 · R504 course runtime validation preparation
+
+On existing branch only: doorway planning excludes solid merchants and residents; focused actual-source red/green checks passed. Updated the existing assisted course browser regression for real forward keyboard doorway crossings rather than timed automatic transitions. Native browser execution remains outstanding; see [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release authority or version bump.
+
+## 28 December 2026 · R504 movement-owned connected-room candidate
+
+Existing R504 branch only. Completed nonfinal course lessons unlock an actual forward threshold; a deliberate cardinal crossing queues the next lesson at the next simulation frame rather than using the old automatic menu cycle. The next authored room is streamed with an aligned doorway arrival, not its centre briefing spawn. Standalone and final course completion retain the existing menu owner. This is a development candidate: see Dungeon runtime record for source-executed tests and remaining visual/native acceptance. No release authority or version bump.
+
+## 28 December 2026 · R504 connected doorway topology and practice Warp guard
+
+Existing successor only. A completed authored fixture can plan and open an isolated two-cell threshold from its hazard-free reachable component. The doorway helper is not yet connected to course advancement. Authored P1 Warp use is denied before consuming the spell. See runtime record for 21 actual-layout topology checks and remaining movement integration. No version bump or release authority.
+
+## 28 December 2026 · R504 training work in progress
+
+Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
+
+R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
+
 ## 28 December 2026 — Arena cabinet refresh integration
 
 R503 #3477 merged at bb2f2e9e76715a74470790cc5b68a878d1ccc549 after 9/9 checks and renewed independent review. The reviewed and merged trees match. Preserve the closed game gate. [Arena](ai-work/high-score-arena-crossfire.md) integrates the 23-commit refresh and consent changes from 9f78c699d684642d277d0541af618bc01817dbb1 with this base. No scoring switches, production database changes or private windows. Require current reviews, CI, coordinated release and live verification.

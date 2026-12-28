@@ -115,11 +115,15 @@ const statsPlayer={id:"P1",health:8,maxHealth:10,armor:2,mana:12,maxMana:60,leve
 const statsRun={floor:2,elapsed:10000,alert:0,gold:42,score:17,stats:{kills:3}};
 const statsHost={keysCollected:1,objective:{type:"keys"},exitSigilCollected:false};
 const preferences={sound:true},state={cap:5,score:17,world:{},trainingCompletions:0};
-const syncStats=new Function("UI","p1","run","host","goldNode","preferences","state",actualTrainingObjective+helper+wholeSync+`
+// Exercise the same guided/individual ownership and doorway instructions as sync.
+const courseHud=core.slice(core.indexOf("const R491_TRAINING_ORDER="),core.indexOf("let r491Course=null;"))+
+ core.slice(core.indexOf("function r491CourseOwnsRun("),core.indexOf("async function r491SkipCourse("))+
+ core.slice(core.indexOf("function r504CourseExitText("),core.indexOf("function r491ScheduleTrainingCompletion("));
+const syncStats=new Function("UI","p1","run","host","goldNode","preferences","state",courseHud+actualTrainingObjective+helper+wholeSync+`
  const PGR={roomCompletion:()=>0,merchantGoldBalance:r=>r.gold,floorLevelCap:()=>state.cap,xpNeed:()=>100,inventoryKindCount:(p,kind)=>p.inventory.filter(i=>i.kind===kind).length,floorInfo:()=>({name:"TEST FLOOR"})};
  const SYS={objectiveText:()=>"Find gate"},C={keyTarget:3},explored=new Map(),world=state.world,baseWeapon=()=>({name:"Pulse",power:2}),pad=n=>String(n).padStart(6,"0"),formatRunTime=ms=>String(Math.floor(ms/1000)),pendingLevelCount=p=>p.pendingLevels,renderInventoryHudIfChanged=()=>{},r491ScheduleTrainingCompletion=()=>{state.trainingCompletions++},esc=s=>s,inventoryText=()=>"",updateQuests=()=>{};
  const $=()=>goldNode,document={documentElement:null,querySelector:()=>null},S={isEnabled:()=>preferences.sound},window={};let score=state.score;
- return ()=>{score=state.score;sync()};
+ let r491Course=null;return ()=>{score=state.score;r491Course=state.course??null;sync()};
 `)(statusUI,statsPlayer,statsRun,statsHost,fixedGold,preferences,state);
 syncStats();
 assert.equal(statusUI.health.value,"8/10");assert.equal(statusUI.p2.value,"2");assert.equal(statusUI.mana.value,"12/60");
@@ -141,6 +145,13 @@ assert.match(statusUI.mission.value,/COMBAT PRACTICE · Move 0\/1/);
 const practiceWrites=statusUI.mission.writes;syncStats();assert.equal(statusUI.mission.writes,practiceWrites);
 statsHost.trainingFixture.complete=true;syncStats();
 assert.match(statusUI.mission.value,/TRAINING COMPLETE/);assert.equal(state.trainingCompletions,1);
+state.course={index:0};syncStats();
+assert.match(statusUI.mission.value,/Move onto clear ground/);
+statsHost.r504CourseExit={x:4,y:3};syncStats();
+assert.equal(statusUI.mission.value,"LESSON 1/21 COMPLETE · Walk through the new doorway (3 east, 2 south)");
+state.course={index:1};syncStats();
+assert.match(statusUI.mission.value,/TRAINING COMPLETE/,"a different course cannot supply directions");
+delete state.course;delete statsHost.r504CourseExit;
 delete statsHost.trainingFixture;delete state.world.r413Training;delete statsRun.tutorialSandbox;delete statsRun.trainingChamber;syncStats();
 assert.equal(statusUI.mission.value,"TEST FLOOR — Find gate","return to ordinary gameplay restores the campaign objective");
 assert.equal(statusUI.score.value,"000017");assert.equal(fixedGold.value,"42");assert.equal(statusUI.bronze.value,"BRONZE 1");

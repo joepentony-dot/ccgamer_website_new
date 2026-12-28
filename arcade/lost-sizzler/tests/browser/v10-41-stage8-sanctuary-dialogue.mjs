@@ -42,14 +42,28 @@ try{
 
   // Allow the separate major-notification owner to complete its real startup
   // alert and deferred replay before entering the Sanctuary. Never disable it.
-  await page.waitForFunction(async()=>{
-    const state=window.CCGLostSizzlerV141LandingNotificationPolish?.state;
-    if(state&&(state.majorTimer||state.majorUntil>performance.now()||state.pendingImportant))return false;
-    await new Promise(resolve=>setTimeout(resolve,180)); // existing replay delay is 120 ms
-    return !state||(!state.majorTimer&&!state.pendingImportant&&state.majorUntil<=performance.now());
-  },null,{timeout:20000});
-
-  const result=await page.evaluate(()=>{
+  const result=await page.evaluate(async()=>{
+    // A queued retained toast can itself start a major notification. Observe
+    // both owners in the same browser task as entry, with the original bounds.
+    const deadline=performance.now()+20000;
+    const majorBusy=()=>{
+      const state=window.CCGLostSizzlerV141LandingNotificationPolish?.state;
+      return Boolean(state&&(state.majorTimer||state.pendingImportant||state.majorUntil>performance.now()));
+    };
+    const retainedBefore=Boolean(retainedToast&&toastTimer>0);
+    const retainedTitleBefore=retainedBefore?String(UI.toastTitle.textContent||""):"";
+    let expiredStartupNotices=0;
+    for(;;){
+      if(performance.now()>=deadline)throw Error("Startup notification did not release before Sanctuary entry");
+      if(majorBusy()){await new Promise(resolve=>setTimeout(resolve,50));continue;}
+      if(retainedToast&&toastTimer>0){
+        if(expiredStartupNotices>=16)throw Error("Retained startup notification queue did not release through updateToast");
+        updateToast(Number(toastTimer)+1);expiredStartupNotices++;continue;
+      }
+      await new Promise(resolve=>setTimeout(resolve,180)); // replay delay is 120 ms
+      if(!majorBusy()&&!(retainedToast&&toastTimer>0))break;
+    }
+    if(mode!=="playing"||playMode!=="solo")throw Error("Campaign left play during startup");
     const api=window.CCGLostSizzlerStage8NpcDialogue;
     const depth=(source,marker)=>{const seen=new Set();let current=source,count=0;while(typeof current==="function"&&!seen.has(current)){if(current[marker])count++;seen.add(current);current=current.__ccgOriginal}return count};
     const sanctuaryRooms=world.rooms.filter(candidate=>candidate?.sanctuary),regenTiles=host.sanctuaryRegeneration||[],missingRegen=sanctuaryRooms.filter(candidate=>regenTiles.filter(tile=>Number(tile?.roomId)===Number(candidate.id)).length!==1).map(candidate=>candidate.id);
@@ -60,19 +74,6 @@ try{
     for(let y=room.y;y<=room.y+room.h&&!tile;y++)for(let x=room.x;x<=room.x+room.w;x++)if(W.roomAt(world,x,y)===room.id&&W.walkable(world.map,x,y,host)){tile={x,y};break}
     if(!tile)return{missingTile:true,roomId:room.id};
 
-    // An unrelated start-of-run IMPORTANT INFORMATION notice may still own
-    // the retained banner when Chromium reaches this fixture. The real toast
-    // owner queues the SANCTUARY announcement until that notice expires.
-    // Advance only the existing notification lifecycle before asserting the
-    // fresh room entry; never bypass or weaken the Sanctuary dialogue checks.
-    const retainedBefore=Boolean(retainedToast&&toastTimer>0);
-    const retainedTitleBefore=retainedBefore?String(UI.toastTitle.textContent||""):"";
-    let expiredStartupNotices=0;
-    while(retainedToast&&toastTimer>0&&expiredStartupNotices<16){
-      updateToast(Number(toastTimer)+1);
-      expiredStartupNotices++;
-    }
-    if(retainedToast&&toastTimer>0)throw Error("Retained startup notification queue did not release through updateToast");
     const majorState=window.CCGLostSizzlerV141LandingNotificationPolish?.state;
     if(majorState?.majorUntil>performance.now())throw Error("Major notification still owns the banner before Sanctuary entry");
 

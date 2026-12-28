@@ -180,6 +180,15 @@ function memoryPuzzleOverviewTarget(mem,p,v){
   const points=[...(mem?.tiles||[]),mem?.activator].filter(Boolean);if(!points.length)return{x:p.rx,y:p.ry,followPlayer:true};
   const minX=Math.min(...points.map(q=>q.x)),maxX=Math.max(...points.map(q=>q.x)),minY=Math.min(...points.map(q=>q.y)),maxY=Math.max(...points.map(q=>q.y)),overview={x:(minX+maxX)/2,y:(minY+maxY)/2};
   const framed=cameraClampFor(overview.x,overview.y,v),screenX=Number(p.rx)*C.tile+C.tile/2-framed.x,screenY=Number(p.ry)*C.tile+C.tile/2-framed.y;
+  // The training rune sits ten tiles from pad 1. Following the player
+  // at the rune pans the first two flashes off narrow canvases. Reserve
+  // a full tile around the player while the entire board fits on screen.
+  if(mem.id==="training-memory-puzzle"&&
+     screenX>=C.tile&&screenX<=v.w-C.tile&&screenY>=C.tile&&screenY<=v.h-C.tile&&
+     minX*C.tile>=framed.x&&(maxX+1)*C.tile<=framed.x+v.w&&
+     minY*C.tile>=framed.y&&(maxY+1)*C.tile<=framed.y+v.h){
+    return {...overview,followPlayer:false};
+  }
   const marginX=Math.min(v.w*.22,C.tile*4),marginY=Math.min(v.h*.22,C.tile*3.5),visible=screenX>=marginX&&screenX<=v.w-marginX&&screenY>=marginY&&screenY<=v.h-marginY;
   return visible?{...overview,followPlayer:false}:{x:p.rx,y:p.ry,followPlayer:true}
 }
