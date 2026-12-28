@@ -175,6 +175,23 @@ for(const {mobile,width,height,scale,zoom} of [
               (panel.dataset.mobileBezelPosition!=="upper"||
                 getComputedStyle(panel.querySelector(".ccg-bezel-centre")).backgroundImage.includes("blob:"))))throw Error("Portrait layout "+slug);
         }
+        if(native){
+          const nodes=status();
+          cabinet.classList.remove("is-mobile-playing");
+          window.dispatchEvent(new Event("resize"));
+          if(!panels().every(p=>p.hidden))throw Error("Expected hidden Uridium panels");
+          // Hold the same selection past two score ticks, then restore portrait.
+          await new Promise(r=>setTimeout(r,325));
+          cabinet.classList.add("is-mobile-playing");
+          fitScreenToStage();
+          window.dispatchEvent(new Event("resize"));
+          while(panels().some(p=>p.hidden)){
+            if(performance.now()>limit)throw Error("Missing restored Uridium slots");
+            await new Promise(r=>requestAnimationFrame(r));
+          }
+          if(panels().length!==2||status().length!==2||nodes.some(n=>!n.isConnected))
+            throw Error("Uridium lost verified scores while temporarily hidden");
+        }
         handle.select(null);
       }else{
         if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
