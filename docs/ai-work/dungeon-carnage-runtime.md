@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 R93 course owner
+
+Full job 161654348444 on 900517ccc5 confirmed authored practice, all 21 launches, 84 arrivals, 20 handoffs, Warp checks and dash cases. R93 later failed at its syncStats extraction (r491CourseOwnsRun missing). Reproduced on Node 24. The isolated HUD test now loads the canonical lesson order, course owner and direction formatter. Individual completion, clear-ground prompt, exact two-axis doorway directions, wrong-lesson isolation, campaign restoration and original UI checks passed locally. No gameplay change or weakening. Both independent reviews were clean on the parent. Refresh them on this head and keep hosted gameplay, access and release gates intact.
+
 ## 28 December 2026 · #3480 memory vault reset
 
 Parent 9f9d9929ed7aea42dd5c587aa70e4ebe491112c4 received both independent clean reviews. The owner then reported an obscured first flash. Actual authored pads and camera gave left edges −121 and −37 at 640 wide when stepping onto (21,11). Keep the overview with a full player tile margin only when the training board fits. Pad 1 now starts at 89 px, pad 2 at 173 px. Keep normal campaign framing and fallback when out of view. Node R453 (isolated and real config/world/progression), R47, R74 and 16 R498 retry checks passed. Add browser checks for the first flash of both attempts, including the retry after a mistake. Current-head CI, independent reviews and closed-gate deployment proof required. No other release or access change.
