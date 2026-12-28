@@ -147,6 +147,22 @@ START_MONITOR = """token => {
   // device later disappears. These count observations, not acoustic glitches,
   // devices, frame totals or elapsed interruption time.
   const faultPolls = {starvationPairs:0, queueFailurePairs:0};
+  // Whole-session totals alone cannot tell whether observed output faults
+  // accumulated across an ordinary poll or a late browser timer gap. Keep
+  // fault-bearing AND total coherent pairs in separate timing bins. A late
+  // interval is longer exposure, not proof that host scheduling caused an
+  // audible dropout; do not calculate a risk rate from these counts.
+  const timingBin = () => ({pairs:0, starvationPairs:0, queueFailurePairs:0});
+  const faultTimingPolls = {regular:timingBin(), late:timingBin(), unknown:timingBin()};
+  function inspectFaultTiming(pair, now) {
+    const elapsed = now === null || priorPollMs === null ? null : now-priorPollMs;
+    const bin = elapsed === null || !Number.isFinite(elapsed) || elapsed < pollPeriodMs/2
+      ? 'unknown' : elapsed > lateGapMs ? 'late' : 'regular';
+    const counts = faultTimingPolls[bin];
+    counts.pairs++;
+    if (pair.starvation) counts.starvationPairs++;
+    if (pair.queueFailure) counts.queueFailurePairs++;
+  }
   // An increment of one output frame counts as advancement, but it is
   // nowhere near a full second of normal rendering. Counter catch-up can
   // conceal that pattern in a whole-interval ratio. Keep coarse, numeric
@@ -251,6 +267,7 @@ START_MONITOR = """token => {
         if (outcome === 'advanced' || outcome === 'stalled') {
           if (pair.starvation) faultPolls.starvationPairs++;
           if (pair.queueFailure) faultPolls.queueFailurePairs++;
+          inspectFaultTiming(pair,now);
           inspectCadence(priorDevices,current,now);
         }
       }
@@ -428,6 +445,8 @@ START_MONITOR = """token => {
         longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
         deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls},
+        deviceFaultTimingPolls:Object.fromEntries(Object.entries(faultTimingPolls)
+          .map(([name,counts])=>[name,{...counts}])),
         deviceCadencePolls:{...cadencePolls}, deviceQueuePolls:{...queuePolls},
         manualCounterBreaks, contextEvents};
     },
@@ -547,6 +566,7 @@ def timed_report(previous, current):
         "backendPolls": None,
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
+        "deviceFaultTimingPolls": None,
         "deviceCadencePolls": None,
         "deviceQueuePolls": None,
         "manualCounterBreaks": None,
@@ -661,6 +681,36 @@ def timed_report(previous, current):
                 "observedQueueFailure": bool(delta["queueFailurePairs"]),
                 "observationGap": (counter_delta["observationGap"] or
                                    bool(counter_delta["discontinuous"]))}
+    # Split the exact coherent fault-bearing pair totals by observed timer
+    # interval. Every pair (including clean pairs) belongs to one bin.
+    # The first pair can cross a manual endpoint, and fault increments
+    # arrive asynchronously. These bins describe observed intervals, not
+    # exact event alignment, causal attribution or equal-length exposures.
+    ta, tb = previous.get("deviceFaultTimingPolls"), current.get("deviceFaultTimingPolls")
+    timing_bins = ("regular", "late", "unknown")
+    timing_keys = ("pairs", *fault_keys)
+
+    def valid_fault_timing(row, counters, faults, backend):
+        return (isinstance(row, dict) and set(row) == set(timing_bins) and
+                all(isinstance(row[name], dict) and set(row[name]) == set(timing_keys) and
+                    all(type(row[name][k]) is int and row[name][k] >= 0 for k in timing_keys) and
+                    all(row[name][k] <= row[name]["pairs"] for k in fault_keys)
+                    for name in timing_bins) and
+                row["late"]["pairs"] <= backend["lateGaps"] and
+                sum(row[name]["pairs"] for name in timing_bins) ==
+                counters["advanced"] + counters["stalled"] and
+                all(sum(row[name][k] for name in timing_bins) == faults[k] for k in fault_keys))
+
+    fault_delta = result["deviceFaultPolls"]
+    if (fault_delta is not None and valid_fault_timing(ta, ca, fa, a) and
+            valid_fault_timing(tb, cb, fb, b) and
+            all(tb[name][k] >= ta[name][k] for name in timing_bins for k in timing_keys)):
+        delta = {name: {k: tb[name][k] - ta[name][k] for k in timing_keys}
+                 for name in timing_bins}
+        if valid_fault_timing(delta, counter_delta, fault_delta, backend_delta):
+            result["deviceFaultTimingPolls"] = {
+                **delta, "regularGapMs": [500, 2000], "lateGapOverMs": 2000,
+                "observationGap": fault_delta["observationGap"] or bool(delta["unknown"]["pairs"])}
     # A positive counter delta is not necessarily close to real-time
     # advancement. These deliberately coarse (<0.5x and >1.5x) pair counts
     # describe observed counter cadence; a pair can hit both bins across
@@ -748,6 +798,8 @@ def timed_report(previous, current):
                     result["deviceCounterPolls"]["allObservedPairsAdvanced"] = False
                 if result["deviceFaultPolls"] is not None:
                     result["deviceFaultPolls"]["observationGap"] = True
+                if result["deviceFaultTimingPolls"] is not None:
+                    result["deviceFaultTimingPolls"]["observationGap"] = True
                 if result["deviceCadencePolls"] is not None:
                     result["deviceCadencePolls"]["observationGap"] = True
                 if result["deviceQueuePolls"] is not None:

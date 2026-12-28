@@ -581,6 +581,99 @@ end('b');
                     dict(starvationPairs=0,queueFailurePairs=-1)):
             self.assertIsNone(diag.timed_report(first,dict(second,deviceFaultPolls=bad))["deviceFaultPolls"])
 
+    def test_fault_timing_classifies_coherent_pairs_and_retains_uncertain_coverage(self):
+        def backend(count, last, late=0):
+            return dict(count=count,running=count,notRunning=0,unavailable=0,
+                        lateGaps=late,invalidClock=0,maxGapMs=3000 if late else 1000,
+                        lastPollMs=last,pollPeriodMs=1000,lateGapMs=2000)
+        def counters(advanced):
+            return dict(baseline=1,advanced=advanced,stalled=0,discontinuous=0,unavailable=0)
+        def bins(regular=(0,0,0),late=(0,0,0),unknown=(0,0,0)):
+            return {name:dict(zip(("pairs","starvationPairs","queueFailurePairs"),values))
+                    for name,values in zip(("regular","late","unknown"),(regular,late,unknown))}
+        first = observation(1000,backendPolls=backend(1,1000),
+                            deviceCounterPolls=counters(0),
+                            deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0),
+                            deviceFaultTimingPolls=bins())
+        second = observation(5300,snapshot(rendered=220500,starved=20),
+                             backendPolls=backend(4,5300,1),deviceCounterPolls=counters(3),
+                             deviceFaultPolls=dict(starvationPairs=2,queueFailurePairs=2),
+                             deviceFaultTimingPolls=bins((1,1,0),(1,1,1),(1,0,1)))
+        report = diag.timed_report(first,second)["deviceFaultTimingPolls"]
+        self.assertEqual(report["regular"],dict(pairs=1,starvationPairs=1,queueFailurePairs=0))
+        self.assertEqual(report["late"],dict(pairs=1,starvationPairs=1,queueFailurePairs=1))
+        self.assertEqual(report["unknown"],dict(pairs=1,starvationPairs=0,queueFailurePairs=1))
+        self.assertTrue(report["observationGap"])
+        # Historical, inconsistent, malformed or regressing receipts cannot
+        # be mistaken for zero late/regular starvation.
+        for bad in (None, bins((2,1,0),(1,1,1),(1,0,1)),
+                    bins((1,2,0),(1,0,1),(1,0,1)),
+                    bins((1,1,0),(1,0,1),(1,0,1)),
+                    bins((1,True,0),(1,1,1),(1,0,1))):
+            self.assertIsNone(diag.timed_report(first,dict(second,deviceFaultTimingPolls=bad))
+                              ["deviceFaultTimingPolls"])
+        self.assertIsNone(diag.timed_report(dict(first,deviceFaultTimingPolls=None),second)
+                          ["deviceFaultTimingPolls"])
+        self.assertIsNone(diag.timed_report(first,dict(second,backendPolls=backend(4,5300)))
+                          ["deviceFaultTimingPolls"]) # impossible late-bin receipt
+        regular = dict(second,backendPolls=backend(4,5300),
+                       deviceFaultTimingPolls=bins((3,2,2)))
+        self.assertFalse(diag.timed_report(first,regular)["deviceFaultTimingPolls"]["observationGap"])
+        self.assertTrue(diag.timed_report(first,dict(regular,lifecycleChanges=1))
+                        ["deviceFaultTimingPolls"]["observationGap"])
+
+    def test_executable_fault_timing_distinguishes_late_and_normal_poll_pairs(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=1000,audio=first;
+globalThis.setInterval=fn=>{timer=fn;return 42};globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'),sample=eval('('+read+')'),end=eval('('+stop+')');
+const d=audio.devices[0];
+const poll=(t,starve=false,fail=false)=>{
+  time=t;d.renderedFrames+=44100;
+  if(starve){d.starvedFrames++;d.starvationEpisodes++}
+  if(fail)d.queueFailures++;
+  timer();
+};
+begin('a');
+poll(2000,true,false);            // normal timer gap, real counter increase
+poll(5001,true,true);             // late gap, different fault-bearing pair
+poll(5100,false,true);            // too short for normal/late classification
+poll(6100,false,false);           // normal, no fault, denominator matters
+sample();sample();                // manual reads must never fabricate a pair
+const timing=sample().deviceFaultTimingPolls;
+assert.deepEqual(timing,{
+ regular:{pairs:2,starvationPairs:1,queueFailurePairs:0},
+ late:{pairs:1,starvationPairs:1,queueFailurePairs:1},
+ unknown:{pairs:1,starvationPairs:0,queueFailurePairs:1}
+});
+// Reset/replace is not a coherent pair, and cannot erase the measured bins.
+d.renderedFrames=1;d.starvedFrames=0;d.starvationEpisodes=0;d.queueFailures=0;
+time=7100;timer();
+assert.deepEqual(sample().deviceFaultTimingPolls,timing);
+poll(8100,false,false);
+assert.equal(sample().deviceFaultTimingPolls.regular.pairs,3);
+// An invalid timer clock and its next recovery pair retain fault counts
+// but cannot pretend the elapsed interval is known.
+poll(8000,true,false);
+poll(9100,true,false);
+assert.deepEqual(sample().deviceFaultTimingPolls.unknown,
+ {pairs:3,starvationPairs:2,queueFailurePairs:1});
+end('a');
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_executable_fault_polls_survive_reset_and_do_not_double_count(self):
         import json
         import subprocess
