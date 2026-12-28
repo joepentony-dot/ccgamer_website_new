@@ -484,6 +484,52 @@ console.log(JSON.stringify(await eval('('+source+')')()));
                 self.assertNotIn("private-header-value", str(caught.exception))
                 self.assertEqual(evidence._cookie_response_checks, 0)
 
+    def test_transport_completion_requires_resolved_response_cookie_metadata(self):
+        # Playwright's synchronous response.header_value() can dispatch
+        # requestfinished and another owner-thread boundary while waiting.
+        # All bodies may be complete, but no clean receipt is available
+        # until the response's forbidden-header observation has completed.
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        evidence.request_started(object())
+        observations = []
+        def header(_):
+            evidence.request_ended(object())
+            # Do not assert inside the header callback: the real response
+            # handler deliberately catches exceptions from this RPC.
+            observations.append(evidence._pending_http_requests)
+            try:
+                evidence.assert_transport_complete()
+            except RuntimeError as error:
+                observations.append(str(error))
+            else:
+                observations.append("accepted")
+            return None
+        evidence.response(SimpleNamespace(status=200, header_value=header))
+        self.assertEqual(observations[0], 0)
+        self.assertIn("cookie", observations[1])
+        self.assertEqual(evidence._cookie_response_checks, 0)
+        with self.assertRaisesRegex(RuntimeError, "cookie"):
+            evidence.assert_clean()
+
+    def test_boundary_rejects_cookie_observation_opened_after_storage_checks(self):
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        calls = []
+        def document(_):
+            calls.append("document")
+            if len(calls) == 2:
+                # Models a response callback still inside its header RPC
+                # after the first cookie check and final document sample.
+                evidence._cookie_response_checks += 1
+        evidence._document_boundary = document
+        with self.assertRaisesRegex(RuntimeError, "cookie"):
+            evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: clean_storage_receipt()))
+        self.assertEqual(calls, ["document", "document"])
+        evidence._cookie_response_checks = 0
+        with self.assertRaisesRegex(RuntimeError, "cookie"):
+            evidence.assert_clean()
+
     @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
     def test_native_private_cookie_and_transport_boundary(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1049,6 +1095,38 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                     self.assertEqual(events, ["arm", "finish"] if scenario in
                                      ("guard-absent", "evidence-failed-while-arming", "request-started-while-arming")
                                      else ["arm", "click", "finish"])
+
+    def test_shared_start_rejects_unresolved_cookie_metadata_while_arming(self):
+        from types import SimpleNamespace
+        for browser_local in (False, True):
+            with self.subTest(browser_local=browser_local):
+                events = []
+                evidence = GAMEPLAY.SessionEvidence()
+                for marker in GAMEPLAY.START_MARKERS:
+                    evidence.markers[marker] = 1
+                def evaluate(source):
+                    if "indexedDB" in source:
+                        return clean_storage_receipt()
+                    if source == GAMEPLAY.PACKAGE_READBACK_JS:
+                        return {"size": self.probe.GUARDED_PACKAGE_SIZE,
+                                "sha": self.probe.GUARDED_PACKAGE_SHA}
+                    if source == GAMEPLAY.ARM_START_JS:
+                        events.append("arm")
+                        # The body completed but its header inspection RPC
+                        # has not returned. Do not deliver a trusted Start.
+                        evidence._cookie_response_checks += 1
+                        return True
+                    if source == GAMEPLAY.FINISH_START_JS:
+                        events.append("finish")
+                        return "start" in events
+                    self.fail("Unexpected browser expression")
+                with self.assertRaisesRegex(RuntimeError, "cookie"):
+                    GAMEPLAY.start_verified_guest(SimpleNamespace(evaluate=evaluate),
+                        SimpleNamespace(click=lambda: events.append("start")), evidence, browser_local)
+                self.assertEqual(events, ["arm", "finish"])
+                evidence._cookie_response_checks = 0
+                with self.assertRaisesRegex(RuntimeError, "cookie"):
+                    evidence.assert_clean()
 
     def test_executable_start_interlock_blocks_early_duplicate_and_replaced_activation(self):
         harness = r"""

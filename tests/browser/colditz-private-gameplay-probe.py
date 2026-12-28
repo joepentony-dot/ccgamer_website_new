@@ -256,6 +256,14 @@ class SessionEvidence:
 
     def assert_transport_complete(self):
         self.assert_clean()
+        # A completed body does not establish that our asynchronous
+        # response-header inspection has returned. Playwright's synchronous
+        # metadata RPC can dispatch other events while it waits. Apply this
+        # same fail-closed check at every completed transport boundary,
+        # including the final check after arming the trusted Start click.
+        if self._cookie_response_checks:
+            self.fail("cookie")
+            raise RuntimeError("Private browser cookie response observation incomplete")
         if self._pending_http_requests:
             raise RuntimeError("Private session HTTP requests still in flight; no completed boundary verified")
 
@@ -300,17 +308,13 @@ class SessionEvidence:
         if self._cookie_boundary is not None:
             self._cookie_boundary()
         # Browser events may arrive while the async storage checks dispatch.
-        # An observed response with unresolved header metadata isn't clean
-        # evidence yet. Do not let a checkpoint cross that open boundary.
-        if self._cookie_response_checks:
-            self.fail("cookie")
-            raise RuntimeError("Private browser cookie response observation incomplete")
         self.assert_clean()
         if self._document_boundary is not None:
             self._document_boundary(page)
         # A new request can start while browser storage/cookie observations
         # dispatch callbacks. Do not preserve or certify a checkpoint across
-        # an incomplete body; the earlier bounded wait is not a stale pass.
+        # an incomplete body or unresolved cookie metadata; the earlier
+        # bounded wait is not a stale pass.
         self.assert_transport_complete()
 
     def attach(self, ctx, page, launch_url, browser_local_folder):
