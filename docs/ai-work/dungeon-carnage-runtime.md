@@ -10,6 +10,8 @@ Local Node passed R353 training, R415 repairs, R453 authored fixtures including 
 
 Initial #3477 fast and full checks caught the stale R502 heading in both visible changelogs. Updated both headings and active labels, retained all earlier entries and added R503 notes. The unmodified public-route and version contracts passed locally. An additional 1280×720 touch-enabled Chromium run passed the real blade and boulder retry path.
 
+The next full run failed R68 solid furniture in Chromium shard 1. Instrumenting the installed runtime reproduced delayed chestPile removal at (45,49) on R503-furniture-1. R54 cleared its collision at a doorway but kept the solid decoration. Now retire just the matching blocking decoration at the cleared cell so it cannot return on reconciliation. Keep adjacent crates and passable details. R54 targeted contract, R58 and the original R68 browser assertions passed locally. Across 110 fixed floor-one seeds, the delayed mismatch count went from one to zero. The original R68 assertions remain in place.
+
 Owner approved R503 after R502 live verification, green checks and clean independent review. Verify exact release and closed gate. Keep itch publication deferred.
 
 ## 27 December 2026 · R502 optional side chambers
