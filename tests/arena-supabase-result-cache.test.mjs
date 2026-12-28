@@ -4,7 +4,9 @@ import {readFileSync} from 'node:fs';
 import {posix} from 'node:path';
 
 const root = new URL('../',import.meta.url);
-const revision = '?ccg_rev=20261228_arena_refresh_v1';
+const arenaRevision = '?ccg_rev=20261228_arena_refresh_v1';
+// The cabinet release changed only the two launch files in this import chain.
+const cabinetRevision = '?ccg_rev=20261228_cabinet_scores_v1';
 const entry = 'emulator/c64/index.html';
 const source = new Map();
 const routes = [
@@ -29,7 +31,8 @@ for(const [file,...paths] of routes){
  source.set(parent,readFileSync(new URL(parent,root),'utf8'));
  for(const path of new Set(paths)){
   const target=path.startsWith('/')?path.slice(1):posix.join(posix.dirname(parent),path);
-  test(parent+' loads '+target+' at current Arena revision',()=>{
+  const revision=file===entry||file==='coi-bootstrap.js'?cabinetRevision:arenaRevision;
+  test(parent+' loads '+target+' at '+revision,()=>{
    const refs=Array.from(source.get(parent).matchAll(/["']([^"'?\s]+\.m?js)(\?[^"']*)?["']/g))
     .filter(m=>m[1]===path).map(m=>m[2]);
    assert.deepEqual(refs,paths.filter(p=>p===path).map(()=>revision));

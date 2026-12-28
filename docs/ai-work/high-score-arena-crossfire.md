@@ -1,3 +1,7 @@
+## 28 December 2026 · #3481 qualification
+
+#3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
+
 ## 28 December 2026 · Cabinet score and launch candidate
 
 After #3478, separate candidate arena/cabinet-scores-uridium-direct-launch. Uridium is an unranked display only. Native exact cartridge and PAL joystick probe tests/uridium-native-display.mjs, with no writes or account access. Existing four Arena paths unchanged except direct Sierra link. Aztec CRT remains ordinary play only. D64 intake, member pilot, registration and scoring flags untouched. Preserve all independent work and validate again on integration.

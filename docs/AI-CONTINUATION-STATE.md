@@ -1,5 +1,9 @@
 ## 28 December 2026 · #3481 qualification
 
+#3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
+
+## 28 December 2026 · #3481 qualification
+
 Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
 
 ## 28 December 2026 · #3481 qualification
