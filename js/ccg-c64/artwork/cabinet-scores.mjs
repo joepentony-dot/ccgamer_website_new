@@ -357,7 +357,42 @@ export function readMutantCamelsDisplay(machine){
   return {score,high:null};
 }
 
+// Donkey Kong exact selected 16K CRT, first native stage only. The bitmap
+// retains 1UP points after GAME OVER. Require normal player state, HUD
+// colours, native IRQ and a coherent packed-decimal score mirror. The
+// native $5a phase cycles 0..4 during active gameplay, not just phase one.
+// Non-reversible fingerprints identify digits observed in the native score
+// and bonus countdown; no game graphics or character data are embedded.
+const donkeyDigits=[0xec96b30d,0x91a080b5,0x87a10317,0x1900914d,0x4500f335,
+  0xd166025f,0xd33ab07f,0x08064be5,0xe3846805,0xad03a94f];
+function dkFingerprint(ram,offset,length){
+  let hash=2166136261;
+  for(let i=offset;i<offset+length;i++)hash=Math.imul(hash^ram[i],16777619);
+  return hash>>>0;
+}
+export function readDonkeyKongDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==59||regs[22]!==24||regs[24]!==8||
+     ram[0x40]!==1||ram[0x5a]>4||ram[0x802]>2||ram[0x806]!==1||
+     ram[0x314]!==0x49||ram[0x315]!==0xb6)return null;
+  if(dkFingerprint(ram,0x6058,24)!==0xccc78c1d||
+     [0x400b,0x400c,0x400d].some(a=>ram[a]!==7)||
+     ram[0x401f]!==0x41||ram[0x4027]!==0x41)return null;
+  let score=0;
+  for(let shift=0;shift<6;shift++){
+    const addr=0x400e+2*shift;
+    if(ram[addr]!==1||ram[addr+1]!==1)return null;
+    const pair=ram[0x805-(shift>>1)],digit=shift%2?pair&15:pair>>4;
+    if(digit>9||dkFingerprint(ram,0x6070+16*shift,16)!==donkeyDigits[digit])return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["donkey-kong",{id:"owner-crt-donkey-kong",sha256:"54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940",
+    bytes:16464,read:readDonkeyKongDisplay,label:"PLAYER 1",highLabel:null}],
   ["attack-of-the-mutant-camels",{id:"owner-crt-attack-of-the-mutant-camels",sha256:"bc44a7007c8df7477f4b94ff71bd61493860cee028c2ca9daee56d9e06481ba1",
     bytes:8272,read:readMutantCamelsDisplay,label:"GAME SCORE",highLabel:null}],
   ["miner-2049er",{id:"owner-crt-miner-2049er",sha256:"675939894152a172e1767cfba583900b2bc9ee866e97704a00edc3e8a4cbb3af",

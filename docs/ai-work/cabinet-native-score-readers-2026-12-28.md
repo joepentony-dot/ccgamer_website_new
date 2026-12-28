@@ -1009,3 +1009,106 @@ workstream. FaceOff remains excluded, missing owner-authorised
 reference 1541 DOS firmware. No PR, ref, merge, service-worker/cache,
 permission, ranking, score write, game/media asset or expenditure
 changes. Master Control alone owns integration/release.
+
+## 21:55 GMT continuation — Donkey Kong active bitmap score
+
+Fresh actual main remains accepted R505 #3487
+5a2d240191a5d82707c1c544f6ac9bc7f477ad77, all five completed push
+workflows successful (52370676396 Full, 52370676425 Pages,
+52370676463 Smoke, 52370676445 Safety and 52370676704 SEO).
+Previous detached d18c5951d6184e0cde0b074c0d174af31a713cf0
+(tree c8920d4e20ca81208792f2660ab6198e01fd153b) was read back
+16/16 exact local source/test/docs blobs, 0 behind actual main.
+All twelve previous native-reader implementations and replay blobs
+remain preserved, including Uridium distinct native frame retention.
+
+### Actual selected Donkey Kong 16K CRT
+
+Exact selected media `owner-crt-donkey-kong`, 16,464 bytes,
+SHA-256 54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940,
+actual main Git blob 0de2aaa49228b00d1fd78af16bc410e8d0f153c9.
+Existing approved WebP, 64,558 bytes, SHA-256
+36e07b6114000ec48f64c170480de0c943c7a53a115124d38ffddcf7d5df3171
+and Git blob 73c6b5daee49f11e4d21412db7d6990dd3935914.
+Both exact local authorised repository files, library and cabinet manifest
+were independently read back on the actual accepted main. Native score
+is a six-digit bitmap 1UP HUD; the bonus counter differs from player
+points. Non-reversible fingerprints of the visible native digit patterns
+(verified zero and one in the score; all ten from the visible bonus
+countdown) are checked against the three-byte native packed-decimal
+score mirror. No original bitmap, cartridge, firmware or game asset is
+embedded in the source or tests. Require active native mode, first
+observed level, IRQ, HUD colours, exact 1UP fingerprint, and coherent
+visible digits. No game high, personal best, rank, score submission or
+authentication change. Other stages and scores above actual 100
+remain unqualified, although every digit recognizer is checked.
+
+The previous coarse exploration only captured 100 already at GAME OVER.
+New 4,300-frame dense exploration and two new 5,500-frame input patterns
+targeted the actual active score. A separate new fine-grained 3,800-frame
+native diagnostic showed the 1UP field changes in genuine play: rendered
+zero through frame 3595, incomplete score update at 3596–3597 withheld,
+100 at 3598–3653, then actual GAME OVER at 3654 retaining the score.
+The native `$40` active flag remains set until the terminal transition.
+The first candidate's overly conservative `$5a=1` filter accepted only
+11 individual positive frames and 341 total in its 8,000-frame replay;
+the original aggregate assertion independently FAILED (not waived).
+A new 1-frame-density diagnostic established `$5a` cycles 1,0,4,3,2
+through genuine stable play, so the repaired reader accepts only the
+observed 0..4 phase range in conjunction with all independent guards.
+The fine-grained replay now has 56 contiguous positive native frames,
+not just one sample in each five-frame cycle. The original native
+minimums of 40 positive, 1,000 valid and 200 terminal frames remain
+mandatory; also require 14 contiguous positive frames, test malformed
+read-only snapshot copies, and assert exact boundary frames. No emulator
+RAM writes, altered input injection beyond normal keyboard/joystick, or
+fake progression. A fresh in-game restart was NOT established in the
+exploratory 8,000-frame run; the mandatory cold reset is checked.
+
+Final repaired-source native tests all exited 0 (19,000 PAL frames;
+four separate fresh processes):
+`node tests/donkey-kong-native-display.mjs play|idle|port2|varied`.
+- Play 4,500 frames, 1,705 valid, 56 positive contiguous frames,
+  peak 100, first positive frame 3598, 565 retained-positive terminal
+  frames all withheld, 849 total withheld frames with retained score
+  mirror, 2,561 inactive frames withheld. Exact 0 / partial update /
+  100 / native GAME OVER boundaries, malformed read-only snapshot
+  controls, cold reset PASS. No in-game fresh restart or higher scored
+  play claimed.
+- Idle 4,500 frames, all 4,500 withheld; port 2 4,500 frames,
+  all 4,500 withheld, no positive scores in either controls.
+- New varied port-one input 5,500 frames, 2,892 score-bearing zero
+  frames, no positive or invented score. All ten fingerprints
+  independently confirmed in actual native bonus countdown. This is
+  a digit-recognition calibration, not a claim of those digits having
+  been achieved as player scores.
+- Final source/test syntax PASS, 28/28 node unit tests passed, including
+  both layouts, exact media isolation, previous readers' 448-selection
+  isolation and wrong/unapproved media, disposal, stale ownership and
+  Uridium retention. Native replay additional malformed read-only
+  mirror, HUD, mode and IRQ controls passed.
+
+Final repaired-source full original focused checkout Chromium invocation,
+not a reduced score diagnostic:
+`CHROME_BIN=/tmp/chromium node tests/cabinet-coverage-browser.mjs --donkey-kong-native`.
+Chromium 158.0.8127.0 / Playwright 1.62.1, exit 0, all three profiles
+(1440x900 desktop, 390x844 touch portrait, 360x703 portrait forced
+2.625x zoom). Native title withheld, 0 → transition withheld → 0 →
+transition withheld → 0 → 100, score preserved on temporary portrait
+hide/restore, retained GAME OVER score then withheld on every profile.
+Exact selected native media/WebP, control and score geometry, CSP and
+cleanup passed. Six complete actual CDP keyboard pan/matrix RETURN
+cases (390x844, 320x568, 568x320, 844x390, 360x703, 703x360);
+original header hide/restore assertions unchanged. Final focused harness
+Git blob e29f2f740ae8d9da5f1fdbc0824726017ed4d9de. This is not full
+448 candidate release qualification, live publication or physical
+phone acceptance.
+
+THIRTEEN exact native display readers in the new detached candidate,
+including all twelve prior readers unchanged; 435 remaining artwork
+selections still untracked. Only original Uridium is currently live.
+Toy Bizarre remains untracked; no repeat of its identical prior probes.
+Four Arena boards remain higher priority, with no permission, scoring
+or ledger changes. FaceOff still excluded pending owner-authorised
+reference 1541 firmware. No branch/ref/PR/production/cache/media
+changes or expenditure; Master Control remains sole release owner.

@@ -11,7 +11,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -236,8 +236,8 @@ for(const {mobile,width,height,scale,zoom} of [
           machine.joyPort1=i>=900?0xfb:0xff;machine.joyPort2=0xff;frames(1);
         }
       };
-      const nativeFrames=focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
-      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(focus)?250:400;
+      const nativeFrames=focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
+      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong"].includes(focus)?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
@@ -265,7 +265,7 @@ for(const {mobile,width,height,scale,zoom} of [
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
       const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(slug);
-      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       if(focus==="uridium"){
         // The real native score owner must not confirm twice from a held PAL frame.
@@ -301,6 +301,19 @@ for(const {mobile,width,height,scale,zoom} of [
           }
           start=end+1;
         }
+      }else if(focus==="donkey-kong"){
+        const points=()=>status()[0]?.querySelector("strong")?.textContent;
+        if(points()!=="—")throw Error("Donkey Kong title score leaked");
+        let start=menuFrame+1;
+        for(const [end,expected] of [[1300,"0"],[2100,"—"],[2500,"0"],[2900,"—"],[3300,"0"],[3600,"100"]]){
+          await nativeFrames(start,end);
+          const limit=performance.now()+3000;
+          while(points()!==expected){
+            if(performance.now()>limit)throw Error("Donkey Kong native display did not render "+expected+" at "+end);
+            await new Promise(r=>setTimeout(r,30));
+          }
+          start=end+1;
+        }
       }else if(focus==="attack-of-the-mutant-camels"){
         const points=()=>status()[0]?.querySelector("strong")?.textContent;
         if(points()!=="—")throw Error("Mutant Camels title score leaked");
@@ -324,6 +337,15 @@ for(const {mobile,width,height,scale,zoom} of [
         }
         if(omega&&status()[1]?.querySelector("strong")?.textContent!=="0")throw Error("Omega Race native high not rendered");
       }
+      const verifyDonkeyTerminal=async()=>{
+        if(focus!=="donkey-kong")return;
+        await nativeFrames(3601,4000);
+        const limit=performance.now()+3000;
+        while(status()[0]?.querySelector("strong")?.textContent!=="—"){
+          if(performance.now()>limit)throw Error("Donkey Kong retained GAME OVER score leaked");
+          await new Promise(r=>setTimeout(r,30));
+        }
+      };
       for(const node of status()){
         const r=node.getBoundingClientRect();
         if(!r.height||!r.width||r.left<bounds.left-1||r.right>bounds.right+1||
@@ -360,16 +382,18 @@ for(const {mobile,width,height,scale,zoom} of [
           if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
             throw Error("Native cabinet lost verified scores while temporarily hidden");
           if(focus){
-            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
+            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
             if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
             if(focus==="uridium"&&status()[1]?.querySelector("strong")?.textContent!=="12,000")throw Error("Uridium high changed on portrait restore");
           }
         }
+        await verifyDonkeyTerminal();
         handle.select(null);
       }else{
         if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
            Math.abs(screen.width-bounds.width*.52)>1||Math.abs(screen.left-bounds.left-bounds.width*.24)>1||
            Math.abs(screen.height-screen.width*272/384)>1)throw Error("Desktop layout "+slug);
+        await verifyDonkeyTerminal();
         handle.dispose();
       }
       if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
