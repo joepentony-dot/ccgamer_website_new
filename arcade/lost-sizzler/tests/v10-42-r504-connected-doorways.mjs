@@ -30,6 +30,17 @@ for(const [id,fn] of Object.entries(ids)){
   for(let y=0;y<w.map.length;y++)for(let x=0;x<w.map[y].length;x++)if(old[y][x]!==w.map[y][x])diff++;
   assert.equal(diff,2,id+" only two corridor cells modified");
 }
+// A solid merchant or Sanctuary resident is not a traversable route to a course exit.
+for(const actor of ["shop","trader","resident","legacyResident"]){
+ const w={r413Training:true,map:Array.from({length:9},()=>Array(9).fill(1))};
+ for(let x=2;x<=4;x++)w.map[4][x]=0;
+ const npc={x:3,y:4,active:true},h={trainingFixture:{id:"merchant-basics",complete:true},doors:[],shops:[]};
+ if(actor==="shop")h.shops=[npc];else if(actor==="trader")h.trader=npc;else if(actor==="resident")h.r414Residents=[npc];else h.r383Resident=npc;
+ const run={tutorialSandbox:true,trainingChamber:"merchant-basics"},p={id:"P1",x:2,y:4};
+ const plan=actual.r504PlanCourseDoorway(w,h,run,p);
+ assert.ok(plan,actor+" alternate exit");
+ assert.ok(![plan.approach,...plan.route].some(q=>q.x===npc.x&&q.y===npc.y),actor+" must not be part of the course exit route");
+}
 const warp=new Function(slice(local,"r504TrainingWarpBlocked","useTeleport")+";return r504TrainingWarpBlocked")();
 for(const id of Object.keys(ids)){
   const r={tutorialSandbox:true,trainingChamber:id},w={r413Training:true},h={trainingFixture:{id}},p={id:"P1"};

@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 course runtime validation preparation
+
+On existing branch only: doorway planning excludes solid merchants and residents; focused actual-source red/green checks passed. Updated the existing assisted course browser regression for real forward keyboard doorway crossings rather than timed automatic transitions. Native browser execution remains outstanding; see [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release authority or version bump.
+
 ## 28 December 2026 · R504 movement-owned connected-room candidate
 
 Existing R504 branch only. Completed nonfinal course lessons unlock an actual forward threshold; a deliberate cardinal crossing queues the next lesson at the next simulation frame rather than using the old automatic menu cycle. The next authored room is streamed with an aligned doorway arrival, not its centre briefing spawn. Standalone and final course completion retain the existing menu owner. This is a development candidate: see Dungeon runtime record for source-executed tests and remaining visual/native acceptance. No release authority or version bump.

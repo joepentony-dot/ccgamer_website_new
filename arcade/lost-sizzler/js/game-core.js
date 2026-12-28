@@ -958,6 +958,8 @@ function r504PlanCourseDoorway(w,h,runState,player){
   const blocked=new Set();
   for(const hazard of h.hazardRooms||[])for(const q of hazard.cells||[])blocked.add(key(q.x,q.y));
   for(const q of [...(h.enemies||[]).filter(e=>e.alive),...(h.npcs||[]),
+      ...(h.shops?.length?h.shops:[h.trader].filter(Boolean)).filter(n=>n?.active),
+      ...(h.r414Residents||[h.r383Resident].filter(Boolean)).filter(n=>n?.active),
       h.r413Instructor,h.r349Questgiver,h.rescue,h.stalker?.awake?h.stalker:null].filter(Boolean))
     blocked.add(key(q.x,q.y));
   const safe=(x,y)=>!blocked.has(key(x,y))&&W.playerWalkable(map,x,y,h);
@@ -1006,7 +1008,7 @@ function r504PlanCourseArrival(w,h,runState,direction){
   const room=w.rooms.find(q=>q.id===w.r491BriefingRoomId&&q.trainingBriefing);
   if(!room)return null;
   const map=w.map,wall=(x,y)=>map[y]?.[x]===1;
-  const occupied=[...(h.enemies||[]),...(h.items||[]),...(h.npcs||[]),...(h.doors||[]),...(h.shops||[]),...(h.blockingDecor||[]),...(h.chests||[]),...(h.generators||[]),...(h.shrines||[]),...(h.switches||[]),...(h.hazardRooms||[]).flatMap(q=>q.cells||[]),h.r413Instructor,h.r349Questgiver,h.rescue,h.stalker].filter(Boolean);
+  const occupied=[...(h.enemies||[]),...(h.items||[]),...(h.npcs||[]),...(h.doors||[]),...(h.shops||[]),...(h.blockingDecor||[]),...(h.chests||[]),...(h.generators||[]),...(h.shrines||[]),...(h.switches||[]),...(h.hazardRooms||[]).flatMap(q=>q.cells||[]),...(h.shops?.length?[]:[h.trader].filter(Boolean)),...(h.r414Residents||[h.r383Resident].filter(Boolean)).filter(n=>n?.active),h.r413Instructor,h.r349Questgiver,h.rescue,h.stalker].filter(Boolean);
   const safe=(x,y)=>map[y]?.[x]===0&&W.playerWalkable(map,x,y,h)&&!occupied.some(q=>q.x===x&&q.y===y)&&(!h.r413Instructor||Math.abs(x-h.r413Instructor.x)+Math.abs(y-h.r413Instructor.y)>1);
   const candidates=[];
   for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
