@@ -18,7 +18,7 @@ function fixture(art=null){
   });
   let body=src.replace(/render\(st\.steps\?'story':'cover'\);\s*$/,'');
   if(art!==null)body=body.replace('const SCENE_ART=Object.freeze({});','const SCENE_ART=Object.freeze('+JSON.stringify(art)+');');
-  vm.runInContext(body+'\nrender=()=>{};globalThis.probe={renderCover,currentPage,go,back,modal,artSection,sceneIllustration,sceneArt:SCENE_ART,story:STORY,findEnding:k=>discovered.push(k),state:()=>st};',context);
+  vm.runInContext(body+'\nrender=()=>{};globalThis.probe={renderCover,currentPage,go,back,modal,artSection,sceneIllustration,sceneArt:SCENE_ART,photoCard,photos:PHOTOS,story:STORY,findEnding:k=>discovered.push(k),state:()=>st};',context);
   return {...context.probe,getModal:()=>modal,storage};
 }
 test('ledger matches every existing story and all 26 endings',()=>{
@@ -84,4 +84,17 @@ test('synthetic scene registry fixture exercises responsive markup, failure fall
   assert.equal(p.sceneIllustration('../cover'),'');
   p.go(0);assert.doesNotMatch(p.currentPage(),/edition-scene-art/);
   p.modal('journal');assert.doesNotMatch(p.getModal(),/e01\.webp|Ending illustration/);
+});
+
+
+test('missing archival photos never masquerade as different hardware',()=>{
+  const p=fixture();
+  for(const [key,photo] of Object.entries(p.photos)){
+    const markup=p.photoCard(key);
+    assert.ok(markup.includes('src="'+photo.src+'"'));
+    assert.ok(markup.includes('Photograph unavailable<br>'+photo.name));
+    assert.doesNotMatch(markup,/hardware-fallback/);
+    assert.match(markup,/photo-loaded/);assert.match(markup,/photo-failed/);
+  }
+  assert.equal(p.photoCard('missing'),'');
 });
