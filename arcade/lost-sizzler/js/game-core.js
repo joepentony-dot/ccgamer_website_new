@@ -947,6 +947,55 @@ function r413InstallInstructor(w,h,run,spawn){
   if(run.trainingChamber==="quest-basics"&&h.r349Questgiver)Object.assign(h.r349Questgiver,{x:6,y:15,roomId:id});
   return true;
 }
+// R504: plan an isolated physical successor threshold from the completed
+// lesson's safe reachable component. This is the topology owner for the
+// forthcoming connected-course handoff; it never opens an unfinished room.
+function r504PlanCourseDoorway(w,h,runState,player){
+  const f=h?.trainingFixture;
+  if(!w?.r413Training||!runState?.tutorialSandbox||!f?.complete||
+     f.id!==runState.trainingChamber||player?.id!=="P1")return null;
+  const map=w.map,key=(x,y)=>x+","+y,dirs=[[1,0],[0,-1],[0,1],[-1,0]];
+  const blocked=new Set();
+  for(const hazard of h.hazardRooms||[])for(const q of hazard.cells||[])blocked.add(key(q.x,q.y));
+  for(const q of [...(h.enemies||[]).filter(e=>e.alive),...(h.npcs||[]),
+      h.r413Instructor,h.r349Questgiver,h.rescue,h.stalker?.awake?h.stalker:null].filter(Boolean))
+    blocked.add(key(q.x,q.y));
+  const safe=(x,y)=>!blocked.has(key(x,y))&&W.playerWalkable(map,x,y,h);
+  if(map[player.y]?.[player.x]!==0)return null;
+  const queue=[{x:player.x,y:player.y,route:[]}],seen=new Set([key(player.x,player.y)]),choices=[];
+  const wall=(x,y)=>map[y]?.[x]===1;
+  for(let i=0;i<queue.length;i++){
+    const q=queue[i],{x,y}=q;
+    if(safe(x,y))for(const [rank,[dx,dy]] of dirs.entries()){
+      const cell=n=>({x:x+n*dx,y:y+n*dy}),a=cell(1),b=cell(2),c=cell(3);
+      // Two new cells, both flanks and the beyond-threshold cell must
+      // be solid wall. No connection to an unrelated passage is created.
+      if([a,b,c].every(p=>wall(p.x,p.y))&&[a,b].every(p=>wall(p.x-dy,p.y+dx)&&wall(p.x+dy,p.y-dx)))
+        choices.push({approach:{x,y},door:a,exit:b,route:q.route,direction:{x:dx,y:dy},rank});
+    }
+    for(const [dx,dy] of dirs){
+      const nx=x+dx,ny=y+dy,k=key(nx,ny);
+      if(seen.has(k)||!safe(nx,ny))continue;
+      seen.add(k);queue.push({x:nx,y:ny,route:[...q.route,{x:nx,y:ny}]});
+    }
+  }
+  choices.sort((a,b)=>a.rank-b.rank||a.route.length-b.route.length||a.approach.y-b.approach.y||a.approach.x-b.approach.x);
+  return choices[0]||null;
+}
+function r504OpenCourseDoorway(w,h,runState,player,next){
+  const f=h?.trainingFixture;
+  if(!w?.r413Training||!runState?.tutorialSandbox||!f?.complete||f.id!==runState.trainingChamber||player?.id!=="P1"||!Number.isInteger(next)||next<1||next>=21)return null;
+  if(h.r504CourseExit)return h.r504CourseExit.next===next?h.r504CourseExit:null;
+  const plan=r504PlanCourseDoorway(w,h,runState,player);
+  if(!plan)return null;
+  const d=plan.direction;
+  const door={id:"training-course-forward",...plan.door,roomId:W.roomAt(w,plan.approach.x,plan.approach.y),
+    type:"room",orientation:d.x?"vertical":"horizontal",side:d.x>0?"east":d.x<0?"west":d.y>0?"south":"north",locked:false,hidden:false,open:true,opening:false,openAt:0};
+  w.map[plan.door.y][plan.door.x]=0;w.map[plan.exit.y][plan.exit.x]=0;
+  h.doors.push(door);h.revision=(h.revision||0)+1;
+  h.r504CourseExit={...plan.exit,door:{...plan.door},approach:{...plan.approach},direction:{...d},next};
+  return h.r504CourseExit;
+}
 function r413InstructorInteraction(p){
   const npc=host?.r413Instructor;if(!run?.tutorialSandbox||!world?.r413Training||!npc?.active||!p)return false;
   const near=Math.abs(p.x-npc.x)+Math.abs(p.y-npc.y)<=1;

@@ -393,7 +393,13 @@ function r297CryptTeleportTarget(player,worldState,hostState,runState){
   }
   return null;
 }
-function useTeleport(p){const ix=PGR.firstInventory(p,"teleport");if(ix<0){S.sfx("empty");showToast("NO TELEPORT SPELL","Find a Teleport Spell in the dungeon or a chest.","red",5200);return false}if(teleportBlockedByChallenge(p)){S.sfx("locked");showToast("TELEPORT SUPPRESSED","Teleport magic is disabled inside memory vaults and active lockdown chambers. Finish the room challenge to leave safely.","red",7200);return false}const crypt=r297CryptTeleportTarget(p,world,host,run);if(crypt){
+// Authored practice never teaches Warp. A carried spell must not bypass
+// a required hazard, escort or future connected-course threshold.
+function r504TrainingWarpBlocked(runState,worldState,hostState,player){
+  return Boolean(runState?.tutorialSandbox&&worldState?.r413Training&&
+    runState.trainingChamber&&hostState?.trainingFixture?.id===runState.trainingChamber&&player?.id==="P1");
+}
+function useTeleport(p){const ix=PGR.firstInventory(p,"teleport");if(ix<0){S.sfx("empty");showToast("NO TELEPORT SPELL","Find a Teleport Spell in the dungeon or a chest.","red",5200);return false}if(r504TrainingWarpBlocked(run,world,host,p)){S.sfx("locked");showToast("PRACTICE WARP SUPPRESSED","Complete the lesson on foot. Your Warp Spell is retained.","cyan",6000);return false}if(teleportBlockedByChallenge(p)){S.sfx("locked");showToast("TELEPORT SUPPRESSED","Teleport magic is disabled inside memory vaults and active lockdown chambers. Finish the room challenge to leave safely.","red",7200);return false}const crypt=r297CryptTeleportTarget(p,world,host,run);if(crypt){
   if(!PGR.inventoryRemove(p,ix))return false;
   burst(p.x,p.y,P.purple,22,1.5);p.x=p.rx=crypt.x;p.y=p.ry=crypt.y;burst(p.x,p.y,P.cyan,24,1.6);ring(p.x,p.y,P.purple,48);S.sfx("warp");
   showToast("CRYPT BRAZIER TELEPORT","Warped beside an unlit brazier. Light it with an active torch.","purple",6500);reveal(p);updateRoomMessage(p,true);sync();return true

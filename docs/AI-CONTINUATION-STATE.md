@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 connected doorway topology and practice Warp guard
+
+Existing successor only. A completed authored fixture can plan and open an isolated two-cell threshold from its hazard-free reachable component. The doorway helper is not yet connected to course advancement. Authored P1 Warp use is denied before consuming the spell. See runtime record for 21 actual-layout topology checks and remaining movement integration. No version bump or release authority.
+
 ## 28 December 2026 · R504 training work in progress
 
 Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
