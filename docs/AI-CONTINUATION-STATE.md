@@ -1,3 +1,7 @@
+## 28 December 2026 — Offline Arena Paradroid consecutive games
+
+[Paradroid evidence](ai-work/high-score-arena-crossfire.md) from detached 04bda826 covers two original CRT runs per scenario with the mounted cabinet and in-memory RPC. Continuous participation refreshed all three boards and personal best from 50 to 75. Silent withdrawal cancelled the first receipt, then fresh participation recorded only 75. Live member acceptance remains open. No runtime, access, release or website branch changes in this step.
+
 ## 27 December 2026 — Arena delayed consent checks
 
 [Offline Arena evidence](ai-work/high-score-arena-crossfire.md) covers late opt-out before native input, game over and final dispatch. The detached change passed 369 shared checks, 94 UI and diagnostic checks, and four local CRT replays with in-memory responses. Paradroid positive game over and real member acceptance remain separate. No deployment, access changes or live submissions.

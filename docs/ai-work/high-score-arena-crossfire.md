@@ -1,3 +1,37 @@
+## 28 December 2026 — Paradroid consecutive games passed offline
+
+Tested detached 04bda8266c23d28d65010f5856711b134e5f737f, Node v24.24.0. Matched 58 loaded JS dependencies to that tree by Git blob ID and verified that reinserting the extracted helper reproduces the prior qualification script byte for byte. Pinned Paradroid CRT SHA-256 996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8. Both scenarios used normal joystick input, a single cold boot each, original record-entry menus and a fresh receipt at the second briefing. Same-session token rotation and repeat sign-in notifications preserved both runs.
+
+| Mode | First stable final at PAL 5004 | Fresh GAME ON at 6633 | Second stable final at 19984 | Local request sequence |
+| --- | --- | --- | --- | --- |
+| --repeat | 50 accepted | 0 | 75 accepted | start, finish, start, finish |
+| --repeat-withdraw | 50 local only | 0 after opt-in | 75 accepted | start, cancel, start, finish |
+
+Both exited 0. The second case silently changed stored consent after a positive display, without a storage or focus notification. Receipt one was cancelled once without a score. Re-enabling never adopted the old result. Each accepted score refreshed the three Top 10 views and private personal best exactly once. The test checked anonymous board vs authenticated private requests, current session, receipt identity, nonce, score and 25 stable frames. All RPC responses were in memory.
+
+Commands from isolated workspace with this local preflight (global fetch denied, any attempted call fails the process):
+
+```js
+let calls=0;
+globalThis.fetch=()=>{calls++;throw new Error('External fetch denied');};
+process.on('exit',()=>{if(calls){console.error('Unexpected fetch',calls);process.exitCode=1;}});
+```
+
+```sh
+node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --repeat
+node --permission --allow-fs-read=. --import ./preflight/offline.mjs scripts/high-score-arena/qualify-interrupted-fire.mjs paradroid --repeat-withdraw
+```
+
+Local SHA-256 evidence
+
+```
+88c103952829db6c523dc6e70fd5f6d9c00fcaa32858cea809778d123a62bf23  preflight/repeat.log
+b47a7ed7240c1439a7fb0d44f154c25ee10feacf233f261ecf710a1a721d55dd  preflight/repeat-withdraw.log
+1cbf356aeba69d6ca0eb4f3d6905a828e12f3b85044f8c166dc53775297b1e5d  preflight/offline.mjs
+```
+
+Next offline case to check is an earlier delayed board refresh returning after a consecutive game has already refreshed the board, with a member change during a pending private best read. Preserve the public rows and clear private state. Genuine member acceptance remains separate. No hosted gameplay, enrollment, pilot, database actions, access, production scores, branch or cadence changes. Keep the original Aztec D64 strictly local and reconcile main, documentation and cache at any future coordinated integration.
+
 ## 28 December 2026 — Paradroid two-game offline replay prepared
 
 Detached from a8d5340d5f7120566d680ab85696782690c16e49. Main e4eedf7955dba620b4738d9aa0cd4e6719d726eb advanced one commit from d13a07e6 with no Arena, C64 or service worker paths. This older development chain must never replace intervening main work. No ref, deployment, backend, account or access changes.
