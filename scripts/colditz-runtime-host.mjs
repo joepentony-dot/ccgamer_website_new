@@ -3,7 +3,7 @@
 // No external downloads, public listener, persistence, or third-party handoff.
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile, realpath, stat, open } from 'node:fs/promises';
+import { readFile, realpath, stat, lstat, open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -196,6 +196,94 @@ export async function auditRecordedBrowserRuntime(runtimeFolder, manifest) {
     files.push({path:entry.path,status});
   }
   return {variant:recorded.variant, byteIdentityComplete:files.every(file=>file.status === 'verified'), files};
+}
+
+// Read-only recovery when an already acquired runtime or genuine generated
+// checkpoint has been renamed by a local export/download. Only explicitly
+// selected files are inspected; no directory traversal, copying, network,
+// runtime execution, save parsing or save modification. The checkpoint digest
+// must come from a separate genuine-save receipt, not from the candidate file.
+export async function locateRecordedResumptionFiles(manifest, expectedSaveSha, candidatePaths) {
+  if (typeof expectedSaveSha !== 'string' || !SHA.test(expectedSaveSha))
+    throw Error('An independently recorded checkpoint SHA-256 is required');
+  if (!Array.isArray(candidatePaths) || candidatePaths.length > 256)
+    throw Error('Select at most 256 explicit candidate file paths');
+  // Capture the operator's chosen file list before any await; a later
+  // mutation must not broaden the local read scope.
+  const inputs = [...candidatePaths];
+  if (inputs.length > 256 ||
+      !inputs.every(path=>typeof path === 'string' && path.length > 0 && !path.includes('\0')))
+    throw Error('Select at most 256 explicit candidate file paths');
+  const selected = inputs.map(path=>resolve(path));
+  const recorded = await assertRecordedBrowserManifest(manifest);
+  const runtime = recorded.files.map(entry=>({...entry,matches:[]}));
+  const checkpoint = {size:100202,sha256:expectedSaveSha,matches:[]};
+  const pins = [...runtime,checkpoint];
+  const sizes = new Set(pins.map(pin=>pin.size));
+  const candidates = [];
+  // Limit total actual candidate-byte inspection even for a large list of
+  // same-size nonmatching root archives. No partial candidate may match.
+  const byteBudget = 512 * 1024 * 1024;
+  let attemptedBytes = 0;
+  for (const [index,path] of selected.entries()) {
+    const source = index + 1;
+    const result = {source,status:'unavailable'};
+    candidates.push(result);
+    let handle;
+    try {
+      const info = await lstat(path);
+      if (!info.isFile() || await realpath(path) !== path) {
+        result.status = 'unsafe';
+        continue;
+      }
+      if (!sizes.has(info.size)) {
+        result.status = 'wrong-size';
+        continue;
+      }
+      if (attemptedBytes + info.size > byteBudget) {
+        result.status = 'budget-limit';
+        continue;
+      }
+      attemptedBytes += info.size;
+      handle = await open(path, LOCAL_READ_FLAGS);
+      const opened = await handle.stat();
+      if (!opened.isFile() || opened.size !== info.size ||
+          opened.dev !== info.dev || opened.ino !== info.ino ||
+          await realpath(path) !== path) {
+        result.status = 'unsafe';
+        continue;
+      }
+      const current = await lstat(path);
+      if (!current.isFile() || current.dev !== opened.dev || current.ino !== opened.ino) {
+        result.status = 'unsafe';
+        continue;
+      }
+      const bytes = await readOpenedExactBytes(handle, info.size, 'recovery candidate', opened);
+      // Confirm the path still addresses that verified handle; a replaced
+      // filename must not be reported as the location of the exact bytes.
+      const final = await lstat(path);
+      if (!final.isFile() || final.dev !== opened.dev || final.ino !== opened.ino ||
+          final.size !== opened.size || final.mtimeMs !== opened.mtimeMs ||
+          final.ctimeMs !== opened.ctimeMs || await realpath(path) !== path) {
+        result.status = 'unsafe';
+        continue;
+      }
+      const digest = hash(bytes);
+      const matches = pins.filter(pin=>pin.size === bytes.length && pin.sha256 === digest);
+      for (const pin of matches) pin.matches.push(source);
+      result.status = matches.length ? 'matched' : 'digest-mismatch';
+    } catch {
+      // Never expose a private path or caller-provided filename in receipts.
+      result.status = 'unavailable';
+    } finally {
+      if (handle) await handle.close();
+    }
+  }
+  // Match numbers refer only to the operator's original input order. A
+  // complete locator report is not a launch or rights receipt: the existing
+  // host and Save preloader must reverify actual files independently.
+  return {variant:recorded.variant, allPinsLocated:pins.every(pin=>pin.matches.length > 0),
+          runtime, checkpoint, candidates};
 }
 
 // The manifest is deliberately not generated from unknown downloads by this tool.
@@ -392,6 +480,16 @@ export async function launchLocalRuntime(runtime, applicationZip, { experimental
 
 async function main() {
   const args = process.argv.slice(2);
+  if (args[0] === '--locate-recorded-resumption-files' && args.length >= 3) {
+    const [,manifestPath,expectedSaveSha,...candidatePaths] = args;
+    const manifest = await readLocalRuntimeManifest(manifestPath).catch(()=>{
+      throw Error('Cannot read selected recorded runtime manifest');
+    });
+    const report = await locateRecordedResumptionFiles(manifest,expectedSaveSha,candidatePaths);
+    console.log(JSON.stringify(report));
+    if (!report.allPinsLocated) process.exitCode = 1;
+    return;
+  }
   if (args[0] === '--audit-recorded-browser-runtime' && args.length === 3) {
     const [, runtimeDir, manifestPath] = args;
     const report = await auditRecordedBrowserRuntime(runtimeDir, await readLocalRuntimeManifest(manifestPath));

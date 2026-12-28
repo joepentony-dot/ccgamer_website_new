@@ -470,3 +470,84 @@ test('browser-local launch reader also uses the validated recorded snapshot', as
   await assert.rejects(readPinnedRuntime(dir,caller,{browserLocalFolder:true}),
     /Local file size\/type mismatch: boxedwine.html/);
 });
+
+test('private resumption recovery locates a renamed exact checkpoint without reading or exposing unrelated paths', async t=>{
+  const {dir}=await makeFixture(t);
+  const candidate=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  const {locateRecordedResumptionFiles}=await import('../scripts/colditz-runtime-host.mjs');
+  // Synthetic byte fixture only: the digest is deliberately not a claimed
+  // Colditz game-generated save. The same exact pin lookup applies to both
+  // the independently recorded runtime entries and the selected save SHA.
+  const save=Buffer.alloc(100202,13);
+  const renamed=join(dir,'download (2).bin');
+  const wrong=join(dir,'same-sized-other.bin');
+  const alias=join(dir,'alias');
+  const nested=join(dir,'nested');
+  const ancestorAlias=join(dir,'ancestor-alias');
+  const unrelated=join(dir,'unrelated.txt');
+  await writeFile(renamed,save);
+  await writeFile(wrong,Buffer.alloc(save.length,12));
+  await writeFile(unrelated,'do not read unrelated sizes');
+  await symlink(renamed,alias);
+  await mkdir(nested);
+  await writeFile(join(nested,'same-bytes'),save);
+  await symlink(nested,ancestorAlias);
+  const inputs=[wrong,renamed,unrelated,alias,dir,join(dir,'absent'),join(ancestorAlias,'same-bytes'),join(nested,'same-bytes')];
+  const report=await locateRecordedResumptionFiles(candidate,sha(save),inputs);
+  assert.equal(report.allPinsLocated,false);
+  assert.equal(report.variant,candidate.variant);
+  assert.deepEqual(report.checkpoint.matches,[2,8]);
+  assert.equal(report.checkpoint.sha256,sha(save));
+  assert.deepEqual(report.runtime.map(r=>r.path),candidate.files.map(r=>r.path));
+  assert(report.runtime.every(r=>r.matches.length===0));
+  assert.deepEqual(report.candidates.map(r=>r.status),
+    ['digest-mismatch','matched','wrong-size','unsafe','unsafe','unavailable','unsafe','matched']);
+  assert(!JSON.stringify(report).includes(dir));
+  assert(!JSON.stringify(report).includes('download (2)'));
+  assert.equal(await readFile(renamed).then(sha),sha(save));
+  assert.equal(await readFile(wrong).then(sha),sha(Buffer.alloc(save.length,12)));
+});
+
+test('private resumption locator snapshots candidate inputs and rejects substitute runtime pins and invalid save digests',async t=>{
+  const {dir,manifest}=await makeFixture(t);
+  const candidate=JSON.parse(await readFile(new URL(
+    '../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url),'utf8'));
+  const {locateRecordedResumptionFiles}=await import('../scripts/colditz-runtime-host.mjs');
+  const save=Buffer.alloc(100202,17), pinned=sha(save), file=join(dir,'renamed');
+  await writeFile(file,save);
+  const inputs=[file];
+  const pending=locateRecordedResumptionFiles(candidate,pinned,inputs);
+  inputs[0]=join(dir,'never selected');
+  candidate.files[0].sha256='0'.repeat(64);
+  const report=await pending;
+  assert.deepEqual(report.checkpoint.matches,[1]);
+  await assert.rejects(locateRecordedResumptionFiles(manifest,pinned,[file]),/exact recorded browser-local runtime/);
+  await assert.rejects(locateRecordedResumptionFiles(candidate,'not-a-sha',[file]),/checkpoint SHA-256/);
+  await assert.rejects(locateRecordedResumptionFiles(candidate,pinned,Array(257).fill(file)),/candidate file paths/);
+});
+
+test('private resumption locator CLI reports incomplete exact pins with no launch or private filename disclosure',async t=>{
+  const {dir}=await makeFixture(t);
+  const candidate=fileURLToPath(new URL('../docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json',import.meta.url));
+  const host=fileURLToPath(new URL('../scripts/colditz-runtime-host.mjs',import.meta.url));
+  const save=Buffer.alloc(100202,19), file=join(dir,'private renamed fixture.bin');
+  await writeFile(file,save);
+  const result=spawnSync(process.execPath,[host,'--locate-recorded-resumption-files',candidate,sha(save),file],
+    {encoding:'utf8',timeout:5000});
+  assert.equal(result.error,undefined);
+  assert.equal(result.status,1);
+  assert.equal(result.stderr,'');
+  assert(!result.stdout.includes(dir));
+  assert(!result.stdout.includes('private renamed fixture'));
+  assert.doesNotMatch(result.stdout,/http:\/\/127\.0\.0\.1:/);
+  const report=JSON.parse(result.stdout);
+  assert.deepEqual(report.checkpoint.matches,[1]);
+  assert.equal(report.allPinsLocated,false);
+  assert.equal(report.runtime.length,7);
+  const missingManifest=spawnSync(process.execPath,[host,'--locate-recorded-resumption-files',
+    join(dir,'private missing manifest.json'),sha(save),file],{encoding:'utf8',timeout:5000});
+  assert.equal(missingManifest.status,1);
+  assert.equal(missingManifest.stderr.trim(),'Cannot read selected recorded runtime manifest');
+  assert.equal(missingManifest.stdout,'');
+});
