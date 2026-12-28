@@ -12,6 +12,7 @@ import io
 import os
 import tempfile
 import threading
+import time
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -39,6 +40,25 @@ def fixture_zip():
     with zipfile.ZipFile(buf, "w") as archive:
         archive.writestr("fixture.txt", b"synthetic UI regression, not game data")
     return buf.getvalue()
+
+
+def wait_for_receipt(page, predicate, timeout_ms=30000):
+    """Read an explicit test-owned receipt without CSP-sensitive page-side eval.
+
+    Playwright 1.55's wait_for_function runs a string eval again from its
+    scheduled callback. The initial evaluation can work while a subsequent
+    animation frame fails on the draft's unchanged script-src 'self' policy.
+    Each direct page.evaluate is a separate owner-thread observation. Do not
+    relax CSP, shorten the File read, retry exceptions, or fabricate success.
+    """
+    deadline = time.monotonic() + timeout_ms / 1000
+    while True:
+        if page.evaluate(predicate) is True:
+            return
+        remaining_ms = (deadline - time.monotonic()) * 1000
+        if remaining_ms <= 0:
+            raise AssertionError("Controlled preparation receipt not observed: " + predicate)
+        page.wait_for_timeout(min(25, remaining_ms))
 
 
 def run_page(browser, origin, folder, width, success=False, stub=False, oversized=None, interrupt=False):
@@ -111,6 +131,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
                 File.prototype.arrayBuffer = async function() {
                     const bytes = await originalRead.call(this);
                     File.prototype.arrayBuffer = originalRead;
+                    await new Promise(resolve => setTimeout(resolve, 100));
                     await new Promise(resolve => {window.releaseDraftRead = resolve;});
                     window.finishedDraftRead = true;
                     return bytes;
@@ -118,13 +139,13 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
             }""")
             page.locator("#folder").set_input_files(str(folder))
             page.locator("#build").click()
-            page.wait_for_function("typeof window.releaseDraftRead === 'function'")
+            wait_for_receipt(page, "() => typeof window.releaseDraftRead === 'function'")
             page.evaluate("""() => {
                 document.dispatchEvent(new Event('freeze'));
                 document.dispatchEvent(new Event('resume'));
                 window.releaseDraftRead();
             }""")
-            page.wait_for_function("window.finishedDraftRead === true")
+            wait_for_receipt(page, "() => window.finishedDraftRead === true")
             expect(page.locator("#status")).to_contain_text("Choose the original game folder again")
             expect(page.locator("#folder")).to_be_enabled()
             expect(page.locator("#build")).to_be_disabled()
@@ -277,20 +298,21 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
                 const originalRead = File.prototype.arrayBuffer;
                 File.prototype.arrayBuffer = async function() {
                     const bytes = await originalRead.call(this);
+                    await new Promise(resolve => setTimeout(resolve, 100));
                     await new Promise(resolve => {window.releaseFixtureRead = resolve;});
                     window.finishedFixtureRead = true;
                     return bytes;
                 };
             }""")
             picker.set_input_files(str(success_folder))
-            page.wait_for_function("typeof window.releaseFixtureRead === 'function'")
+            wait_for_receipt(page, "() => typeof window.releaseFixtureRead === 'function'")
             page.evaluate("""() => {
                 document.dispatchEvent(new Event('freeze'));
                 document.dispatchEvent(new Event('resume'));
                 window.releaseFixtureRead();
             }""")
-            page.wait_for_function("window.finishedFixtureRead === true")
-            page.wait_for_function("typeof window.pickerError === 'string'")
+            wait_for_receipt(page, "() => window.finishedFixtureRead === true")
+            wait_for_receipt(page, "() => typeof window.pickerError === 'string'")
             assert "interrupted" in page.evaluate("window.pickerError").lower()
             assert page.evaluate("window.pickerHandoffs") == 0
             expect(status).to_contain_text("interrupted")
@@ -300,7 +322,7 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
             picker.set_input_files(str(success_folder))
             expect(status).to_contain_text("Verified local files", timeout=30000)
             expect(picker).to_be_disabled()
-            page.wait_for_function("!!window.pickerReceipt")
+            wait_for_receipt(page, "() => !!window.pickerReceipt")
             receipt = page.evaluate("window.pickerReceipt")
             if stub:
                 data = (success_folder / "fixture.txt").read_bytes()

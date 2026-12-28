@@ -21,6 +21,52 @@ GAMEPLAY = importlib.util.module_from_spec(GAMEPLAY_SPEC)
 GAMEPLAY_SPEC.loader.exec_module(GAMEPLAY)
 
 
+class PreparationReceiptWait(unittest.TestCase):
+    # The CSP browser fixture must read its test-owned numeric/boolean
+    # receipts directly on the Playwright owner thread, not use a page-side
+    # string-eval polling loop. The actual native fixture also delays a File
+    # read to exercise the false-to-true transition.
+    @staticmethod
+    def probe():
+        spec = importlib.util.spec_from_file_location(
+            "preparation", Path(__file__).parent / "browser/colditz-exploration.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_receipt_wait_observes_explicit_true_after_false(self):
+        probe = self.probe()
+        class Page:
+            def __init__(self):
+                self.results = iter([False, False, True])
+                self.waits = []
+            def evaluate(self, predicate):
+                if predicate != "() => window.fixtureReady === true":
+                    raise AssertionError("Unexpected receipt predicate")
+                return next(self.results)
+            def wait_for_timeout(self, ms):
+                self.waits.append(ms)
+            def wait_for_function(self, *_args, **_kwargs):
+                raise AssertionError("Page-side eval poll must not be used")
+        page = Page()
+        probe.wait_for_receipt(page, "() => window.fixtureReady === true")
+        self.assertEqual(page.waits, [25, 25])
+
+    def test_receipt_wait_has_bounded_timeout_and_propagates_browser_failure(self):
+        probe = self.probe()
+        class Page:
+            def evaluate(self, predicate):
+                return False
+            def wait_for_timeout(self, ms):
+                raise AssertionError("Already exhausted timeout must not wait")
+        with self.assertRaisesRegex(AssertionError, "receipt not observed"):
+            probe.wait_for_receipt(Page(), "() => false", timeout_ms=0)
+        class Failed(Page):
+            def evaluate(self, predicate):
+                raise RuntimeError("Browser closed")
+        with self.assertRaisesRegex(RuntimeError, "Browser closed"):
+            probe.wait_for_receipt(Failed(), "() => false")
+
 class PrivateRuntimeHostLifecycle(unittest.TestCase):
     # Real local child processes, but only synthetic text and no HTTP server,
     # runtime, original game assets, or browser launch.
