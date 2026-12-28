@@ -301,7 +301,35 @@ export function readLeMansDisplay(machine){
   return mirror*10===score?{score,high:null}:null;
 }
 
+// Miner 2049'er selected original 16K cartridge. Its unattended demo
+// really plays and scores; only the verified normal-play mode may read.
+// Compare the displayed comma-formatted total to six native decimal digits.
+export function readMiner2049erDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==8||regs[24]!==140||ram[0xa2]!==0||
+     ram[0xa1]<2||ram[0xa0]===0)return null;
+  const base=0x6000,bg=ram[base+40];
+  // Only the observed native board backgrounds, not menu/transition screens.
+  if(![0xa9,0x86,0x78,0xa4].includes(bg)||
+     [79,80,119,960,999].some(offset=>ram[base+offset]!==bg)||
+     ram[base+7]!==0x20||ram[base+19]!==0x20||ram[base+22]!==0x20)return null;
+  const tens=ram[base+20]-0x30,units=ram[base+21]-0x30;
+  const time=tens*10+units;
+  if(tens<0||tens>9||units<0||units>9||time<1||time>30)return null;
+  let score=0;
+  for(let i=0x50;i<=0x55;i++){
+    if(ram[i]>9)return null;
+    score=score*10+ram[i];
+  }
+  const text=score.toLocaleString("en-US").padStart(7," ");
+  if(text.length!==7||[...text].some((ch,i)=>ram[base+i]!==ch.charCodeAt(0)))return null;
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["miner-2049er",{id:"owner-crt-miner-2049er",sha256:"675939894152a172e1767cfba583900b2bc9ee866e97704a00edc3e8a4cbb3af",
+    bytes:16464,read:readMiner2049erDisplay,label:"GAME SCORE",highLabel:null}],
   ["le-mans",{id:"owner-crt-more-le-mans",sha256:"8f640f14ea179ce7ad5ebe6081db94605e0b66538b66f5d5cf40d21d983311c1",
     bytes:8272,read:readLeMansDisplay,label:"GAME SCORE",highLabel:null,immediateScore:true}],
   ["lazarian",{id:"owner-crt-lazarian",sha256:"61bae5417576006d35f272e5377c01e8ff0b66deb655f4c15909d01c26400976",

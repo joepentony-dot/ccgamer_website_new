@@ -11,7 +11,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -116,6 +116,19 @@ for(const {mobile,width,height,scale,zoom} of [
     return route.abort();
   });
   await page.goto("http://localhost/");
+  // The public shell is added at publication. Model its header on checkout
+  // only, keeping the actual served markup untouched for live qualification.
+  if(mobile&&!live)await page.evaluate(()=>{
+    if(!document.querySelector("body > header[data-ccg-header]")){
+      const header=document.createElement("header");
+      header.className="ccg-header";
+      header.setAttribute("data-ccg-header","");
+      document.body.prepend(header);
+    }
+  });
+  const header=page.locator("body > header.ccg-header[data-ccg-header]");
+  const headerDisplay=()=>header.evaluate(el=>getComputedStyle(el).display);
+  const initialDisplay=mobile?await headerDisplay():null;
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
   await page.evaluate(async ({mobile,zoom,focus})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
@@ -223,8 +236,8 @@ for(const {mobile,width,height,scale,zoom} of [
           machine.joyPort1=i>=900?0xfb:0xff;machine.joyPort2=0xff;frames(1);
         }
       };
-      const nativeFrames=focus==="le-mans"?leMansFrames:focus==="lazarian"?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
-      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans"].includes(focus)?250:400;
+      const nativeFrames=focus==="le-mans"?leMansFrames:["lazarian","miner-2049er"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
+      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(focus)?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
@@ -251,7 +264,7 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
-      const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans"].includes(slug);
+      const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans","miner-2049er"].includes(slug);
       if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       if(focus==="uridium"){
@@ -290,9 +303,9 @@ for(const {mobile,width,height,scale,zoom} of [
         }
       }else if(focus){
         if(!status()[0].textContent.includes("—"))throw Error(focus+" menu score leaked");
-        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:omega?1400:focus==="wizard-of-wor"?1100:focus==="lazarian"?1250:["gorf","tapper"].includes(focus)?1000:1500);
+        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:omega?1400:focus==="wizard-of-wor"?1100:["lazarian","miner-2049er"].includes(focus)?1250:["gorf","tapper"].includes(focus)?1000:1500);
         const deadline=performance.now()+3000;
-        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="lazarian"?"40":["wizard-of-wor","gorf"].includes(focus)?"100":"175")){
+        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":["wizard-of-wor","gorf"].includes(focus)?"100":"175")){
           if(performance.now()>deadline)throw Error(focus+" actual score not rendered");
           await new Promise(r=>setTimeout(r,30));
         }
@@ -334,7 +347,7 @@ for(const {mobile,width,height,scale,zoom} of [
           if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
             throw Error("Native cabinet lost verified scores while temporarily hidden");
           if(focus){
-            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="lazarian"?"40":focus==="le-mans"?"340":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
+            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
             if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
             if(focus==="uridium"&&status()[1]?.querySelector("strong")?.textContent!=="12,000")throw Error("Uridium high changed on portrait restore");
           }
@@ -361,6 +374,11 @@ for(const {mobile,width,height,scale,zoom} of [
   if(mobile){
     await page.evaluate(maps=>{window.phoneKeyMaps=maps},{KEY_MAP,CHAR_MAP});
     await checkKeyboardReading(page,zoom);
+    await page.evaluate(()=>{
+      document.body.classList.remove("is-mobile-playing");
+      screenStage.closest(".ccg-c64-console").classList.remove("is-mobile-playing");
+    });
+    assert.equal(await headerDisplay(),initialDisplay,"restore site header on exit");
     assert.deepEqual(errors,[]);
   }
   await requireNoCspViolations(page);
@@ -412,6 +430,7 @@ async function checkKeyboardReading(page,zoom){
   for(const [w,h] of (zoom?[[360,703],[703,360]]:[[390,844],[320,568],[568,320],[844,390]])){
     await page.setViewportSize({width:w,height:h});
     const a=await measure(),s=a.stage,k=a.keys;
+    assert.equal(await page.locator("body > header.ccg-header[data-ccg-header]").evaluate(el=>getComputedStyle(el).display),"none","site header above play area");
     assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
       (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
     assert.equal(a.help.height,0,'desktop hint reserved space while typing');
@@ -426,13 +445,33 @@ async function checkKeyboardReading(page,zoom){
     assert.ok(a.screen.bottom<=s.bottom+2||a.scroll<0,"prompt within reach on open");
     if(a.range>24){
       await page.evaluate(()=>{screenStage.scrollTop=0});
+      // Synchronise with the resized and reset stage before real CDP input.
+      // Neither this check nor the timeout sets a negative scroll position.
+      const settled=await measure();
+      assert.equal(settled.scroll,0);
+      assert.deepEqual(settled.stage,s);
+      assert.deepEqual(settled.keys,k);
       const x=s.x+s.width/2,y=s.y+s.height*.25;
+      const hit=await page.evaluate(({x,y})=>{
+        const el=document.elementFromPoint(x,y);
+        return {tag:el?.tagName,onStage:screenStage.contains(el),
+          stageOverflow:getComputedStyle(screenStage).overflowY,
+          bezelOverflow:getComputedStyle(screenBezel).overflowY,
+          action:el&&getComputedStyle(el).touchAction};
+      },{x,y});
+      assert.ok(hit.onStage&&hit.stageOverflow==="auto"&&hit.bezelOverflow==="clip",
+        JSON.stringify({w,h,hit}));
       const send=(type,dy)=>session.send("Input.dispatchTouchEvent",{type,
         touchPoints:type==="touchEnd"?[]:[{x,y:y+dy,id:1}]});
       await send("touchStart",0);
       for(let n=1;n<=8;n++){await send("touchMove",n*s.height*.055);await sleep(20)}
       await send("touchEnd",0);
-      await page.waitForFunction(()=>screenStage.scrollTop < -1,null,{timeout:2500});
+      try{
+        await page.waitForFunction(()=>screenStage.scrollTop < -1,null,{timeout:2500});
+      }catch(error){
+        console.error("Keyboard pan failed",JSON.stringify({w,h,hit,settled,after:await measure()}));
+        throw error;
+      }
       const b=await measure();
       assert.deepEqual(b.keys,k,"typing panel moved");
       assert.ok(b.screen.top<=s.bottom&&b.screen.bottom>=s.top);

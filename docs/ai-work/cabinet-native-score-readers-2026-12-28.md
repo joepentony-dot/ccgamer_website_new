@@ -775,3 +775,136 @@ PB/account/rank or backend changes. FaceOff excluded, owner-authorised
 reference firmware still outstanding. All existing requirements,
 desktop/portrait/zoom/controls, no score submission, no paid expenditure,
 no new PR/ref/branch or production change. Source/test/docs only.
+
+## 28 December 2026, 19:44 GMT — accepted keyboard repair reconciliation and eleventh candidate
+
+Fresh actual #3486 main 7c8e790ffad1ef4b7b4b7aea04ac689c778b6871
+was checked before reconciliation: all nine push workflow families
+completed successfully, including Pages 52359861649, published cabinet
+coverage 52359861670 (postpublication job 161952113495), Dungeon Full
+52359862169 and site-wide Lighthouse 52359861675. Actual published
+coverage had verified 448 WebPs, every desktop/portrait/zoom layout,
+and all six real touch keyboard pan/RETURN cases. No repeat of that
+census or change to production.
+
+Reconciled predecessor 80e8d665bac681e7f48226cacf886be194e53129
+from actual shared ancestor #3482 (4e70a385442313e83e96f041766a4d2e713cf754)
+using a clean three-way merge of the sole overlapping path,
+tests/cabinet-coverage-browser.mjs. Original #3482 harness blob
+9e16728c2755c22ef41099632c3eb99344602f1f; #3486 harness
+77b2ce1e22654345beb0f6cbcf06e61ce6231e5d; old candidate
+9a5a2275d1adf62f8a4da0c09a8ad047e8b26d31; reconciled original
+816ff5a7e3bd940871a057a693a690264585beee. Every new #3486 header
+fixture/suppression/restoration, settled geometry, actual hit-test,
+native touch swipe threshold/time and diagnostics assertion retained
+without alteration. Actual #3486 CSS blob
+945525b426ff2a6097055b8fb586d9324a02d4e9 and emulator HTML
+85f028184d2ed9edf33765dea45505ce73a1e2f9 are unchanged. No cache,
+CSS, app, entry point, release workflow or other project modification.
+All prior ten native replay source paths were read back unchanged.
+Unmodified focused checkout harness (NOT the old reduced diagnostic),
+Chromium 158.0.8127.0 / Playwright 1.62.1 / Node 24.24.0:
+`CHROME_BIN=/tmp/chromium node tests/cabinet-coverage-browser.mjs --le-mans-native`
+exited 0, native score 130→340, 3/3 profiles, complete keyboard
+pan/RETURN checks at 390x844, 320x568, 568x320, 844x390,
+360x703 and 703x360, including real CDP touch, header restoration
+and normal CSP/disposal/portrait restoration checks. Stripped-script
+checkout component fixture, not full release/app bootstrap, installed
+physical phone, or full 448 candidate census.
+
+### Miner 2049'er — exact selected CRT native local score
+
+Owner-approved original selected 16K CRT `owner-crt-miner-2049er`,
+16,464 bytes SHA-256
+675939894152a172e1767cfba583900b2bc9ee866e97704a00edc3e8a4cbb3af;
+approved existing WebP 90,002 bytes SHA-256
+be45969dad65763d57fb293c72303caf15243673132c86ac067929969903bb42.
+Both actual #3486 Git blobs (cb6f05a8eae123c2a081cc00a5a3c661aab6d184,
+bf76a73b2bd317a41c37fb7ba01f886ff30480ed) downloaded from authorised
+existing repository and independently checked against manifest and
+library. No media changes or new artwork. This CRT's demonstration
+genuinely moves and accrues points: distinguish its native mode, not
+whether the screen happens to contain digits. Actual native board
+screens, VIC registers, active state, time display and six unpacked
+decimal mirror digits are required. Verified right-aligned formatted
+HUD string including comma and leading spaces; only four observed
+active board backgrounds accepted. Conservative withholding on
+death/blank/partial transitions and unverified states. No high,
+personal best, ranking, account, backend or score-writing logic.
+The parser can handle comma formatting, but positive player scores
+actually observed were only 0–105; higher player totals or other
+board backgrounds remain unqualified. Game demo did show higher
+values, including 4,045, and they never become player points.
+
+Final source `node tests/miner-2049er-native-display.mjs play|idle|port2`
+three separate invocations, all zero exit. Real keyboard and joystick
+input only; no RAM injection or forced score in native qualification.
+12,900 PAL frames total:
+- Play 4,300: 1,990 accepted, 1,364 positive, peak 105. Actual
+  frames 950/1000 zero, 1250=15, 1500 death transition withheld,
+  1750=25, 2000 withheld, 2500=65, 3000=105, 3500 fresh zero,
+  4000 blank transition withheld. 522 demo mode frames (473
+  positively scored demo frames) all withheld; 200 blank transitions
+  all withheld.
+- Idle 4,300: zero accepted, 3,353 native demo frames, 3,255
+  positively scored native demo frames withheld, 88 blank
+  transitions withheld.
+- Port 2 4,300: genuine native unscored play, 2,922 accepted zero
+  frames, zero positives; 522 demo frames (473 positive) and 136
+  blank transitions withheld. Every mode clears after cold reset.
+- Final `node --test tests/cabinet-scores.test.mjs` 25/25.
+  Existing full 448 per-edition isolation, stale owner, malformed
+  state, native guard, both layouts and Uridium retention assertions
+  preserved; Miner checks exact selected ID/hash/size, mode flags,
+  board/timer/glyph/mirror consistency, synthetic comma-parser
+  boundary (not a native gameplay result), cleanup and unknown media.
+  Existing one-field unsupported expectation changed only for the
+  newly verified Miner entry. Syntax passes for decoder and both tests.
+- Final actual Chromium original reconciled harness:
+  `CHROME_BIN=/tmp/chromium node tests/cabinet-coverage-browser.mjs --miner-2049er-native`
+  exited 0; genuine scored demo at frame 250 withheld, verified
+  15 at frame 1250 displayed as GAME SCORE, intact approved art,
+  native identity, controls and score panel, all three desktop/
+  portrait/2.625x zoom profiles, preservation on hide/restore,
+  complete six keyboard pans/RETURN, actual header hide/restore,
+  CSP and disposal. Original final harness
+  990214c964c3b82da9c5cd210ca3d459996aa798, no isolated diagnostic
+  transformation. This is focused checkout coverage, not public
+  release or physical handset acceptance.
+- Exploratory River Raid (actual selected 16K CRT hash
+  8e594de9d07938274211f9a1cc9c5c8ef1c0978471a284102a2870e109d821e6)
+  play1/play2/idle 4,000 PAL frames each, no verified player score
+  transition. Remain NOT TRACKED, no repeat of same probes absent
+  new evidence.
+
+New main #3487 R505 advanced during the run, actual
+5a2d240191a5d82707c1c544f6ac9bc7f477ad77, 27 paths exclusively
+Dungeon and its documentation/central continuation. No cabinet
+overlap. Pages 52370676425, Dungeon production smoke 52370676463,
+SEO 52370676704 passed, but Full 52370676396 and Site Safety
+52370676445 still active as observed 19:43 GMT. Candidate stays
+anchored to accepted actual #3486 until newest actual baseline
+clears; never publish speculative ancestry. Master Control retains
+release/cache ownership.
+
+ELEVEN exact native display candidates (ten including Uridium
+preserved plus Miner). 437 artwork selections remain untracked.
+Only original Uridium local display is live. No production gates,
+PRs, branch refs, Arena ranks/pilot, permissions, firmware, ROM,
+game assets or expenditure changed. FaceOff remains excluded
+pending owner-authorised reference firmware. Existing browser and
+physical-device release constraints retained.
+
+- Uridium distinct-native-frame regression on final integrated original
+  harness: `CHROME_BIN=/tmp/chromium node tests/cabinet-coverage-browser.mjs --uridium-native`
+  exited 0, all three actual checkout profiles including all six
+  keyboard pan/RETURN sizes and header restoration. Native score
+  0→10→110, retained 12,000 high, no double confirmation while held
+  at one frame, appropriate change only after another PAL frame,
+  no lost native panels on temporary hide/restore. This is new
+  qualification on the materially changed accepted keyboard baseline,
+  not repeat of the earlier isolated score-component diagnostic.
+  Together the Le Mans, Miner and Uridium unmodified focused harness
+  invocations passed 9/9 profile runs and 18/18 keyboard-size cases.
+  The eight other reader component diagnoses remain the preserved
+  prior evidence; full candidate 448 release workflow still required.
