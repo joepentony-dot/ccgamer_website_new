@@ -1,5 +1,7 @@
 ## 28 December 2026 · R504 training work in progress
 
+Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
+
 R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
 
 ## 28 December 2026 · Dungeon Carnage R503

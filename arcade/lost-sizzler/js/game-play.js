@@ -1622,6 +1622,17 @@ function movementTriggers(p,deliberate=false){
   r413InstructorInteraction(p);r418RecordQuestDeparture(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
+// R504: a two-cell dash must not skip the dedicated gallery's simulation
+// sample or its ordered safe-crossing credit. Stop on the first actual
+// lesson hazard tile; normal walking and campaign dash remain unchanged.
+function r504TrainingDashBoundary(runState,worldState,hostState,player,x,y){
+  const f=hostState?.trainingFixture;
+  if(!runState?.tutorialSandbox||!worldState?.r413Training||player?.id!=="P1"||
+     !["trap-basics","crossbow-basics"].includes(runState.trainingChamber)||
+     f?.id!==runState.trainingChamber)return false;
+  const h=(hostState.hazardRooms||[]).find(row=>row.id===f.hazardId);
+  return Boolean(h?.cells?.some(q=>q.x===x&&q.y===y));
+}
 function movePlayer(p,dx,dy,dash=false){
   if(mode!=="playing"||!p||(p.hitStunMs||0)>0)return;
   const direction=W.movementDirection?.(dx,dy,p.dir)||{x:dx,y:dy};dx=direction.x;dy=direction.y;if(!dx&&!dy)return;p.dir={x:dx,y:dy};const ox=p.x,oy=p.y;
@@ -1661,7 +1672,8 @@ function movePlayer(p,dx,dy,dash=false){
       r492QuestAfterCommit("prism survey",()=>floatText(p.x,p.y,"PRISM SURVEYED",P.cyan));
       r492RefreshCommittedQuest();
     }
-    updateRoomMessage(p,false);reveal(p);movementTriggers(p,true)
+    updateRoomMessage(p,false);reveal(p);movementTriggers(p,true);
+    if(dash&&r504TrainingDashBoundary(run,world,host,p,nx,ny))break;
   }
   if(dash){S.sfx("dash");trailBetween(ox,oy,p.x,p.y,p===p2?P.green:P.cyan)}
 }
