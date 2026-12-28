@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 // R490 full browser integration contract; run against the complete guarded successor.
 // Local tests can optionally select a preinstalled native Chromium executable.
 import assert from "node:assert/strict";
@@ -47,7 +48,7 @@ try{
  await page.evaluate(()=>{const edge=world.edges.find(e=>e.a===world.startRoomId);const y=edge.path[0].y;for(let i=0;i<12&&p1.y!==y;i++)movePlayer(p1,0,Math.sign(y-p1.y));for(let i=0;i<12&&p1.x<12;i++)movePlayer(p1,1,0);sync()});
  assert.equal(await page.evaluate(()=>W.roomAt(world,p1.x,p1.y)),initial.arena);
  // Diagnostic assistance: interact with the real gameplay pickup and damage owners,
- // rather than marking lesson completion, to isolate automatic transition.
+ // rather than marking lesson completion, to isolate individual practice completion.
  await page.evaluate(()=>{const e=host.enemies.find(e=>e.id===host.trainingFixture.enemyId);damageEnemy(e,e.hp,"physical",p1);for(const item of host.items.filter(i=>host.trainingFixture.itemIds.includes(i.id))){if(!item.active)continue;if(applyItem(item,p1)!==false){item.active=false;noteTrainingPickup(run,host,item,p1)}}});
  if(await page.evaluate(()=>mode==="levelup"))await page.click("#level-up-later");
  await page.evaluate(()=>{fire1=0;executeAuthoritativeFire(p1,{x:1,y:0},"training-test");sync()});
@@ -64,9 +65,10 @@ try{
  await page.click("#r491-training-dialogue button");await page.evaluate(()=>{const edge=world.edges.find(e=>e.a===world.startRoomId);const y=edge.path[0].y;if(p1.x===4)movePlayer(p1,1,0);for(let i=0;i<12&&p1.y!==y;i++)movePlayer(p1,0,Math.sign(y-p1.y));for(let i=0;i<12&&p1.x<12;i++)movePlayer(p1,1,0);const e=host.enemies.find(e=>e.id===host.trainingFixture.enemyId);damageEnemy(e,e.hp,"physical",p1);for(const item of host.items.filter(i=>host.trainingFixture.itemIds.includes(i.id))){if(!item.active)continue;if(applyItem(item,p1)!==false){item.active=false;noteTrainingPickup(run,host,item,p1)}};sync();});
  if(await page.evaluate(()=>mode==="levelup"))await page.click("#level-up-later");
  await page.evaluate(()=>{fire1=0;executeAuthoritativeFire(p1,{x:1,y:0},"training-test");sync()});
+ await crossDoor(page,"equipment-basics",1);
  await page.waitForFunction(()=>run?.trainingChamber==="equipment-basics"&&mode==="questdialogue",null,{timeout:15000});
  assert.equal(await page.evaluate(()=>r491Course?.index),1);
- console.log("sequential tutorial advanced automatically to lesson 2");
+ console.log("sequential tutorial advanced through the door to lesson 2");
  // Native level modal: retain user audio preference for both choices.
  await page.click("#r491-training-dialogue button");
  await page.waitForFunction(()=>mode==="inventory");
