@@ -65,3 +65,25 @@ test('held initials FIRE remains normal until the first briefing frame',()=>{
  for(let i=1;i<25;i++){x.observe(50,'briefing');x.c.filterNativeFire(239);}
  assert.equal(x.calls.filter(v=>v==='start').length,1);x.c.dispose();
 });
+
+for(const interruption of ['game-on','terminal','score change','unreadable']){
+ test('Paradroid stale admission after briefing interruption: '+interruption,async t=>{
+  const x=setup();t.after(()=>x.c.dispose());
+  x.ready();
+  assert.equal(x.c.filterNativeFire(239),255);
+  assert.equal(x.c.filterNativeFire(255),255);
+  assert.deepEqual(x.calls,['start']);
+  if(interruption==='unreadable')x.c.observe({ram:new Uint8Array(65536),meta:{ran:true,mask:0}});
+  else if(interruption==='score change')x.observe(50,'briefing');
+  else x.observe(0,interruption);
+  // The old acknowledgement arrives only after another 25 ready frames.
+  x.ready();assert(x.c.canArm);x.ack();await flush();
+  assert.deepEqual({calls:x.calls,started:x.statuses.includes('ranked-started'),joystick:x.c.filterNativeFire(255)},
+   {calls:['start','cancel'],started:false,joystick:255},'no injected FIRE from an earlier briefing');
+  assert.equal(x.c.filterNativeFire(239),255);
+  x.ack();await flush();
+  assert.equal(x.c.filterNativeFire(255),239,'fresh FIRE accepted');
+  x.observe(0,'game-on',16);assert.equal(x.c.observerPhase,'running');
+  assert.deepEqual(x.calls,['start','cancel','start']);
+ });
+}

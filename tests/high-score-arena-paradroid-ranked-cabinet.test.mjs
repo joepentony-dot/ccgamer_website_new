@@ -310,3 +310,90 @@ for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroi
   }finally{entry.dispose();}
  });
 }
+
+for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroid','c64-aztec-challenge']){
+ for(const order of ['focus first','receipt first','member change','sign out']){
+  test(gameKey+' out-of-order personal best after game over: '+order,async()=>{
+   const x=setup(),reads=[];
+   let member='a';
+   const participation={getState:()=>member?{mode:'ranked',memberId:member,displayName:'Same name'}:{mode:'guest'},async refresh(){}};
+   const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Fixture',gameKey,
+    win:x.args.doc.defaultView,participation,checkStatus(){},makeBestTransport:()=>({
+     close(){},personalBest({expectedMemberId}){const d=Promise.withResolvers();reads.push({...d,expectedMemberId});return d.promise;}
+    })});
+   const label=x.stage.children[0].children.find(n=>n.tag==='p'&&n.className==='ccg-arena-entry__status'&&n.attrs.role!=='status');
+   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+   const settle=()=>entry.status('recorded','ACCEPTED',75,75);
+   try{
+    reads[0].resolve({score:50});await flush();
+    entry.status('starting','STARTING');entry.status('submitting','SUBMITTING',75);
+    entry.status('recorded','ACCEPTED',75);
+    x.listeners.get('focus')();await flush();
+    assert.deepEqual(reads.map(r=>r.expectedMemberId),['a','a']);
+    if(order==='member change'||order==='sign out'){
+     member=order==='member change'?'b':null;entry.paint();
+     assert.equal(label.hidden,true);assert.equal(label.textContent,'');
+     if(member){
+      assert.equal(reads[2].expectedMemberId,'b');reads[2].resolve({score:25});await flush();
+     }
+     reads[1].resolve({score:100});await flush();settle();
+     assert.equal(label.textContent,member?'PERSONAL BEST · 25 POINTS':'');
+     assert.equal(label.hidden,!member);
+    }else{
+     if(order==='receipt first')settle();
+     reads[1].resolve({score:100});await flush();
+     if(order==='focus first')settle();
+     assert.equal(label.textContent,'PERSONAL BEST · 100 POINTS');
+     entry.status('starting','STARTING');entry.status('submitting','SUBMITTING',150);
+     entry.status('recorded','ACCEPTED',150,150);
+     assert.equal(label.textContent,'PERSONAL BEST · 150 POINTS');
+     assert.equal(reads.length,2);
+    }
+   }finally{entry.dispose();}
+  });
+ }
+}
+
+import {mountAztecRankedCabinetCandidate} from '../js/ccg-c64/arena/games/aztec-challenge/ranked-cabinet.mjs';
+
+// Mount real controllers with a local transport and switch games while a
+// visible cabinet refresh is outstanding. Reuse all three board elements.
+for(const game of ['Paradroid','Aztec']){
+ for(const departure of ['dispose','switch']){
+  test(game+' pending cabinet refresh after '+departure,async()=>{
+   const x=setup(),reads=[],closed=[];
+   x.stage.removeAttribute=k=>{delete x.stage.attrs[k];};
+   const surfaces=[x.board,x.phoneBoard,x.lowerBoard];
+   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+   const mount=name=>{
+    const machine={};
+    const options={...x.args,makeController:undefined,aztecAdmission:true,freshMachine:true,
+     getMachine:()=>machine,isCurrent:()=>current===name,
+     makeTransport:()=>{const i=reads.length;return {
+      board(limit){const d=Promise.withResolvers();reads.push({...d,limit,name});return d.promise;},
+      close(){closed.push(i);}
+     };}};
+    return name==='Aztec'?mountAztecRankedCabinetCandidate(options):mountParadroidRankedCabinet(options);
+   };
+   let current=game,first=mount(game),next;
+   const rows=score=>[{displayName:'Player',score}];
+   const check=score=>{for(const el of surfaces)assert.equal(el.children[1].children[0].children[1].textContent,String(score));};
+   try{
+    assert(first);await flush();assert.equal(reads.length,1);
+    reads[0].resolve(rows(50));await flush();check(50);
+    x.args.doc.visibilityState='visible';x.listeners.get('focus')();await flush();
+    assert.equal(reads.length,2);
+    if(departure==='switch'){
+     current=game==='Aztec'?'Paradroid':'Aztec';
+     next=mount(current);assert(next);await flush();assert.equal(reads[2].name,current);
+     reads[2].resolve(rows(75));await flush();check(75);
+    }else first.dispose();
+    const before=surfaces.map(el=>el.children);
+    reads[1].resolve(rows(99));await flush();
+    check(next?75:50);surfaces.forEach((el,i)=>assert.equal(el.children,before[i]));
+    assert.deepEqual(reads.map(r=>r.limit),next?[10,10,10]:[10,10]);
+    assert.deepEqual(closed.sort(),next?[0,1,2]:[0,1]);
+   }finally{first.dispose();next?.dispose();}
+  });
+ }
+}

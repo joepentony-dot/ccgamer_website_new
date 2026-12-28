@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 hosted qualification integration
+
+Existing R504 branch reconciled with Arena #3478 main 7c957bc554169001402106f0edbeded323cffb76; both continuation histories retained. Prepare a single draft PR for native Chromium qualification, not a release. No release approval, access change, production merge or repeated predecessor checks. R504 build markers remain unchanged until release preparation.
+
 ## 28 December 2026 · R504 course runtime validation preparation
 
 On existing branch only: doorway planning excludes solid merchants and residents; focused actual-source red/green checks passed. Updated the existing assisted course browser regression for real forward keyboard doorway crossings rather than timed automatic transitions. Native browser execution remains outstanding; see [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release authority or version bump.
@@ -15,6 +19,34 @@ Existing successor only. A completed authored fixture can plan and open an isola
 Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
 
 R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
+
+## 28 December 2026 — Arena cabinet refresh integration
+
+R503 #3477 merged at bb2f2e9e76715a74470790cc5b68a878d1ccc549 after 9/9 checks and renewed independent review. The reviewed and merged trees match. Preserve the closed game gate. [Arena](ai-work/high-score-arena-crossfire.md) integrates the 23-commit refresh and consent changes from 9f78c699d684642d277d0541af618bc01817dbb1 with this base. No scoring switches, production database changes or private windows. Require current reviews, CI, coordinated release and live verification.
+
+## 28 December 2026 — Offline Arena refresh ordering
+
+[Refresh evidence](ai-work/high-score-arena-crossfire.md) covers a fix for late board and personal best replies across all four game profiles. 444 shared checks, 100 cabinet and diagnostic checks and two original cartridge tests passed offline. No branch, access or deployment changes. The detached code needs fresh integration, review and protected release coordination. Real account acceptance remains open.
+
+## 28 December 2026 — Offline Arena Paradroid consecutive games
+
+[Paradroid evidence](ai-work/high-score-arena-crossfire.md) from detached 04bda826 covers two original CRT runs per scenario with the mounted cabinet and in-memory RPC. Continuous participation refreshed all three boards and personal best from 50 to 75. Silent withdrawal cancelled the first receipt, then fresh participation recorded only 75. Live member acceptance remains open. No runtime, access, release or website branch changes in this step.
+
+## 27 December 2026 — Arena delayed consent checks
+
+[Offline Arena evidence](ai-work/high-score-arena-crossfire.md) covers late opt-out before native input, game over and final dispatch. The detached change passed 369 shared checks, 94 UI and diagnostic checks, and four local CRT replays with in-memory responses. Paradroid positive game over and real member acceptance remain separate. No deployment, access changes or live submissions.
+
+## 27 December 2026 — Arena offline session qualification
+
+[Offline Arena evidence](ai-work/high-score-arena-crossfire.md) covers session binding at native start across the four ordinary cabinet adapters, private transport preservation, retry safeguards, mounted sessions and overlapping local D64 resets. Detached development only. The newer website main and cache remain separate. Genuine member play and any production work remain outside this checkpoint.
+
+## 27 December 2026 — Offline Arena FIRE and cabinet checks
+
+The [Arena checkpoint](ai-work/high-score-arena-crossfire.md) records a fix for Paradroid starting from a stale briefing and staged Aztec guidance when a short press leaves the original game waiting. Both mounted cartridge replays passed with isolated transport. No changes to production, access or registration.
+
+## 27 December 2026 — Arena offline qualification
+
+The [Arena checkpoint](ai-work/high-score-arena-crossfire.md) records native Dropzone opt-out and replay, delayed start cancellation, four-game personal best isolation and original Aztec disk reinsertion immediately before final confirmation. Detached offline work only. No production change or new qualification of released PRs.
 
 ## 28 December 2026 · Dungeon Carnage R503
 

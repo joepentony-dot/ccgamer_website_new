@@ -1,9 +1,9 @@
 /** Dropzone community mode: admit a receipt BEFORE a natural zero-score start.
  * No synthetic input, replay, external worker or polling. Exact CRT checked by mount.
  */
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261227_arena_results_v1';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261227_arena_results_v1';
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261228_arena_refresh_v1';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261228_arena_refresh_v1';
 export {COMMUNITY_BOARD_LABEL};
 const GAME='c64-dropzone';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
@@ -42,7 +42,7 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   const next=makeRun({enabled:true,gameKey:GAME,dropzoneAdmission:true,transport:t,now,autoRecover:true,
    prepareStart:()=>{if(!current()||e!==epoch||!idle(latest))return false;armedAt=now();return Number.isFinite(armedAt);},
    onStatus:s=>{if(current()&&e===epoch)onStatus(s.phase==='running'&&!inGame?{...s,phase:'armed'}:s);},
-   onResult:diagnostic=>{if(current()&&e===epoch)onResult(diagnostic);},onBoard:rows=>{if(current()&&e===epoch){boardReader.publish(rows);}}});
+   onResult:diagnostic=>{if(current()&&e===epoch)onResult(diagnostic);},beginBoardRead:boardReader.beginRead,onBoard:(rows,order)=>{if(current()&&e===epoch){boardReader.publish(rows,order);}}});
   if(!next){t.close();return false;}run=next;activeTransport=t;
   return await next.start({publishName,consent:true});
  }
