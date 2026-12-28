@@ -18,6 +18,15 @@ SLOT = "colditz_01.sav"
 SHA = re.compile(r"[a-f0-9]{64}")
 
 
+class UnverifiedLinkedCheckpoint(ValueError):
+    """Our exclusive link succeeded, but its final receipt did not complete."""
+
+    def __init__(self, path, directory, staged):
+        super().__init__("Final private checkpoint could not be verified; checkpoint may already exist. Locate and verify before retrying")
+        # Identity only: do not retain save bytes or an open descriptor here.
+        self.linked = (path, directory, staged)
+
+
 def verify_generated_save(path: Path, expected_sha: str) -> bytes:
     if not SHA.fullmatch(expected_sha) or path.is_symlink() or not path.is_file():
         raise ValueError("A regular local generated-save file and exact SHA-256 are required")
@@ -196,7 +205,7 @@ def prepare_export_target(path: Path, repository: Path):
     return _validated_export_target(path, repository)
 
 
-def _validated_export_target(path: Path, repository: Path):
+def _validated_export_target(path: Path, repository: Path, *, require_new=True):
     """Return the private destination and the identity observed at preflight."""
     if os.name != "posix":
         raise ValueError("Checkpoint preservation requires the POSIX private rehearsal host")
@@ -209,7 +218,7 @@ def _validated_export_target(path: Path, repository: Path):
     info = parent.stat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError("Checkpoint directory must be owned by you and private (0700)")
-    if path.exists() or path.is_symlink():
+    if require_new and (path.exists() or path.is_symlink()):
         raise FileExistsError("Refusing to replace an existing checkpoint")
     return path, info
 
@@ -237,7 +246,7 @@ def _assert_export_directory(path, repository, directory_fd, preflight):
         raise ValueError("Checkpoint directory changed; choose a stable private directory") from exc
 
 
-def _verify_linked_checkpoint(path, directory_fd, staged, data):
+def _verify_linked_checkpoint(path, directory_fd, staged, data, *, sync_file=False):
     """Read back the final private name, not just the temporary inode.
 
     Fail closed on an observable replacement, alias, mode change, or content
@@ -254,6 +263,8 @@ def _verify_linked_checkpoint(path, directory_fd, staged, data):
         before = os.fstat(stream.fileno())
         if not valid(before) or stream.read(SIZE + 1) != data:
             raise ValueError("Linked checkpoint identity, permissions or bytes changed")
+        if sync_file:
+            os.fsync(stream.fileno())
         after = os.fstat(stream.fileno())
         named = os.stat(path.name, dir_fd=directory_fd, follow_symlinks=False)
         if (not valid(after) or not valid(named) or
@@ -312,11 +323,42 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, 
             # The link succeeded; never erase the named checkpoint or issue
             # a success receipt for a changed/unverified final destination.
             # The caller retains the original verified snapshot in memory.
-            raise ValueError("Final private checkpoint could not be verified; checkpoint may already exist. Locate and verify before retrying") from exc
+            raise UnverifiedLinkedCheckpoint(path, preflight, staged) from exc
     finally:
         try:
             if temp is not None:
                 os.unlink(temp, dir_fd=directory_fd)
         finally:
             os.close(directory_fd)
+    return {"slot": SLOT, "size": SIZE, "sha": sha}
+
+
+def confirm_linked_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, prepared, linked):
+    """Explicitly retry only the receipt of our earlier successful link.
+
+    No creation, overwriting, unlinking or replacement. An occupied destination
+    from another attempt is never eligible. Re-establish the original private
+    directory and the exact linked inode, bytes, permissions and synchronization
+    before acknowledging the already-preserved snapshot.
+    """
+    _require_verified_snapshot(data, sha)
+    path, preflight = _validated_export_target(path, repository, require_new=False)
+    intended_path, intended_directory = prepared
+    linked_path, linked_directory, staged = linked
+    if (path != intended_path or path != linked_path or
+            not os.path.samestat(preflight, intended_directory) or
+            not os.path.samestat(preflight, linked_directory)):
+        raise ValueError("Checkpoint directory changed; cannot confirm prior link")
+    directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        _assert_export_directory(path, repository, directory_fd, preflight)
+        # Retry synchronization only on the original directory and exact file.
+        # The final readback checks inode, file type, mode, size and exact
+        # immutable bytes; an observable different inode is rejected even
+        # when it contains identical bytes.
+        os.fsync(directory_fd)
+        _verify_linked_checkpoint(path, directory_fd, staged, data, sync_file=True)
+        _assert_export_directory(path, repository, directory_fd, preflight)
+    finally:
+        os.close(directory_fd)
     return {"slot": SLOT, "size": SIZE, "sha": sha}

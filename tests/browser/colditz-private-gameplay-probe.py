@@ -579,20 +579,30 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
     Every write attempt still checks current browser isolation and the selected
     private destination. No retry can silently accept a replaced directory.
     """
+    linked = None
     while prepared is not None:
         if not await_checkpoint_boundary(verify_boundary, operator):
             return None
         try:
+            if linked is not None:
+                return save_transfer.confirm_linked_checkpoint(
+                    prepared[0], data, sha, REPO, prepared=prepared, linked=linked)
             return save_transfer.preserve_checkpoint(
                 prepared[0], data, sha, REPO, prepared=prepared)
+        except save_transfer.UnverifiedLinkedCheckpoint as exc:
+            linked = exc.linked
+            print("Private export preservation failed:", type(exc).__name__, str(exc))
         except (OSError, ValueError) as exc:
             print("Private export preservation failed:", type(exc).__name__, str(exc))
-        retry = operator("Verified snapshot retained in memory. Enter to retry the same destination, "
+        action = ("verify the already-linked checkpoint without creating another file"
+                  if linked is not None else "retry the same destination")
+        retry = operator(f"Verified snapshot retained in memory. Enter to {action}, "
                          "a NEW private .sav path to change target, or 'skip' to discard this pending snapshot: ").strip()
         if retry == "skip":
             return None
         if retry:
             prepared = select_export_target(retry, operator)
+            linked = None
     return None
 
 

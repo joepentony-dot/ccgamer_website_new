@@ -479,6 +479,157 @@ class SaveBoundary(unittest.TestCase):
             self.assertEqual(list(private.iterdir()),[target])
 
     @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_manual_retry_confirms_our_already_linked_checkpoint_without_duplicate(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"; older=private/"older.sav"
+            older.write_bytes(b"previous genuine checkpoint fixture")
+            prepared=PROBE.save_transfer.prepare_export_target(target,repo)
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            real_sync=MOD.os.fsync; real_link=MOD.os.link
+            failed=False; links=[]; checks=[]; prompts=[]; inode=[]
+            def fail_once(fd):
+                nonlocal failed
+                if target.exists() and not failed:
+                    failed=True
+                    inode.append(target.stat().st_ino)
+                    raise OSError("synthetic post-link directory sync failure")
+                return real_sync(fd)
+            def count_link(*args, **kwargs):
+                links.append(True)
+                return real_link(*args, **kwargs)
+            def operator(prompt):
+                prompts.append(prompt)
+                self.assertTrue(target.exists())
+                return "" if len(prompts)==1 else "skip"
+            with patch.object(PROBE,"REPO",repo), patch.object(MOD.os,"fsync",fail_once), patch.object(MOD.os,"link",count_link):
+                result=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,lambda:checks.append(True))
+            self.assertEqual(result,{"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha})
+            self.assertEqual(len(prompts),1)
+            self.assertEqual(len(checks),2)
+            self.assertEqual(links,[True])
+            self.assertEqual(target.stat().st_ino,inode[0])
+            self.assertEqual(MOD.verify_generated_save(target,sha),data)
+            self.assertEqual(older.read_bytes(),b"previous genuine checkpoint fixture")
+            self.assertEqual(set(private.iterdir()),{target,older})
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_linked_receipt_retry_refuses_replacement_damage_or_unresolved_sync(self):
+        from unittest.mock import patch
+        for scenario in ("replace-identical", "modify", "symlink", "public-mode", "fifo", "move-directory", "sync-fails"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                target=private/"checkpoint.sav"; moved=root/"moved"
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                prepared=PROBE.save_transfer.prepare_export_target(target,repo)
+                real_sync=MOD.os.fsync; real_link=MOD.os.link
+                failed=False; links=[]; prompts=[]
+                def fail_sync(fd):
+                    nonlocal failed
+                    if target.exists() and (not failed or scenario=="sync-fails"):
+                        failed=True
+                        raise OSError("synthetic sync failure")
+                    return real_sync(fd)
+                def count_link(*args, **kwargs):
+                    links.append(True)
+                    return real_link(*args, **kwargs)
+                def operator(prompt):
+                    prompts.append(prompt)
+                    if len(prompts)>1:
+                        return "skip"
+                    # Inject a different on-disk observation after the link
+                    # but before the operator explicitly retries its receipt.
+                    if scenario=="replace-identical":
+                        target.rename(private/"original.sav")
+                        target.write_bytes(data); target.chmod(0o600)
+                    elif scenario=="modify":
+                        target.write_bytes(bytes(MOD.SIZE))
+                    elif scenario=="public-mode":
+                        target.chmod(0o644)
+                    elif scenario=="symlink":
+                        target.rename(private/"original.sav")
+                        target.symlink_to(private/"original.sav")
+                    elif scenario=="fifo":
+                        target.rename(private/"original.sav")
+                        MOD.os.mkfifo(target,0o600)
+                    elif scenario=="move-directory":
+                        private.rename(moved); private.mkdir(mode=0o700)
+                    return ""
+                with patch.object(PROBE,"REPO",repo), patch.object(MOD.os,"fsync",fail_sync), patch.object(MOD.os,"link",count_link):
+                    self.assertIsNone(PROBE.preserve_verified_snapshot(prepared,data,sha,operator,lambda:None))
+                self.assertEqual(len(prompts),2)
+                self.assertEqual(links,[True])
+                if scenario=="move-directory":
+                    self.assertEqual((moved/target.name).read_bytes(),data)
+                    self.assertFalse(target.exists())
+                else:
+                    self.assertTrue(target.exists() or target.is_symlink())
+                self.assertFalse(any(x.name.startswith(".colditz-checkpoint-") for x in private.iterdir()))
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_linked_receipt_retry_rechecks_isolation_and_requires_operator_choice(self):
+        from unittest.mock import patch
+        for scenario in ("skip", "late-isolation-failure", "new-target"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                first=private/"first.sav"; second=private/"second.sav"
+                prepared=PROBE.save_transfer.prepare_export_target(first,repo)
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                real_sync=MOD.os.fsync; failed=False; checks=[]; prompts=[]
+                def sync_once(fd):
+                    nonlocal failed
+                    if first.exists() and not failed:
+                        failed=True
+                        raise OSError("synthetic post-link sync failure")
+                    return real_sync(fd)
+                def operator(prompt):
+                    prompts.append(prompt)
+                    self.assertEqual(first.read_bytes(),data)
+                    return {"skip":"skip","late-isolation-failure":"","new-target":str(second)}[scenario]
+                def boundary():
+                    checks.append(True)
+                    if len(checks)==2 and scenario=="late-isolation-failure":
+                        raise RuntimeError("terminal browser isolation failure")
+                with patch.object(PROBE,"REPO",repo), patch.object(MOD.os,"fsync",sync_once):
+                    if scenario=="late-isolation-failure":
+                        with self.assertRaisesRegex(RuntimeError,"terminal browser isolation"):
+                            PROBE.preserve_verified_snapshot(prepared,data,sha,operator,boundary)
+                    else:
+                        result=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,boundary)
+                        if scenario=="skip":
+                            self.assertIsNone(result)
+                        else:
+                            self.assertEqual(result["sha"],sha)
+                self.assertEqual(first.read_bytes(),data)
+                self.assertEqual(len(prompts),1)
+                self.assertEqual(len(checks),1 if scenario=="skip" else 2)
+                self.assertEqual(second.exists(),scenario=="new-target")
+                if second.exists():
+                    self.assertEqual(second.read_bytes(),data)
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_existing_identical_file_never_enters_link_receipt_retry(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            prepared=PROBE.save_transfer.prepare_export_target(target,repo)
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            target.write_bytes(data); target.chmod(0o600)
+            inode=target.stat().st_ino
+            replies=iter(["","skip"])
+            with patch.object(PROBE,"REPO",repo), patch.object(PROBE.save_transfer,"confirm_linked_checkpoint", side_effect=AssertionError("no prior successful link")):
+                self.assertIsNone(PROBE.preserve_verified_snapshot(prepared,data,sha,lambda _:next(replies),lambda:None))
+            self.assertEqual(target.stat().st_ino,inode)
+            self.assertEqual(target.read_bytes(),data)
+            self.assertEqual(list(private.iterdir()),[target])
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
     def test_export_target_identity_survives_manual_session(self):
         with tempfile.TemporaryDirectory() as folder:
             root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
