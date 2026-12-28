@@ -352,7 +352,7 @@
 .ending-tile[data-ending-grade="gold"]{border-left-color:#9a661b;background:#fff3cc}
 .ending-tile[data-ending-grade="bad"]{border-left-color:#a04b42;background:#f8e0d8}
 .ending-tile[data-ending-grade="bittersweet"]{border-left-color:#64748b;background:#edf0ed}
-.ending-tile[data-ending-grade="locked"]{border-left-color:#a6987d}
+.ending-tile[data-ending-grade="locked"]{border-left-color:#a6987d;background:#e5d7b8;color:#625641}
 @media(max-width:720px){
   .cover:has(.illustrated-cover){box-shadow:0 16px 42px #0008,4px 4px 0 #a78a5c}
   .illustrated-cover{min-height:0;aspect-ratio:4/3}

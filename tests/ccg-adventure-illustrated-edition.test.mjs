@@ -52,6 +52,8 @@ test('choices, back and saved story state remain unchanged',()=>{
 test('ending gallery does not reveal titles or grades for locked endings',()=>{
   const p=fixture();p.modal('journal');let content=p.getModal();
   assert.equal((content.match(/data-ending-grade="locked"/g)||[]).length,26);
+  assert.equal((content.match(/class="ending-tile" data-ending-grade="locked"/g)||[]).length,26);
+  assert.doesNotMatch(content,/class="ending-tile hidden"/);
   for(const [k,s] of Object.entries(story))if(s.grade)assert.ok(!content.includes(s.title));
   const found=ledger.scenes.find(s=>s.ending);p.findEnding(found.id);p.modal('journal');content=p.getModal();
   assert.equal((content.match(/data-ending-grade="locked"/g)||[]).length,25);assert.ok(content.includes('data-ending-grade="'+found.ending+'"'));
