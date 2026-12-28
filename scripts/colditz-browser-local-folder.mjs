@@ -19,12 +19,13 @@ export function prepareBrowserLocalApp() {
     const {signal} = controller;
     function detach() {
       picker.removeEventListener('change', onChange);
-      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pagehide', onInterrupted);
+      document.removeEventListener('freeze', onInterrupted);
     }
-    function onPageHide() {
+    function onInterrupted() {
       if (completed) return;
-      // The old document may survive in the back/forward cache. Do not
-      // continue its initialization with a selection made before pagehide.
+      // The old document may survive in the back/forward cache or be frozen
+      // and resumed without navigating. Never complete its old initialization.
       // Reject the original one-shot loader; only a fresh document/session
       // may start over. Do not interfere with an already handed-off guest.
       completed = true;
@@ -72,7 +73,8 @@ export function prepareBrowserLocalApp() {
         processing = false;
       }
     }
-    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pagehide', onInterrupted);
+    document.addEventListener('freeze', onInterrupted);
     picker.addEventListener('change', onChange);
   });
 }

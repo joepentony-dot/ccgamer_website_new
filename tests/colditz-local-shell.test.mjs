@@ -129,15 +129,15 @@ async function pickerFixture(t, syntheticSuccess = false) {
     removeEventListener(type,listener){assert.equal(type,'change');listeners.delete(listener);}
   };
   const status = {textContent:''};
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{
-    getElementById:id=>id==='ccg-local-folder'?picker:id==='ccg-local-status'?status:null
-  }});
+  const doc = new EventTarget();
+  doc.getElementById = id=>id==='ccg-local-folder'?picker:id==='ccg-local-status'?status:null;
+  Object.defineProperty(globalThis,'document',{configurable:true,value:doc});
   const {prepareBrowserLocalApp} = await import(pathToFileURL(join(dir,'ccg-local-folder.mjs')));
   const result = prepareBrowserLocalApp();
   assert.throws(prepareBrowserLocalApp,/already requested/);
   assert.equal(listeners.size,1);
   const change = [...listeners][0];
-  return {picker,status,listeners,result,change,lifecycle};
+  return {picker,status,listeners,result,change,lifecycle,doc};
 }
 
 function controlledFile(spec, gate, read) {
@@ -189,7 +189,7 @@ test('oversized native-style FileList is refused before enumeration or file read
 });
 
 test('synthetic success lifecycle makes handoff terminal and drops stale events', async t=>{
-  const {picker,status,listeners,result,change,lifecycle} = await pickerFixture(t,true);
+  const {picker,status,listeners,result,change,lifecycle,doc} = await pickerFixture(t,true);
   let reads=0, release;
   const gate=new Promise(resolve=>{release=resolve;});
   picker.files=[{arrayBuffer:async()=>{reads++;await gate;return Uint8Array.of(1,2,3).buffer;}}];
@@ -205,6 +205,8 @@ test('synthetic success lifecycle makes handoff terminal and drops stale events'
   assert.equal(picker.files.length,0);
   assert.match(status.textContent,/Verified local files/);
   lifecycle.dispatchEvent(new Event('pagehide'));
+  doc.dispatchEvent(new Event('freeze'));
+  doc.dispatchEvent(new Event('resume'));
   assert.match(status.textContent,/Verified local files/);
   picker.disabled=false;
   picker.files=[{arrayBuffer:async()=>{reads++;throw Error('stale selection');}}];
@@ -308,5 +310,74 @@ test('pagehide during genuine original-folder read rejects the entire private ha
   await pending;
   assert.equal(reads,1);
   assert.equal(picker.disabled,true);
+  assert.match(status.textContent,/interrupted/i);
+});
+
+test('document freeze/resume during in-flight private picker read refuses stale handoff', async t=>{
+  const {picker,status,listeners,result,change,doc}=await pickerFixture(t,true);
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const outcome=result.then(bytes=>({bytes}),error=>({error}));
+  picker.files=[{arrayBuffer:async()=>{reads++;await gate;return Uint8Array.of(1,2,3).buffer;}}];
+  const pending=change();
+  assert.equal(reads,1);
+  doc.dispatchEvent(new Event('freeze'));
+  doc.dispatchEvent(new Event('resume'));
+  release();
+  await pending;
+  const settled=await outcome;
+  assert.match(settled.error?.message??'',/interrupted/i);
+  assert.equal(settled.bytes,undefined);
+  assert.equal(picker.disabled,true);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,0);
+  assert.match(status.textContent,/interrupted/i);
+  picker.disabled=false;
+  picker.files=[{arrayBuffer:async()=>{reads++;throw Error('stale selection');}}];
+  await change();
+  assert.equal(reads,1);
+});
+
+test('freeze before selection requires a fresh private document rather than a restored picker', async t=>{
+  const {picker,status,listeners,result,change,doc}=await pickerFixture(t,true);
+  const outcome=result.then(bytes=>({bytes}),error=>({error}));
+  doc.dispatchEvent(new Event('freeze'));
+  doc.dispatchEvent(new Event('resume'));
+  let reads=0;
+  picker.disabled=false;
+  picker.files=[{arrayBuffer:async()=>{reads++;return Uint8Array.of(1).buffer;}}];
+  await change();
+  const settled=await outcome;
+  assert.match(settled.error?.message??'',/interrupted/i);
+  assert.equal(reads,0);
+  assert.equal(listeners.size,0);
+  assert.match(status.textContent,/interrupted/i);
+});
+
+test('document freeze during genuine original-folder read stops reads and refuses old package',{skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async t=>{
+  const {picker,status,listeners,result,change,doc}=await pickerFixture(t);
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const outcome=result.then(bytes=>({bytes}),error=>({error}));
+  picker.files=await Promise.all(sourceFiles.map(async(spec,i)=>{
+    const b=await readFile(join(root,spec.path));
+    return {webkitRelativePath:'original/'+spec.path,size:b.length,arrayBuffer:async()=>{
+      reads++;if(i===0) await gate;return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
+    }};
+  }));
+  const pending=change();
+  assert.equal(reads,1);
+  doc.dispatchEvent(new Event('freeze'));
+  doc.dispatchEvent(new Event('resume'));
+  release();
+  await pending;
+  const settled=await outcome;
+  assert.match(settled.error?.message??'',/interrupted/i);
+  assert.equal(settled.bytes,undefined);
+  assert.equal(reads,1);
+  assert.equal(picker.disabled,true);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,0);
   assert.match(status.textContent,/interrupted/i);
 });

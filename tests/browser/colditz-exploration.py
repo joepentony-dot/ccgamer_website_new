@@ -144,7 +144,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
 
 
 
-def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None):
+def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None, interrupt=False):
     """Isolated browser-local picker transaction, without a Wine/game runtime."""
     context = browser.new_context(service_workers="block")
     page = context.new_page()
@@ -200,12 +200,13 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         page.evaluate("""async () => {
             const picker = await import('./ccg-local-folder.mjs');
             window.pickerHandoffs = 0;
+            window.pickerError = null;
             picker.prepareBrowserLocalApp().then(async bytes => {
                 window.pickerHandoffs++;
                 const digest = await crypto.subtle.digest('SHA-256',bytes);
                 window.pickerReceipt = {size:bytes.length,
                     sha:[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('')};
-            });
+            }, error => {window.pickerError = error.message;});
         }""")
         picker = page.locator("#ccg-local-folder")
         status = page.locator("#ccg-local-status")
@@ -223,7 +224,34 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         expect(picker).to_be_enabled()
         assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
         assert page.evaluate("window.pickerHandoffs") == 0
-        if success_folder is not None:
+        if interrupt:
+            assert stub and success_folder is not None
+            # Controlled lifecycle events in native Chromium, not an assertion
+            # that the browser actually entered its frozen process state.
+            page.evaluate("""() => {
+                const originalRead = File.prototype.arrayBuffer;
+                File.prototype.arrayBuffer = async function() {
+                    const bytes = await originalRead.call(this);
+                    await new Promise(resolve => {window.releaseFixtureRead = resolve;});
+                    window.finishedFixtureRead = true;
+                    return bytes;
+                };
+            }""")
+            picker.set_input_files(str(success_folder))
+            page.wait_for_function("typeof window.releaseFixtureRead === 'function'")
+            page.evaluate("""() => {
+                document.dispatchEvent(new Event('freeze'));
+                document.dispatchEvent(new Event('resume'));
+                window.releaseFixtureRead();
+            }""")
+            page.wait_for_function("window.finishedFixtureRead === true")
+            page.wait_for_function("typeof window.pickerError === 'string'")
+            assert "interrupted" in page.evaluate("window.pickerError").lower()
+            assert page.evaluate("window.pickerHandoffs") == 0
+            expect(status).to_contain_text("interrupted")
+            expect(picker).to_be_disabled()
+            assert picker.evaluate("node => node.files.length") == 0
+        elif success_folder is not None:
             picker.set_input_files(str(success_folder))
             expect(status).to_contain_text("Verified local files", timeout=30000)
             expect(picker).to_be_disabled()
@@ -287,6 +315,8 @@ def main():
                 print("Private picker: actual verifier rejects oversized and unrelated native folders", flush=True)
                 run_private_picker(browser, origin, wrong, fixture, stub=True)
                 print("Private picker: synthetic native folder retry and terminal handoff verified (not gameplay)", flush=True)
+                run_private_picker(browser, origin, wrong, fixture, stub=True, interrupt=True)
+                print("Private picker: controlled native freeze/resume rejects in-flight synthetic handoff", flush=True)
                 if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
                     run_private_picker(browser, origin, wrong, Path(original).resolve(), oversized=oversized)
                     print("Private picker: genuine local folder retry and handoff verified (not gameplay)", flush=True)
