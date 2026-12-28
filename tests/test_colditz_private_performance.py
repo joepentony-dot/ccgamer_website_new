@@ -1251,6 +1251,12 @@ const visualViewport={width:scenario==='visual-zoom-stable'?512:1024,height:768,
   removeEventListener:(name,cb)=>{if(visualListeners.get(name)===cb)visualListeners.delete(name)}};
 if(scenario!=='visual-missing')events.visualViewport=visualViewport;
 let canvasWidth=320, focused=true, canvasVisible=scenario!=='css-hidden';
+let canvasX=scenario==='canvas-offscreen-left'?-320:scenario==='canvas-partially-visible'?-160:0;
+let canvasY=scenario==='canvas-offscreen-bottom'?768:scenario==='canvas-partially-visible'?-120:0;
+if(scenario==='visual-panned-off-canvas'){
+  visualViewport.width=512;visualViewport.scale=2;
+  visualViewport.offsetLeft=400;visualViewport.pageLeft=400;
+}
 let canvas={nodeType:1,isConnected:true,
   checkVisibility:scenario==='visibility-api-missing'?undefined:options=>{
     assert.equal(options.checkOpacity,true);assert.equal(options.checkVisibilityCSS,true);
@@ -1258,7 +1264,7 @@ let canvas={nodeType:1,isConnected:true,
     if(scenario==='visibility-api-error')throw Error('unavailable');
     return canvasVisible;
   },width:scenario==='zero-backing'?0:640,height:480,
-  getBoundingClientRect:()=>({x:0,y:0,width:canvasWidth,height:240})};
+  getBoundingClientRect:()=>({x:canvasX,y:canvasY,width:canvasWidth,height:240})};
 const border={nodeType:1,getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
   querySelector:()=>scenario==='missing-canvas'?null:canvas};
 const fullTarget={contains:element=>element===canvas};
@@ -1374,7 +1380,7 @@ const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(visualListeners.size,0);
 assert.equal(tasks.length,0);
-const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused','visual-viewport-unavailable'].includes(result.reason) && result.rafCallbacks===0;
+const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused','visual-viewport-unavailable','canvas-outside-visual-viewport'].includes(result.reason) && result.rafCallbacks===0;
 assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:1);
 assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:2+surfaceObservers.length);
 console.log(JSON.stringify(result));
@@ -1615,6 +1621,55 @@ class PerformanceEvidence(unittest.TestCase):
                 self.assertFalse(sample["complete"], sample)
                 self.assertEqual(sample["reason"], reason)
                 self.assertEqual(sample["before"]["canvasRect"], sample["after"]["canvasRect"])
+
+    def test_stable_sample_requires_positive_visual_viewport_overlap(self):
+        for scenario in ("canvas-offscreen-left", "canvas-offscreen-bottom", "visual-panned-off-canvas"):
+            with self.subTest(scenario=scenario):
+                sample = self.sample(scenario)
+                self.assertFalse(sample["complete"], sample)
+                self.assertEqual(sample["reason"], "canvas-outside-visual-viewport")
+                self.assertEqual(sample["rafCallbacks"], 0)
+                self.assertTrue(sample["before"]["canvasVisible"])
+                self.assertEqual(sample["before"]["canvasViewportOverlap"], [0,0])
+        # A partly cropped game still supports a scheduling sample; report
+        # the actual rectangle intersection rather than claiming full view.
+        sample=self.sample("canvas-partially-visible")
+        self.assertTrue(sample["complete"],sample)
+        self.assertEqual(sample["before"]["canvasViewportOverlap"],[160,120])
+        self.assertEqual(sample["after"]["canvasViewportOverlap"],[160,120])
+        normal=self.sample("normal")
+        self.assertEqual(normal["before"]["canvasViewportOverlap"],[320,240])
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_offscreen_and_partially_cropped_canvas_geometry(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width":390,"height":844})
+                def install(left,top):
+                    page.set_content(f"""<style>body{{margin:0}}
+                      .emscripten_border{{position:fixed;left:{left}px;top:{top}px;width:320px;height:240px}}
+                      canvas{{display:block;width:320px;height:240px}}</style>
+                      <div class="emscripten_border"><canvas width="640" height="480"></canvas></div>""")
+                # Native checkVisibility says true here although no area of
+                # the canvas is inside the mobile-width visual viewport.
+                for left,top in ((-320,0),(0,844)):
+                    with self.subTest(left=left,top=top):
+                        install(left,top)
+                        sample=page.evaluate(PROBE.SAMPLE)
+                        self.assertTrue(sample["before"]["canvasVisible"],sample)
+                        self.assertFalse(sample["complete"],sample)
+                        self.assertEqual(sample["reason"],"canvas-outside-visual-viewport")
+                        self.assertEqual(sample["rafCallbacks"],0)
+                        self.assertEqual(sample["before"]["canvasViewportOverlap"],[0,0])
+                install(-160,-120)
+                sample=page.evaluate(PROBE.SAMPLE)
+                self.assertTrue(sample["complete"],sample)
+                self.assertEqual(sample["before"]["canvasViewportOverlap"],[160,120])
+                self.assertEqual(sample["after"]["canvasViewportOverlap"],[160,120])
+            finally:
+                browser.close()
 
     def test_surface_presentation_changes_invalidate_restored_geometry(self):
         for scenario in ("presentation-transient", "ancestor-presentation", "pending-presentation"):

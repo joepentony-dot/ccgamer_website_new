@@ -64,13 +64,31 @@ SAMPLE = """(mode) => new Promise(resolve => {
       return typeof visible==='boolean' ? visible : null;
     } catch {return null;}
   };
+  // checkVisibility only covers CSS/render-box visibility. A positioned,
+  // scrolled or pinch-panned canvas can have a positive rectangle and pass
+  // that check while lying wholly outside the actual visual viewport.
+  // Intersect the two rectangles in layout-viewport CSS coordinates.
+  // Report geometric overlap only: it is not a pixel, clipping-ancestor,
+  // occlusion or guest-rendering measurement.
+  const viewportOverlap=(rect,viewport)=>{
+    if (!rect || !viewport || !rect.every(Number.isFinite) ||
+        rect[2]<=0 || rect[3]<=0) return null;
+    const [x,y,w,h]=rect;
+    const [vw,vh,vx,vy]=viewport;
+    const width=Math.min(x+w,vx+vw)-Math.max(x,vx);
+    const height=Math.min(y+h,vy+vh)-Math.max(y,vy);
+    return width>0 && height>0 ? [width,height] : [0,0];
+  };
   const visibilityReason=visible=>visible===false?'canvas-not-visible':'canvas-visibility-unavailable';
   const geometry=()=>{
     const {border,canvas}=findCanvas();
+    const visualViewport=visualViewportGeometry(window.visualViewport);
+    const canvasRect=rectFor(canvas);
     return {viewport:[innerWidth,innerHeight], scrollSize:[
       document.documentElement.scrollWidth,document.documentElement.scrollHeight],
-      pixelRatio:devicePixelRatio, visualViewport:visualViewportGeometry(window.visualViewport),
-      borderRect:rectFor(border), canvasRect:rectFor(canvas),
+      pixelRatio:devicePixelRatio, visualViewport,
+      borderRect:rectFor(border), canvasRect,
+      canvasViewportOverlap:viewportOverlap(canvasRect,visualViewport),
       backingSize:canvas ? [canvas.width,canvas.height] : null,
       canvasVisible:canvasVisibility(canvas),
       fullscreen:!!document.fullscreenElement,
@@ -140,6 +158,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
         (!after.visible || before.fullscreen!==after.fullscreen ||
          before.focused!==after.focused || changedGeometry(after))) reason='geometry-or-visibility-changed';
     if(reason==='complete' && after.canvasVisible!==true)reason=visibilityReason(after.canvasVisible);
+    if(reason==='complete' && !validDimensions(after.canvasViewportOverlap))
+      reason='canvas-outside-visual-viewport';
     if(reason==='complete' && (intervals.length<1 || span<targetMs || elapsed>watchdogMs))
       reason='insufficient-frame-coverage';
     const percentile=p=>intervals.length ? intervals[Math.ceil(intervals.length*p)-1] : null;
@@ -212,6 +232,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
   if(!before.visualViewport || typeof initialVisualViewport?.addEventListener!=='function' ||
       typeof initialVisualViewport?.removeEventListener!=='function')
     return finish('visual-viewport-unavailable');
+  if(!validDimensions(before.canvasViewportOverlap))
+    return finish('canvas-outside-visual-viewport');
   try {
     if(typeof ResizeObserver==='function' && typeof MutationObserver==='function') {
       resizeObserver=new ResizeObserver(onGeometry);
