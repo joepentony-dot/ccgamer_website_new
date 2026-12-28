@@ -14,9 +14,13 @@ import {createAztecLocalAttempt} from '../../js/ccg-c64/arena/games/aztec-challe
 import {createLocalScoreReader} from '../../js/ccg-c64/arena/view/future-local-score.mjs';
 
 import {createArenaSupabaseTransport} from '../../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
+import {aim,direction,tactics,aimedInput} from './paradroid-offline-input.mjs';
 const game=process.argv[2];
 const withdraw=process.argv[3]==='--withdraw';
-assert(process.argv[3]===undefined||process.argv[3]==='--session'||withdraw);
+const optOut=process.argv[3]==='--repeat-withdraw';
+const repeat=optOut||process.argv[3]==='--repeat';
+assert(!repeat||game==='paradroid','Repeat route requires Paradroid');
+assert(repeat||process.argv[3]===undefined||process.argv[3]==='--session'||withdraw);
 const sessionMode=process.argv[3]==='--session';
 assert(['paradroid','aztec-challenge'].includes(game),'Choose paradroid or aztec-challenge');
 const aztec=game==='aztec-challenge';
@@ -61,7 +65,7 @@ function fixture(session_id=sid,revision=0){
 }
 let current=fixture(),pause=null;
 const notify=event=>win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event,session:current}}));
-if(sessionMode||withdraw)Object.assign(win,{
+if(sessionMode||withdraw||repeat)Object.assign(win,{
  CCG_SUPABASE_URL:source,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture',
  ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>{
   if(!pause)return {data:{session:current}};
@@ -71,10 +75,48 @@ if(sessionMode||withdraw)Object.assign(win,{
 const wire=[],cancelled=[];
 const attemptId=n=>n===1?'44444444-4444-4444-8444-444444444444':'55555555-5555-4555-8555-555555555555';
 let issued=0;
+// Record only non-sensitive checks. RPC errors are caught inside the transport,
+// so assert the complete trace outside fetchImpl, including failed validation.
+const reads=[],validated=[],accepted=[];
+function localParadroidRPC(url,init,body){
+ const key='c64-paradroid',auth=init.headers.Authorization;
+ const point=best===null?null:{score:best,achievedAt:'2026-12-27T00:00:00Z'};
+ validated.push(body.p_game_key===key&&init.method==='POST'&&init.credentials==='omit');
+ if(url.endsWith('/ccg_arena_top5_board')){
+  validated.push(auth===undefined&&body.p_limit===10);
+  reads.push(['board',best]);return point?[{...point,displayName:name}]:[];
+ }
+ validated.push(auth==='Bearer '+current.access_token);
+ if(url.endsWith('/ccg_arena_top5_personal_best')){
+  reads.push(['best',best]);return point;
+ }
+ const r=body.p_request;
+ validated.push(url.endsWith('/ccg_arena_top5_attempt'));
+ wire.push(r.action);
+ if(r.action==='start'){
+  validated.push(active===null&&r.publishName===name&&r.gameKey===key&&r.mediaSha256===sha&&Object.keys(r).length===8);
+  active=++issued;
+  return {...receipt('started'),attemptId:attemptId(active),nonce:String(active).repeat(64),
+   expiresAt:new Date(Date.now()+600000).toISOString()};
+ }
+ validated.push(active!==null&&r.attemptId===attemptId(active)&&r.nonce===String(active).repeat(64));
+ const ticket=active;active=null;
+ if(r.action==='cancel'){
+  validated.push(!('score' in r));cancelled.push(ticket);
+  return {status:'cancelled',publicRankingUpdated:false};
+ }
+ validated.push(r.action==='finish'&&r.score===observed?.score&&observed?.terminalDisplayStable===true&&
+  r.diagnostic?.stableGameOverFrames===25&&r.diagnostic?.score===r.score&&r.diagnostic?.mediaSha256===sha);
+ accepted.push(r.score);
+ const improves=best===null||r.score>best;
+ if(improves)best=r.score;
+ return {...receipt(improves?'recorded':'not-ranked'),attemptId:r.attemptId};
+}
 function sessionTransport(opts){
  return createArenaSupabaseTransport({...opts,fetchImpl:async(url,init)=>{
   const json=v=>new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}});
   const body=JSON.parse(init.body);
+  if(repeat)return json(localParadroidRPC(url,init,body));
   if(url.endsWith('/ccg_arena_top5_board'))return json([]);
   if(url.endsWith('/ccg_arena_top5_personal_best'))return json(null);
   const request=body.p_request;
@@ -140,7 +182,7 @@ const mount=aztec?mountAztecRankedCabinetCandidate:mountParadroidRankedCabinet;
 const board=element(),phoneBoard=element(),lowerBoard=element();
 const cabinet=mount({doc,stage:element(),board,phoneBoard,lowerBoard,mediaVerified:true,
  ...(aztec?{freshMachine:true,aztecAdmission:true,getMachine:()=>m}:{}),
- makeTransport:sessionMode||withdraw?sessionTransport:makeTransport,makeController:opts=>{
+ makeTransport:sessionMode||withdraw||repeat?sessionTransport:makeTransport,makeController:opts=>{
   controller=create({...opts,
    onStartStatus:s=>{starts.push(s);opts.onStartStatus(s);},
    onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);opts.onStatus(s);},
@@ -242,10 +284,123 @@ async function replayWithdrawal(){
  assert.deepEqual(boards,[]);assert.deepEqual(bests,[]);
  console.log(JSON.stringify({game,frame,firstRunning,firstFinal:final?.score,starts,actions:actions(),cancelled,network:false}));
 }
+// Same physical route as qualify-paradroid-positive, now through the mounted
+// cabinet, participation checks and transport. No emulator or observer resets.
+async function replayParadroid(){
+ const tactic=tactics[0],events=[];
+ const step=mask=>assert.equal(tick(255^mask),255^mask,'unexpected joystick input at '+frame);
+ async function admit(n){
+  assert(controller.canArm);
+  assert.equal(cabinet.filterNativeFire(239),255);
+  await turn();
+  assert.equal(controller.observerPhase,'armed');
+  assert.equal(active,n);assert.equal(issued,n);
+ }
+ async function rotate(n){
+  current=fixture(sid,n);notify('TOKEN_REFRESHED');notify('SIGNED_IN');await turn();
+  assert.equal(controller.phase,'running');
+ }
+ async function terminal(n){
+  const score=observed.score;
+  assert.equal(observed.stableFrames,25);
+  assert.equal(observed.terminalDisplayStable,true);
+  assert(score>0);
+  await turn();
+  events.push({n,frame,score,phase:controller.phase});
+  console.log(JSON.stringify({events,wire,reads,boards,bests,cancelled}));
+  assert(shows('GAME OVER · '+score+' POINTS'));
+  assert.equal(active,null);assert(validated.every(Boolean));
+  if(optOut&&n===1){
+   assert.deepEqual(wire,['start','cancel']);assert.deepEqual(cancelled,[1]);
+   assert(shows('ENABLE AUTOMATIC LEADERBOARDS'));
+   assert.equal(cabinet.scoreNote(observed),null);
+   assert.equal(best,null);assert.deepEqual(accepted,[]);
+  }else{
+   assert.equal(controller.observerPhase,'completed');
+   assert.equal(cabinet.scoreNote(observed),'SCORE ACCEPTED');
+   assert.equal(best,score);assert.equal(accepted.at(-1),score);
+   assert(shows('PERSONAL BEST · '+score+' POINTS'));
+   for(const surface of [board,phoneBoard,lowerBoard]){
+    const rows=surface.children[1].children;
+    assert.equal(rows.length,10);assert.equal(rows[0].children[1].textContent,String(score));
+   }
+  }
+  assert.deepEqual(boards,accepted);assert.deepEqual(bests,accepted);
+  for(const read of ['board','best'])
+   assert.deepEqual(reads.filter(([k,v])=>k===read&&v!==null).map(([,v])=>v),accepted);
+ }
+ await admit(1);
+ let mask=0,positive=false;
+ while(frame<18000){
+  const next=frame+1;
+  mask=next<958?16:next<tactic.start||positive?0:aimedInput(m,tactic,next,mask);
+  step(mask);
+  if(frame===1000){
+   assert.equal(controller.observerPhase,'running');assert.equal(observed.score,0);
+   assert.equal(controller.displayBoundary,'game-on');
+  }
+  if(!positive&&observed?.kind==='displayed'&&observed.score>0&&observed.stableFrames===25){
+   assert.equal(cabinet.scoreNote(observed),'AUTOMATIC SCORING ACTIVE');
+   positive=true;await rotate(1);
+   // No event announces this change. The finish must check the stored choice.
+   if(optOut)consent=false;
+  }
+  if(observed?.terminalDisplayStable)break;
+ }
+ assert(positive);await terminal(1);
+ if(optOut)await change(true);
+ for(let i=0;i<100;i++)step(0);
+ let until=0,secondZero=null;
+ for(let i=1;i<=4800;i++){
+  if(issued===1&&controller.canArm){
+   assert.equal(cabinet.isReceiptFinal(observed),false);
+   await admit(2);until=i+8;
+  }else if(issued===1&&[1,300,600,900,1200].includes(i))until=i+8;
+  step(i<until?16:0);
+  if(controller.observerPhase==='running'){
+   assert.equal(issued,2);assert.equal(observed.score,0);
+   assert.equal(controller.displayBoundary,'game-on');
+   assert.equal(cabinet.scoreNote(observed),'AUTOMATIC SCORING ACTIVE');
+   secondZero=frame;until=Math.max(0,until-i-1);break;
+  }
+ }
+ assert(secondZero,'fresh GAME ON required');
+ const previous=accepted.slice();
+ let scoring=false,elapsed=0;
+ mask=0;
+ for(let offset=0;offset<3000;offset++){
+  mask=offset<until?16:offset<330?0:scoring?tactic.patrol[Math.floor(offset/90)%tactic.patrol.length]:aimedInput(m,tactic,tactic.start+offset-330,mask);
+  step(mask);
+  if(observed?.score>0)scoring=true;
+  assert(!observed?.terminalDisplayStable);
+  if(observed?.kind==='displayed'&&observed.score>0&&observed.stableFrames===25){
+   await rotate(2);
+   assert.deepEqual(boards,previous);assert.deepEqual(bests,previous);
+   assert.equal(best,previous.at(-1)??null);
+   for(elapsed=1;elapsed<=12000;elapsed++){
+    const target=elapsed%30===1?aim(m):null;
+    if(target)mask=direction(target.dx,target.dy);
+    else if(elapsed%30===0)mask=0;
+    step(mask);
+    if(observed?.terminalDisplayStable)break;
+   }
+   break;
+  }
+ }
+ assert(elapsed>0&&elapsed<=12000);await terminal(2);
+ assert.deepEqual(events.map(e=>[e.frame,e.score]).slice(0,1),[[5004,50]]);
+ assert.equal(events[1].score,75);
+ assert.deepEqual(wire,['start',optOut?'cancel':'finish','start','finish']);
+ assert.deepEqual(cancelled,optOut?[1]:[]);
+ assert.deepEqual(accepted,optOut?[75]:[50,75]);
+ assert.equal(starts.filter(v=>v==='ranked-started').length,2);
+ console.log(JSON.stringify({game,optOut,secondZero,events,wire,accepted,network:false}));
+}
 async function replay(){
  await turn();assert(shows('AUTOMATIC LEADERBOARDS: ON'));
  while(frame<(aztec?999:949))assert.equal(tick(),255);
  assert(controller.canArm,'expected original ready screen');
+ if(repeat)return replayParadroid();
  if(withdraw)return replayWithdrawal();
  if(sessionMode)return replaySessions();
  assert.equal(tick(239),255);assert.deepEqual(calls,['start 1']);
