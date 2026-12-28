@@ -9,11 +9,11 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
  */
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261220_rate_limit_v4";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261216_zero_replay_v1";
-import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261220_rate_limit_v4";
-import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261220_arena_membership_v1";
+import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261228_arena_refresh_v1";
+import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261228_arena_refresh_v1";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_rate_limit_v4";
-import {createArenaParticipation} from "../../client/arena-participation.mjs?ccg_rev=20261220_rate_limit_v4";
+import {createArenaParticipation} from "../../client/arena-participation.mjs?ccg_rev=20261228_arena_refresh_v1";
 const GAME_KEY="c64-dropzone";
 function hasRestartLegend(ram,screenBase){
   if(screenBase!==0xf000)return false;
@@ -48,7 +48,7 @@ export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto
 export async function mountDropzoneArenaPreview({
   entry,bytes,stage,doc=globalThis.document,subtle,
   getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch,
-  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4")
+  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1")
 }={}) {
   if (!stage || !doc?.createElement || !doc.head ||
       !(await verifyDropzoneMedia(entry,bytes,subtle??globalThis.crypto?.subtle)) ||
@@ -174,7 +174,7 @@ export async function mountDropzoneArenaPreview({
   const boardRefresh=scoreRequested?createArenaBoardRefresh({doc,read:()=>top5?.readBoard(),isCurrent:()=>!disposed&&Boolean(top5)&&isCurrent(),automatic:true}):null;
   const showRows=rows=>{
     if(disposed||!isCurrent()||(pilot&&!pilot.active&&rows!==null))return;
-    const ended=Boolean(pilot&&!pilot.active),closedNote=ended?"PRIVATE ACCESS ENDED":null;
+    const ended=Boolean(pilot&&!pilot.active),closedNote=ended?"PRIVATE ACCESS ENDED":!scoreRequested?"SCORING CLOSED":null;
     const model=normaliseArenaBoard({ok:true,gameKey:GAME_KEY,board:"alltime",challengeSlug:null,status:Array.isArray(rows)?"available":"unavailable",records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
     renderArenaBoard(board,model,{mode:"alltime",digitWidth:7,community:true,privateBoard:Boolean(pilot)&&!ended,closedNote,refreshButton:!ended?boardRefresh?.button:null});
     cabinetBoard.update(model,{closedNote});
@@ -205,7 +205,7 @@ export async function mountDropzoneArenaPreview({
       if(!win.CCG_SUPABASE_URL)await import("../../../../ccg-supabase-config.js");
       if(!win.ccgSupabase?.getClient)await import("../../../../ccg-supabase-client.js");
       if(disposed||!isCurrent()||(pilot&&!pilot.active))return;
-      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,...(pilot?{makeTransport:pilot.makeTransport}:{}),isCurrent:()=>isCurrent()&&(!pilot||pilot.active),onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
+      top5=createDropzoneTop5Host({enabled:true,win,fetchImpl:scoreFetchImpl,makeTransport:pilot?pilot.makeTransport:participation.makeTransport,isCurrent:()=>isCurrent()&&(!pilot||pilot.active),onStatus:updateStatus,onBoard:showRows,onDiagnostic:reportDiagnostic,onResult:d=>stage.setAttribute('data-ccg-arena-result',JSON.stringify(d))});
       const profile=win.ccgCommunityAuth?.getProfile?.();if(typeof profile?.display_name==="string")nameInput.value=profile.display_name;
       void top5?.readBoard();void entryPanel?.refreshMember();
     }catch{if(!disposed)updateStatus({phase:"local-only"});}
@@ -216,7 +216,7 @@ export async function mountDropzoneArenaPreview({
   const pendingReceipt=()=>["submitting","settling-zero","submission-unknown"].includes(top5?.phase);
   if(scoreRequested){
     participation=createArenaParticipation({win,onChange:()=>entryPanel?.paint(),onInvalidate:()=>{nativeGate?.invalidate();fireGate?.cancel();if(!pendingReceipt())top5?.invalidate("participation-changed");}});
-    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,participation,...(pilot?{makeBestTransport:pilot.makeTransport}:{}),startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
+    entryPanel=createArenaAutomaticEntryPanel({doc,stage,game:"Dropzone",gameKey:GAME_KEY,win,fetchImpl:scoreFetchImpl,participation,...(pilot?{makeBestTransport:pilot.makeTransport}:{}),startHint:"Press FIRE to play.",checkStatus:()=>void top5?.checkStatus()});
     nativeGate=createArenaNativeStartGate({getParticipation:()=>participation.getState(),canStart:()=>atBoundary()&&!pendingReceipt(),isCurrent:()=>!disposed&&isCurrent()&&(!pilot||pilot.active),
       reserve:member=>top5?.reserve(member.displayName),
       startNative:()=>fireGate.begin(),

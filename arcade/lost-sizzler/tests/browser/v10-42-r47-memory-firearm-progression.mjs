@@ -22,7 +22,10 @@ const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
 try{
-  const context=await browser.newContext({viewport:{width:1280,height:800}}),page=await context.newPage();
+  const context=await browser.newContext({viewport:{width:1280,height:800}});
+  // This contract exercises the returning player's campaign, not first-run training.
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
+  const page=await context.newPage();
   page.setDefaultTimeout(60000);
   await page.goto(`${origin}/arcade/lost-sizzler/?r47-gameplay-contract=1`,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&window.CCGLostSizzlerV142R47FirearmEvolution?.state?.installed===true);

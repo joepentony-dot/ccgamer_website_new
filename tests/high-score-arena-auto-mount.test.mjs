@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInContext, createContext } from "node:vm";
+// Keep the new local disk qualification in the existing hosted Arena workflow.
+import "./high-score-arena-owner-d64-boot.test.mjs";
 import { isVerifiedSierraCrossfireCrt, SIERRA_CROSSFIRE_CRT }
   from "../js/ccg-c64/game-catalog.js";
 
@@ -102,7 +104,7 @@ function resetFixture({entry=aztec,media=true,running=true,session="library:"+en
  const ctx=createContext({
   running,machine:{reset(){events.push("reset");}},paused:true,warpLoadActive:true,frameAccumulator:1,lastFrameTime:1,
   activeLibraryEntryId:entry.id,currentSessionGame:{gameKey:session},mountedCartridge:media?{kind:"crt",bytes}:null,
-  onlineLibraryEntries:catalogued?[entry]:[],Uint8Array,machineState:{},stageNote:{},vault:{snapshot(){return {};}},
+  mountedTape:null, localDiskBoot:{canRestart(){return false;}}, onlineLibraryEntries:catalogued?[entry]:[],Uint8Array,machineState:{},stageNote:{},vault:{snapshot(){return {};}},
   clearArenaPreview(){events.push("dispose");},cancelAutoStart(){},resetAudioForMachine(){},setAudioPaused(){},
   applyJoystickInput(){},setControlState(){},
   mountSelectedArenaPreview(e,b,options){assert.equal(e,entry);assert.equal(b,bytes);assert.equal(options,undefined,"ordinary RESET never certifies fresh ranked boot");events.push("remount");}

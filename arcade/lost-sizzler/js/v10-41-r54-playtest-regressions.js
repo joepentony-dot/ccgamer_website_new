@@ -25,7 +25,27 @@ function hash(v){let h=2166136261>>>0;for(const c of String(v)){h^=c.charCodeAt(
 function shuffle(a,seed){const out=[...a];let x=hash(seed)||1;const rnd=()=>{x=(x+0x6d2b79f5)>>>0;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296};for(let i=out.length-1;i;i--){const j=Math.floor(rnd()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}
 function randomItems(h,r){const pool=[...new Set((window.CCG_CONFIG?.c64Loot||[]).map(String).filter(Boolean))],items=(h?.items||[]).filter(i=>i?.kind==="game");if(pool.length<2||!items.length)return false;const deck=shuffle(pool,`${r?.seed||"CCG"}|${r?.floor||1}|R54`);items.forEach((it,i)=>it.title=deck[i%deck.length]);return true}
 function decorate(){const s=window.CCGSystems,f=s?.decorate;if(typeof f!=="function"||f.__r54)return;const w=function(){const out=f.apply(this,arguments);try{randomItems(arguments[1],arguments[2])}catch(_){}return out};w.__r54=true;w.__ccgOriginal=f;s.decorate=w}
-function clear(x,y){try{if(!world.map?.[y]||x<=0||y<=0||x>=world.map[0].length-1||y>=world.map.length-1)return false;let c=false;if(world.map[y][x]!==0){world.map[y][x]=0;c=true}const n=(host.blockingDecor||[]).length;host.blockingDecor=(host.blockingDecor||[]).filter(d=>d.x!==x||d.y!==y);if(n!==host.blockingDecor.length)c=true;world.doorFrameCells=(world.doorFrameCells||[]).filter(d=>d.x!==x||d.y!==y);return c}catch(_){return false}}
+function clear(x,y){
+  try{
+    if(!world.map?.[y]||x<=0||y<=0||x>=world.map[0].length-1||y>=world.map.length-1)return false;
+    let changed=false;
+    if(world.map[y][x]!==0){world.map[y][x]=0;changed=true}
+    // The delayed door repair must retire the matching solid prop as well
+    // as its collision record. Otherwise reconciliation can block the exit again.
+    const removed=[];
+    host.blockingDecor=(host.blockingDecor||[]).filter(d=>{
+      if(d.x!==x||d.y!==y)return true;
+      removed.push(d.id);return false;
+    });
+    if(removed.length){
+      if(Array.isArray(world.decor))world.decor=world.decor.filter(d=>
+        !d.blocking||d.x!==x||d.y!==y||!removed.includes(d.id));
+      changed=true;
+    }
+    world.doorFrameCells=(world.doorFrameCells||[]).filter(d=>d.x!==x||d.y!==y);
+    return changed;
+  }catch(_){return false}
+}
 function dirs(d){if(d.orientation==="horizontal")return[[0,-1],[0,1]];if(d.orientation==="vertical")return[[-1,0],[1,0]];try{const lr=[world.map[d.y]?.[d.x-1],world.map[d.y]?.[d.x+1]].filter(v=>v===0).length,ud=[world.map[d.y-1]?.[d.x],world.map[d.y+1]?.[d.x]].filter(v=>v===0).length;return ud>=lr?[[0,-1],[0,1]]:[[-1,0],[1,0]]}catch(_){return[[-1,0],[1,0]]}}
 function exits(d,dx,dy){for(let i=1;i<=6;i++){const x=d.x+dx*i,y=d.y+dy*i;try{if(W.walkable(world.map,x,y,host)&&i>=3)return true}catch(_){}}return false}
 function doors(){if(!dungeon()||!world?.map||!host?.doors)return 0;let fixed=0;for(const d of host.doors){if(!d||d.type==="secret"||d.secret||d.hidden)continue;for(const[dx,dy]of dirs(d)){if(exits(d,dx,dy))continue;let c=false;for(let i=1;i<=4;i++){const x=d.x+dx*i,y=d.y+dy*i;c=clear(x,y)||c;if(i>=2){c=clear(x+dy,y+dx)||c;c=clear(x-dy,y-dx)||c}}if(c)fixed++}}if(fixed){host.revision=(Number(host.revision)||0)+1;st.doorFixes+=fixed;try{if(playMode==="online"&&net.isHost)broadcastWorld()}catch(_){}}return fixed}

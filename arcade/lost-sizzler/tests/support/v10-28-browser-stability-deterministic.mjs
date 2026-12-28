@@ -99,25 +99,10 @@ const readyHelperTarget=`async function waitForReady(state,label){
 }`;
 const readyHelperReplacement=`async function waitForReady(state,label){
   await withTimeout(state.page.waitForFunction(()=>document.body.dataset.gameReady==="true"&&document.body.dataset.releaseReady==="true"&&window.CCGLostSizzlerV142Bootstrap?.ready===true,null,{timeout:15000}),STAGE_TIMEOUT_MS,\`${"${label}"} active runtime ready\`);
-}
-
-async function acknowledgeTutorialStage(page,label){
-  await withTimeout(page.waitForFunction(()=>{
-    const modal=document.getElementById("ccg-tutorial-stage-modal");
-    const button=modal?.querySelector?.("[data-stage-continue]");
-    if(!modal||modal.classList.contains("hidden")||!button)return false;
-    button.click();
-    return true;
-  },null,{timeout:25000}),STAGE_TIMEOUT_MS,label);
 }`;
 const readyHelperMatches=source.split(readyHelperTarget).length-1;
 assert.equal(readyHelperMatches,1,"the deterministic browser harness must find the readiness helper insertion point");
 source=source.replace(readyHelperTarget,readyHelperReplacement);
-
-const tutorialAckTarget=`    await state.page.locator("#ccg-tutorial-stage-modal [data-stage-continue]").evaluate(button=>button.click());`;
-const tutorialAckMatches=source.split(tutorialAckTarget).length-1;
-assert.ok(tutorialAckMatches>=4,`the deterministic browser harness must find the Tutorial stage acknowledgements (found ${tutorialAckMatches})`);
-source=source.split(tutorialAckTarget).join(`    await acknowledgeTutorialStage(state.page,"Tutorial stage acknowledgement");`);
 
 const immediateSoloWaitTarget=`    await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true",null,{timeout:15000}),STAGE_TIMEOUT_MS,"queued Solo launch");`;
 const immediateSoloWaitReplacement=`    try{
@@ -138,9 +123,9 @@ const immediateSoloWaitMatches=source.split(immediateSoloWaitTarget).length-1;
 assert.equal(immediateSoloWaitMatches,1,"the diagnostic harness must find exactly one queued-Solo activation wait");
 source=source.replace(immediateSoloWaitTarget,immediateSoloWaitReplacement);
 
-const tutorialWaitTarget=`    await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true"&&window.CCGLostSizzlerOnboardingV120?.state?.active===true,null,{timeout:15000}),STAGE_TIMEOUT_MS,"Tutorial activation");`;
+const tutorialWaitTarget=`    await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true"&&typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun()&&mode==="questdialogue"&&Boolean(document.getElementById("r491-training-dialogue")),null,{timeout:15000}),STAGE_TIMEOUT_MS,"Tutorial activation");`;
 const tutorialWaitReplacement=`    try{
-      await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true"&&window.CCGLostSizzlerOnboardingV120?.state?.active===true,null,{timeout:15000}),STAGE_TIMEOUT_MS,"Tutorial activation");
+      await withTimeout(state.page.waitForFunction(()=>document.body.dataset.runActive==="true"&&typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun()&&mode==="questdialogue"&&Boolean(document.getElementById("r491-training-dialogue")),null,{timeout:15000}),STAGE_TIMEOUT_MS,"Tutorial activation");
     }catch(error){
       const debug=await state.page.evaluate(()=>({
         body:{gameReady:document.body?.dataset?.gameReady,releaseReady:document.body?.dataset?.releaseReady,runActive:document.body?.dataset?.runActive,v142BootstrapReady:document.body?.dataset?.v142BootstrapReady},

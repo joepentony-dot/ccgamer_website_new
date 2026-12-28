@@ -427,12 +427,12 @@ window.CCGWorld=(()=>{
     ["berserker","hunter","guard","scout","charger","firebreather","ranger","knight","bloodLeech","sporecap","boneHound","stormIdol","ashSalamander"],
     ["skeleton","knight","cook","ranger","stoneGolem","ghost","hunter","hexMage","bloodLeech","cofferMimic","carrionRat","runeSiphon"],
     ["ranger","root","guard","berserker","graveMoth","knight","scout","firebreather","caveToad","sporecap","shellbackBeetle","copperScorpion","ashSalamander"],
-    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem","boneHound","stormIdol","wardingAcolyte"],
+    ["firebreather","charger","knight","hunter","hexMage","cook","bombardier","scout","stoneGolem","boneHound","stormIdol","wardingAcolyte","lanternRevenant"],
     ["spider","ghost","root","berserker","skeleton","graveMoth","hunter","ranger","shellbackBeetle","copperScorpion","runeSiphon"],
-    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage","shellbackBeetle","carrionRat","copperScorpion","wardingAcolyte"],
-    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech","boneHound","stormIdol","ashSalamander"],
-    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap","cofferMimic","carrionRat","runeSiphon","wardingAcolyte"],
-    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech","boneHound","shellbackBeetle","stormIdol","copperScorpion","runeSiphon","wardingAcolyte","ashSalamander"]
+    ["hunter","charger","knight","guard","bombardier","ranger","stoneGolem","hexMage","shellbackBeetle","carrionRat","copperScorpion","wardingAcolyte","frostWeaver","lanternRevenant"],
+    ["root","firebreather","ranger","guard","ghost","berserker","knight","scout","graveMoth","caveToad","bloodLeech","boneHound","stormIdol","ashSalamander","frostWeaver"],
+    ["knight","skeleton","guard","bombardier","hunter","ranger","charger","hexMage","graveMoth","sporecap","cofferMimic","carrionRat","runeSiphon","wardingAcolyte","lanternRevenant"],
+    ["firebreather","ghost","berserker","knight","bombardier","hunter","ranger","hexMage","stoneGolem","bloodLeech","boneHound","shellbackBeetle","stormIdol","copperScorpion","runeSiphon","wardingAcolyte","ashSalamander","frostWeaver"]
   ];
   function r299EncounterRole(floor,index,rosterSeed){
     const f=Math.max(1,Math.min(15,Math.floor(Number(floor)||1)));
@@ -464,7 +464,7 @@ window.CCGWorld=(()=>{
     for(const room of enemyRooms.slice(0,Math.min(34,enemyRooms.length))){
       const area=room.w*room.h,count=area>100&&w.random()<.48?3:area>65&&w.random()<.62?2:1;
       for(let n=0;n<count&&ei<standardTarget;n++,ei++){
-        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,rosterSeed),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="cofferMimic"?5:kind==="boneHound"?4:kind==="shellbackBeetle"?6:kind==="carrionRat"?4:kind==="stormIdol"?7:kind==="copperScorpion"?5:kind==="runeSiphon"?4:kind==="wardingAcolyte"?5:kind==="ashSalamander"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
+        const p=pickInRoom(w,room,used),profile=r299EncounterRole(encounterFloor,ei,rosterSeed),kind=profile.kind,hp=kind==="berserker"?6:kind==="stoneGolem"?7:kind==="graveMoth"?3:kind==="caveToad"?4:kind==="bloodLeech"?4:kind==="sporecap"?5:kind==="cofferMimic"?5:kind==="boneHound"?4:kind==="shellbackBeetle"?6:kind==="carrionRat"?4:kind==="stormIdol"?7:kind==="copperScorpion"?5:kind==="runeSiphon"?4:kind==="wardingAcolyte"?5:kind==="ashSalamander"?6:kind==="frostWeaver"?5:kind==="lanternRevenant"?6:kind==="hexMage"||kind==="bombardier"?4:kind==="hunter"?5:kind==="guard"||kind==="root"?4:kind==="ambusher"||kind==="charger"||kind==="cook"||kind==="firebreather"?3:2;
         enemies.push({id:`e${ei}`,...p,kind,hp,maxHp:hp,alive:true,...(profile.role?{r299Role:profile.role}:{}),...(profile.role==="shield"?{r302ShieldCharges:3}:{}),...aiFields(w)});
       }
     }

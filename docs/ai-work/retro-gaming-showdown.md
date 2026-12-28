@@ -190,3 +190,8 @@ Recovered existing checkpoint 23 `faf005a5b7fac8751e8b9cb8032fbf5c3bca2316`; act
 
 On exact parent `53c698e1e542cb66d16eb058a0ec97cb2a42c631`, the synthetic website-ballot owner could accept a vote after an observed deadline if the injected clock went backwards, including after delayed account resolution. Add a per-instance monotonic observed-clock watermark; reject backwards readings without altering prior ballots, permit recovery at the watermark, and keep the existing half-open deadline, immutable member vote, source lock and 48h/24h durations. Actual source executed in isolated V8 using JSON clone and assertion adapters: six retained tests passed on original and corrected code, both new regression cases failed on original and passed on corrected (8/8 final). No full native Node suite, persistent clock protection, production member voting, browser, CI or independent review claimed. The production backend still requires its own trusted transactional clock and auth; no new schema, public access, vote, schedule, release slot or spending. Reconcile current main and qualify before release; no unverified rights or provider use. £0.
 
+
+
+## 28 December 2026 — fresh-main source integration
+
+Reconciliation of existing Showdown head e723dca8f13cdd561f98bbd039dd797c69178299 with production 7c957bc554169001402106f0edbeded323cffb76; 199 intervening main commits, 77 feature-only additions and the one shared continuation document, no other collision or deletion. Both existing continuation histories retained, all original feature sources preserved. Public hub remains default-off, no real media or voting, no production merge or cache allocation. Native full suite, browser, hosted checks, independent review, rights and backend gates remain mandatory. £0.

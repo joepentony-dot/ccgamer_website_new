@@ -1,0 +1,250 @@
+{
+  "description": "Ordinary continuation input after the independently replayed local D64 gauntlet route, using the archived CRT joystick timings aligned to the observed card. The attempt reached the second challenge and naturally lost five lives. Later FIRE checks local first-final retention only.",
+  "mediaSha256": "f9157e8ddcf63f01c0266ee7ca80a4efa6b481ec08896c7271a2ae1aa69c0e94",
+  "gauntletFixtureSha256": "069e4f46c3ac41379a1cfe8bbf0e108462dbd7a9480b943ec20ccb7927958e93",
+  "sourceFixtureSha256": "e0973ba0c61fc610669e57989b26f012cf3a9246e240a76f256e1af46b7611b3",
+  "offset": -1732,
+  "expected": {
+    "live": 5397,
+    "fifth": 8401,
+    "finalFrame": 8430,
+    "score": 1260,
+    "level": 2,
+    "stableFrames": 25,
+    "endFrame": 9220
+  },
+  "inputs": [
+    {
+      "frame": 5368,
+      "mask": 16
+    },
+    {
+      "frame": 5468,
+      "mask": 0
+    },
+    {
+      "frame": 5831,
+      "mask": 4
+    },
+    {
+      "frame": 5840,
+      "mask": 0
+    },
+    {
+      "frame": 5848,
+      "mask": 4
+    },
+    {
+      "frame": 5860,
+      "mask": 0
+    },
+    {
+      "frame": 5908,
+      "mask": 8
+    },
+    {
+      "frame": 5932,
+      "mask": 0
+    },
+    {
+      "frame": 5992,
+      "mask": 4
+    },
+    {
+      "frame": 6001,
+      "mask": 0
+    },
+    {
+      "frame": 6035,
+      "mask": 8
+    },
+    {
+      "frame": 6044,
+      "mask": 0
+    },
+    {
+      "frame": 6222,
+      "mask": 4
+    },
+    {
+      "frame": 6231,
+      "mask": 0
+    },
+    {
+      "frame": 6240,
+      "mask": 4
+    },
+    {
+      "frame": 6255,
+      "mask": 0
+    },
+    {
+      "frame": 6307,
+      "mask": 8
+    },
+    {
+      "frame": 6328,
+      "mask": 0
+    },
+    {
+      "frame": 6464,
+      "mask": 4
+    },
+    {
+      "frame": 6473,
+      "mask": 8
+    },
+    {
+      "frame": 6476,
+      "mask": 0
+    },
+    {
+      "frame": 6531,
+      "mask": 8
+    },
+    {
+      "frame": 6549,
+      "mask": 0
+    },
+    {
+      "frame": 6563,
+      "mask": 8
+    },
+    {
+      "frame": 6641,
+      "mask": 0
+    },
+    {
+      "frame": 6976,
+      "mask": 8
+    },
+    {
+      "frame": 7021,
+      "mask": 0
+    },
+    {
+      "frame": 7279,
+      "mask": 4
+    },
+    {
+      "frame": 7288,
+      "mask": 0
+    },
+    {
+      "frame": 7296,
+      "mask": 4
+    },
+    {
+      "frame": 7310,
+      "mask": 0
+    },
+    {
+      "frame": 7351,
+      "mask": 4
+    },
+    {
+      "frame": 7358,
+      "mask": 8
+    },
+    {
+      "frame": 7387,
+      "mask": 0
+    },
+    {
+      "frame": 7597,
+      "mask": 4
+    },
+    {
+      "frame": 7606,
+      "mask": 0
+    },
+    {
+      "frame": 7611,
+      "mask": 4
+    },
+    {
+      "frame": 7624,
+      "mask": 0
+    },
+    {
+      "frame": 7672,
+      "mask": 8
+    },
+    {
+      "frame": 7687,
+      "mask": 4
+    },
+    {
+      "frame": 7688,
+      "mask": 0
+    },
+    {
+      "frame": 7691,
+      "mask": 4
+    },
+    {
+      "frame": 7696,
+      "mask": 8
+    },
+    {
+      "frame": 7712,
+      "mask": 0
+    },
+    {
+      "frame": 7849,
+      "mask": 4
+    },
+    {
+      "frame": 7873,
+      "mask": 0
+    },
+    {
+      "frame": 7910,
+      "mask": 8
+    },
+    {
+      "frame": 7925,
+      "mask": 4
+    },
+    {
+      "frame": 7926,
+      "mask": 0
+    },
+    {
+      "frame": 7929,
+      "mask": 4
+    },
+    {
+      "frame": 7942,
+      "mask": 8
+    },
+    {
+      "frame": 7945,
+      "mask": 0
+    },
+    {
+      "frame": 7973,
+      "mask": 4
+    },
+    {
+      "frame": 7982,
+      "mask": 0
+    },
+    {
+      "frame": 7990,
+      "mask": 8
+    },
+    {
+      "frame": 8022,
+      "mask": 0
+    },
+    {
+      "frame": 8530,
+      "mask": 16
+    },
+    {
+      "frame": 8630,
+      "mask": 0
+    }
+  ]
+}

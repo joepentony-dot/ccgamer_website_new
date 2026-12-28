@@ -113,16 +113,26 @@ async function main(){
   try{
     {
       const result=await openPackage(browser,url);
+      // A genuinely fresh browser must enter the guided course, not a
+      // campaign in disguise. Skipping is explicit and never completion.
       await result.page.click("#solo-btn");
-      await result.page.waitForFunction(()=>document.body?.dataset?.runActive==="true",null,{timeout:30000});
-      await assertHealthy(result,"Solo");
+      await result.page.waitForFunction(()=>document.body?.dataset?.runActive==="true"&&mode==="questdialogue"&&run?.tutorialSandbox===true&&run?.trainingChamber==="combat-basics"&&r491Course?.index===0,null,{timeout:30000});
+      await result.page.locator("#r491-course-skip").click();
+      await result.page.waitForFunction(()=>mode==="menu"&&!run&&!r491Course&&document.body?.dataset?.runActive!=="true",null,{timeout:30000});
+      const skipped=await result.page.evaluate(()=>({seen:localStorage.getItem("ccg-lost-sizzler-tutorial-seen-v1"),complete:localStorage.getItem("ccg-lost-sizzler-tutorial-complete-v1")}));
+      if(skipped.seen!=="true"||skipped.complete==="true")fail("Fresh Solo tutorial skip incorrectly persisted: "+JSON.stringify(skipped));
+      await result.page.click("#solo-btn");
+      await result.page.waitForFunction(()=>document.body?.dataset?.runActive==="true"&&mode==="playing"&&playMode==="solo"&&Boolean(p1&&host&&run)&&!run.tutorialSandbox,null,{timeout:30000});
+      await assertHealthy(result,"Fresh Solo, explicit skip, and campaign");
       await result.context.close();
     }
     {
       const result=await openPackage(browser,url);
       await result.page.click("#tutorial-zone-btn");
-      await result.page.waitForFunction(()=>document.body?.dataset?.runActive==="true"&&document.body?.dataset?.tutorialActive==="true",null,{timeout:30000});
-      await assertHealthy(result,"Tutorial");
+      await result.page.waitForFunction(()=>document.body?.dataset?.runActive==="true"&&mode==="questdialogue"&&run?.tutorialSandbox===true&&run?.trainingChamber==="combat-basics"&&r491Course?.index===0,null,{timeout:30000});
+      await result.page.locator("#r491-training-dialogue button").first().click();
+      await result.page.waitForFunction(()=>mode==="playing"&&Boolean(host?.trainingFixture)&&run?.tutorialSandbox===true,null,{timeout:30000});
+      await assertHealthy(result,"Tutorial briefing and active practice");
       await result.context.close();
     }
     {

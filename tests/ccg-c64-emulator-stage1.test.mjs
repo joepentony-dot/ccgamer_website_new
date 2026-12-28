@@ -8,6 +8,7 @@ import vm from "node:vm";
 import assert from "node:assert";
 import { fileURLToPath } from "node:url";
 import { d64Variant } from "../js/ccg-c64/core/media/d64.js";
+import { createLocalDiskBootController } from "../js/ccg-c64/core/media/local-disk-boot.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -371,7 +372,17 @@ const activeFreshSessionSource = app.slice(
 assert(activeFreshSessionSource.includes("clearMountedGameMedia();"),
   "Running-machine clean boots must use the same media clear function");
 const savedDriveMode = [];
+const localDiskBoot = createLocalDiskBootController();
+const previousGameKey = "local:previous.d64";
+const previousDisk = { writeProtected: true, dirty: false };
+const previousMachine = { currentD64: previousDisk, truedriveEnabled: false };
+localDiskBoot.remember(previousMachine, previousDisk, previousGameKey);
+assert(localDiskBoot.canRestart(previousMachine, previousGameKey),
+  "Regression fixture must begin with an active verified-local disk restart");
+const previousRevision = localDiskBoot.revision;
 const oldMedia = {
+  localDiskBoot,
+  currentSessionGame: { gameKey: previousGameKey, gameTitle: "Previous game" },
   mountedDisk: { name: "previous.d64" },
   mountedDiskKey: "library:previous:0",
   diskSideCache: new Map([["library:previous:0", { name: "previous.d64" }]]),
@@ -384,6 +395,12 @@ const oldMedia = {
   localStorage: { setItem: (...args) => savedDriveMode.push(args) },
 };
 vm.runInNewContext(clearMountedGameMediaSource + "\nclearMountedGameMedia();", oldMedia);
+assert.equal(localDiskBoot.canRestart(previousMachine, previousGameKey), false,
+  "Previous verified-local disk restart must not carry over into the next game");
+assert.equal(localDiskBoot.revision, previousRevision + 1,
+  "Fresh game must invalidate an in-flight local disk verification");
+assert.equal(oldMedia.currentSessionGame.gameKey, "session:basic",
+  "Fresh boot must clear the previous session identity");
 assert.equal(oldMedia.mountedDisk, null, "Previous game's disk must not survive a new LOAD");
 assert.equal(oldMedia.mountedDiskKey, null, "Previous game's disk identity must be removed");
 assert.equal(oldMedia.diskSideCache.size, 0, "Previous game's swapped disk sides must not carry over");
@@ -395,7 +412,11 @@ assert.equal(oldMedia.cartridgeSlotStatus.textContent, "CRT / EASYFLASH",
   "Previous cartridge title must disappear from the media slot UI");
 
 assert(app.includes("queueMediaFile(file, { freshBoot: true })"), "Primary file and drop routes must request a clean auto-start session");
-assert(app.includes("{ type: 'LOAD\"*\",8,1\\r' }"), "Disk auto-start must enter LOAD wildcard on device 8");
+assert(app.includes("queueAutoStart(localDiskBoot.steps(directoryBoot));"),
+  "Disk media loader must use the verified local-or-generic boot controller");
+assert.deepEqual(localDiskBoot.steps(false), [
+  { ready: true }, { type: 'LOAD"*",8,1\r' }, { loadDone: true }, { type: "RUN\r" }, { postRun: "disk" },
+], "Ordinary disk auto-start must retain LOAD wildcard, completion gate and RUN");
 assert(app.includes('{ type: "RUN\\r" }'), "Disk/tape auto-start must enter RUN after loading");
 assert(html.includes("AUTO START") && html.includes("DRAG &amp; DROP"), "The emulator UI must advertise screen drop auto-start");
 assert(html.includes("data-load-disk"), "The CCG media bay must expose its disk load control");

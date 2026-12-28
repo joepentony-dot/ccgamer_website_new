@@ -16,23 +16,23 @@
       <h1>Login</h1>
       <p class="auth-subtitle">Access your account with email and password.</p>
 
-      <form id="loginForm" novalidate>
+      <form id="loginForm" method="post" novalidate>
         <div class="auth-field">
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="email" required />
+          <input id="email" type="email" autocomplete="email" required />
         </div>
 
         <div class="auth-field">
           <label for="password">Password</label>
           <div class="password-wrap">
-            <input id="password" name="password" type="password" autocomplete="current-password" required />
+            <input id="password" type="password" autocomplete="current-password" required />
             <button type="button" id="togglePassword" class="password-toggle" aria-label="Show password"></button>
           </div>
         </div>
 
-        <div id="formMessage" class="auth-message" aria-live="polite"></div>
+        <div id="formMessage" class="auth-message" aria-live="polite">Loading secure sign-in… If this remains unavailable, refresh the page.</div>
 
-        <button type="submit" class="auth-btn">Log In</button>
+        <button type="submit" class="auth-btn" disabled>Log In</button>
       </form>
 
       <nav class="auth-links">
@@ -60,19 +60,22 @@
       const params = new URLSearchParams(window.location.search);
       const returnTo = params.get('returnTo');
 
-      if (!returnTo || !returnTo.startsWith('/')) {
+      // Only a canonical root-relative same-origin path may be used after login.
+      // URL parsing alone is not enough: a normalized path can still begin //.
+      if (!returnTo || !returnTo.startsWith('/') || returnTo.startsWith('//')
+          || /[\\\u0000-\u001f\u007f]/.test(returnTo)) return '/';
+
+      try {
+        const target = new URL(returnTo, window.location.origin);
+        if (target.origin !== window.location.origin || !target.pathname.startsWith('/')
+            || target.pathname.startsWith('//')) return '/';
+        const currentPath = window.location.pathname + window.location.search;
+        const targetPath = target.pathname + target.search;
+        if (targetPath === currentPath || target.pathname === window.location.pathname) return '/';
+        return targetPath + target.hash;
+      } catch (_error) {
         return '/';
       }
-
-      const target = new URL(returnTo, window.location.origin);
-      const currentPath = `${window.location.pathname}${window.location.search}`;
-      const targetPath = `${target.pathname}${target.search}`;
-
-      if (targetPath === currentPath) {
-        return '/';
-      }
-
-      return returnTo;
     }
 
     function redirectAfterLogin() {
@@ -81,13 +84,7 @@
       }
 
       hasRedirected = true;
-      const params = new URLSearchParams(window.location.search);
-      const returnTo = params.get('returnTo');
-      if (returnTo && returnTo.startsWith('/')) {
-        window.location.replace(getSafeReturnPath());
-      } else {
-        window.location.replace('/');
-      }
+      window.location.replace(getSafeReturnPath());
     }
 
     async function redirectIfAlreadyAuthenticated() {
@@ -106,26 +103,43 @@
     initAuthBadge();
     redirectIfAlreadyAuthenticated();
 
+    const submitButton = form.querySelector('button[type="submit"]');
+    let submissionPending = false;
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      setMessage(message, 'Signing in...', 'info');
+      if (submissionPending) return;
+      submissionPending = true;
+      submitButton.disabled = true;
+      try {
+        setMessage(message, 'Signing in...', 'info');
 
-      const email = byId('email').value;
-      const password = byId('password').value;
+        const email = byId('email').value;
+        const password = byId('password').value;
 
-      const { error } = await loginUser(email, password);
+        const { error } = await loginUser(email, password);
 
-      if (error) {
-        setMessage(message, error.message || 'Unable to login right now.', 'error');
-        if (error.detail) {
-          console.error('[CCG-AUTH] login-ui', { category: error.category, detail: error.detail });
+        if (error) {
+          setMessage(message, error.message || 'Unable to login right now.', 'error');
+          if (error.detail) {
+            console.error('[CCG-AUTH] login-ui', { category: error.category, detail: error.detail });
+          }
+          return;
         }
-        return;
-      }
 
-      setMessage(message, 'Login successful.', 'success');
-      redirectAfterLogin();
+        setMessage(message, 'Login successful.', 'success');
+        redirectAfterLogin();
+      } catch (_error) {
+        setMessage(message, 'Unable to contact the authentication service. Please try again.', 'error');
+      } finally {
+        submissionPending = false;
+        submitButton.disabled = false;
+      }
     });
+
+    // Never enable native credential submission before the secure handler is bound.
+    submitButton.disabled = false;
+    setMessage(message, '');
   </script>
 </body>
 </html>

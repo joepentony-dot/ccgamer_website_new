@@ -19,8 +19,8 @@ assert.match(play,/function enforceCanonicalDeathState\(p\)[\s\S]*Number\(p\.hea
 assert.match(play,/for\(const p of localPlayers\(\)\)if\(p&&Number\(p\.health\)<=0\)enforceCanonicalDeathState\(p\)/,"the simulation loop must enforce the death invariant before normal live updates");
 
 assert.match(core,/tierMatch=weaponRaw\.match\(\/TIER\\s\+\(\\d\+\)\/i\)/,"HUD must understand evolved weapon tier names");
-assert.match(core,/UI\.weapon\.textContent=\x60L\$\{weaponLevel\} \$\{weaponFamily\}\x60\.toUpperCase\(\)\.slice\(0,18\)/,"HUD must expose compact weapon level plus readable family");
-assert.match(core,/UI\.weapon\.title=\x60Weapon Level \$\{weaponLevel\} · \$\{weaponRaw\}\x60/,"full weapon identity must remain available as a title");
+assert.match(core,/r492WriteHudText\(UI\.weapon,\x60L\$\{weaponLevel\} \$\{weaponFamily\}\x60\.toUpperCase\(\)\.slice\(0,18\)\)/,"HUD must expose compact weapon level plus readable family");
+assert.match(core,/r492WriteHudTitle\(UI\.weapon,\x60Weapon Level \$\{weaponLevel\} · \$\{weaponRaw\}\x60\)/,"full weapon identity must remain available as a title");
 
 const keyHeading=inventory.indexOf('section("QUEST & KEYS")');
 const carriedHeading=inventory.indexOf('section("CARRIED ITEMS")');

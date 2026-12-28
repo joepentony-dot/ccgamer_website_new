@@ -37,6 +37,7 @@ const archived=archiveRaw.entries.filter(e=>e.title.trim().toLocaleLowerCase()!=
 const hosted=[...regular,...packed,...archived].filter(e=>!((e.title.trim().toLocaleLowerCase()==='friday the 13th - hammer challenge ii'||(e.id==='blast-1512'&&e.title.trim().toLocaleLowerCase()==='stalag'))&&e.format.toLowerCase()==='prg'));
 const visible=preferSierraCrossfireCrt(preferSelectedCartridges(hosted));
 const all=[...regular,...packedRaw,...archiveRaw.entries];
+export const verifiedSelections=new Map();
 let passed=0;
 for(const row of serving.entries){
   const pin=reconciled.get(row.slug);
@@ -61,6 +62,7 @@ for(const row of serving.entries){
   assert.equal(lookup(selected,review),null);
   if(row.compilationSlot!==undefined)assert.equal(findDesktopCabinet(selected,serving),null);
   if(pin)assert.equal(findDesktopCabinet(original,serving),null);
+  verifiedSelections.set(row.slug,selected);
   passed++;
 }
 assert.equal(passed,448);

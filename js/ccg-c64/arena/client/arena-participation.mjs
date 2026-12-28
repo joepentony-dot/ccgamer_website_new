@@ -1,21 +1,32 @@
-import {arenaIdentity,sameArenaSignIn} from './arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4';
+import {arenaIdentity,sameArenaSignIn,createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1';
 /** Browser-local, per-account Arena participation preference. Server authorization remains authoritative. */
 export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{}}){
  let identity=null,state=Object.freeze({mode:"checking"}),generation=0,disposed=false;
+ // Keep the last confirmed binding for invalidation only. A transient
+ // session error hides the member from callers without granting a new run.
+ let lastMember=null,startEpoch=0;
  const key=id=>"ccg.arena.participation.v1."+id;
  const read=id=>{try{return win.localStorage.getItem(key(id))==="yes";}catch{return false;}};
- function publish(next){state=Object.freeze(next);try{onChange(state);}catch{}}
- function invalidate(){identity=null;generation++;try{onInvalidate();}catch{}}
+ function publish(next){
+  state=Object.freeze(next);
+  if(next.memberId)lastMember=state;
+  try{onChange(state);}catch{}
+ }
+ function invalidate(){startEpoch++;lastMember=null;identity=null;generation++;try{onInvalidate();}catch{}}
+ function consentLost(){return lastMember?.consent===true&&!read(lastMember.memberId);}
  async function refresh(){
   if(disposed)return false;
+  // Focus can precede the storage event. Retire an unfinished run before
+  // waiting for auth, then check again when the profile lookup completes.
+  if(consentLost()){invalidate();publish({mode:"checking"});}
   const g=++generation;
   try{
    const client=await win.ccgSupabase?.getClient?.();
    const first=await client?.auth?.getSession?.();
    if(disposed||g!==generation)return false;
-   if(!first||first.error){publish({mode:"checking"});return false;}
+   if(!first||first.error){if(consentLost())invalidate();publish({mode:"checking"});return false;}
    const id=first.data?.session?.user?.id;
-   if(!id){if(state.memberId)invalidate();publish({mode:"guest"});return true;}
+   if(!id){if(lastMember)invalidate();publish({mode:"guest"});return true;}
    const auth=win.ccgCommunityAuth;
    const profile=auth?.getProfileReady?await auth.getProfileReady():auth?.getProfile?.();
    const again=await client.auth.getSession();
@@ -23,12 +34,11 @@ export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{
    if(again?.error||again?.data?.session?.user?.id!==id||profile?.id!==id||typeof profile.display_name!=="string"||!profile.display_name.trim()){
     invalidate();publish({mode:"checking"});return false;
    }
-   const name=profile.display_name;
-   if(state.memberId&&(state.memberId!==id||state.displayName!==name))invalidate();
+   const name=profile.display_name,consent=read(id);
+   if(lastMember&&(lastMember.memberId!==id||lastMember.displayName!==name||(lastMember.consent&&!consent)))invalidate();
    const next=arenaIdentity(again.data.session);
    if(identity&&(!next||next.sid!==identity.sid))invalidate();
    identity=next;
-   const consent=read(id);
    publish({mode:consent?"ranked":"local",memberId:id,displayName:name,consent});return true;
   }catch{if(!disposed&&g===generation){invalidate();publish({mode:"checking"});}return false;}
  }
@@ -39,11 +49,36 @@ export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{
   if(state.consent!==enabled){const prior=identity;invalidate();identity=prior;}
   publish({mode:enabled?"ranked":"local",memberId:id,displayName:name,consent:enabled});return true;
  }
+ // Capture the consent boundary before any asynchronous auth read. A
+ // matching refresh can replace the token, never the member or session.
+ function makeTransport(options,open=createArenaSupabaseTransport){
+  const epoch=startEpoch,owner=identity,name=state.displayName;
+  // The storage event can lag behind a reply in another tab. Check only
+  // at receipt boundaries, never in the per-frame observer.
+  function consentCurrent(){
+   if(disposed||epoch!==startEpoch||!owner)return false;
+   if(read(owner.id))return true;
+   const prior=identity,member=state;
+   invalidate();
+   if(member.memberId===owner.id){
+    identity=prior;
+    publish({...member,mode:"local",consent:false});
+   }
+   return false;
+  }
+  function startIdentity(publishName){
+   if(disposed||epoch!==startEpoch||!owner||state.mode!=="ranked"||state.consent!==true||
+      state.memberId!==owner.id||identity?.sid!==owner.sid||name!==state.displayName||
+      publishName!==name||!consentCurrent())return null;
+   return {id:owner.id,sid:owner.sid};
+  }
+  return open({...options,startIdentity,consentCurrent});
+ }
  function authChanged(e){if(e?.detail?.event==="TOKEN_REFRESHED"&&sameArenaSignIn(e,identity))return;
   if(sameArenaSignIn(e,identity)&&state.memberId===identity.id&&read(identity.id)===state.consent){void refresh();return;}
   invalidate();publish({mode:"checking"});void refresh();}
- function storageChanged(e){if(e?.key===null||e?.key===key(state.memberId)){invalidate();publish({mode:"checking"});void refresh();}}
+ function storageChanged(e){if(e?.key===null||e?.key===key(lastMember?.memberId)){invalidate();publish({mode:"checking"});void refresh();}}
  win.addEventListener?.("ccg:auth-changed",authChanged);
  win.addEventListener?.("storage",storageChanged);
- return Object.freeze({getState:()=>state,refresh,setEnabled,dispose(){if(disposed)return;disposed=true;invalidate();win.removeEventListener?.("ccg:auth-changed",authChanged);win.removeEventListener?.("storage",storageChanged);}});
+ return Object.freeze({getState:()=>state,refresh,setEnabled,makeTransport,dispose(){if(disposed)return;disposed=true;invalidate();win.removeEventListener?.("ccg:auth-changed",authChanged);win.removeEventListener?.("storage",storageChanged);}});
 }

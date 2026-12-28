@@ -4,6 +4,7 @@ import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_c
 import { SidBrowserAudio } from "./core/sid/sid-browser-audio.js";
 import { KEY_MAP, CHAR_MAP } from "./core/cia.js";
 import { D64, d64Variant } from "./core/media/d64.js";
+import { createLocalDiskBootController, isLocalDirectoryBootCandidate } from "./core/media/local-disk-boot.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2";
 import { G64, isG64 } from "./core/media/g64.js";
 import { GameVault, encodeGameVaultBackup, decodeGameVaultBackup } from "./game-vault.js";
 import { mountCatalogueBrowser } from "./catalogue-browser.js?ccg_rev=20261016_publisher_year_filters_v1";
@@ -131,11 +132,38 @@ const screenStage = document.querySelector(".ccg-c64-screen-stage");
 
 // Desktop artwork has an independent lifecycle; never change Arena, input,
 // score or media ownership. The reviewed release flag is OFF by default.
-// No manifest, import, styling or image network work on mobile or Arena.
+// Desktop mounts and phone panels have separate eligibility checks.
 let desktopArtworkGeneration = 0;
 let desktopArtworkModule = null;
+let mobileBezelPresentation = null;
+let mobileBezelMountPending = false;
+let mobileArtworkSelection = null;
+
+// Begin only on entry to touch play. The optional module owns all decoration.
+// It can arrive before or after verified library or Arena selection.
+async function mountMobileBezelPresentation() {
+  if (mobileBezelPresentation || mobileBezelMountPending || !mobilePlayMedia?.matches ||
+      !mobilePlayActive || !screenStage || !screenBezel) return;
+  mobileBezelMountPending = true;
+  try {
+    const {mountMobileCabinet} = await import("./artwork/mobile-cabinet.mjs");
+    if (!mobilePlayActive || !mobilePlayMedia.matches) return;
+    mobileBezelPresentation = mountMobileCabinet({
+      stage: screenStage, screen: screenBezel,
+      controls: [mobilePlaybar, mobileGameActions, mobileKeyboardPanel, mobileVaultPanel,
+        ...document.querySelectorAll(".ccg-c64-touch-controls, .ccg-c64-touch-options")].filter(Boolean),
+      current: selection => running && selection === mobileArtworkSelection &&
+        selection.machine === machine && activeLibraryEntryId === selection.entry.id &&
+        currentSessionGame.gameKey === "library:" + selection.entry.id
+    });
+    mobileBezelPresentation?.select(mobileArtworkSelection);
+  } catch { /* Optional artwork must never prevent play. */ }
+  finally { mobileBezelMountPending = false; }
+}
 function clearDesktopArtwork() {
   desktopArtworkGeneration++;
+  mobileArtworkSelection = null;
+  mobileBezelPresentation?.select(null);
   desktopArtworkModule?.unmountDesktopCabinet(screenStage);
 }
 function canMountDesktopArtwork(entry) {
@@ -148,6 +176,11 @@ function canMountDesktopArtwork(entry) {
       String(entry.title || "").toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(name));
 }
 async function mountSelectedDesktopArtwork(entry, bytes) {
+  if (typeof mobilePlayMedia !== "undefined" && mobilePlayMedia?.matches &&
+      window.CCG_DESKTOP_CABINETS_ENABLED === true && entry?.approved && entry.id !== "blast-0448") {
+    mobileArtworkSelection = {entry, bytes, machine};
+    mobileBezelPresentation?.select(mobileArtworkSelection);
+  }
   if (!canMountDesktopArtwork(entry)) return;
   const generation = desktopArtworkGeneration;
   const verifiedMachine = machine;
@@ -214,13 +247,35 @@ function observeArenaPreviewFrame(frameMeta) {
 // Visual-only cabinets are restricted again by their SHA-bound module.
 const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
+// The verified local disk uses the existing cabinet and first-final reader.
+// This path never carries a catalogue identity or ranked/pilot admission.
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1")) {
+  if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
+      mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
+  const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
+  const gameKey = currentSessionGame.gameKey, bytes = mountedDisk.bytes;
+  const isCurrent = () => running && generation === arenaPreviewGeneration &&
+    machine === target && currentSessionGame.gameKey === gameKey && localDiskBoot.revision === revision &&
+    !mountedCartridge && !mountedTape && localDiskBoot.canRestart(target, gameKey);
+  try {
+    const module = await load();
+    if (!isCurrent()) return;
+    const controller = await module.mountFutureCabinet({
+      localDisk: true, entry: null, bytes, stage: screenStage, isCurrent, getMachine: () => target
+    });
+    if (!isCurrent()) { controller?.dispose(); return; }
+    if (controller) activeVisualArenaCabinet = controller;
+  } catch (error) {
+    console.warn("[ccg-arena] Verified local disk cabinet unavailable:", error);
+  }
+}
 async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false } = {}) {
   if (!screenStage) return;
   if (isDropzoneArenaEntry(entry)) {
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261220_arena_membership_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261228_arena_refresh_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -246,7 +301,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261221_aztec_private_pilot_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -271,7 +326,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261220_arena_membership_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261228_arena_refresh_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -460,6 +515,7 @@ function setMobilePlaying(active, label = "") {
   }
   if (!enabled && mobileVaultPanel && !mobileVaultPanel.hidden) closeMobileVaultPanel();
   mobilePlayActive = enabled;
+  if (enabled && typeof mountMobileBezelPresentation === "function") void mountMobileBezelPresentation();
   // In the immersive mobile view FIRE and UP-to-jump must always be available,
   // regardless of an older per-game toggle preference.
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
@@ -741,6 +797,7 @@ jumpToggle?.addEventListener("click", () => {
     if (jumpToggle) { jumpToggle.textContent = `JUMP: ${next ? "ON" : "OFF"}`; jumpToggle.setAttribute("aria-pressed", String(next)); }
   } else configureJump(currentJumpGameId);
 });
+const localDiskBoot = createLocalDiskBootController();
 let pendingMedia = null;
 let hostedFirmwareReadyPromise = null;
 let onlineLibraryEntries = [];
@@ -1840,6 +1897,7 @@ function serviceAutoStart() {
 // A fresh game must not inherit a previous disk, tape or cartridge.
 // Keep verified firmware, the downloaded pack cache and Game Vault slots.
 function clearMountedGameMedia() {
+  localDiskBoot.clear();
   mountedDisk = null;
   mountedDiskKey = null;
   diskSideCache.clear();
@@ -1961,6 +2019,7 @@ function frameLoop(now) {
 }
 
 function powerOff() {
+  localDiskBoot.clear();
   clearArenaPreview();
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   if (typeof setMobilePlaying === "function") setMobilePlaying(false);
@@ -2042,6 +2101,14 @@ function resetMachine() {
   if (stageNote) stageNote.textContent = "C64 reset. Warp Load returned to normal 1× speed.";
   applyJoystickInput();
   setControlState(vault.snapshot());
+  // A cold reset of the same verified write-protected local disk restarts
+  // its approved command sequence. Swaps, saves, other media and power cycles
+  // do not inherit it. Only the exact local-only cabinet is recreated.
+  if (!mountedCartridge && !mountedTape && localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) {
+    queueAutoStart(localDiskBoot.steps(true));
+    void mountVerifiedLocalDiskPreview();
+    if (stageNote) stageNote.textContent = "Restarting verified local disk. Local play only; no leaderboard submission.";
+  }
   // Only the exact compilation gets a new desktop selection observer after
   // a real reset. No restored/local cartridge, mobile or Arena can enter it.
   if (activeLibraryEntryId === "turrican-trilogy" &&
@@ -2222,12 +2289,21 @@ finishSetup?.addEventListener("click", async () => {
 
   if (pendingMedia) {
     const media = pendingMedia;
+    // ROM setup may have delayed the original fresh local-file request.
+    // Never reattach an old cartridge before the special disk boots.
+    if (isLocalDirectoryBootCandidate(media)) {
+      if (running) await prepareFreshGameSession();
+      else clearMountedGameMedia();
+    }
+    if (pendingMedia !== media) return;
     if (!running) await powerOn();
+    if (pendingMedia !== media) return;
     if (running && machine) {
       pendingMedia = null;
       try {
         if (await openMediaBytes(media)) {
           currentSessionGame = sessionForMedia(media);
+          void mountVerifiedLocalDiskPreview();
           void refreshVaultGameList("__current__");
           if (typeof mountSelectedDesktopArtwork === "function" &&
               media.gameKey === "library:" + activeLibraryEntryId) {
@@ -2325,6 +2401,8 @@ function swapMountedDisk(media, key = null) {
   if (!disk) throw new Error("The replacement disk cannot be opened.");
 
   cancelAutoStart();
+  if (localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) clearArenaPreview();
+  localDiskBoot.clear();
   machine.setD64(disk);
   machine.setTrueDrive(driveMode === "true" &&
     ["d64", "g64"].includes(kind) && Boolean(vault.getBytes("drive1541")));
@@ -2405,6 +2483,7 @@ async function openMediaBytes(media) {
   const bytes = media.bytes instanceof Uint8Array ? media.bytes : new Uint8Array(media.bytes || []);
   const type = media.type || mediaTypeFromName(name);
   if (!type || !SUPPORTED_MEDIA_TYPES.has(type)) throw new Error("Unsupported C64 media format.");
+  localDiskBoot.clear();
 
   if (type === "prg") {
     if (bytes.length < 3) throw new Error("That PRG is too small to contain a C64 load address.");
@@ -2432,6 +2511,14 @@ async function openMediaBytes(media) {
     }
 
     const kind = g64 ? "g64" : variant.kind;
+    // Compute the checksum only for this exact-size, fresh local D64 upload.
+    // A delayed digest must not mount a file on a reset/replaced machine.
+    let directoryBoot = false;
+    if (!g64 && isLocalDirectoryBootCandidate(media)) {
+      const target = machine, generation = arenaPreviewGeneration, revision = localDiskBoot.revision;
+      directoryBoot = await localDiskBoot.verify(media);
+      if (!running || machine !== target || arenaPreviewGeneration !== generation || localDiskBoot.revision !== revision) return false;
+    }
     const disk = g64 ? new G64(bytes) : new D64(bytes);
     machine.setD64(disk);
     mountedDisk = { name, bytes: bytes.slice(), kind };
@@ -2448,13 +2535,9 @@ async function openMediaBytes(media) {
       Boolean(vault.getBytes("drive1541"));
     machine.setTrueDrive(useTrueDrive);
 
-    queueAutoStart([
-      { ready: true },
-      { type: 'LOAD"*",8,1\r' },
-      { loadDone: true },
-      { type: "RUN\r" },
-      { postRun: "disk" },
-    ]);
+    directoryBoot = directoryBoot && !useTrueDrive && disk.writeProtected === true;
+    if (directoryBoot) localDiskBoot.remember(machine, disk, sessionForMedia(media).gameKey);
+    queueAutoStart(localDiskBoot.steps(directoryBoot));
 
     if (diskSlotStatus) {
       const label = disk.diskName ? `${disk.diskName} // ${name}` : name;
@@ -2462,7 +2545,9 @@ async function openMediaBytes(media) {
     }
     if (machineState) machineState.textContent = `${kind.toUpperCase()} AUTO-START // ${name.toUpperCase()}`;
     if (stageNote) {
-      stageNote.textContent = useTrueDrive
+      stageNote.textContent = directoryBoot
+        ? "Verified local disk: loading its game program in Fast Load mode. Local play only; not a leaderboard attempt."
+        : useTrueDrive
         ? "Disk mounted in True 1541 mode. The emulator will wait for BASIC READY, type LOAD, wait for loading to finish, then type RUN."
         : "Disk mounted in Fast Load mode. The emulator will automatically LOAD and RUN the first program. If the game asks for Disk 2, choose SWAP DISK; your game will continue.";
     }
@@ -2550,6 +2635,7 @@ async function queueMedia(media, { freshBoot = false } = {}) {
     sourceKey: media.sourceKey || null,
     gameKey: media.gameKey || null,
     gameTitle: media.gameTitle || null,
+    freshBoot: freshBoot === true,
   };
 
   if (!vault.snapshot().allRequiredReady) {
@@ -2573,6 +2659,7 @@ async function queueMedia(media, { freshBoot = false } = {}) {
     const loaded = await openMediaBytes(queued);
     if (loaded) {
       currentSessionGame = sessionForMedia(queued);
+      void mountVerifiedLocalDiskPreview();
       void refreshVaultGameList("__current__");
     }
     if (loaded && typeof enterMobilePlayMode === "function") enterMobilePlayMode(queued.name);
@@ -3166,6 +3253,10 @@ driveModeButton?.addEventListener("click", () => {
     return;
   }
 
+  if (localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) {
+    clearArenaPreview();
+    localDiskBoot.clear();
+  }
   driveMode = driveMode === "true" ? "fast" : "true";
   localStorage.setItem("ccg.emulator.c64.driveMode", driveMode);
   machine.setTrueDrive(driveMode === "true");
@@ -4019,9 +4110,15 @@ async function bootWithHostedFirmware() {
 }
 hostedFirmwareReadyPromise = bootWithHostedFirmware();
 
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
   clearArenaPreview();
+  const restoreSelection = event?.persisted && typeof mobileArtworkSelection !== "undefined" ? mobileArtworkSelection : null;
+  if (typeof mobileBezelPresentation !== "undefined") {
+    mobileBezelPresentation?.dispose();
+    mobileBezelPresentation = null;
+  }
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
+  if (restoreSelection) mobileArtworkSelection = restoreSelection;
   releaseAllInput();
   setAudioPaused(true);
   stopFrameLoop();
@@ -4029,6 +4126,7 @@ window.addEventListener("pagehide", () => {
 
 window.addEventListener("pageshow", event => {
   if (!event.persisted || !running || !machine || frameHandle) return;
+  if (typeof mountMobileBezelPresentation === "function") void mountMobileBezelPresentation();
   setAudioPaused(paused || warpLoadActive);
   if (!document.hidden) sidAudio.resume();
   frameHandle = requestAnimationFrame(frameLoop);

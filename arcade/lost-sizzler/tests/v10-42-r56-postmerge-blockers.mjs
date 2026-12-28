@@ -47,7 +47,10 @@ const install=new Function(
   "return installDedicatedHazardRooms;"
 )();
 function fixture(){
-  const rooms=Array.from({length:8},(_,id)=>({id,x:2+id*16,y:2,w:12,h:10}));
+  // Give the synthetic rooms explicit depths; undefined depth is correctly
+  // protected as entrance depth by R490. Non-entrance fixtures exercise
+  // real eligible reservations rather than accidental shallow rooms.
+  const rooms=Array.from({length:8},(_,id)=>({id,x:2+id*16,y:2,w:12,h:10,depth:id===0?0:3}));
   const map=Array.from({length:16},()=>Array(132).fill(1));
   for(const r of rooms)for(let y=r.y;y<=r.y+r.h;y++)for(let x=r.x;x<=r.x+r.w;x++)map[y][x]=0;
   return {rooms,map,startRoomId:0,exitRoomId:7,random:()=>0.5};
@@ -62,6 +65,12 @@ function run(world,floor,extra={},primary=world.rooms){
   w.rooms[5].dedicatedHazardReserved=true;
   w.rooms[5].dedicatedHazard=true; // harmless marker from an earlier pass
   assert.deepEqual(run(w,1).map(q=>q.roomId),[5],"eligible reserved room precedes unreserved rooms");
+}
+for(const [floor,depth] of [[1,1],[1,2],[2,1],[7,1]]){
+  const w=fixture();
+  w.rooms[5].dedicatedHazardReserved=true;w.rooms[5].depth=depth;
+  const q=run(w,floor);
+  assert.ok(q.length>0&&q.every(h=>h.roomId!==5),"shallow reservation cannot override gentle opening");
 }
 for(const flag of ["sanctuary","sigilRoom","spiderNest"]){
   const w=fixture();
