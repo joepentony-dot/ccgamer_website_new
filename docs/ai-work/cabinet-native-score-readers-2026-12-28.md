@@ -536,3 +536,89 @@ local display is live; its retention correction and other readers
 remain development-only until coordinated release. No account, score
 write, ranking, new PR, branch/ref change, release or expenditure.
 FaceOff remains excluded and authorised reference firmware outstanding.
+
+## 17:51 GMT continuation — Lazarian native local score
+
+Cumulative development parent 12806d9541b00da1adad75b2b7e004fc90f66264
+(tree 8ee9774b22da2e1dba48e908ba612de23b233538). All 12 parent
+source/test/documentation paths read back and their local Git blob
+identities matched. Preserve all eight earlier readers and the
+Uridium retention correction, including the published #3482 keyboard
+gate verbatim from checkKeyboardReading through end of file.
+
+The actual shared main has advanced to #3485
+9695a367592efac3600aee3a9d11aad3e929437a, v369. Pages job 161907785531
+verified that exact live SHA at 17:32:24 GMT. Its separate published
+cabinet run 52347925385 job 161909589680 failed at 17:39:35:
+all 448 published WebP identities, 448 desktop and 448 390x844
+portrait geometry passed, but 844x390 reported a DIV hit outside the
+stage, with stageOverflow auto, bezelOverflow clip, action auto.
+This materially differs from the prior timeout. Do not bypass it or
+treat the corrective release as fully qualified. Master Control alone
+owns diagnosis, release hold, cache v369+ and corrective ref. At
+17:50 the full push was 5/9 successful, three active, one failure.
+The independent native score checkpoint deliberately remains descended
+from the exact #3482 baseline and does NOT replace #3485 or claim
+zero behind main. Reconcile all cumulative code with the actual
+accepted keyboard repair at the authorised integration slot. No
+new repeat census, PR, ref, review request or release.
+
+Lazarian exact approved selection: owner-crt-lazarian, 16K original
+CRT (16,464 bytes), SHA-256
+61bae5417576006d35f272e5377c01e8ff0b66deb655f4c15909d01c26400976.
+Approved artwork 78,834 bytes, SHA-256
+324913d323a7b4aa045d136f6c43c8c98407335ebeb56dfbef31a11b50ccaff7.
+Both existing files fetched through the owner-authorised repository
+at actual #3485, exact Git blob identities matched. All source core
+and firmware files retained from the exact previously verified
+checkout; comparison of #3482 to #3485 shows only seven unrelated
+keyboard/CSS/cache/docs/test paths, no core/catalogue/artwork changes.
+Manifest and catalogue Git identities remain
+af43db3c41b5ee9b56736c97eee8293fcc61df68 and
+4d50e86f548c1c574cc7f2fc556ce73458a2e074. No game media,
+artwork, firmware, RAM or framebuffer added.
+
+- Read-only GAME SCORE for the exact cartridge, not game high,
+  PB, rank or a leaderboard. Require live mode, IRQ/VIC signatures,
+  actual HUD FUEL and HIGH markers, six decimal characters, and
+  matching three packed-decimal pairs. The low pair is verified to
+  change with the HUD; the upper pairs were observed as zero only.
+  The conservative parser withholds a mismatch, and higher native
+  scores and later scenes remain unqualified. Idle demo uses the
+  Commodore logo instead of FUEL and a different native mode.
+- Node v24.24.0 final source replay tests (each 4,000 PAL frames):
+  play PASS, 3,249 accepted native frames, score 0 from frame 750,
+  40 from frame 1009 with temporary invalid frame transitions at
+  1229 and 3298 withheld. Native framebuffer independently showed
+  000040 during real play; keyboard matrix and port-one joystick
+  inputs only, no score injection. Idle PASS: all frames withheld,
+  1,729 actual demo gameplay frames. Port-two negative control PASS:
+  3,251 genuine unscored game HUD frames, no positive score. All
+  cold resets clear. Total 12,000 final-source qualification frames;
+  exploratory replays and earlier decoder check not double counted.
+- Cumulative cabinet-scores unit suite 21/21 PASS across exact selected
+  identities and both component panel arrangements; all eight prior
+  reader assertions and Uridium retention preserved. Newly added
+  malformed leading digits, mode, heading, three mirror pairs, invalid
+  edition and stale cleanup checks. Syntax checks of score module,
+  native test and checkout-only browser harness PASS. Focus
+  --lazarian-native replays the proven 1,250 PAL frames and checks
+  score 40 plus existing geometry/restoration/CSP/control/disposal.
+  Actual Chromium remains unavailable locally, so this is not browser
+  or physical handset acceptance. Complete actual browser qualification
+  with the existing zero-cost runner before release. Game-over/restart
+  beyond cold reset, higher score ranges and other scenes not qualified.
+- Exploratory Spy Hunter and Tooth Invaders exact selected cartridge
+  runs not registered: Spy Hunter's idle demo itself showed 1,050
+  and GAME OVER, and active driving score not safely distinguished;
+  Tooth Invaders showed zero in both idle and input probes. Do not
+  infer a reader or rank, or repeat the same probes without new evidence.
+
+Cumulative native candidates: NINE exact selected editions (Uridium,
+Defender, Pitfall, Q-Bert, Omega Race, Wizard of Wor yellow, Gorf,
+Tapper and Lazarian). 439 other artwork selections remain untracked,
+separate from the four priority Arena leaderboards. Only original
+Uridium local display is live; retention and other readers remain
+development-only. FaceOff excluded, owner-authorised reference DOS
+firmware remains unavailable. No public score, permission, pilot,
+backend, cache, branch/ref or production changes; £0.

@@ -233,7 +233,39 @@ export function readTapperDisplay(machine){
 }
 
 // Exact-media registrations only; there is no title-only fallback.
+// Lazarian's original selected 16K CRT. The demo has a Commodore logo
+// in the same HUD, while actual play shows FUEL. Require the live mode,
+// both fixed headings and the score's consistent decimal mirror.
+// The six visible digits are the score; the HIGH field is not registered.
+export function readLazarianDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==24||regs[24]!==8||
+     ram[0x20]!==0x0a||ram[0x21]!==4||ram[0x314]!==0xf9||ram[0x315]!==0x9d)return null;
+  const fuel=[0xf6,0xf7,0xf8,0xf9],high=[8,9,7,8];
+  if(!fuel.every((v,i)=>ram[0x4008+i]===v)||
+     !high.every((v,i)=>ram[0x401e+i]===v))return null;
+  let score=0;
+  for(let i=0x4001;i<=0x4006;i++){
+    const digit=ram[i]-0x30;
+    if(digit<0||digit>9)return null;
+    score=score*10+digit;
+  }
+  // The low pair at $8f changed in genuine play. Require the adjacent
+  // zero pairs observed in this replay to agree too; if later native
+  // digit layout differs, withhold rather than extrapolate a score.
+  let pending=score;
+  for(let i=0x8f;i<=0x91;i++){
+    const pair=pending%100;
+    if(ram[i]!==((Math.floor(pair/10)<<4)|(pair%10)))return null;
+    pending=Math.floor(pending/100);
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["lazarian",{id:"owner-crt-lazarian",sha256:"61bae5417576006d35f272e5377c01e8ff0b66deb655f4c15909d01c26400976",
+    bytes:16464,read:readLazarianDisplay,label:"GAME SCORE",highLabel:null}],
   ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH",retainHigh:true}],
   ["defender",{id:"owner-crt-defender",sha256:"17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38",
     bytes:16464,read:readDefenderDisplay,label:"GAME SCORE",highLabel:null}],
