@@ -2,6 +2,7 @@ import importlib.util
 import os
 from pathlib import Path
 import unittest
+from colditz_native_browser import launch_native_chromium
 spec = importlib.util.spec_from_file_location("diag", Path(__file__).parent / "browser/colditz_audio_diagnostics.py")
 diag = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(diag)
@@ -1079,7 +1080,7 @@ class AudioBrowserFixture(unittest.TestCase):
         gameplay = importlib.util.module_from_spec(gameplay_spec)
         gameplay_spec.loader.exec_module(gameplay)
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 evidence = gameplay.SessionEvidence()
@@ -1114,7 +1115,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # runtime is required or accepted by this browser-only fixture.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 page.set_content("<button>Activate context</button>")
@@ -1167,7 +1168,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # recording, game or physical listening. Numeric counters are synthetic.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 page.set_content("<button>Activate context</button>")
@@ -1212,7 +1213,7 @@ class AudioBrowserFixture(unittest.TestCase):
     def test_actual_browser_lifecycle_break_does_not_look_like_clean_audio_coverage(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 page.evaluate("""sample => {
@@ -1254,7 +1255,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # snapshot only, no audio playback, hardware, game or guest.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 # A real navigated document, entirely fulfilled by Playwright.
@@ -1306,7 +1307,7 @@ class AudioBrowserFixture(unittest.TestCase):
     def test_actual_browser_detects_intermediate_backend_interruption(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 url = "http://127.0.0.1:17384/backend-fixture"
@@ -1340,7 +1341,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # Native Chromium timer; synthetic numeric backend, no game or PCM.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 page.evaluate("""sample => {
@@ -1379,7 +1380,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # No guest playback or physical audio claim.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 page.evaluate("""sample => {
@@ -1435,7 +1436,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # Real Chromium timer; only synthetic numeric worklet counters.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser=pw.chromium.launch(headless=True)
+            browser=launch_native_chromium(pw)
             try:
                 page=browser.new_page()
                 page.set_content("<main>Private cadence fixture</main>")
@@ -1475,7 +1476,7 @@ class AudioBrowserFixture(unittest.TestCase):
         # Native scheduler with synthetic numeric snapshots, not PCM playback.
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 url = "http://127.0.0.1:17384/device-counter-fixture"

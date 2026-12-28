@@ -2,6 +2,23 @@
 import os
 from pathlib import Path
 import unittest
+from colditz_native_browser import launch_native_chromium
+
+
+class NativeBrowserLaunchBoundary(unittest.TestCase):
+    def test_local_override_is_explicit_and_hosted_default_is_pinned(self):
+        from unittest.mock import Mock, patch
+        for environment, expected in (
+            ({}, {"headless": True}),
+            ({"COLDITZ_CHROMIUM": "/private/chromium"},
+             {"headless": True, "executable_path": "/private/chromium"}),
+            ({"COLDITZ_CHROMIUM": "/private/chromium", "GITHUB_ACTIONS": "true"},
+             {"headless": True}),
+        ):
+            with self.subTest(environment=environment), patch.dict(os.environ, environment, clear=True):
+                playwright = Mock()
+                self.assertIs(launch_native_chromium(playwright), playwright.chromium.launch.return_value)
+                playwright.chromium.launch.assert_called_once_with(**expected)
 
 
 @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_CONTROLLER_FIXTURE"),
@@ -10,7 +27,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_trusted_keyboard_handoff_and_neutral_rearm(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -64,7 +81,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_direct_shoulder_swap_and_explicit_selector_resync(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -132,7 +149,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_detached_surface_disarms_and_releases_old_and_document_listeners(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -191,7 +208,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_connected_hidden_surface_disarms_and_requires_visible_neutral_rearm(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -257,7 +274,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # standard-pad snapshots only: no guest, original assets or hardware.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -328,7 +345,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_offscreen_canvas_releases_and_requires_neutral_rearm(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page(viewport={"width":390,"height":844})
                 errors = []
@@ -381,7 +398,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_inventory_conflicts_require_neutral_per_axis(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -438,7 +455,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_menu_transition_has_exclusive_edge_and_requires_complete_neutral(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -513,7 +530,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_host_control_handoff_releases_before_click_or_focus_and_requires_neutral(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -569,7 +586,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_interrupted_shoulder_selection_does_not_advance_prisoner(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -623,7 +640,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_transient_surface_detachment_disarms_controller_before_more_edges(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -683,7 +700,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_prisoner_baseline_invalidates_unowned_scripted_keys_and_ambiguous_host_input(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -752,7 +769,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # property/event and pad are test fixtures, not native fullscreen or hardware.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -803,10 +820,73 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_native_fullscreen_canvas_enter_exit_releases_then_rearms(self):
+        # Browser-owned Fullscreen API and trusted fullscreenchange events;
+        # the pad is still synthetic and there is no guest runtime or audio.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = launch_native_chromium(pw)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border" id="border">'
+                                 '<canvas id="game" tabindex="0" width="320" height="200"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                    window.edges=[]; window.fullEvents=[];
+                    const canvas=document.querySelector('#game'), border=document.querySelector('#border');
+                    document.addEventListener('fullscreenchange',e =>
+                      fullEvents.push([e.isTrusted,document.fullscreenElement?.id ?? null]));
+                    for(const type of ['keydown','keyup']) document.addEventListener(type,e=>{
+                      if(e.code==='ArrowRight') edges.push([e.type,e.target.id,e.isTrusted]);
+                    });
+                    canvas.addEventListener('click',async e=>{
+                      if(!e.isTrusted)return;
+                      if(document.fullscreenElement)await document.exitFullscreen();
+                      else await border.requestFullscreen();
+                    });
+                    ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                canvas = page.locator("#game")
+                enable.click()
+                expect(status).to_have_text("Controller active; select current prisoner")
+                # Both transitions are browser-owned and initiated by a
+                # trusted canvas click, not a synthetic fullscreen property.
+                for transition, target in enumerate(("border", None), start=1):
+                    page.evaluate("() => testPad.buttons[15].pressed=true")
+                    page.wait_for_function("n=>edges.length===n",arg=2*transition-1)
+                    canvas.click()
+                    page.wait_for_function("n=>fullEvents.length===n",arg=transition)
+                    self.assertEqual(page.evaluate("fullEvents.at(-1)"),[True,target])
+                    self.assertEqual(page.evaluate("document.fullscreenElement?.id ?? null"),target)
+                    expect(status).to_have_text("Release controller buttons to start")
+                    page.wait_for_timeout(100)
+                    self.assertEqual(page.evaluate("edges.slice(-2)"), [
+                        ["keydown","game",False],["keyup","game",False]])
+                    self.assertEqual(page.evaluate("edges.length"),2*transition)
+                    page.evaluate("() => testPad.buttons[15].pressed=false")
+                    expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.buttons[15].pressed=true")
+                page.wait_for_function("edges.length===5")
+                page.evaluate("() => testPad.buttons[15].pressed=false")
+                page.wait_for_function("edges.length===6")
+                self.assertEqual(page.evaluate("edges"),[
+                    ["keydown","game",False],["keyup","game",False]]*3)
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
     def test_inactive_surface_replacement_requires_new_prisoner_assertion(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -865,7 +945,7 @@ class ControllerBrowserFixture(unittest.TestCase):
     def test_inactive_detach_restore_invalidates_selection_before_next_enable(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -938,7 +1018,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # an invented physical device failure or original-runtime test.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -969,7 +1049,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # and standard Gamepad snapshots are explicitly synthetic.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -1021,7 +1101,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # standard-pad snapshots that change between activation reads.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 for scenario in ("replacement", "additional"):
                     with self.subTest(scenario=scenario):
@@ -1078,7 +1158,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # busy listener are synthetic; this is not physical/guest latency.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 page = browser.new_page()
                 errors = []
@@ -1140,7 +1220,7 @@ class ControllerBrowserFixture(unittest.TestCase):
         # state, not an assertion about physical focus timing or a real pad.
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 for scenario in ("focus", "visibility"):
                     with self.subTest(scenario=scenario):

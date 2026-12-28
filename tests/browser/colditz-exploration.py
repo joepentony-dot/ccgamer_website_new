@@ -123,14 +123,17 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
             expect(page.locator("#download")).to_be_hidden()
             expect(page.locator("#folder")).to_be_enabled()
         if interrupt:
-            assert success and stub
-            # Real directory selection/File read; dispatch controlled lifecycle
-            # events rather than claiming the browser process actually froze.
+            assert success
+            # Real directory selection/File read (including the actual 48-file
+            # original folder only when explicitly enabled locally). Dispatch
+            # controlled lifecycle events, not a claimed OS/browser freeze.
             page.evaluate("""() => {
                 const originalRead = File.prototype.arrayBuffer;
+                window.draftReadCount = 0;
                 File.prototype.arrayBuffer = async function() {
+                    const ordinal = ++window.draftReadCount;
                     const bytes = await originalRead.call(this);
-                    File.prototype.arrayBuffer = originalRead;
+                    if (ordinal !== 1) return bytes;
                     await new Promise(resolve => setTimeout(resolve, 100));
                     await new Promise(resolve => {window.releaseDraftRead = resolve;});
                     window.finishedDraftRead = true;
@@ -152,6 +155,11 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
             expect(page.locator("#download")).to_be_hidden()
             assert page.locator("#folder").evaluate("node => node.files.length") == 0
             assert page.locator("#download").get_attribute("href") is None
+            # Allow a bounded observation after the released File read. The
+            # abandoned transaction must not read a second original file or
+            # produce a stale ZIP. The subsequent explicit selection is fresh.
+            page.wait_for_timeout(150)
+            assert page.evaluate("window.draftReadCount") == 1
         page.locator("#folder").set_input_files(str(folder))
         expect(page.locator("#build")).to_be_enabled()
         page.locator("#build").click()
@@ -173,6 +181,8 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
                     assert len(archive.namelist()) == 48
                     assert "COLDITZ.EXE" not in archive.namelist()
                     assert hashlib.sha256(archive.read(FIXED_EXE)).hexdigest() == FIXED_SHA
+                    if interrupt:
+                        assert page.evaluate("window.draftReadCount") == 49
 
             # Completed output must also be revoked on interruption.
             if interrupt:
@@ -205,6 +215,8 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
         assert page.locator("a[href*='exebrowser']").count() == 0, "No unreviewed third-party emulator handoff"
         assert not errors, errors
         assert not external, f"Unexpected network requests: {external}"
+        assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+        assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
     finally:
         context.close()
 
@@ -291,13 +303,16 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
         assert page.evaluate("window.pickerHandoffs") == 0
         if interrupt:
-            assert stub and success_folder is not None
+            assert success_folder is not None
             # Controlled lifecycle events in native Chromium, not an assertion
             # that the browser actually entered its frozen process state.
             page.evaluate("""() => {
                 const originalRead = File.prototype.arrayBuffer;
+                window.fixtureReadCount = 0;
                 File.prototype.arrayBuffer = async function() {
+                    const ordinal = ++window.fixtureReadCount;
                     const bytes = await originalRead.call(this);
+                    if (ordinal !== 1) return bytes;
                     await new Promise(resolve => setTimeout(resolve, 100));
                     await new Promise(resolve => {window.releaseFixtureRead = resolve;});
                     window.finishedFixtureRead = true;
@@ -318,6 +333,15 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
             expect(status).to_contain_text("interrupted")
             expect(picker).to_be_disabled()
             assert picker.evaluate("node => node.files.length") == 0
+            page.wait_for_timeout(150)
+            assert page.evaluate("window.fixtureReadCount") == 1
+            # Even a stale native input event after resume must not restart
+            # this already-rejected one-shot runtime initialization.
+            picker.evaluate("node => node.disabled=false")
+            picker.set_input_files(str(success_folder))
+            page.wait_for_timeout(150)
+            assert page.evaluate("window.fixtureReadCount") == 1
+            assert page.evaluate("window.pickerHandoffs") == 0
         elif success_folder is not None:
             picker.set_input_files(str(success_folder))
             expect(status).to_contain_text("Verified local files", timeout=30000)
@@ -340,6 +364,7 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         assert not errors, errors
         assert not rejected, rejected
         assert page.evaluate("async () => (await indexedDB.databases()).length") == 0
+        assert page.evaluate("localStorage.length === 0 && sessionStorage.length === 0")
     finally:
         context.close()
 
@@ -387,8 +412,13 @@ def main():
                 run_private_picker(browser, origin, wrong, fixture, stub=True, interrupt=True)
                 print("Private picker: controlled native freeze/resume rejects in-flight synthetic handoff", flush=True)
                 if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
-                    run_private_picker(browser, origin, wrong, Path(original).resolve(), oversized=oversized)
-                    print("Private picker: genuine local folder retry and handoff verified (not gameplay)", flush=True)
+                    original = Path(original).resolve()
+                    run_page(browser, origin, original, 390, success=True, interrupt=True)
+                    print("Draft picker: genuine local File read interrupted; fresh selection recreates exact approved ZIP", flush=True)
+                    run_private_picker(browser, origin, wrong, original, interrupt=True)
+                    print("Private picker: genuine local File read interrupted; no stale handoff or further file read", flush=True)
+                    run_private_picker(browser, origin, wrong, original, oversized=oversized)
+                    print("Private picker: fresh genuine local folder retry and exact guarded handoff verified (not gameplay)", flush=True)
             finally:
                 browser.close()
     finally:

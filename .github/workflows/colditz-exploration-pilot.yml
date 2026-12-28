@@ -31,6 +31,7 @@ on:
       - 'tests/browser/colditz-controller-probe.js'
       - 'tests/colditz-controller-probe.test.mjs'
       - 'tests/test_colditz_controller_browser.py'
+      - 'tests/colditz_native_browser.py'
       - 'tests/browser/colditz-private-save-transfer.py'
       - 'tests/test_colditz_private_save.py'
       - 'tests/browser/colditz-private-performance-probe.py'
@@ -82,6 +83,7 @@ jobs:
             /tests/browser/colditz-controller-probe.js
             /tests/colditz-controller-probe.test.mjs
             /tests/test_colditz_controller_browser.py
+            /tests/colditz_native_browser.py
             /tests/browser/colditz-private-save-transfer.py
             /tests/browser/colditz-private-gameplay-probe.py
             /tests/browser/colditz-private-local-folder-probe.py

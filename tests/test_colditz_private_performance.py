@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from colditz_native_browser import launch_native_chromium
 
 SPEC = importlib.util.spec_from_file_location(
     "probe", Path(__file__).resolve().parent / "browser/colditz-private-performance-probe.py")
@@ -215,7 +216,7 @@ class ManualOperatorWait(unittest.TestCase):
         finished, waiting = threading.Event(), threading.Event()
         owner = threading.get_ident()
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page()
                 def guard(route):
@@ -435,7 +436,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
             launch = f"http://127.0.0.1:{server.server_port}/private/boxedwine.html"
             try:
                 with sync_playwright() as pw:
-                    browser = pw.chromium.launch(headless=True)
+                    browser = launch_native_chromium(pw)
                     try:
                         ctx = browser.new_context(service_workers="block")
                         try:
@@ -603,7 +604,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
             launch = origin + "/private/boxedwine.html"
             try:
                 with sync_playwright() as pw:
-                    browser = pw.chromium.launch(headless=True)
+                    browser = launch_native_chromium(pw)
                     try:
                         for scenario in ("hidden-cookie", "cookie-request", "set-cookie"):
                             with self.subTest(scenario=scenario):
@@ -719,7 +720,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
             launch = f"http://127.0.0.1:{server.server_port}/private/boxedwine.html"
             try:
                 with sync_playwright() as pw:
-                    browser = pw.chromium.launch(headless=True)
+                    browser = launch_native_chromium(pw)
                     try:
                         for path, reason in (("/bad", "http-status"), ("/expire-cookie", "cookie")):
                             with self.subTest(reason=reason):
@@ -854,7 +855,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
             ("CacheStorage", "async () => { await caches.open('synthetic-only'); }"),
         )
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 for store, script in scenarios:
                     with self.subTest(store=store):
@@ -886,7 +887,7 @@ console.log(JSON.stringify(await eval('('+source+')')()));
         from playwright.sync_api import Route
         origin = "http://127.0.0.1:9876"
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 cases = (
                     ("http-status", "fetch('/bad')"),
@@ -1223,7 +1224,7 @@ assert.equal(eval('('+arm+')')(),false);
     def test_native_start_interlock_preserves_only_verified_trusted_click(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 ctx = browser.new_context(service_workers="block")
                 try:
@@ -1300,7 +1301,7 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
         origin = "http://127.0.0.1:9876"
         size = self.probe.GUARDED_PACKAGE_SIZE
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 ctx = browser.new_context(service_workers="block")
                 try:
@@ -1364,7 +1365,7 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
         digest = sha256(data).hexdigest()
         origin = "http://127.0.0.1:9876"
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            browser = launch_native_chromium(pw)
             try:
                 ctx = browser.new_context(service_workers="block")
                 try:
@@ -1737,7 +1738,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_failed_geometry_sample_resolves_and_permits_fresh_measurement(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width": 900, "height": 600})
                 errors = []
@@ -1800,7 +1801,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_mobile_page_scale_interrupts_stable_sample(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 context = browser.new_context(viewport={"width":390,"height":844},
                                               is_mobile=True, has_touch=True)
@@ -1854,7 +1855,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_synthetic_lifecycle_and_initial_focus_guard(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width":1024,"height":768})
                 page.set_content('<div class="emscripten_border"><canvas width="640" height="480"></canvas></div>')
@@ -1927,7 +1928,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_offscreen_and_partially_cropped_canvas_geometry(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width":390,"height":844})
                 def install(left,top):
@@ -1967,7 +1968,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_canvas_css_visibility_and_transient_presentation(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width":1024,"height":768})
                 for css in ("opacity:0", "visibility:hidden"):
@@ -2085,7 +2086,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_manual_fullscreen_geometry_and_exit(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width": 900, "height": 600})
                 page.set_content("""<button id="enter">Fullscreen</button>
@@ -2123,7 +2124,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_transient_canvas_backing_resize_invalidates_sample(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser=playwright.chromium.launch(headless=True)
+            browser=launch_native_chromium(playwright)
             try:
                 page=browser.new_page(viewport={"width":1024,"height":768})
                 page.set_content('<div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas></div>')
@@ -2145,7 +2146,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_transient_surface_detachment_invalidates_sample(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width":1024,"height":768})
                 for selector in ("canvas", "#wrapper"):
@@ -2199,7 +2200,7 @@ class PerformanceEvidence(unittest.TestCase):
     def test_native_chromium_synthetic_geometry(self):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
+            browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width":900,"height":600})
                 page.set_content("""<style>body{margin:0}.emscripten_border{width:min(640px,100vw)}
