@@ -252,6 +252,59 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+    def test_offscreen_canvas_releases_and_requires_neutral_rearm(self):
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width":390,"height":844})
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas id="game" '
+                                 'style="position:absolute;left:390px;top:160px"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                  window.edges=[];
+                  for(const type of ['keydown','keyup']) document.addEventListener(type,e=>{
+                    if(e.code==='Numpad6') edges.push([e.type,e.target.id]);
+                  });
+                  ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                self.assertTrue(page.evaluate("game.checkVisibility()"))
+                enable.click()
+                expect(status).to_contain_text("Selected controller unavailable")
+                page.evaluate("game.style.left='389px'")
+                enable.click()
+                expect(status).to_contain_text("Controller active")
+                page.evaluate("testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===1")
+                page.evaluate("game.style.top='844px'")
+                expect(status).to_contain_text("game surface changed")
+                self.assertEqual(page.evaluate("edges"), [["keydown","game"],["keyup","game"]])
+                page.evaluate("game.style.top='160px'")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"),2)
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"),2)
+                page.evaluate("testPad.axes[0]=0")
+                expect(status).to_contain_text("Controller active")
+                page.evaluate("testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===3")
+                page.evaluate("testPad.axes[0]=0")
+                page.wait_for_function("edges.length===4")
+                self.assertEqual(page.evaluate("edges.slice(2)"), [["keydown","game"],["keyup","game"]])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
     def test_inventory_conflicts_require_neutral_per_axis(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:

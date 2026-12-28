@@ -130,9 +130,18 @@
       if (!canvas.checkVisibility({checkOpacity:true, opacityProperty:true,
                                    checkVisibilityCSS:true, visibilityProperty:true,
                                    contentVisibilityAuto:true})) return null;
-      const {width,height} = canvas.getBoundingClientRect();
-      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
-        return null;
+      const {x,y,width,height} = canvas.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      if (!viewport) return null;
+      const {width:vw,height:vh,offsetLeft:vx,offsetTop:vy} = viewport;
+      if (![x,y,width,height,vx,vy,vw,vh].every(Number.isFinite) ||
+          width <= 0 || height <= 0 || vw <= 0 || vh <= 0) return null;
+      // A positive CSS box may be entirely outside the visible viewport,
+      // especially after scrolling or mobile pinch/pan. Check geometric
+      // overlap using the same existing rectangle read on each input guard.
+      // This is not proof of unclipped or unobscured guest pixels.
+      if (Math.min(x+width,vx+vw) <= Math.max(x,vx) ||
+          Math.min(y+height,vy+vh) <= Math.max(y,vy)) return null;
       return canvas;
     } catch { return null; }
   }

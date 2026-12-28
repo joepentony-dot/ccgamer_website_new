@@ -12,14 +12,14 @@ function fixture({synced=true}={}) {
   let onEdge = () => {};
   const observers = [];
   const wrapper = {parentNode:null};
-  const surface = name => ({parentNode:wrapper,isConnected:true,visible:true,width:300,height:150,
+  const surface = name => ({parentNode:wrapper,isConnected:true,visible:true,x:0,y:0,width:300,height:150,
     checkVisibility(options){
       assert.equal(options.checkOpacity,true);
       assert.equal(options.checkVisibilityCSS,true);
       assert.equal(options.contentVisibilityAuto,true);
       return this.visible;
     },
-    getBoundingClientRect(){return {width:this.width,height:this.height}},
+    getBoundingClientRect(){return {x:this.x,y:this.y,width:this.width,height:this.height}},
     dispatchEvent:e=>{events.push(e); targets.push(name); callbacks.get(e.type)?.(e); onEdge(e)}});
   const originalSurface = surface('original');
   let currentSurface = originalSurface;
@@ -32,7 +32,7 @@ function fixture({synced=true}={}) {
     querySelector:selector=>selector.startsWith("select") ? sync : currentSurface,
     dispatchEvent:e=>{events.push(e); targets.push('document')}
   };
-  const window = {};
+  const window = {visualViewport:{width:390,height:844,offsetLeft:0,offsetTop:0}};
   vm.runInNewContext(code, {
     window, document, navigator:{userActivation:{get isActive(){return activated;}},getGamepads:()=>{if(typeof accessError==="function") accessError();else if(accessError) throw accessError;return [currentPad, additionalPad];}},
     addEventListener:(type,fn)=>callbacks.set(type,fn),
@@ -55,7 +55,7 @@ function fixture({synced=true}={}) {
     buttons:Array.from({length:17},(_,i)=>({pressed:pressed.includes(i)}))});
   currentPad=pad();
   return {bridge:window.ccgPrivateController,sync,controls,events,targets,callbacks,documentCallbacks,pad,trustedKey,
-    originalSurface, wrapper, observers,
+    originalSurface, wrapper, observers, viewport:window.visualViewport,
     removeRecord:(parent,node)=>{for(const observer of observers)
       if(observer.parents.has(parent)) observer.records.push({removedNodes:[node]});},
     deliverRecords:()=>{for(const observer of observers)
@@ -952,4 +952,31 @@ test('ordinary synchronous dispatch below the interruption threshold preserves m
   assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
     ['keydown','Numpad6'],['keydown','ArrowRight'],['keydown','F2']]);
   assert.equal(f.canceled(),0);
+});
+
+test('controller refuses offscreen input and requires explicit neutral rearm after viewport panning',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  const original=f.originalSurface;
+  original.x=390; // exactly touches the right viewport edge
+  assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  original.x=-299; // one CSS pixel is geometrically visible
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0.8));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad6']]);
+  f.viewport.offsetLeft=1;
+  f.poll(f.pad(0.8));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.match(f.controls.children.at(-1).textContent,/surface changed/);
+  f.viewport.offsetLeft=0;
+  f.bridge.start(0); f.poll(f.pad(0.8)); assert.equal(f.events.length,2);
+  f.poll(f.pad()); f.poll(f.pad(0.8));
+  assert.equal(f.events.at(-1).type,'keydown');
+});
+test('controller refuses invalid visual-viewport geometry and no-overlap on either axis',()=>{
+  const f=fixture(); f.userActivation(true);
+  for(const change of [
+    {offsetLeft:NaN},{width:0},{height:Infinity},{offsetTop:150},{offsetLeft:300}
+  ]) {
+    Object.assign(f.viewport,{width:390,height:844,offsetLeft:0,offsetTop:0},change);
+    assert.throws(()=>f.bridge.start(0),/surface unavailable/);
+  }
 });
