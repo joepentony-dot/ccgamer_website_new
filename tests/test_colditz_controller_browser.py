@@ -942,7 +942,7 @@ class ControllerBrowserFixture(unittest.TestCase):
             finally:
                 browser.close()
 
-    def test_inactive_detach_restore_invalidates_selection_before_next_enable(self):
+    def test_inactive_surface_handoff_invalidates_selection_before_next_enable(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
             browser = launch_native_chromium(pw)
@@ -964,31 +964,37 @@ class ControllerBrowserFixture(unittest.TestCase):
                     window.detachRestore=node=>{
                       const parent=node.parentNode;node.remove();parent.append(node);
                     };
+                    window.hideRestore=node=>{node.hidden=true;node.hidden=false;};
                     ccgPrivateController.mount();
                 }""")
                 sync = page.get_by_label("Current prisoner (for shoulder cycling)")
                 enable = page.get_by_role("button", name="Enable controller")
                 disable = page.get_by_role("button", name="Disable controller")
                 status = page.get_by_role("status")
-                for selector, immediate in [("#game", False), (".emscripten_border", True)]:
+                for operation, selector, immediate in [
+                    ("detachRestore", "#game", False), ("detachRestore", ".emscripten_border", True),
+                    ("hideRestore", "#game", False), ("hideRestore", ".emscripten_border", True),
+                    ("hideRestore", "#game", True), ("hideRestore", ".emscripten_border", False),
+                ]:
                     sync.select_option("1")
                     enable.click()
                     expect(status).to_have_text("Controller active")
                     disable.click()
-                    page.evaluate("detachRestore(document.querySelector('#unrelated'))")
+                    page.evaluate("operation=>window[operation](document.querySelector('#unrelated'))", operation)
                     expect(sync).to_have_value("1")
                     if immediate:
                         # Run in the trusted Enable click capture phase, before
-                        # its ordinary handler; no delay between detach/restore
+                        # its ordinary handler; no delay between the surface handoff
                         # and activation. Node covers an explicitly queued record.
-                        page.evaluate("""selector=>{
+                        page.evaluate("""([operation,selector])=>{
                           const button=[...document.querySelectorAll('button')]
                             .find(b=>b.textContent==='Enable controller');
-                          button.addEventListener('click',()=>detachRestore(
+                          button.addEventListener('click',()=>window[operation](
                             document.querySelector(selector)),{capture:true,once:true});
-                        }""", selector)
+                        }""", [operation,selector])
                     else:
-                        page.evaluate("selector=>detachRestore(document.querySelector(selector))", selector)
+                        page.evaluate("([operation,selector])=>window[operation](document.querySelector(selector))",
+                                      [operation,selector])
                         expect(sync).to_have_value("")
                     enable.click()
                     expect(status).to_have_text("Controller active; select current prisoner")

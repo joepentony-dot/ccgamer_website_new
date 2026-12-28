@@ -847,6 +847,38 @@ test('inactive same-node or ancestor detachment invalidates the selection before
   }
 });
 
+test('inactive native hidden handoff invalidates selection even if the same surface is restored',()=>{
+  for(const boundary of ['canvas','ancestor']) {
+    for(const deliver of [false,true]) {
+      const f=fixture(); f.bridge.mount(); f.userActivation(true);
+      f.bridge.start(0); f.poll(f.pad()); f.bridge.stop();
+      assert.equal(f.sync.value,'0');
+      // A hidden/unhidden host control outside the game ancestry must not
+      // invalidate the current prisoner assertion.
+      f.attributeRecord({},'hidden'); f.deliverRecords();
+      assert.equal(f.sync.value,'0');
+      const node=boundary==='canvas'?f.originalSurface:f.wrapper;
+      f.attributeRecord(node,'hidden'); f.attributeRecord(node,'hidden');
+      if(deliver) { f.deliverRecords(); assert.equal(f.sync.value,''); }
+      f.controls.children[1].listeners.get('click')();
+      f.poll(f.pad()); f.poll(f.pad(0,0,[5]));
+      assert.equal(f.sync.value,'');
+      assert.deepEqual(f.events,[]);
+      // Movement remains available with no guessed nation. Explicitly
+      // resyncing with the visible guest is sufficient to re-enable cycling.
+      f.poll(f.pad()); f.poll(f.pad(0.8)); f.poll(f.pad());
+      assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+        ['keydown','Numpad6'],['keyup','Numpad6']]);
+      f.trustedKey('F3');
+      f.controls.children[1].listeners.get('click')();
+      f.poll(f.pad()); f.poll(f.pad(0,0,[5])); f.poll(f.pad());
+      assert.equal(f.sync.value,'3');
+      assert.deepEqual(f.events.slice(-2).map(e=>[e.type,e.code]),[
+        ['keydown','F4'],['keyup','F4']]);
+    }
+  }
+});
+
 test('unrelated inactive DOM removal does not invalidate selection; obsolete observer cannot clear a fresh assertion',()=>{
   const f=fixture(); f.bridge.mount(); f.userActivation(true);
   f.bridge.start(0); f.poll(f.pad()); f.bridge.stop();

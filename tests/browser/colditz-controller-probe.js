@@ -69,33 +69,38 @@
     return prisoner === null ? 'Controller active; select current prisoner' : 'Controller active';
   }
   function watchPrisonerSurface(selectedSurface) {
-    // Selection outlives an explicit Disable. A detached and then restored
-    // canvas (or ancestor) can have exactly the same endpoint identity.
-    // Track only its ancestry while the assertion is retained; unrelated
-    // host controls may change freely. The live input observer remains
-    // responsible for releasing any active guest keys.
+    // Selection outlives an explicit Disable, but neither detachment nor
+    // a native hidden-attribute handoff (even if reversed before Enable).
+    // Track only the selected surface's ancestry while the assertion is
+    // retained. Unrelated host controls may change freely. The live input
+    // observer remains responsible for releasing any active guest keys.
     const nodes = new Set();
-    const removed = records => records.some(record =>
-      Array.from(record.removedNodes).some(node => nodes.has(node)));
+    const interrupted = records => records.some(record => record.type === 'attributes'
+      ? record.attributeName === 'hidden' && nodes.has(record.target)
+      : Array.from(record.removedNodes).some(node => nodes.has(node)));
     const observer = new MutationObserver(records => {
-      if (observer === prisonerObserver?.observer && removed(records))
+      if (observer === prisonerObserver?.observer && interrupted(records))
         setPrisoner(null);
     });
     try {
-      for (let node = selectedSurface; node?.parentNode; node = node.parentNode) {
-        nodes.add(node);
-        observer.observe(node.parentNode, {childList:true});
+      // Each target is observed once. Watching the node's own children and
+      // hidden attribute together avoids overwriting an existing subscription.
+      for (let node = selectedSurface; node; node = node.parentNode) {
+        if (node.parentNode) nodes.add(node);
+        observer.observe(node, node.nodeType === 1
+          ? {childList:true, attributes:true, attributeFilter:['hidden']}
+          : {childList:true});
       }
     } catch (error) {
       observer.disconnect();
       throw error;
     }
-    return {observer, removed};
+    return {observer, interrupted};
   }
   function checkPrisonerSurface() {
-    // Enable can occur in the same task as a detach/restore, before the
-    // observer callback. Never reuse a selection across that pending break.
-    if (prisonerObserver?.removed(prisonerObserver.observer.takeRecords()))
+    // Enable can occur in the same task as a detach/restore or hide/show,
+    // before observer delivery. Never reuse a selection across that break.
+    if (prisonerObserver?.interrupted(prisonerObserver.observer.takeRecords()))
       setPrisoner(null);
   }
   function setPrisoner(value) {
