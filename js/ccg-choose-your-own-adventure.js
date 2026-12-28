@@ -68,7 +68,7 @@ return `<svg class="hardware-fallback" viewBox="0 0 500 225" role="img" aria-lab
 function photoCard(code){
  const p=PHOTOS[code];
  if(!p)return '';
- return `<div class="evidence-photo"><img class="photo-img" loading="eager" decoding="async" src="${p.src}" alt="${esc(p.name)}" onload="this.parentElement.classList.add('photo-loaded')" onerror="this.parentElement.classList.add('photo-failed')"><div class="offline-shape"><span class="photo-unavailable">Photograph unavailable<br>${esc(p.name)}</span></div></div>`;
+ return `<div class="evidence-photo"><img class="photo-img" loading="lazy" decoding="async" src="${p.src}" alt="${esc(p.name)}" onload="this.parentElement.classList.add('photo-loaded')" onerror="this.parentElement.classList.add('photo-failed')"><div class="offline-shape"><span class="photo-unavailable">Photograph unavailable<br>${esc(p.name)}</span></div></div>`;
 }
 // Photographs show actual hardware and media. They illustrate the setting
 // but do not purport to document a fictional moment in the story.
@@ -92,12 +92,21 @@ function scenePhotoCodes(scene){
 // Only reviewed, locally present scene assets belong in this registry.
  // Queued scenes keep the existing illustrations without speculative requests.
 const SCENE_ART=Object.freeze({});
-function sceneIllustration(id){
+function sceneArtAlt(id){
   if(!/^(?:s\d{3}|e\d{2})$/.test(id)||!Object.hasOwn(STORY,id)||!Object.hasOwn(SCENE_ART,id))return '';
   const alt=SCENE_ART[id];
-  if(typeof alt!=='string'||!alt.trim())return '';
+  return typeof alt==='string'&&alt.trim()?alt:'';
+}
+function sceneIllustration(id){
+  const alt=sceneArtAlt(id);
+  if(!alt)return '';
   const base='/resources/images/adventure/scenes/'+id;
   return `<img class="edition-scene-art" src="${base}.webp" srcset="${base}-480.webp 480w, ${base}.webp 960w" sizes="(max-width: 720px) calc(100vw - 22px), (max-width: 1350px) 46vw, 620px" width="960" height="720" loading="lazy" decoding="async" alt="${esc(alt)}" onload="this.parentElement.classList.add('edition-art-ready')" onerror="this.parentElement.classList.remove('edition-art-ready');this.hidden=true">`;
+}
+function endingIllustration(id){
+  // Never reveal or fetch artwork for an undiscovered or non-ending scene.
+  if(!discovered.includes(id)||!Object.hasOwn(STORY,id)||!STORY[id].grade||!sceneArtAlt(id))return '';
+  return `<span class="ending-art-frame"><span class="ending-art-fallback" aria-hidden="true">Illustration unavailable</span><img class="ending-art-thumb" src="/resources/images/adventure/scenes/${id}-480.webp" width="480" height="360" loading="lazy" decoding="async" alt="" onload="this.parentElement.classList.add('ending-art-ready')" onerror="this.parentElement.classList.remove('ending-art-ready');this.hidden=true"></span>`;
 }
 function artSection(scene,id){
  const art=sceneIllustration(id);
@@ -161,7 +170,7 @@ function render(mode='story'){
 }
 function reset(){st=initial();save();microNoise();render('cover');}
 function modal(type){dialog=type;let content='';if(type==='restart')content=`<h2>Start again from 1983?</h2><p>Your current route will be reset, but endings you've already discovered remain in your collection.</p><div class="dialog-actions"><button class="secondary" data-dialog="close">Keep reading</button><button data-dialog="reset">Start over</button></div>`;
-if(type==='journal')content=`<h2>Your Book of Endings</h2><p>You've discovered <b>${discovered.length}</b> of the <b>${END_KEYS.length}</b> possible endings. Some are happy. Some are appalling. The Spectrum-related ones are especially unforgiving.</p><div class="ending-grid">${END_KEYS.map((k,i)=>{const s=STORY[k],known=discovered.includes(k);return `<div class="ending-tile" data-ending-grade="${known?esc(s.grade):'locked'}"><b>${String(i+1).padStart(2,'0')} · ${known?esc(s.grade.toUpperCase()):'LOCKED'}</b>${known?esc(s.title):'??? — Try another path'}</div>`;}).join('')}</div><div class="dialog-actions"><button class="secondary" data-dialog="close">Return to the book</button><button data-dialog="erase">Erase discovered endings</button></div>`;
+if(type==='journal')content=`<h2>Your Book of Endings</h2><p>You've discovered <b>${discovered.length}</b> of the <b>${END_KEYS.length}</b> possible endings. Some are happy. Some are appalling. The Spectrum-related ones are especially unforgiving.</p><div class="ending-grid">${END_KEYS.map((k,i)=>{const s=STORY[k],known=discovered.includes(k);return `<div class="ending-tile" data-ending-grade="${known?esc(s.grade):'locked'}"><b>${String(i+1).padStart(2,'0')} · ${known?esc(s.grade.toUpperCase()):'LOCKED'}</b>${known?esc(s.title):'??? — Try another path'}${known?endingIllustration(k):''}</div>`;}).join('')}</div><div class="dialog-actions"><button class="secondary" data-dialog="close">Return to the book</button><button data-dialog="erase">Erase discovered endings</button></div>`;
 if(type==='erase')content=`<h2>Erase your collection?</h2><p>This will remove all endings you've discovered. It does not reset your current story page.</p><div class="dialog-actions"><button class="secondary" data-dialog="close">Cancel</button><button data-dialog="erase-now">Erase collection</button></div>`;
 if(type==='credits')content=`<h2>Photograph credits</h2><p>Hardware and cassette photographs: Wikimedia Commons. Original scene illustrations accompany the story.</p><ul class="credits-list">${Object.values(PHOTOS).map(p=>`<li><a href="${p.source}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a> — ${esc(p.credit)}</li>`).join('')}</ul><div class="dialog-actions"><button data-dialog="close">Back to the book</button></div>`;
 const container=document.createElement('div');container.className='overlay';container.id='overlay';container.innerHTML=`<div class="dialog" role="dialog" aria-modal="true" aria-label="${type==='journal'?'Collected endings':type==='credits'?'Image credits':'Confirmation'}">${content}</div>`;document.body.appendChild(container);container.addEventListener('click',e=>{if(e.target===container)closeModal();});const first=container.querySelector('button');if(first)first.focus();}

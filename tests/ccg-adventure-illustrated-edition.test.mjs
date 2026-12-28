@@ -100,3 +100,19 @@ test('missing archival photos never masquerade as different hardware',()=>{
   }
   assert.equal(p.photoCard('missing'),'');
 });
+
+test('discovered ending gallery lazily requests only its registered small illustration',()=>{
+  const ends=ledger.scenes.filter(s=>s.ending);
+  const p=fixture(Object.fromEntries(ends.map(s=>[s.id,'Ending illustration '+s.id])));
+  p.modal('journal');assert.doesNotMatch(p.getModal(),/ending-art-thumb|\/adventure\/scenes\//);
+  const first=ends[0];p.findEnding(first.id);p.modal('journal');const markup=p.getModal();
+  assert.equal((markup.match(/class="ending-art-thumb"/g)||[]).length,1);
+  assert.ok(markup.includes('/resources/images/adventure/scenes/'+first.id+'-480.webp'));
+  assert.match(markup,/width="480" height="360" loading="lazy"/);
+  assert.match(markup,/Illustration unavailable/);
+  assert.match(markup,/classList.remove\('ending-art-ready'\);this.hidden=true/);
+  for(const e of ends.slice(1))assert.ok(!markup.includes('/scenes/'+e.id));
+  const absent=fixture({});absent.findEnding(first.id);absent.modal('journal');
+  assert.doesNotMatch(absent.getModal(),/ending-art-thumb/);assert.ok(absent.getModal().includes(first.title));
+  for(const key of Object.keys(p.photos))assert.match(p.photoCard(key),/loading="lazy"/);
+});
