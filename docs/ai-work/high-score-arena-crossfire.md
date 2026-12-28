@@ -1,3 +1,12 @@
+## 28 December 2026 — Mounted refresh proof and native preparation
+
+At c2f8fe649efdcbc55adef46e7a76459c83bb15f9 the following local commands passed with the global fetch guard. Counts include the new ordering tests.
+
+- 444/444 shared, lifecycle and cache tests. `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test tests/arena-{supabase-{ranked-run,transport,result-cache},top5-host,top5-dropzone-host}.test.mjs tests/high-score-arena-{participation,aztec-staged-integration,aztec-private-pilot,paradroid-*,pilot-cabinet-mount,native-*,shared-board-reader,auto-refresh}.test.mjs`
+- 100/100 selected cabinet and diagnostic tests. `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-skip-pattern='actual (Sierra|Dropzone) CRT|native (Crossfire|Dropzone) opt-out|Dropzone early FIRE through' tests/high-score-arena-sierra-heliohost-ui.test.mjs tests/high-score-arena-result-diagnostics.test.mjs`
+
+Extended the two existing positive original cartridge tests to delay the final automatic board while allowing the member best to arrive. The manual refresh must render the original score, then the older response must cause no additional cabinet repaint even for identical values. No gameplay, thresholds or admission changes. Syntax passed. Next run `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='actual (Sierra|Dropzone) CRT' tests/high-score-arena-sierra-heliohost-ui.test.mjs` to qualify the new check, still isolated with no external access.
+
 ## 28 December 2026 — Order successful refreshes across Arena hosts
 
 Detached offline work only. The board reader now allocates a sequence when a settlement or other refresh starts. A later successful response wins in either arrival order, including valid empty boards. Failed reads do not supersede successful reads. The automatic entry panel retains its per-member and per-attempt checks and lets later focus reads settle independently. No new requests, no active flags or scoring policy changes.

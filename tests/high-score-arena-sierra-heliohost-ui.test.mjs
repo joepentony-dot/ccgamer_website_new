@@ -181,8 +181,41 @@ function realMachine(file,expected,expectedBytes){
 function frame(machine,controller){
  const mask=(~machine.joyPort2)&31;assert.equal(machine.runFrame(),true);controller.observe(machine.mem.ram,{ran:true,mask});
 }
+// Hold the last automatic result until a newer manual refresh has painted.
+// Both requests see exactly the original cartridge score. Count paints so a
+// stale re-render cannot pass by returning the same numeric value.
+function holdFinalBoard(x,gameCount){
+ const paint=captureArenaPaint(x),fetchFixture=x.scoreFetchImpl;
+ const delayed=Promise.withResolvers();
+ let boardReads=0,returned=false;
+ x.scoreFetchImpl=async(url,options)=>{
+  const response=await fetchFixture(url,options);
+  if(url.endsWith('_board')&&++boardReads===gameCount+1){
+   await delayed.promise;returned=true;
+  }
+  return response;
+ };
+ return async()=>{
+  const score=x.requests.filter(r=>r.action==='finish').at(-1).body.p_request.score;
+  await until(()=>boardReads===gameCount+1&&paint.best.at(-1)===score,'private best independent of slow public response');
+  const before=paint.boards.length;
+  click(x,'REFRESH TOP 10');
+  await until(()=>paint.boards.length>before,'manual board visible before automatic result');
+  assert.equal(paint.boards.at(-1).rows[0].score,score);
+  const count=paint.boards.length;
+  delayed.resolve();
+  await until(()=>returned,'automatic result released');await turn();await turn();
+  assert.equal(paint.boards.length,count,'older snapshot must not repaint');
+  assert.equal(paint.best.at(-1),score);
+  assert.equal(boardReads,gameCount+2);
+  assert.equal(actions(x).filter(a=>a==='finish').length,gameCount);
+  assert.equal(x.requests.at(-1).action,'board');
+  assert.equal(x.requests.at(-1).headers.Authorization,undefined);
+ };
+}
 test('actual Sierra CRT and integrated mounted Top 10 UI complete one genuine ranked run with mocked RPC',async()=>{
  const x=setup(),{machine,crt}=realMachine('crossfiresierraonline-0c60e852f438.crt',entry.sha256,entry.bytes);
+ const checkFinalBoard=holdFinalBoard(x,1);
  const key=KEY_MAP.F1;let presses=0,releases=0;
  const c=await mountCrossfirePreview({...options(x),bytes:crt,subtle:globalThis.crypto.subtle,startF1:()=>{machine.cia1.setKey(...key,true);presses++;return true;},releaseF1:()=>{machine.cia1.setKey(...key,false);releases++;}});
  assert(c);await until(()=>actions(x).length===1,'initial board');
@@ -200,10 +233,12 @@ test('actual Sierra CRT and integrated mounted Top 10 UI complete one genuine ra
  await until(()=>actions(x).filter(a=>a==='board').length===2,'one fresh board');
  assert.deepEqual(actions(x),['board','start','finish','board']);assert.equal(presses,1);assert.equal(releases,1);
  assert(x.requests[2].body.p_request.score>0);assert.equal(x.requests[2].body.p_game_key,'c64-crossfire-sierra-online');
- assert(status(x,'SCORE ACCEPTED · SEE TOP 10'));c.dispose();
+ assert(status(x,'SCORE ACCEPTED · SEE TOP 10'));
+ try{await checkFinalBoard();}finally{c.dispose();}
 });
 test('actual Dropzone CRT and integrated mounted Top 10 UI complete two consecutive zero-to-terminal runs with FIRE blocked until the restart legend with mocked RPC',async()=>{
  const x=setup(),{machine,crt}=realMachine('dropzone.crt',DROPZONE_CRT.sha256,DROPZONE_CRT.bytes);
+ const checkFinalBoard=holdFinalBoard(x,2);
  const c=await mountDropzoneArenaPreview({entry:{...DROPZONE_CRT,approved:true},bytes:crt,stage:x.stage,doc:x.doc,subtle:globalThis.crypto.subtle,websiteOrigin:ORIGIN,scoreFetchImpl:x.scoreFetchImpl,getMachine:()=>machine});assert(c);
  try{
   await until(()=>actions(x).length===1,'initial board');
@@ -246,6 +281,7 @@ test('actual Dropzone CRT and integrated mounted Top 10 UI complete two consecut
    assert.equal(finish.p_request.score,score);
    assert(status(x,'SCORE ACCEPTED · SEE TOP 10'));
   }
+  await checkFinalBoard();
  }finally{c.dispose();}
 });
 
