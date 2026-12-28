@@ -1,0 +1,96 @@
+/* Desktop only; no rules for touch/mobile or existing Arena cabinets.
+   Candidate geometry: 1600x900, aperture (384,138)-(1216,762).
+   Centre the native 384:272 PAL picture inside that 4:3 opening, without
+   cropping or stretching. Black clearance remains above and below it. */
+@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) {
+    box-sizing: border-box;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #080b11 var(--ccg-desktop-cabinet-art) center / 100% 100% no-repeat;
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) > .ccg-c64-screen-bezel {
+    position: absolute;
+    left: 24%;
+    top: 50%;
+    transform: translateY(-50%);
+    box-sizing: border-box;
+    aspect-ratio: 384 / 272;
+    /* The normal emulator fit function sets an inline width on resize.
+       Override only while this optional cabinet is active. */
+    width: 52% !important;
+    max-width: 52%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transition: none;
+  }
+}
+
+/* Cabinet lighting follows the colours sampled from each verified illustration.
+   The glass, trim and speaker bank live outside the native PAL aperture. */
+@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) {
+    --cabinet-light: #53d7ff;
+    --spill: color-mix(in srgb, var(--cabinet-light) 55%, transparent);
+    --glint: radial-gradient(ellipse closest-side,#fff 0 3%,var(--cabinet-light) 9%,transparent 100%);
+    --lamp: linear-gradient(#fff,var(--cabinet-light) 32%,var(--cabinet-light) 70%,#04111e);
+    --flare:radial-gradient(closest-side,#fff 2%,var(--cabinet-light) 10%,transparent 100%);
+    --bank:repeating-linear-gradient(0deg,var(--cabinet-light) 0 14%,#faffff 16%,#172134 24% 32%);
+    --grille: repeating-linear-gradient(115deg,#040811 0 3%,#597493 3.5%,#192134 4.4% 6%);
+    --enamel: linear-gradient(165deg,transparent 25%,#fff2 35%,transparent 36% 64%,#fff1 75%,transparent 76%);
+    isolation: isolate;
+    background-image:
+      var(--glint),var(--glint),var(--glint),var(--glint),
+      var(--enamel),var(--enamel),
+      linear-gradient(90deg,#02071377,transparent 7% 18%,#02071877 23% 77%,transparent 82% 93%,#02071377),
+      var(--ccg-desktop-cabinet-art);
+    background-position: 25% 14%,75% 14%,21% 90%,79% 90%,left center,right center,center,center;
+    background-size: 17% 1.2%,17% 1.2%,10% 1%,10% 1%,23% 70%,23% 70%,100% 69%,100% 100%;
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) [data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen)::before,
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) [data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen)::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    inset:0;
+    background:
+      var(--flare) 24% 14% / 3.5% 6%,
+      var(--flare) 76% 14% / 3.5% 6%,
+      var(--flare) 24% 86% / 3.5% 6%,
+      var(--flare) 76% 86% / 3.5% 6%,
+      var(--bank) 5% 11% / 6.5% 3.2%,
+      var(--bank) 95% 11% / 6.5% 3.2%,
+      var(--bank) 5% 94% / 6.5% 3.2%,
+      var(--bank) 95% 94% / 6.5% 3.2%,
+      linear-gradient(transparent,var(--cabinet-light),transparent) 1.2% center / .32% 57%,
+      linear-gradient(transparent,var(--cabinet-light),transparent) 98.8% center / .32% 57%,
+      linear-gradient(90deg,transparent,var(--cabinet-light),white,var(--cabinet-light),transparent) center 2.2% / 43% .5%;
+    background-repeat:no-repeat;
+    filter:drop-shadow(0 0 4px var(--cabinet-light));
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) [data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen)::after {
+    inset:89.6% 23% 3%;
+    background:
+      var(--glint) center / 24% 12%,
+      var(--lamp) center / 10% 21%,
+      var(--grille) 9% center / 34% 68%,
+      var(--grille) 91% center / 34% 68%,
+      linear-gradient(#66839d,#121a28 16%,#060910 50%,#273447 88%,#bacddd);
+    background-repeat:no-repeat;
+    clip-path:polygon(0 0,100% 0,95% 100%,5% 100%);
+    filter:none;
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) > .ccg-c64-screen-bezel {
+    box-shadow:0 0 0 2px #050710,0 0 0 3px var(--cabinet-light),0 0 9px 3px var(--spill),0 0 20px var(--spill);
+  }
+}

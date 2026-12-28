@@ -29,7 +29,22 @@ assert.match(core,/function stayOnFloor\(\)[\s\S]*run\.floorComplete=false;[\s\S
 assert.match(core,/function bankClearedFloorProgress\([\s\S]*v142BankedFloor[\s\S]*hasNewProgress[\s\S]*run\.stats\.floors=countedFloors/,"revisiting the cleared exit must bank later pickups without double-counting the floor");
 assert.match(core,/dispatchEvent\(new CustomEvent\("ccg:floor-start"/,"every generated floor must publish a window lifecycle reset event");
 assert.match(core,/document\.dispatchEvent\(new CustomEvent\("ccg:floor-start"/,"floor lifecycle must also reach document-owned progression listeners");
-assert.match(core,/retainedToast=false;UI\.toast\?\.classList\.remove\("show"\)/,"floor generation must clear stale ordinary notification ownership");
+const floorStart=core.slice(core.indexOf("function startWorld("));
+const notificationReset=floorStart.match(/toastQueue\.length=0;toastTimer=0;retainedToast=false;activeToastKey="";UI\.toast\?\.classList\.remove\("show"\);/)?.[0];
+assert.ok(notificationReset,"floor generation must clear stale queue, timer, retained and dedupe ownership");
+const resetNotification=new Function("fixture", `let {toastQueue,toastTimer,retainedToast,activeToastKey,UI}=fixture;${notificationReset}return {toastQueue,toastTimer,retainedToast,activeToastKey};`);
+for(const retained of [false,true])for(const visible of [false,true])for(const queueLength of [0,2]){
+  const toastQueue=Array.from({length:queueLength},(_,i)=>({key:"old-"+i,retain:!!i}));
+  const removed=[];
+  const UI={toast:visible?{classList:{remove:name=>removed.push(name)}}:null};
+  const result=resetNotification({toastQueue,toastTimer:4000,retainedToast:retained,activeToastKey:"old-floor",UI});
+  assert.equal(result.toastQueue,toastQueue,"clear the owned queue in place");
+  assert.equal(result.toastQueue.length,0);
+  assert.equal(result.toastTimer,0);
+  assert.equal(result.retainedToast,false);
+  assert.equal(result.activeToastKey,"");
+  assert.deepEqual(removed,visible?["show"]:[]);
+}
 assert.match(notices,/function resetForFloor\([\s\S]*removeAttribute\("data-ccg-major-notification"\)/,"major notification owner must clear stale floor state");
 assert.match(notices,/addEventListener\("ccg:floor-start",resetForFloor\)/,"notification rail must reset on every floor");
 

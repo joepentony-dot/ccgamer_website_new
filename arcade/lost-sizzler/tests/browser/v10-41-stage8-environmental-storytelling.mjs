@@ -43,16 +43,36 @@ try{
   const result=await page.evaluate(()=>{
     const api=window.CCGLostSizzlerStage8NpcDialogue;
     const depth=(source,marker)=>{const seen=new Set();let current=source,count=0;while(typeof current==="function"&&!seen.has(current)){if(current[marker])count++;seen.add(current);current=current.__ccgOriginal}return count};
+    const dirs=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
     const tileFor=room=>{for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(W.walkable(world.map,x,y,host))return{x,y};return null};
     const eligible=world.rooms.map(room=>({room,tile:tileFor(room)})).filter(row=>row.tile&&api.environmentalEligible(row.room));
     if(!eligible.length)return{eligibleRooms:0};
+    // Choose a real, unobstructed cardinal step BEFORE presenting any records.
+    // A generic walkable tile may be isolated; never manufacture a move by
+    // teleporting after presentation or retrying failed input.
+    const ordinaryStepCell=(x,y)=>r417PlayerWalkable(world.map,x,y,host)&&
+      !W.doorAt?.(host,x,y)&&!W.chestAt?.(host,x,y)&&
+      !(host.enemies||[]).some(enemy=>enemy?.alive&&enemy.x===x&&enemy.y===y)&&
+      !(host.weightBridge?.pitTiles||[]).some(tile=>tile.x===x&&tile.y===y)&&
+      !(host.weightBridge?.bridgeTiles||[]).some(tile=>tile.x===x&&tile.y===y);
+    const pairFor=room=>{
+      const inRoom=(x,y)=>x>=room.x&&x<=room.x+room.w&&y>=room.y&&y<=room.y+room.h;
+      for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+        if(!ordinaryStepCell(x,y))continue;
+        for(const dir of dirs){const nx=x+dir.x,ny=y+dir.y;if(inRoom(nx,ny)&&ordinaryStepCell(nx,ny))return{tile:{x,y},dir,target:{x:nx,y:ny}}}
+      }
+      return null;
+    };
+    const fixture=pairFor(eligible[0].room);
+    if(!fixture)return{eligibleRooms:eligible.length,fixture:null,seed:run?.seed,room:eligible[0].room.id};
+    const entry={room:eligible[0].room,tile:fixture.tile};
     const fixtures=["1541_WORKSHOP","BUDGET_BIN","DEMO_LOUNGE","SID_REACTOR","ZZAP_LIBRARY"].map((theme,index)=>({id:`stage8-environment-${index}`,theme}));
     const before={score:Number(score||0),health:Number(p1.health||0),maxHealth:Number(p1.maxHealth||0),inventory:JSON.stringify(p1.inventory||[]),revision:Number(host.revision||0),presentations:Number(api.state.environmentalPresentations||0),skips:Number(api.state.environmentalBudgetSkips||0)};
 
     const enter=row=>{p1.x=row.tile.x;p1.y=row.tile.y;p1.rx=row.tile.x;p1.ry=row.tile.y;p1.lastRoom=-999;updateRoomMessage(p1,false);return{title:String(document.getElementById("pickup-title")?.textContent||""),body:String(document.getElementById("pickup-text")?.textContent||""),presentations:Number(api.state.environmentalPresentations||0),last:{...(api.state.last||{})}}};
     const present=room=>{const shown=api.presentEnvironmentalStory(p1,room);return{shown,presentations:Number(api.state.environmentalPresentations||0),last:{...(api.state.last||{})}}};
-    const first=enter(eligible[0]);
-    const firstAgain=enter(eligible[0]);
+    const first=enter(entry);
+    const firstAgain=enter(entry);
     const second=present(fixtures[0]);
     const third=present(fixtures[1]);
     const fourth=present(fixtures[2]);
@@ -65,21 +85,16 @@ try{
     const forced=api.presentEnvironmentalStory(p1,fixtures[4],{force:true});
     const after={score:Number(score||0),health:Number(p1.health||0),maxHealth:Number(p1.maxHealth||0),inventory:JSON.stringify(p1.inventory||[]),revision:Number(host.revision||0),presentations:Number(api.state.environmentalPresentations||0),skips:Number(api.state.environmentalBudgetSkips||0),lastKey:String(api.state.last?.key||"")};
 
-    let movement={moved:false};
-    const dirs=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
-    for(const dir of dirs){
-      const nx=p1.x+dir.x,ny=p1.y+dir.y;
-      if(!W.walkable(world.map,nx,ny,host))continue;
-      if(W.doorAt?.(host,nx,ny)||W.chestAt?.(host,nx,ny))continue;
-      if((host.enemies||[]).some(enemy=>enemy?.alive&&enemy.x===nx&&enemy.y===ny))continue;
-      if((host.shops||[]).some(shop=>shop?.active&&shop.x===nx&&shop.y===ny))continue;
-      const start={x:p1.x,y:p1.y};movePlayer(p1,dir.x,dir.y);movement={moved:p1.x!==start.x||p1.y!==start.y,mode:String(mode||""),controller:window.CCGLostSizzlerModeRuntime?.detect?.()||""};if(movement.moved)break
-    }
+    const stepReady=p1.x===fixture.tile.x&&p1.y===fixture.tile.y&&ordinaryStepCell(p1.x,p1.y)&&ordinaryStepCell(fixture.target.x,fixture.target.y);
+    const start={x:p1.x,y:p1.y};let attempts=0;
+    if(stepReady){attempts++;movePlayer(p1,fixture.dir.x,fixture.dir.y)}
+    const movement={moved:p1.x!==start.x||p1.y!==start.y,actual:{x:p1.x,y:p1.y},attempts,stepReady,mode:String(mode||""),controller:window.CCGLostSizzlerModeRuntime?.detect?.()||""};
 
-    return{eligibleRooms:eligible.length,before,first,firstAgain,second,third,fourth,beforeIsolation,isolated,forced,after,movement,toastDepth:depth(window.showToast,"__ccgStage8ScoutToastBridge"),rescueDepth:depth(window.triggerRescue,"__ccgStage8NpcDialogue"),controller:window.CCGLostSizzlerModeRuntime?.detect?.()||""};
+    return{eligibleRooms:eligible.length,fixture,seed:run?.seed,before,first,firstAgain,second,third,fourth,beforeIsolation,isolated,forced,after,movement,toastDepth:depth(window.showToast,"__ccgStage8ScoutToastBridge"),rescueDepth:depth(window.triggerRescue,"__ccgStage8NpcDialogue"),controller:window.CCGLostSizzlerModeRuntime?.detect?.()||""};
   });
 
   assert.ok(result.eligibleRooms>=1,"generated Solo floor must provide an ordinary room backed by a Stage 8 environmental record");
+  assert.ok(result.fixture,`first eligible environmental room must contain a legitimate cardinal step (seed ${result.seed}, room ${result.room})`);
   assert.match(result.first.last.key,/^environment\./,"first eligible canonical room entry must present an environmental record");
   assert.ok(result.first.last.text.length>20,"environmental record must expose its configured gameplay guidance text");
   assert.match(result.first.last.voiceKey,/^environment\./,"environmental record must retain its package-safe optional voice key");
@@ -101,7 +116,10 @@ try{
   assert.equal(result.after.revision,result.before.revision,"environmental records must not mutate world revision");
   assert.equal(result.toastDepth,1,"environmental records must reuse the existing single Stage 8 toast bridge");
   assert.equal(result.rescueDepth,1,"environmental records must not grow Scout rescue ownership");
+  assert.equal(result.movement.stepReady,true,"preselected step must remain unobstructed after presentation");
+  assert.equal(result.movement.attempts,1,"exactly one genuine movement call is required");
   assert.equal(result.movement.moved,true,"Solo movement must remain responsive after environmental records");
+  assert.deepEqual(result.movement.actual,result.fixture.target,"movement must reach the exact preselected adjacent tile");
   assert.equal(result.movement.mode,"playing","environmental records must not add a gameplay mode");
   assert.equal(result.movement.controller,"dungeon-solo","post-record movement must remain under Solo ownership");
   assert.equal(result.controller,"dungeon-solo","environmental storytelling must leave the Solo controller intact");

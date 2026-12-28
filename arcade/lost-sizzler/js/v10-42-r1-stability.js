@@ -18,7 +18,7 @@
   const safeNumber=value=>Number.isFinite(Number(value))?Number(value):0;
   const appliedChestLoot=new WeakSet();
   const CARRIED_CHEST_LOOT=new Set(["potion","torch","teleport","banishment","artefact"]);
-  let activeChestConfirmation=null,chestConfirmationObserver=null;
+  let activeChestConfirmation=null,chestConfirmationObserver=null,chestFeedbackSequence=0;
 
   function repairCpuCookIdentity(){
     try{
@@ -147,7 +147,7 @@
   }
   function guardChestConfirmation(player,name,scoreReward,xpReward){
     stopChestConfirmationGuard();
-    activeChestConfirmation={player,name,scoreReward,xpReward,until:now()+6500};
+    const confirmation={player,name,scoreReward,xpReward,until:now()+6500};activeChestConfirmation=confirmation;
     // Only the shared pickup title can displace this retained confirmation.
     // Watching document.body made the guard react to every live HUD/render
     // mutation, which let unrelated UI activity contend with the toast owner.
@@ -165,7 +165,7 @@
       chestConfirmationObserver.observe(pickupRoot,{subtree:true,childList:true,characterData:true});
     }
     showChestConfirmation(player,name,scoreReward,xpReward);
-    setTimeout(()=>{if(activeChestConfirmation?.player===player)stopChestConfirmationGuard()},6600);
+    setTimeout(()=>{if(activeChestConfirmation===confirmation)stopChestConfirmationGuard()},6600);
   }
   try{
     if(typeof applyLoot==="function"&&!applyLoot.__ccgV142R1ChestTracking){
@@ -183,14 +183,21 @@
         if(chest.locked&&player?.bronzeKeys<=0)return baseOpenChest(player,chest);
         if(!chest.loot){try{chest.loot=PGR.lootForChest(chest,run,Math.random)}catch(_){} }
         const preflightLoot=chest.loot||null;
+        const feedbackKey="chest-held:"+String(player?.id||"")+":"+String(chest.id||chest.x+","+chest.y);
         if(preflightLoot&&!chestInventoryCanTake(player,preflightLoot)){
           const name=chestLootName(preflightLoot);
-          try{showToast("INVENTORY FULL — CHEST HELD",`${name} is inside. Free a Quick Inventory slot and reopen this chest; the reward will not be lost.`,"cyan",7500)}catch(_){}
+          // A new deliberate chest interaction supersedes a stale reward guard.
+          // Keep an already retained banner, then give the refusal its own
+          // retained display. Repeated bumps must not flood the toast queue.
+          chestFeedbackSequence++;stopChestConfirmationGuard();
+          try{showToast("INVENTORY FULL — CHEST HELD",`${name} is inside. Free a Quick Inventory slot and reopen this chest; the reward will not be lost.`,"cyan",7500,{retain:true,queueIfRetained:true,dedupeKey:feedbackKey})}catch(_){}
           return false;
         }
         const beforeActive=chest.active,result=baseOpenChest(player,chest);
         if(beforeActive&&chest.active===false){
-          const loot=chest.loot,name=chestLootName(loot),scoreReward=Math.max(0,safeNumber(chest.rewardScore)),xpReward=Math.max(0,safeNumber(chest.rewardXp));
+          // Only the successfully opened chest cancels its own pending action.
+          try{if(typeof cancelActionToast==="function")cancelActionToast(feedbackKey)}catch(_){}
+          const loot=chest.loot,name=chestLootName(loot),scoreReward=Math.max(0,safeNumber(chest.rewardScore)),xpReward=Math.max(0,safeNumber(chest.rewardXp)),feedbackOwner=++chestFeedbackSequence;
           setTimeout(()=>{
             try{
               if(!loot||typeof loot!=="object")return;
@@ -198,7 +205,8 @@
                 applyLoot(loot,player);diagnostics.chestLootRecoveries++;
                 try{floatPickupText(player,name,loot.rarity==="GOLD MEDAL"?P.gold:loot.rarity==="ZZAP! 97%"?P.pink:P.cyan)}catch(_){}
               }
-              guardChestConfirmation(player,name,scoreReward,xpReward);
+              // Never let a delayed confirmation from an earlier chest hide a later refusal.
+              if(feedbackOwner===chestFeedbackSequence)guardChestConfirmation(player,name,scoreReward,xpReward);
             }catch(_){}
           },650);
         }

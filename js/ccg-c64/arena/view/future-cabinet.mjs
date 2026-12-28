@@ -1,6 +1,8 @@
 // Exact-media local cabinets. Paradroid's ranked bridge remains explicitly default-off.
 import {renderArenaCompactRows} from './arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
-import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261220_rate_limit_v4";
+import {createLocalScoreReader} from "./future-local-score.mjs?ccg_rev=20261221_aztec_stage7_candidate_v1";
+import {createLocalDiskBootController,LOCAL_AZTEC_DISK_SHA256} from '../../core/media/local-disk-boot.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2';
+const localAztecDiskProfile=Object.freeze({key:'aztec-challenge',title:'Aztec Challenge',sha256:LOCAL_AZTEC_DISK_SHA256,localOnly:true});
 const profiles = Object.freeze([
   Object.freeze({ key:'aztec-challenge', title:'Aztec Challenge', sha256:'5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795' }),
   Object.freeze({ key:'paradroid', title:'Paradroid', sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8' })
@@ -29,14 +31,19 @@ function loadStyle(doc){
     doc.head.append(link);
   });
 }
-export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261220_rate_limit_v4'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261220_rate_limit_v4')}) {
+export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1'),
+  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
-  const profile=await verifyFutureCabinetMedia(entry,bytes,subtle);
+  // A local upload has no catalogue/ranked identity. Re-verify the exact disk
+  // even when the normal loader has already qualified its boot sequence.
+  const profile=localDisk===true
+    ? (entry==null&&await createLocalDiskBootController({subtle}).verify({type:'d64',freshBoot:true,bytes})?localAztecDiskProfile:null)
+    : await verifyFutureCabinetMedia(entry,bytes,subtle);
   if (!profile || !isCurrent()) return null;
   const aztec=profile.key==='aztec-challenge'
-    ?(await import('../games/aztec-challenge/local-attempt.mjs')).createAztecLocalAttempt()
+    ?(await import('../games/aztec-challenge/local-attempt.mjs?ccg_rev=20261226_aztec_owner_d64_local_v2')).createAztecLocalAttempt(profile.localOnly?{localDiagnosticMediaSha256:profile.sha256}:undefined)
     :null;
   if(!isCurrent())return null;
   const link=await load(doc);
@@ -53,7 +60,8 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   label.textContent='CURRENT SCORE';value.textContent='—';status.textContent='WAITING FOR SCORE';
   panel.append(label,value,status);
   const board=doc.createElement('div');board.className='ccg-future-local-board';
-  renderArenaCompactRows(doc,board,null,{closedNote:'SCORING CLOSED'});
+  const closedNote=profile.localOnly?'LOCAL DISK · SCORING CLOSED':'SCORING CLOSED';
+  renderArenaCompactRows(doc,board,null,{closedNote});
   stage.append(panel,board);
   // Both games expose a complete accessible Top 10 below desktop play,
   // or in the on-demand SCORE panel during immersive touch play.
@@ -63,7 +71,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
   lowerBoard.className='ccg-future-board-below ccg-arena-board ccg-arena-board--community';
   lowerBoard.setAttribute('aria-label',profile.title+' leaderboard');
   stage.insertAdjacentElement('afterend',lowerBoard);
-  renderArenaCompactRows(doc,lowerBoard,null,{closedNote:'SCORING CLOSED',full:true});
+  renderArenaCompactRows(doc,lowerBoard,null,{closedNote,full:true});
   const mobileConsole=stage.closest?.('.ccg-c64-console');
   const mobileToggle=mobileConsole?.querySelector('[data-mobile-arena-toggle]');
   const touchMedia=doc.defaultView?.matchMedia?.('(pointer: coarse)');
@@ -78,7 +86,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     phoneLabel=doc.createElement('span');phoneLabel.textContent=label.textContent;
     phoneValue=doc.createElement('strong');phoneValue.textContent=value.textContent;
     phoneStatus=doc.createElement('small');phoneStatus.textContent=status.textContent;
-    phoneBoard=doc.createElement('div');phoneBoard.className='ccg-arena-board ccg-arena-board--community';renderArenaCompactRows(doc,phoneBoard,null,{closedNote:'SCORING CLOSED',full:true});
+    phoneBoard=doc.createElement('div');phoneBoard.className='ccg-arena-board ccg-arena-board--community';renderArenaCompactRows(doc,phoneBoard,null,{closedNote,full:true});
     phonePanel.append(title,phoneLabel,phoneValue,phoneStatus,phoneBoard);
     stage.append(phonePanel);
   }
@@ -121,8 +129,41 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
       if(!ranked){pilot?.dispose();pilot=null;}
     }catch(error){pilot?.dispose();pilot=null;console.warn('[ccg-arena] Paradroid ranked bridge unavailable',error);}
   }
+  // Aztec public and private admission are separate, explicit release flags.
+  // A query alone, wrong media, restore, reset or another game's flag cannot admit it.
+  const aztecPilotRequested=!profile.localOnly&&profile.key==='aztec-challenge'&&aztecRankedEnabled!==true&&
+    aztecPilotEnabled===true&&aztecFreshMachine===true&&win?.CCG_ARENA_TOP5_ENABLED===true&&
+    win.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED===true&&new URLSearchParams(win.location?.search||'').get('arena-pilot')==='1';
+  if(!profile.localOnly&&profile.key==='aztec-challenge'&&(aztecRankedEnabled===true||aztecPilotRequested)&&aztecFreshMachine===true&&
+      win?.location?.origin==='https://www.cheekycommodoregamer.co.uk'){
+    const fresh=getMachine();
+    try{
+      if(fresh){
+        if(!win.CCG_SUPABASE_URL)await import('../../../ccg-supabase-config.js');
+        if(!win.ccgSupabase?.getClient)await import('../../../ccg-supabase-client.js');
+        if(aztecPilotRequested){
+          const {openArenaHostedPilot}=await loadPilot();
+          pilot=await openArenaHostedPilot({win,gameKey:'c64-aztec-challenge',aztecPilotAdmission:true,
+            isCurrent:()=>!disposed&&isCurrent()&&getMachine()===fresh,onRevoked:()=>{
+              if(disposed)return;ranked?.dispose();ranked=null;
+              for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:'PRIVATE ACCESS ENDED',full:target!==board});
+              stage.removeAttribute('data-ccg-arena-result');status.textContent='LOCAL · NOT SUBMITTED';if(phoneStatus)phoneStatus.textContent=status.textContent;lastText='';
+            }});
+        }
+        if(isCurrent()&&getMachine()===fresh&&(aztecRankedEnabled===true||pilot?.active===true)){
+          const {mountAztecRankedCabinetCandidate}=await loadAztecRanked();
+          if(isCurrent()&&getMachine()===fresh&&(aztecRankedEnabled===true||pilot?.active===true))
+            ranked=mountAztecRankedCabinetCandidate({doc,stage,board,phoneBoard,lowerBoard,phonePanel,
+              aztecAdmission:true,mediaVerified:true,freshMachine:true,getMachine,
+              ...(pilot?{pilot:true,makeTransport:pilot.makeTransport}:{}),
+              isCurrent:()=>!disposed&&isCurrent()&&getMachine()===fresh&&(!pilot||pilot.active)});
+        }
+        if(!ranked){pilot?.dispose();pilot=null;}
+      }
+    }catch(error){ranked?.dispose();ranked=null;pilot?.dispose();pilot=null;console.warn('[ccg-arena] Aztec ranked bridge unavailable',error);}
+  }
   setPhoneOpen(phoneOpen);
-  if(pilotRequested&&!ranked){
+  if((pilotRequested||aztecPilotRequested)&&!ranked){
     const note='PRIVATE TEST NOT ACTIVE · SIGN IN AND REOPEN TEST LINK';
     for(const target of [board,phoneBoard,lowerBoard])renderArenaCompactRows(doc,target,null,{closedNote:target===board?'PRIVATE TEST INACTIVE':note,full:target!==board});
   }
@@ -148,7 +189,13 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
         name='GAME OVER SCORE';note=ranked.scoreNote(last)??note;
       }
     }
-    if(firstFailure)note='FIRST FINAL · '+firstFailure.score.toLocaleString('en-GB')+' · NOT SUBMITTED';
+    if(firstFailure){
+      // The cartridge permits continuation after five losses. Its later
+      // scorecard is not the settled competition result. Freeze the main
+      // result as well as the status, including the mirrored phone panel.
+      name='FIRST FINAL SCORE';score=firstFailure.score.toLocaleString('en-GB');
+      note=ranked?.scoreNoteForFirstFailure?.(firstFailure)??('FIRST FINAL · '+score+' · NOT SUBMITTED');
+    }
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }
@@ -163,7 +210,7 @@ export async function mountFutureCabinet({entry,bytes,stage,isCurrent,subtle=glo
     const sample={ram,screenBase,vic,ran:frameMeta?.ran};
     const observation=reader.observe(sample);
     if(aztec)firstFailure=aztec.observe(sample,observation);
-    void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta});
+    void ranked?.observe({observation,ram,screenBase,vic,meta:frameMeta,firstFailure});
     last=observation;
     if(observation?.stableFrames>=2)retained=observation;
     show(retained);

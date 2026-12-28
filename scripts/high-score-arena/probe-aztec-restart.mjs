@@ -51,17 +51,21 @@ async function mount(m){
  const cabinet=await mountFutureCabinet({entry,bytes:crt,stage,doc,getMachine:()=>m,
   isCurrent:()=>true,load:async()=>element('link')});
  assert(cabinet);
- const [desktop,,phone]=stage.children;
+ const [desktop,bezel,phone]=stage.children;
  assert.equal(host.children.length,2);
  const lower=host.children[1];assert.equal(lower.tag,'section');
- for(const board of [lower,phone.children[4]]){
+ function checkBoards(){
+ for(const board of [bezel,lower,phone.children[4]]){
   assert.equal(board.children[0].textContent,'COMMUNITY TOP 10');
   assert.equal(board.children[1].children.length,10);
   assert.equal(board.children[2].textContent,'SCORING CLOSED');
  }
+ }
+ checkBoards();
  toggle.dispatchEvent(new Event('click'));
  assert.equal(phone.hidden,false);
  function check(score,final){
+  checkBoards();
   for(const panel of [desktop,phone]){
    assert.equal(panel.children.find(n=>n.tag==='strong').textContent,String(score));
    const note=panel.children.find(n=>n.tag==='small').textContent;
@@ -70,7 +74,7 @@ async function mount(m){
   }
  }
  return {cabinet,check,checkDisposed(){
-  assert.equal(lower.removed,true);assert.equal(desktop.removed,true);assert.equal(phone.removed,true);
+  assert.equal(bezel.removed,true);assert.equal(lower.removed,true);assert.equal(desktop.removed,true);assert.equal(phone.removed,true);
   assert.equal(stage.hasAttribute('data-ccg-arena-frame'),false);
  }};
 }
@@ -97,7 +101,8 @@ async function trial(m,local=createAztecLocalAttempt()){
    cabinet.observe(ram,{ran:false,mask:0});
    check(10,true);
   }
-  if(frame===2130)check(20,true);
+  // The retained first final must survive every continuation frame, including F1 and FIRE.
+  if(frame>1425)check(10,true);
   const display=reader.observe(sample);
   const retained=local.observe(sample,display);
   if(frame>=952&&frame<1425)assert.equal(retained,null);

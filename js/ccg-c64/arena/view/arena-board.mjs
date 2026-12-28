@@ -139,4 +139,9 @@ export function renderArenaCompactRows(doc,target,model,{privateBoard=false,clos
   const note=doc.createElement('small');note.className='ccg-arena-compact-status';
   note.textContent=closedNote??(model?.status==='ranked'?(privateBoard?'PRIVATE TEST SCORES':full?'ALL-TIME RECORDS':'COMMUNITY SCORES'):model?.status==='empty'?'AWAITING FIRST SCORE':'LEADERBOARD UNAVAILABLE');
   target.replaceChildren(title,list,note);
+  // Never expose private rows to secondary views, including during teardown.
+  if(!full && target.dispatchEvent && doc.defaultView?.Event){
+    target.ccgPublicBoard = privateBoard || closedNote ? null : model;
+    target.dispatchEvent(new doc.defaultView.Event("ccg-board-paint",{bubbles:true}));
+  }
 }

@@ -72,4 +72,48 @@ assert.doesNotMatch(touch,/setInterval\(fireOnce/ ,"touch FIRE must not run a co
 assert.doesNotMatch(read("js/game-core.js"),/potion:\"[^\"]*8 ammo/i,"item help must not claim that restoration potions replenish ammunition");
 assert.doesNotMatch(render,/POTION\",\"E: heal \+ ammo\"/,"the rendered pickup guide must describe the current health-only potion behaviour");
 
+
+// Canonical base HUD and installed melee owner in their real call order.
+// Track actual element property writes; fixture provides state, not rendering.
+const core=read("js/game-core.js");
+const h0=core.indexOf("function r492HudText("),h1=core.indexOf("function sync(){",h0);
+const baseBody=core.slice(h1,core.indexOf("const root=document.documentElement",h1));
+const scoreAt=baseBody.search(/(?:UI\.score\.textContent=|r492WriteHudText\(UI\.score,)/);assert.ok(scoreAt>0,"canonical score boundary follows weapon identity");
+const identity=baseBody.slice(baseBody.indexOf("const weaponRaw="),scoreAt);
+const power=baseBody.match(/if\(UI\.power\)(?:UI\.power\.textContent=|r492WriteHudText\(UI\.power,)[^;]+;/)?.[0];
+const hudOwner=combat.slice(combat.indexOf("  function installHud()"),combat.indexOf("  function installTutorial()"));
+const rules=combat.match(/const START_SWORD=\{[^\n]+/)[0]+"\n"+["hasGun","meleeFor","meleeMastery","meleeDamageFor"].map(name=>combat.match(new RegExp("const "+name+"=[^\\n]+"))[0]).join("\n");
+assert.ok(h0>=0&&h1>h0&&identity&&power&&hudOwner);
+const tracked=()=>({value:"",tooltip:"",writes:0,titleWrites:0,get textContent(){return this.value},set textContent(value){this.value=String(value);this.writes++},get title(){return this.tooltip},set title(value){this.tooltip=String(value);this.titleWrites++}});
+const weaponNode=tracked(),powerNode=tracked(),touchNode=tracked(),UI={weapon:weaponNode,power:powerNode};
+const p1={level:1,mana:0,damageBonus:0,firearmUnlocked:false,weapon:null};
+const document={querySelector:()=>touchNode,querySelectorAll:()=>[]};
+const invoke=new Function("UI","p1","document",core.slice(h0,h1)+rules+`
+ const installed={hud:false};
+ function sync(){const weapon=p1.weapon||{name:"Pulse",power:3};${identity}${power}return "base receipt"}
+ ${hudOwner}
+ installHud();return ()=>sync()
+`)(UI,p1,document);
+const counts=()=>[weaponNode.writes,powerNode.writes,weaponNode.titleWrites,touchNode.writes];
+assert.equal(invoke(),"base receipt");assert.equal(weaponNode.value,"SWORD");assert.equal(powerNode.value,"1");
+assert.equal(touchNode.value,"SLASH");assert.match(weaponNode.tooltip,/Melee only: Archive Sword/);
+const steady=counts();
+for(let i=0;i<25;i++)invoke();
+assert.deepEqual(counts(),steady,"25 steady sword-only syncs must not rewrite weapon, power, title or touch action");
+p1.weapon={displayName:"TIER 4 · PULSE BLASTER",name:"Pulse",power:5};p1.firearmUnlocked=true;p1.weaponLevel=1;p1.mana=10;
+invoke();assert.equal(weaponNode.value,"L4 PULSE");assert.equal(powerNode.value,"5");assert.equal(touchNode.value,"FIRE");
+assert.match(weaponNode.tooltip,/Weapon Level 4 · TIER 4 · PULSE BLASTER/,"the tooltip must agree with the canonical evolved weapon level");
+assert.match(weaponNode.tooltip,/Attack fires the gun/);
+const armed=counts();for(let i=0;i<25;i++)invoke();assert.deepEqual(counts(),armed,"armed steady HUD also retains its nodes and tooltip");
+p1.mana=0;invoke();assert.equal(weaponNode.value,"SWORD");assert.equal(powerNode.value,"1");assert.equal(touchNode.value,"SLASH");assert.match(weaponNode.tooltip,/Ammo empty — Attack uses melee/);
+p1.level=6;p1.damageBonus=2;const changed=counts();invoke();assert.equal(powerNode.value,"4");assert.deepEqual(counts(),[changed[0],changed[1]+1,changed[2],changed[3]],"mastery changes only the damage display");
+weaponNode.value="foreign edit";weaponNode.tooltip="foreign title";touchNode.value="foreign action";invoke();assert.equal(weaponNode.value,"SWORD");assert.equal(touchNode.value,"SLASH");assert.match(weaponNode.tooltip,/Ammo empty/);
+assert.equal(weaponNode.r492HudStage,undefined);
+const stageApi=new Function(core.slice(h0,h1)+"return {stage:r492WithHudText,text:r492WriteHudText,title:r492WriteHudTitle}")();
+const beforeFailure=[weaponNode.value,weaponNode.tooltip,...counts()];
+assert.throws(()=>stageApi.stage(weaponNode,()=>{stageApi.text(weaponNode,"PARTIAL");stageApi.title(weaponNode,"PARTIAL TITLE");throw Error("interrupted HUD")}),/interrupted HUD/);
+assert.deepEqual([weaponNode.value,weaponNode.tooltip,...counts()],beforeFailure,"failed composed work publishes neither partial text nor partial title");
+assert.equal(weaponNode.r492HudStage,undefined);
+
+
 console.log("Lost Sizzler V10.25 sword-first combat regression checks passed.");

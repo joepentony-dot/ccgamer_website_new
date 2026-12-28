@@ -267,13 +267,14 @@ try{
 
   const rollback=await page.evaluate(()=>{
     const PGR=window.CCGProgression;
-    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;
+    p1.inventorySlots=5;p1.inventoryCapacityVersion=2;p1.magicSacks=0;
+    const torchCap=PGR.stackLimit({kind:"torch"},p1);
     p1.inventory=[
-      {kind:"torch",name:"Torch A",short:"TORCH",qty:3},
-      {kind:"torch",name:"Torch B",short:"TORCH",qty:3},
-      {kind:"torch",name:"Torch C",short:"TORCH",qty:3},{kind:"wearable",slot:"head",name:"TEST HELM",qty:1},{kind:"wearable",slot:"body",name:"TEST VEST",qty:1}
+      {kind:"torch",name:"Torch A",short:"TORCH",qty:torchCap},
+      {kind:"torch",name:"Torch B",short:"TORCH",qty:torchCap},
+      {kind:"torch",name:"Torch C",short:"TORCH",qty:torchCap},{kind:"wearable",slot:"head",name:"TEST HELM",qty:1},{kind:"wearable",slot:"body",name:"TEST VEST",qty:1}
     ];
-    p1.magicSacks=0;p1.banishmentEssence=3;
+    p1.banishmentEssence=3;
     PGR.compactInventory(p1);
     if(PGR.inventoryCanAdd(p1,{kind:"banishment",qty:1}))throw new Error("Full Alchemist fixture has spare capacity");
     run.gold=10;score=10000;

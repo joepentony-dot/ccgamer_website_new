@@ -39,6 +39,10 @@
     // Defeated enemies / broken generators free their cells. Active death
     // caches still own their tile until all recoverable contents are claimed.
     if(activeAt(hostState.items,row=>row.active!==false)||activeAt(hostState.chests,row=>row.active!==false)||activeAt(hostState.switches,row=>row.active!==false)||activeAt(hostState.shrines,row=>row.active!==false)||activeAt(hostState.deathCaches,row=>row.active!==false)||activeAt(hostState.enemies,row=>row.alive===true)||activeAt(hostState.generators,row=>row.alive===true))return true;
+    // NPC tiles are solid to the real player movement owner. Late trial
+    // supplies and switches must never occupy a shopkeeper or questgiver.
+    const npcs=[...(hostState.shops||[]),...(hostState.r414Residents||[]),hostState.trader,hostState.startShop,hostState.r349Questgiver,hostState.r383Resident,hostState.r413Instructor,hostState.rescue];
+    if(activeAt(npcs,row=>row.active!==false&&!row.rescued))return true;
     if((hostState.doors||[]).some(row=>Number(row.x)===x&&Number(row.y)===y))return true;
     return false
   };
@@ -85,7 +89,9 @@
     hostState.switches=hostState.switches||[];hostState.switches.push(sw);trial.nodes.push({id:sw.id,x:q.x,y:q.y,roomId:q.roomId,index,type:"switch"});return sw
   }
   function addSupplies(worldState,hostState,runState,kind,count,prefix,objectiveNodes=[]){
-    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState)].filter(Boolean),
+    // Essential trial supplies must be obtainable without buying a key
+    // or entering an optional locked annex. Keep the entrance first.
+    const rooms=[worldState.rooms?.[worldState.startRoomId],...safeRooms(worldState,hostState).filter(r=>!r.optional&&!r.sigilRoom&&!worldState.lockedRooms?.has(r.id))].filter(Boolean),
       used=new Set(objectiveNodes.map(q=>cellKey(q.x,q.y))),points=[];
     // Search the other eligible rooms if the preferred one lacks a safe
     // cell. Install the whole supply allocation or none, with no overlapping
@@ -153,12 +159,50 @@
     points.forEach((q,i)=>addTrialSwitch(hostState,trial,q,i,{shotOnly:true,label:`FORGE VALVE ${i+1}`}));
     trial.roomIds=trial.nodes.map(n=>n.roomId);return trial
   }
-  function installHighScoreHunt(hostState,runState){
-    const trial=makeTrial(runState,"high-score-hunt",3),pool=(hostState.enemies||[]).filter(e=>e?.alive&&e.champion&&!e.guardian&&!e.follower&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.sigilDefender&&!e.exitWarden&&!e.skeletonHordeId&&!e.spiderNestId).slice(0,3);
-    if(pool.length<trial.target)return null;
+  function installHighScoreHunt(worldState,hostState,runState){
+    const trial=makeTrial(runState,"high-score-hunt",3);
+    const safeDepth=floorOf(runState)===1?2:1,roomFor=e=>roomAt(worldState,e.x,e.y);
+    // Never nominate a required actor in the protected opening, an optional
+    // locked route, sanctuary or another reserved encounter. The installed
+    // gentle-opening owner can remove such actors after this director runs.
+    const busy=busyRooms(worldState,hostState),reachable=r304ExpeditionReachable(worldState,hostState),
+      forbidden=SYS.lootForbiddenCells?.(hostState)||new Set(),usedRooms=new Set(),usedCells=new Set();
+    const legalRoom=id=>{const r=worldState.rooms?.[id];return Boolean(r&&!r.optional&&!r.sanctuary&&!r.sigilRoom&&Number(r.depth||0)>safeDepth&&id!==worldState.startRoomId&&id!==worldState.exitRoomId&&!(hostState.timedRooms||[]).some(t=>t.roomId===id)&&id!==hostState.rescue?.roomId&&id!==hostState.skeletonHorde?.roomId&&id!==hostState.spiderNest?.roomId)};
+    const named=e=>Boolean(e?.alive&&(e.follower||e.championName||e.namedEnemy||e.ccgBoss||e.champion));
+    const rival=(id,e)=>hostState.enemies.some(other=>other!==e&&named(other)&&roomFor(other)===id);
+    const traversable=q=>reachable.has(cellKey(q.x,q.y))&&!forbidden.has(cellKey(q.x,q.y));
+    const approach=q=>[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>traversable({x:q.x+dx,y:q.y+dy}));
+    const champions=(hostState.enemies||[]).filter(e=>e?.alive&&e.champion&&!e.guardian&&!e.keyGuardian&&!e.follower&&!e.deathStalker&&!e.voidStalker&&!e.bridgeThief&&!e.sigilDefender&&!e.exitWarden&&!e.skeletonHordeId&&!e.spiderNestId&&!e.treasureGoblin&&!e.passiveNpc&&!e.lostAdventurer&&!e.gildedElf);
+    const plan=[];
+    for(const e of champions){
+      const id=roomFor(e);if(!legalRoom(id)||usedRooms.has(id)||!traversable(e)||!approach(e))continue;
+      plan.push({e,id});usedRooms.add(id);if(plan.length===trial.target)break;
+    }
+    // Some otherwise eligible champions start on reserved or obstructed cells.
+    // Reposition within their own reachable room first, avoiding new named
+    // actor room collisions and preserving the room's encounter identity.
+    for(const e of champions){
+      if(plan.length>=trial.target)break;if(plan.some(row=>row.e===e))continue;
+      const id=roomFor(e);if(!legalRoom(id)||usedRooms.has(id))continue;
+      const q=roomCells(worldState,hostState,worldState.rooms[id]).find(q=>traversable(q)&&approach(q)&&!usedCells.has(cellKey(q.x,q.y)));
+      if(q){plan.push({e,id,q});usedRooms.add(id);usedCells.add(cellKey(q.x,q.y))}
+    }
+    // Rehouse an existing champion if too few eligible deep actors exist.
+    // Reserve all placements before changing any actor; never manufacture
+    // kills or create a partial required roster.
+    for(const e of champions){
+      if(plan.length>=trial.target)break;if(plan.some(row=>row.e===e))continue;
+      const rooms=safeRooms(worldState,hostState).sort((a,b)=>Number(busy.has(a.id))-Number(busy.has(b.id))||Number(rival(a.id,e))-Number(rival(b.id,e))||Number(b.depth||0)-Number(a.depth||0)||a.id-b.id);
+      for(const r of rooms){
+        if(!legalRoom(r.id)||usedRooms.has(r.id))continue;
+        const q=roomCells(worldState,hostState,r).find(q=>traversable(q)&&approach(q)&&!usedCells.has(cellKey(q.x,q.y)));
+        if(!q)continue;plan.push({e,id:r.id,q});usedRooms.add(r.id);usedCells.add(cellKey(q.x,q.y));break;
+      }
+    }
+    if(plan.length!==trial.target)return null;
     const titles=["HIGH-SCORE WARDEN ALPHA","HIGH-SCORE WARDEN BETA","HIGH-SCORE WARDEN GAMMA"];
-    pool.forEach((e,i)=>{e.r115TrialTarget=true;e.r115TrialIndex=i;e.championName=titles[i];e.maxHp=Math.ceil(Math.max(1,Number(e.maxHp||e.hp||1))*1.35);e.hp=e.maxHp;e.maxArmor=Math.max(Number(e.maxArmor||e.armor||0),6+i);e.armor=e.maxArmor});
-    trial.enemyIds=pool.map(e=>e.id);trial.roomIds=pool.map(e=>roomAt(window.__CCG_WORLD||{},e.x,e.y)).filter(id=>id>=0);return trial
+    plan.forEach(({e,id,q},i)=>{if(q){e.x=q.x;e.y=q.y;e.rx=q.x;e.ry=q.y}e.roomId=id;e.r115TrialTarget=true;e.r115TrialIndex=i;e.championName=titles[i];e.maxHp=Math.ceil(Math.max(1,Number(e.maxHp||e.hp||1))*1.35);e.hp=e.maxHp;e.maxArmor=Math.max(Number(e.maxArmor||e.armor||0),6+i);e.armor=e.maxArmor});
+    trial.enemyIds=plan.map(row=>row.e.id);trial.roomIds=plan.map(row=>row.id);return trial
   }
   function seededOrder(runState,count){
     let hash=2166136261;const text=`${runState?.seed||"CCG"}|F${floorOf(runState)}|R115-CRT`;
@@ -184,7 +228,7 @@
       case 8:trial=installTimedTrial(hostState,runState,"undercroft-lockdown");break;
       case 9:trial=installTimedTrial(hostState,runState);break;
       case 11:trial=installCoolantValves(worldState,hostState,runState);break;
-      case 13:trial=installHighScoreHunt(hostState,runState);break;
+      case 13:trial=installHighScoreHunt(worldState,hostState,runState);break;
       case 14:trial=installCrtSequence(worldState,hostState,runState);break;
       default:trial=null
     }

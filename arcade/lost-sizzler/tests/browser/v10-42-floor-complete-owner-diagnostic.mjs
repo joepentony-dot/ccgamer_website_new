@@ -21,7 +21,10 @@ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0
 const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--disable-background-networking"]});
 try{
-  const context=await browser.newContext({viewport:{width:1600,height:900}}),page=await context.newPage();
+  const context=await browser.newContext({viewport:{width:1600,height:900}});
+  // This contract exercises the returning player's campaign, not first-run training.
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
+  const page=await context.newPage();
   page.setDefaultTimeout(45000);
   await page.goto(`${origin}/arcade/lost-sizzler/?v142-floor-complete-owner-diagnostic=1`,{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("solo-btn")),null,{timeout:90000});

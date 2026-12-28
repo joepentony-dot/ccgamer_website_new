@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "title": "FaceOff! (GameStar / MindSpan C64)",
+  "date": "2026-12-20",
+  "status": "native-fast-load-stalled; not release-qualified",
+  "artworkReady": true,
+  "diskImagesIncludedInPublicRepo": false,
+  "diskImages": [
+    {
+      "filename": "FACEOFF1.D64",
+      "bytes": 174848,
+      "sha256": "4b3a12e60acd2a6d1920fa74a346c9f8c9b22a37581783c11a71c8a34bf56286",
+      "directoryLabel": "MINDSPAN",
+      "firstDirectoryFilename": "FACEOFF!/NEC"
+    },
+    {
+      "filename": "FACEOFF2.D64",
+      "bytes": 174848,
+      "sha256": "9c45663e39c467d6a331ba5ab607d049998b56cb42aab08534462de0f89b6fd2",
+      "directoryLabel": "MINDSPAN",
+      "firstDirectoryFilename": "DATA"
+    }
+  ],
+  "nativeEvidence": {
+    "media": [
+      "4b3a12e60acd2a6d1920fa74a346c9f8c9b22a37581783c11a71c8a34bf56286",
+      "9c45663e39c467d6a331ba5ab607d049998b56cb42aab08534462de0f89b6fd2"
+    ],
+    "evidence": [
+      {
+        "label": "boot-300",
+        "sha256": "d68a00e1c78ecb2a69d2d3713151ff099eeeb0c3e777532cc6fcd1a19fd919a1",
+        "pc": 6433,
+        "dimensions": [
+          384,
+          272
+        ]
+      },
+      {
+        "label": "boot-750",
+        "sha256": "20a001aa3a5927587ee784494210172339b9e979d4a30f187f4c10fc66b67d29",
+        "pc": 6434,
+        "dimensions": [
+          384,
+          272
+        ]
+      },
+      {
+        "label": "boot-1500",
+        "sha256": "be11c3e9efb3c3070d4958d6b131bd135503ec66d9bc50d7a2c9e5404af13479",
+        "pc": 6433,
+        "dimensions": [
+          384,
+          272
+        ]
+      },
+      {
+        "label": "space",
+        "sha256": "40bb269b055c3bb13a686ebadd49218b770020f01545c2ad4252ac0aa549f5d0",
+        "pc": 902,
+        "dimensions": [
+          384,
+          272
+        ]
+      },
+      {
+        "label": "space-wait",
+        "sha256": "40bb269b055c3bb13a686ebadd49218b770020f01545c2ad4252ac0aa549f5d0",
+        "pc": 902,
+        "dimensions": [
+          384,
+          272
+        ]
+      },
+      {
+        "label": "space2",
+        "sha256": "40bb269b055c3bb13a686ebadd49218b770020f01545c2ad4252ac0aa549f5d0",
+        "pc": 902,
+        "dimensions": [
+          384,
+          272
+        ]
+      },
+      {
+        "label": "space2-wait",
+        "sha256": "40bb269b055c3bb13a686ebadd49218b770020f01545c2ad4252ac0aa549f5d0",
+        "pc": 902,
+        "dimensions": [
+          384,
+          272
+        ]
+      }
+    ]
+  },
+  "observations": [
+    "Both uploaded D64 image lengths and directory labels valid.",
+    "Exact supplied Disk 1 boots a scrolling FaceOff! GameStar intro.",
+    "After SPACE, fast-load core reached a black screen and PC 902 repeated: no playable title/menu or disk swap prompt observed.",
+    "Existing emulator provides online disk swap for approved multidisk library entries: swapMountedDisk changes drive media while preserving running machine, CPU and RAM.",
+    "This edition uses a custom loader; True 1541 mode is a candidate for testing, not yet confirmed. The optional 1541 DOS ROM is not present in this workspace or checked-in firmware."
+  ],
+  "releaseDecision": "Keep FaceOff! excluded from the 448 serving manifest; require explicit public media permission and successful correct-title native boot, disk swap and playable game before binding. No ROM, gameplay, Arena or catalogue changes."
+}

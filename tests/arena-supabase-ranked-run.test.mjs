@@ -117,3 +117,64 @@ test('rate-limit start failure retains bounded retry reason without boot or canc
  const x=setup();x.t.start=async()=>{x.calls.push(['start']);return {status:'rate-limited',retryAfterSeconds:301,publicRankingUpdated:false};};
  assert.equal(await x.run.start(consent),false);assert.deepEqual(x.calls.map(c=>c[0]),['start','close']);assert.equal(x.states.at(-1).phase,'local-only');assert.equal(x.states.at(-1).reason,'rate-limited');assert.equal(x.states.at(-1).retryAfterSeconds,301);
 });
+for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+ test(gameKey+' ignores a late private best after teardown and retains the next attempt result',async()=>{
+  const opts={gameKey,dropzoneAdmission:true,paradroidAdmission:true};
+  const old=setup(opts),next=setup(opts),pending=deferred();
+  const achievedAt='2026-12-20T10:00:00Z';
+  const settle=(x,score)=>x.run.complete({...FINAL,kind,score},{frameIndex:0,terminalObserved:true});
+  let reads=0;
+  old.t.personalBest=()=>{reads++;return pending.promise;};
+  await start(old);frame(old);
+  const first=settle(old,260);
+  await flush();
+  assert.equal(reads,1);
+  assert.equal(old.boards.length,1);
+  old.run.close();
+  const count=old.states.length;
+  next.t.board=async()=>[{displayName:'Pilot',score:930}];
+  next.t.personalBest=async()=>({score:930,achievedAt});
+  await start(next);frame(next);
+  assert.equal((await settle(next,930)).status,'recorded');
+  pending.resolve({score:3630,achievedAt});
+  assert.equal(await first,null);
+  assert.equal(old.states.length,count);
+  assert.equal(old.states.at(-1).phase,'closed');
+  assert.equal(old.states.some(s=>s.personalBest!==undefined),false);
+  assert.equal(next.states.at(-1).personalBest,930);
+  assert.equal(next.boards[0][0].score,930);
+  for(const x of [old,next])assert.equal(x.calls.filter(c=>c[0]==='finish').length,1);
+ });
+}
+for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+for(const outcome of ['recorded','not-ranked'])test(gameKey+' slow board '+outcome,async()=>{
+ const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true}),d=deferred();
+ x.t.board=()=>d.promise;x.t.finish=async()=>receipt(outcome,outcome==='recorded');
+ x.t.personalBest=async()=>({score:930,achievedAt:'2026-12-26T10:00:00Z'});
+ await start(x);frame(x);
+ const done=x.run.complete({...FINAL,kind},{frameIndex:0,terminalObserved:true});
+ await flush();assert.equal(x.states.at(-1).personalBest,930);assert.equal(x.boards.length,0);
+ d.resolve([]);await done;assert.equal(x.boards.length,1);x.run.close();
+});}
+for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+ for(const outcome of ['recorded','not-ranked','closed','rejected'])test(gameKey+' lost confirmation '+outcome,async()=>{
+ const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true}),pending=deferred();
+ let finishes=0,checks=0,reads=0;
+ x.t.finish=async()=>{finishes++;throw Error('lost reply')};
+ x.t.status=()=>{checks++;return pending.promise};
+ x.t.personalBest=async()=>{reads++;return {score:930,achievedAt:'2026-12-26T10:00:00Z'}};
+ await start(x);frame(x);
+ const submit=()=>x.run.complete({...FINAL,kind},{frameIndex:0,terminalObserved:true});
+ assert.equal(await submit(),null);assert.equal(x.run.phase,'submission-unknown');
+ const first=x.run.checkStatus();assert.equal(await x.run.checkStatus(),null);assert.equal(await submit(),null);
+ if(outcome==='closed')x.run.close();
+ pending.resolve(receipt(outcome==='closed'?'recorded':outcome));
+ const result=await first;
+ assert.equal(result?.status,outcome==='closed'?undefined:outcome);
+ assert.equal(checks,1);assert.equal(finishes,1);
+ const visible=['recorded','not-ranked'].includes(outcome);
+ assert.equal(x.boards.length,+visible);assert.equal(reads,+visible);
+ assert.equal(x.states.at(-1).personalBest,visible?930:undefined);
+ assert.equal(await x.run.checkStatus(),null);x.run.close();
+ });
+}

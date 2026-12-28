@@ -1,0 +1,186 @@
+// Same test before merge and after publication. Only public site files are
+// downloaded. Cartridge and disk bytes stay on the runner, including on live.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {createHash} from "node:crypto";
+import {createRequire} from "node:module";
+import {setTimeout as sleep} from "node:timers/promises";
+import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwork-browser-csp.mjs";
+import {verifiedSelections} from "./desktop-immersive-serving-release.mjs";
+
+const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
+const live=process.argv.includes("--live");
+const sha=b=>createHash("sha256").update(b).digest("hex");
+const read=path=>fs.readFileSync("."+path);
+const manifest="/emulator/c64/desktop-cabinets.json";
+const rows=JSON.parse(read(manifest)).entries;
+assert.equal(verifiedSelections.size,448);
+
+async function publicFile(path,expected,attempts=3,delay=3000){
+  if(!live)return read(path.endsWith("/")?path+"index.html":path);
+  for(let i=1;;i++){
+    try{
+      const response=await fetch("https://www.cheekycommodoregamer.co.uk"+path,{
+        credentials:"omit",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(20000)});
+      assert.equal(response.status,200,path);
+      const body=Buffer.from(await response.arrayBuffer());
+      if(expected)assert.equal(sha(body),expected,path);
+      return body;
+    }catch(error){
+      if(i>=attempts)throw error;
+      console.log("Waiting for publication",path,i);
+      await sleep(delay);
+    }
+  }
+}
+// Wait for Pages without triggering a deployment or making repeated catalogue sweeps.
+const files=new Map();
+const paths=["/js/ccg-c64/artwork/mobile-cabinet.mjs","/js/ccg-c64/app.js",
+  "/js/ccg-c64/coi-bootstrap.js","/js/ccg-c64/game-catalog.js",manifest,
+  "/resources/css/ccg-c64-desktop-cabinets.css","/resources/css/ccg-c64-emulator.css",
+  ...["desktop-cabinet","mobile-bezel-artwork","mobile-bezel-geometry","mobile-bezel-observer",
+     "mobile-bezel-score-view","mobile-bezel-scores","turrican-selection"].map(n=>"/js/ccg-c64/artwork/"+n+".mjs")];
+for(const path of paths)files.set(path,await publicFile(path,sha(read(path)),path===paths[0]?56:6,15000));
+const pageSource=(await publicFile("/emulator/c64/")).toString();
+for(const link of ['href="/resources/css/ccg-c64-emulator.css','src="/js/ccg-c64/coi-bootstrap.js']){
+  const tag=read("/emulator/c64/index.html").toString().split(link)[1].split('"')[0];
+  assert.ok(pageSource.includes(link+tag+'"'),"Stale cabinet entry point "+link);
+}
+const html=pageSource.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");
+const fit=files.get("/js/ccg-c64/app.js").toString().match(/function fitScreenToStage\(\) \{[\s\S]*?\n\}(?=\s*function applyScreenSize)/)[0];
+const pending=rows.slice();
+async function collect(){
+  while(pending.length){
+    const row=pending.shift();
+    const path="/resources/images/emulator-cabinets/"+row.slug+"/overlay.webp";
+    const image=await publicFile(path,row.artworkSHA256);
+    assert.equal(image.byteLength,row.artworkBytes,row.slug);
+    assert.equal(sha(image),row.artworkSHA256,row.slug);
+    files.set(path,image);
+  }
+}
+await Promise.all([collect(),collect(),collect()]);
+console.log(live?"Published":"Checkout",rows.length,"verified WebPs and cabinet modules");
+
+function media(entry){
+  if(!entry.packed)return read(entry.url);
+  const bytes=Buffer.alloc(entry.byteLength);
+  const fd=fs.openSync("."+entry.packRoot+entry.packFile,"r");
+  try{assert.equal(fs.readSync(fd,bytes,0,bytes.length,entry.byteOffset),bytes.length);}
+  finally{fs.closeSync(fd);}
+  return bytes;
+}
+for(const {mobile,width,height,scale,zoom} of [
+  {mobile:false,width:1440,height:900,scale:1,zoom:false},
+  {mobile:true,width:390,height:844,scale:1,zoom:false},
+  {mobile:true,width:360,height:703,scale:2.625,zoom:true}
+]){
+ // Device emulation alone doesn't reproduce fractional border snapping.
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,
+   args:["--no-sandbox","--disable-dev-shm-usage",...(zoom?["--force-device-scale-factor="+scale]:[])]});
+ try{
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:scale,isMobile:mobile,hasTouch:mobile});
+  const errors=[],requests=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await observeCsp(page);
+  let gameBytes;
+  await page.route("**/*",route=>{
+    const url=new URL(route.request().url()),p=url.pathname;
+    if(url.origin!=="http://localhost")return route.abort();
+    if(p==="/")return route.fulfill({headers:documentHeaders,contentType:"text/html",body:html});
+    if(p==="/selection")return route.fulfill({body:gameBytes});
+    if(p.endsWith("/overlay.webp"))requests.push(p);
+    if(files.has(p))return route.fulfill({body:files.get(p),contentType:p.endsWith(".css")?"text/css":
+      p.endsWith(".webp")?"image/webp":p.endsWith(".json")?"application/json":"text/javascript"});
+    if(/^\/(js\/ccg-c64\/core|emulator\/c64\/firmware|resources\/css)\/[a-zA-Z0-9_/-]+\.(js|bin|css)$/.test(p)&&fs.existsSync("."+p))
+      return route.fulfill({path:"."+p});
+    return route.abort();
+  });
+  await page.goto("http://localhost/");
+  await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
+  await page.evaluate(async ({mobile,zoom})=>{
+    const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
+    const controls=[...cabinet.querySelectorAll("[data-mobile-playbar],[data-mobile-game-actions],.ccg-c64-touch-controls,.ccg-c64-touch-options,.ccg-c64-mobile-keyboard,.ccg-c64-mobile-vault")];
+    const boxes=()=>[screenBezel,...controls].map(el=>el.getBoundingClientRect().toJSON());
+    const mod=await import("/js/ccg-c64/artwork/desktop-cabinet.mjs");
+    let game,handle,before;
+    if(mobile){
+      document.body.classList.add("is-mobile-playing");
+      cabinet.classList.add("is-mobile-playing");
+      if(zoom)cabinet.classList.add("is-mobile-zoomed");
+      controls[0].hidden=controls[1].hidden=false;
+      fitScreenToStage();
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      await Promise.all(screenBezel.getAnimations().map(a=>a.finished));
+      before=JSON.stringify(boxes());
+      const {mountMobileCabinet}=await import("/js/ccg-c64/artwork/mobile-cabinet.mjs");
+      handle=mountMobileCabinet({stage,screen:screenBezel,controls,current:s=>s===game});
+    }
+    const bytes=async url=>new Uint8Array(await (await fetch(url)).arrayBuffer());
+    window.checkCabinet=async({entry,slug,slot})=>{
+      const data=await bytes("/selection");
+      let machine;
+      const frames=n=>{for(let i=0;i<n;i++)if(!machine.runFrame())throw Error("CPU stopped");};
+      if(slot){
+        const {C64Machine}=await import("/js/ccg-c64/core/machine.js");
+        machine=new C64Machine();
+        const rom=file=>bytes("/emulator/c64/firmware/"+file+".bin");
+        machine.loadROMs({kernal:await rom("kernal-901227-03"),basic:await rom("basic-901226-01"),charRom:await rom("chargen-901225-01")});
+        machine.loadCartridge(data);
+        frames(240);
+      }
+      game={entry,bytes:data,machine,stage,isCurrent:()=>true};
+      if(mobile)handle.select(game);
+      else handle=await (slot?mod.mountTurricanCabinet:mod.mountDesktopCabinet)(game);
+      if(!handle)throw Error("No cabinet "+slug);
+      const panels=()=>[...stage.querySelectorAll('.ccg-c64-mobile-bezel-panel[data-cabinet="library"]')];
+      if(slot){
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        await new Promise(r=>setTimeout(r,750));
+        if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Premature cabinet");
+        const key=KEY_MAP["Digit"+slot];
+        machine.cia1.setKey(...key,true);frames(5);machine.cia1.setKey(...key,false);
+        frames(slot===1?1495:595);
+      }
+      const limit=performance.now()+12000;
+      while(mobile?panels().length!==2:stage.dataset.ccgDesktopCabinet!==slug){
+        if(performance.now()>limit)throw Error("Missing "+slug);
+        await new Promise(r=>requestAnimationFrame(r));
+      }
+      await new Promise(r=>requestAnimationFrame(r));
+      const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
+      if(mobile){
+        if(before!==JSON.stringify(boxes()))throw Error("Moved screen or controls "+slug);
+        for(const panel of panels()){
+          const b=panel.getBoundingClientRect();
+          if(!(b.height>0&&b.width>0&&b.top>=bounds.top&&b.bottom<=bounds.bottom&&
+              (panel.dataset.mobileBezelPosition==="upper"?b.bottom<=screen.top:b.top>=screen.bottom)&&
+              boxes().every(r=>!r.width||!r.height||r.bottom<=b.top||r.top>=b.bottom)&&
+              getComputedStyle(panel).pointerEvents==="none"&&
+              ["::before","::after"].every(side=>getComputedStyle(panel,side).backgroundImage.includes("blob:"))&&
+              (panel.dataset.mobileBezelPosition!=="upper"||
+                getComputedStyle(panel.querySelector(".ccg-bezel-centre")).backgroundImage.includes("blob:"))))throw Error("Portrait layout "+slug);
+        }
+        handle.select(null);
+      }else{
+        if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
+           Math.abs(screen.width-bounds.width*.52)>1||Math.abs(screen.left-bounds.left-bounds.width*.24)>1||
+           Math.abs(screen.height-screen.width*272/384)>1)throw Error("Desktop layout "+slug);
+        handle.dispose();
+      }
+      if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
+    };
+  },{mobile,zoom});
+  for(const row of rows){
+    const entry=verifiedSelections.get(row.slug);
+    gameBytes=media(entry);
+    assert.equal(sha(gameBytes),row.sha256,row.slug);
+    await page.evaluate(arg=>window.checkCabinet(arg),{entry,slug:row.slug,slot:row.compilationSlot});
+    assert.deepEqual(requests.splice(0),["/resources/images/emulator-cabinets/"+row.slug+"/overlay.webp"]);
+    assert.deepEqual(errors,[]);
+  }
+  console.log(zoom?"360x703 touch portrait 2.625x zoom on":mobile?"390x844 touch portrait":"1440x900 desktop",rows.length,"verified selections, artwork and geometry");
+  await requireNoCspViolations(page);
+  await page.close();
+ }finally{await browser.close();}
+}

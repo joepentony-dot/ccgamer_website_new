@@ -40,8 +40,18 @@
   }
   function renderStatus(count){const node=ensureStatus();if(!node)return;node.hidden=count<1;node.textContent=count>1?`GAMEPADS · ${count}`:"GAMEPAD · READY"}
 
+  // Inventory and its higher-priority subpanels are modal: a stale
+  // page focus must never activate an unrelated underlying button.
+  function r492InventoryFocusRoot(){
+    for(const id of ["item-info-panel","named-dossier-panel","inventory-panel"]){
+      const panel=document.getElementById(id);
+      if(panel&&!panel.hidden&&!panel.classList.contains("hidden"))return panel;
+    }
+    return null;
+  }
   function activeFocusRoot(){
     try{
+      if(String(mode||"")==="inventory")return r492InventoryFocusRoot();
       if(String(mode||"")==="shop"){
         const panel=document.getElementById("shop-panel");
         if(panel&&!panel.classList.contains("hidden"))return panel
@@ -49,11 +59,38 @@
     }catch(_){}
     return document
   }
-  function focusables(){const root=activeFocusRoot();return [...root.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled])")].filter(el=>{const r=el.getBoundingClientRect();const s=getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"&&!el.closest(".hidden")})}
+  function focusables(root=activeFocusRoot()){
+    if(!root)return [];
+    const selector="button:not([disabled]),a[href],input:not([disabled]),select:not([disabled])"+(root.id==="inventory-panel"?",#r492-quest-journal-body:not([hidden])":"");
+    return [...root.querySelectorAll(selector)].filter(el=>{const r=el.getBoundingClientRect();const s=getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"&&!el.closest(".hidden,[hidden]")})
+  }
   function moveFocus(direction){
     const list=focusables();if(!list.length)return false;const current=document.activeElement,idx=list.indexOf(current);const next=idx<0?(direction>0?0:list.length-1):(idx+direction+list.length)%list.length;list[next]?.focus?.({preventScroll:true});state.menuMoves++;return true
   }
-  function clickFocused(){const el=document.activeElement;if(el&&typeof el.click==="function"&&focusables().includes(el)){el.click();state.menuClicks++;return true}const first=focusables()[0];if(first){first.focus?.({preventScroll:true});first.click?.();state.menuClicks++;return true}return false}
+  function r492ScrollFocusedJournal(direction){
+    if(String(mode||"")!=="inventory")return false;
+    const root=activeFocusRoot(),region=document.activeElement;
+    if(root?.id!=="inventory-panel"||region?.id!=="r492-quest-journal-body"||!focusables(root).includes(region))return false;
+    // Keep Up/Down for selecting actions and Left/Right for reading the
+    // journal. Scroll only its own viewport; never move/fire the player.
+    const step=Math.max(40,Math.floor(region.clientHeight*.75)),limit=Math.max(0,region.scrollHeight-region.clientHeight);
+    region.scrollTop=Math.min(limit,Math.max(0,region.scrollTop+direction*step));
+    return true;
+  }
+  function clickFocused(){
+    const root=activeFocusRoot(),list=focusables(root),el=document.activeElement;
+    if(list.includes(el)){
+      if(el.id==="r492-quest-journal-body")return false; // read-only focus stop
+      if(typeof el.click==="function"){el.click();state.menuClicks++;return true}
+    }
+    const first=list[0];
+    if(!first)return false;
+    first.focus?.({preventScroll:true});
+    // A stale or absent focus within inventory first selects a safe
+    // control; only a subsequent fresh confirmation can activate it.
+    if(String(mode||"")==="inventory"||first.id==="r492-quest-journal-body")return false;
+    first.click?.();state.menuClicks++;return true
+  }
 
   const P1_MOVE={up:"KeyW",down:"KeyS",left:"KeyA",right:"KeyD"};
   const P2_MOVE={up:"KeyI",down:"KeyK",left:"KeyJ",right:"KeyL"};
@@ -82,7 +119,11 @@
   function processMenuPad(slot,pad,now=performance.now()){
     releaseHeld(slot);const context=inputContext(),b=pad.buttons||[],x=axis(pad.axes?.[0]),y=axis(pad.axes?.[1]);
     const navUp=y<-.55||pressed(b[12]),navDown=y>.55||pressed(b[13]),navLeft=x<-.55||pressed(b[14]),navRight=x>.55||pressed(b[15]);
-    if((navUp||navDown||navLeft||navRight)&&now-state.lastNavAt>=NAV_REPEAT_MS){state.lastNavAt=now;moveFocus(navDown||navRight?1:-1)}
+    if((navUp||navDown||navLeft||navRight)&&now-state.lastNavAt>=NAV_REPEAT_MS){
+      state.lastNavAt=now;
+      const vertical=navUp||navDown;
+      if(vertical||!r492ScrollFocusedJournal(navRight?1:-1))moveFocus(vertical?(navDown?1:-1):navRight?1:-1);
+    }
     const deathActive=document.getElementById("ccg-r72-death-feedback")?.classList.contains("active")===true,primary=pressed(b[0]);
     if(deathActive){
       if(!primary)state.deathConfirmArmed[slot]=true;
@@ -105,7 +146,7 @@
   // Only axes/buttons used by this adapter participate; unmapped trigger
   // axes on legacy joysticks must not prevent a neutral directional sample.
   const lastContext=[null,null],needsNeutral=[false,false];
-  function inputContext(){return JSON.stringify([String(mode||"menu"),gameplay(),split()])}
+  function inputContext(){const current=String(mode||"menu");return JSON.stringify([current,gameplay(),split(),current==="inventory"?r492InventoryFocusRoot()?.id||null:null])}
   function neutralSnapshot(pad){
     const axes=pad.axes||[],buttons=pad.buttons||[];
     return [0,1].every(i=>axes[i]===undefined||(Number.isFinite(axes[i])&&Math.abs(axes[i])<.20))&&
