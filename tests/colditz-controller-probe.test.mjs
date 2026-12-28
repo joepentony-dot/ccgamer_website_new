@@ -980,3 +980,36 @@ test('controller refuses invalid visual-viewport geometry and no-overlap on eith
     assert.throws(()=>f.bridge.start(0),/surface unavailable/);
   }
 });
+
+test('focus or visibility loss during one dispatch releases that key before any further gameplay edges',()=>{
+  for(const lose of [f=>f.focus(false),f=>f.visible(false)]){
+    const f=fixture(); f.bridge.mount(); f.userActivation(true);
+    f.bridge.start(0); f.poll(f.pad());
+    f.setOnEdge(e=>{if(e.type==='keydown' && e.code==='Numpad6') lose(f);});
+    // Change document state synchronously but defer the lifecycle notification:
+    // the remainder of this poll must not send action/selection edges.
+    f.poll(f.pad(0.8,0,[15,5]));
+    assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+      ['keydown','Numpad6'],['keyup','Numpad6']]);
+    assert.equal(f.canceled(),1);
+    assert.match(f.controls.children.at(-1).textContent,/focus or visibility lost/);
+    assert.equal(f.sync.value,'0');
+    f.setOnEdge(()=>{}); f.focus(true); f.visible(true);
+    f.poll(f.pad(0.8,0,[15,5])); assert.equal(f.events.length,2);
+    f.bridge.start(0); f.poll(f.pad(0.8)); assert.equal(f.events.length,2);
+    f.poll(f.pad()); f.poll(f.pad(0,0,[15]));
+    assert.equal(f.events.at(-1).code,'ArrowRight');
+    assert.equal(f.events.at(-1).type,'keydown');
+  }
+});
+
+test('document focus lost during release cancels the rest of an analog reversal and inventory action',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true);
+  f.bridge.start(0); f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+  f.setOnEdge(e=>{if(e.type==='keyup' && e.code==='Numpad6') f.focus(false);});
+  f.poll(f.pad(-0.8,0,[13]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+  assert.equal(f.canceled(),1);
+  assert.match(f.controls.children.at(-1).textContent,/focus or visibility lost/);
+});

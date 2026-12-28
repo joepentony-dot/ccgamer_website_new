@@ -228,6 +228,15 @@
   }
   function checkDispatch(stepSession, stepEpoch, sampledAt) {
     if (stepSession !== session || stepEpoch !== inputEpoch || !checkSurface()) return false;
+    // A previous edge's synchronous listener may change document focus or
+    // visibility before the lifecycle event (or next polling interval) is
+    // delivered. Recheck current state before every remaining edge. Release
+    // held guest keys immediately and require a fresh explicit Enable.
+    if (document.hidden || !document.hasFocus()) {
+      stopForLifecycle();
+      if (status) status.textContent = 'Controller off; focus or visibility lost — enable again';
+      return false;
+    }
     // A synchronous guest listener may take longer than the poll gap
     // limit. Do not emit the remaining planned keys from that stale
     // snapshot before the next interval gets a chance to stop us.
