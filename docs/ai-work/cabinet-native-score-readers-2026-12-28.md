@@ -908,3 +908,104 @@ physical-device release constraints retained.
   invocations passed 9/9 profile runs and 18/18 keyboard-size cases.
   The eight other reader component diagnoses remain the preserved
   prior evidence; full candidate 448 release workflow still required.
+
+## 20:50 GMT continuation — accepted R505 baseline and Mutant Camels
+
+R505 #3487 actual main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77
+has all five push workflows completed successfully (Pages 52370676425,
+Dungeon smoke 52370676463, Full 52370676396, Safety 52370676445,
+SEO 52370676704). Its 27 paths are exclusively Dungeon/central
+documentation and do not overlap the cabinet reader candidate.
+Preserved all fifteen candidate path blobs from df965906c371a757497f0f6a8b0edb286b91758e
+in detached two-parent c4dd7f2f23ec582211ebafdb44f2caa8f4076f57
+(tree d25fb0794564d19891fe6673d217fe09b780c70b);
+exact compare on actual accepted R505: 15 candidate paths, 0 behind.
+Unchanged current actual CSS, HTML, library, manifest, app and central
+Dungeon documents independently read back. Local staged CSS, HTML,
+library, manifest, app, core machine/memory and both cabinet mount
+modules match actual R505 Git blob hashes. No repeat of the previously
+accepted native reader replays or the published 448 census.
+
+### Attack of the Mutant Camels — exact selected native local score
+
+Owner-approved current selected 8K CRT
+`owner-crt-attack-of-the-mutant-camels` (8,272 bytes, SHA-256
+bc44a7007c8df7477f4b94ff71bd61493860cee028c2ca9daee56d9e06481ba1,
+actual R505 Git blob 9e81f8a0b19f1b9aabe55b854c49034534790381).
+Existing approved WebP 37,086 bytes SHA-256
+19e03e17d71da1194ec4ec95ceb7ebc9114b3c38af1fd6975c7eb0359654760d,
+Git blob 4fa39d6d24e0a4f0441399ed915b715e583dc2f4; both exact authorised
+repository files checked against manifest and library. No added media.
+The actual visible seven-digit current native HUD appears on the title
+and through zone/death screens. Use exact VIC bank/mode, native state,
+IRQ, five-to-one remaining lives, exact HUD markers and yellow digit
+colors, observed blue grid (650 or more cells) plus actual green ship
+glyph in the native gameplay grid. Native frame 7000 proved the ship
+may be high in the grid; decoder intentionally does not restrict it to
+the bottom. Conservative withholding of missing ship, incomplete grid,
+invalid digits/colors, title, zone transfer, terminal zero lives.
+No independent numeric mirror was established; this reads the actual
+visible score field and retains the existing repeated-sample display
+guard. No machine high, personal best, rank, authentication, backend,
+score writing, media change or eligibility change. Other variants and
+unverified game modes remain untracked.
+
+Two other new exploratory exact selections, 4,000 natural PAL frames
+each for port1, port2 and idle (12,000 apiece): Donkey Kong exact selected
+16K CRT SHA-256
+54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940,
+native 1UP zero during gameplay, 100 at frame 4000 already GAME OVER;
+positive active-score transition not yet established. Target new
+3500–4000 evidence/inputs if subsequently investigated, not the same
+completed probes. Toy Bizarre exact selected 16K CRT SHA-256
+e447d93281f2ac097ab575cd3f200d4acb2b5c57da83f23e0542766e6d3b169f
+remained at title/attract under these inputs. Both remain NOT TRACKED;
+no guessed reader, game alteration, or repeat of identical probes.
+
+Final exact reader and native replay (all three separate processes,
+exit 0), `node tests/attack-of-the-mutant-camels-native-display.mjs play|idle|port2`.
+26,000 PAL frames total, genuine keyboard and joystick only:
+- Play 14,000: 7,831 score-bearing frames, 7,643 positive, peak 10,060.
+  Confirmed frames 1250=0, 1500=210, 1750/2000 withheld,
+  2500=820, 3000=1,230, 3500=2,750, 4000 withheld, 4500=3,750,
+  5000=4,560, 5500/6000 withheld, 6500=6,000, 7000=6,800 with
+  actual green ship high in the grid, 7500=8,340, 8000 withheld,
+  8500=8,340, 9000 withheld, 9500=8,750. 1,783 zone-mode frames
+  withheld, 627 blank-grid and 3,298 absent-ship cases withheld
+  (categories may overlap), all 171 zero-life terminal frames
+  had retained positive HUD points and were withheld. One fresh
+  zero after positive play; no other accepted score decrease.
+- Idle 5,000: 4,912 observed native title frames; all 5,000 withheld.
+- Alternate port 2 7,000: actual unscored gameplay, 1,320 accepted
+  zero frames, zero positive, 1,569 zone-mode and 2,309 terminal
+  zero-life frames withheld. All three modes clear on cold reset.
+- Final 27/27 unit tests pass; source and both tests pass syntax.
+  Prior eleven readers, exact media identity, two layouts, full 448
+  isolation, stale owner, disposal and Uridium retention unchanged.
+  Additional negative checks cover malformed HUD glyph/colour, mode,
+  incomplete grid, absent ship, title, and known upper-grid ship.
+  This decoder is qualified only against the observed native states
+  and actual player points up to 10,060, not other modes/boards/higher scores.
+- Final original reconciled Chromium harness (not a stripped test
+  copy): Chromium 158.0.8127.0, Playwright 1.62.1,
+  `CHROME_BIN=/tmp/chromium node tests/cabinet-coverage-browser.mjs --attack-of-the-mutant-camels-native`
+  exit 0, checkout exact artwork and native media, all 3 profiles
+  (1440x900 desktop, 390x844 portrait, 360x703 portrait 2.625x zoom).
+  Actual menu withholding, native 0→210→withheld during death/zone
+  transfer→820→6,800, score label, artwork/native identity, CSP,
+  control/score geometry, temporary hide/restore, cleanup and all six
+  real keyboard CDP pans and matrix RETURN checks, including 844x390.
+  Browser harness Git blob 8a9fd79e31965ae1f207a26b2c39bea3f48daedb.
+  The complete previously accepted header and keyboard checks remain
+  unchanged. This is focused checkout qualification, NOT full 448
+  candidate qualification, actual public release or physical handset.
+  Previous eleven readers' evidence is preserved without repeating
+  their completed same-baseline checks.
+
+TWELVE exact native score readers in the detached candidate; 436 other
+artwork selections remain untracked. Only original Uridium score
+display is live; the four Arena priority boards are a separate
+workstream. FaceOff remains excluded, missing owner-authorised
+reference 1541 DOS firmware. No PR, ref, merge, service-worker/cache,
+permission, ranking, score write, game/media asset or expenditure
+changes. Master Control alone owns integration/release.

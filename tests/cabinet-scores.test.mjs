@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mountCabinetScores,readUridiumDisplay,readDefenderDisplay,readPitfallDisplay,readQbertDisplay,readOmegaRaceDisplay,readWizardOfWorDisplay,readGorfDisplay,readTapperDisplay,readLazarianDisplay,readLeMansDisplay,readMiner2049erDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
+import {mountCabinetScores,readUridiumDisplay,readDefenderDisplay,readPitfallDisplay,readQbertDisplay,readOmegaRaceDisplay,readWizardOfWorDisplay,readGorfDisplay,readTapperDisplay,readLazarianDisplay,readLeMansDisplay,readMiner2049erDisplay,readMutantCamelsDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
 const cabinets=JSON.parse(readFileSync("emulator/c64/desktop-cabinets.json")).entries;
-const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:["defender","q-bert","wizard-of-wor","gorf","tapper","lazarian","miner-2049er"].includes(row.slug)?16464:["pitfall","omega-race","le-mans"].includes(row.slug)?8272:82144});
+const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:["defender","q-bert","wizard-of-wor","gorf","tapper","lazarian","miner-2049er"].includes(row.slug)?16464:["pitfall","omega-race","le-mans","attack-of-the-mutant-camels"].includes(row.slug)?8272:82144});
 function fixture(){
   const timers=new Set();
   const doc={defaultView:{setTimeout(fn){timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)}},
@@ -34,7 +34,7 @@ test("all approved cabinets isolate untracked scores and clean up both layouts",
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const handle=mountCabinetScores({panels,machine:sample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:row.slug==="omega-race"?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:row.slug==="omega-race"?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     handle.dispose();
     assert.equal(f.timers.size,0);
     assert.deepEqual(f.values(),[]);
@@ -73,7 +73,7 @@ test("Defender only displays exact CRT's native game score; no high, no bleed",(
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:defenderSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="defender"?["175"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="defender"?["175"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:16463},{format:"prg"},{id:"owner-crt-defender-64"},{approved:false}]){
@@ -107,7 +107,7 @@ test("Pitfall exact CRT has its own read-only score; no bleed into any other app
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:pitfallSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="pitfall"?["1,900"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="pitfall"?["1,900"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:8271},{format:"prg"},{id:"owner-crt-pitfall-ii"},{approved:false}]){
@@ -144,7 +144,7 @@ test("Q-Bert only displays the exact CRT single-player score; no other board or 
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:qbertSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="q-bert"?["225"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="q-bert"?["225"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:16463},{format:"prg"},{id:"owner-crt-q-berts-qubes"},{approved:false}]){
@@ -184,7 +184,7 @@ test("Omega Race only displays the selected 8K CRT's native score and high",()=>
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:omegaSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="omega-race"?["1,350","4,850"]:row.slug==="uridium"?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="omega-race"?["1,350","4,850"]:row.slug==="uridium"?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:8271},{format:"prg"},{id:"different-omega-race"},{approved:false}]){
@@ -259,7 +259,7 @@ test("Wizard of Wor only displays the verified yellow native field for its selec
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:wizardSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="wizard-of-wor"?["300"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="wizard-of-wor"?["300"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     if(row.slug==="wizard-of-wor")assert.equal(panels[0].children[0].children[0].children[0].textContent,"YELLOW SCORE");
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
@@ -299,7 +299,7 @@ test("Gorf displays only the exact selection's locally verified score",()=>{
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:gorfSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="gorf"?["150"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="gorf"?["150"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     if(row.slug==="gorf")assert.equal(panels[0].children[0].children[0].children[0].textContent,"GAME SCORE");
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
@@ -344,7 +344,7 @@ test("Tapper uses only its exact selected CRT and actual Player 1 HUD",()=>{
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:tapperSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="tapper"?["150"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="tapper"?["150"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     if(row.slug==="tapper")assert.equal(panels[0].children[0].children[0].children[0].textContent,"PLAYER 1");
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
@@ -393,7 +393,7 @@ test("Lazarian shows only the exact original CRT's actual score, not its attract
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:lazarianSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="lazarian"?["40"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="lazarian"?["40"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","le-mans","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     if(row.slug==="lazarian")assert.equal(panels[0].children[0].children[0].children[0].textContent,"GAME SCORE");
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
@@ -436,7 +436,7 @@ test("Le Mans only mounts exact 8K CRT's coherent fast-changing GAME SCORE",()=>
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:leMansSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="le-mans"?["130"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="le-mans"?["130"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","miner-2049er","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:8271},{format:"prg"},{id:"different-le-mans"},{approved:false}]){
@@ -475,7 +475,7 @@ test("Miner 2049er only displays actual native play for the exact 16K CRT",()=>{
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:minerSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="miner-2049er"?["15"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="miner-2049er"?["15"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","attack-of-the-mutant-camels"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:16463},{format:"prg"},{id:"different-miner"},{approved:false}]){
@@ -498,5 +498,51 @@ test("Miner 2049er withholds its genuine scoring demo, malformed HUD, transition
   ram.set([0x20,0x20,0x31,0x2c,0x31,0x31,0x35],0x6000);
   assert.deepEqual(readMiner2049erDisplay(machine),{score:1115,high:null});
   ram[0x6003]=0x20;assert.equal(readMiner2049erDisplay(machine),null);
+  current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
+});
+
+const mutant=entryFor(cabinets.find(row=>row.slug==="attack-of-the-mutant-camels"));
+function mutantSample(){
+  const ram=new Uint8Array(65536),regs=new Uint8Array(64),colorRam=new Uint8Array(1024);
+  regs[17]=155;regs[22]=8;regs[24]=24;
+  ram[0x25]=0;ram[0x2c]=64;ram[0x314]=0x31;ram[0x315]=0xea;
+  ram.set([0x23,0x24,0x22,0x25,0x26,0x27,0x20,0x19,0x1a,0x20],0x400);
+  ram.set([0x30,0x30,0x30,0x30,0x32,0x31,0x30,0x20,0x20,7,0x20,0x35,0x20],0x40a);
+  colorRam.fill(7,10,17);colorRam[19]=5;
+  colorRam.fill(6,120,880);ram[0x400+801]=7;colorRam[801]=5;
+  return {mem:{ram,colorRam},vic2:{regs},cia2:{vicBank:0}};
+}
+test("Mutant Camels exact 8K CRT local score and both layouts, no other selection",()=>{
+  for(const row of cabinets)for(const mobile of [true,false]){
+    const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
+    const h=mountCabinetScores({panels,machine:mutantSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
+    f.tick();
+    assert.deepEqual(f.values(),row.slug==="attack-of-the-mutant-camels"?["210"]:["uridium","omega-race"].includes(row.slug)?["—","—"]:["defender","pitfall","q-bert","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
+  }
+  for(const change of [{sha256:"0".repeat(64)},{bytes:8271},{format:"prg"},{id:"other-camels"},{approved:false}]){
+    const f=fixture(),h=mountCabinetScores({...f,entry:{...mutant,...change},slug:"attack-of-the-mutant-camels",machine:mutantSample(),isCurrent:()=>true});
+    assert.deepEqual(f.values(),change.approved===false?[]:["NOT TRACKED"]);
+    assert.equal(f.timers.size,0);h?.dispose();
+  }
+});
+test("Mutant Camels withholds title, zone transition, invalid grid, hidden ship and malformed HUD",()=>{
+  const m=mutantSample(),f=fixture();let current=true;
+  mountCabinetScores({...f,entry:mutant,slug:"attack-of-the-mutant-camels",machine:m,isCurrent:()=>current});
+  f.tick();assert.deepEqual(f.values(),["210"]);
+  for(const [a,v] of [[0x25,2],[0x2c,0],[0x314,0],[0x415,0x30],[0x400,0],[0x40b,0x3a],[0x413,0],[0x400+801,0]]){
+    const old=m.mem.ram[a];m.mem.ram[a]=v;assert.equal(readMutantCamelsDisplay(m),null,a.toString(16));
+    f.tick();assert.deepEqual(f.values(),["—"]);m.mem.ram[a]=old;f.tick();f.tick();assert.deepEqual(f.values(),["210"]);
+  }
+  for(const [a,v] of [[10,6],[801,0],[19,0]]){
+    const old=m.mem.colorRam[a];m.mem.colorRam[a]=v;assert.equal(readMutantCamelsDisplay(m),null);
+    m.mem.colorRam[a]=old;
+  }
+  // The actual player can move above the bottom rows (native frame 7000).
+  m.mem.ram[0x400+801]=0;m.mem.colorRam[801]=6;
+  m.mem.ram[0x400+281]=7;m.mem.colorRam[281]=5;
+  assert.deepEqual(readMutantCamelsDisplay(m),{score:210,high:null});
+  m.mem.colorRam.fill(0,120,800);assert.equal(readMutantCamelsDisplay(m),null);
+  f.tick();assert.deepEqual(f.values(),["—"]);
   current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
 });

@@ -327,7 +327,39 @@ export function readMiner2049erDisplay(machine){
   return {score,high:null};
 }
 
+// Exact selected Attack of the Mutant Camels 8K CRT, native screen score.
+// This board uses a yellow seven-digit HUD even during title/intermission.
+// Require the active native mode, blue grid and actual green ship glyph.
+// The score is the visible digit field itself; do not expose the title high.
+export function readMutantCamelsDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length!==1024||machine.cia2?.vicBank!==0||
+     regs?.[17]!==155||regs[22]!==8||regs[24]!==24||
+     ram[0x25]>1||ram[0x2c]!==64||ram[0x314]!==0x31||ram[0x315]!==0xea||
+     ram[0x415]<0x31||ram[0x415]>0x35)return null;
+  if(![0x23,0x24,0x22,0x25,0x26,0x27,0x20,0x19,0x1a,0x20].every((v,i)=>ram[0x400+i]===v)||
+     ram[0x411]!==0x20||ram[0x413]!==7||(colors[19]&15)!==5||
+     ram[0x416]!==0x20)return null;
+  let grid=0,ship=false;
+  for(let cell=120;cell<880;cell++){
+    const glyph=ram[0x400+cell],color=colors[cell]&15;
+    if(glyph===0&&color===6)grid++;
+    if(glyph===7&&color===5)ship=true;
+  }
+  if(grid<650||!ship)return null;
+  let score=0;
+  for(let i=10;i<17;i++){
+    const digit=ram[0x400+i]-0x30;
+    if(digit<0||digit>9||(colors[i]&15)!==7)return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["attack-of-the-mutant-camels",{id:"owner-crt-attack-of-the-mutant-camels",sha256:"bc44a7007c8df7477f4b94ff71bd61493860cee028c2ca9daee56d9e06481ba1",
+    bytes:8272,read:readMutantCamelsDisplay,label:"GAME SCORE",highLabel:null}],
   ["miner-2049er",{id:"owner-crt-miner-2049er",sha256:"675939894152a172e1767cfba583900b2bc9ee866e97704a00edc3e8a4cbb3af",
     bytes:16464,read:readMiner2049erDisplay,label:"GAME SCORE",highLabel:null}],
   ["le-mans",{id:"owner-crt-more-le-mans",sha256:"8f640f14ea179ce7ad5ebe6081db94605e0b66538b66f5d5cf40d21d983311c1",
