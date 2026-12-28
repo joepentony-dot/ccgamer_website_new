@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -87,9 +88,9 @@ try{
      await walk({x:q.x+1,y:q.y});
      assert.equal(await page.evaluate(()=>p1.health===p1.maxHealth),true);
    }
-   await walk("goal");await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="crossbow-basics"&&r491Course.index===4,null,{timeout:20000});
+   await walk("goal");await crossDoor(page,"crossbow-basics",4);
    // Genuine next chapter: same progress semantics, first crossing not assumed.
-   await tap(page.getByRole("button",{name:"Begin practice",exact:true}));await page.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="crossbow-basics");
+   assert.equal(await page.locator("#r491-training-dialogue").count(),0);
    assert.match(await mission.innerText(),/CROSSBOW PRACTICE.*0\/3.*Cross/i);
    // Enter the boulder lesson through the actual tutorial menu and take a hit.
    await page.evaluate(async()=>{await quitToMenu();r491CourseRetryIndex=5});
@@ -121,7 +122,7 @@ try{
    assert.deepEqual(await startBoulder(),clean,"Continue must replay lesson 6 with full health and a new boulder");
    await approach();
    await page.keyboard.press("ArrowDown",{delay:55});
-   await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="wind-basics"&&r491Course.index===6,null,{timeout:20000});
+   await crossDoor(page,"wind-basics",6);
    console.log("R503 three blade banks, boulder failure, Continue, safe retry and Lesson 7 PASS",viewport);
    await page.evaluate(()=>quitToMenu());await tap(page.locator("#solo-btn"));
    await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);

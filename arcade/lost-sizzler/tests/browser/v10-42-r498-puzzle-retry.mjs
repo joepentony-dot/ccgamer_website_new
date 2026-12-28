@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -83,12 +84,11 @@ try{
     for(const [i,n] of order.entries()){
       await mission(i+"/"+order.length+".*pad "+(n+1));await walk(n);
     }
-    await begin(9);await walk("E");await checkRetry();
+    await crossDoor(page,"torch-basics",8);await walk("E");await checkRetry();
     for(const [i,name] of ["North","East","South","West"].entries()){
       await mission(i+"/4.*"+name);await walk(name[0]);
     }
-    await page.waitForSelector("#r491-training-dialogue");
-    assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 10 of 21/);
+    await crossDoor(page,"bridge-basics",9);
     assert.deepEqual(errors,[]);console.log("Guided puzzle retries and legal native movement paths 8 → 9 → 10 PASS",viewport);
   }finally{await context.close()}
  }

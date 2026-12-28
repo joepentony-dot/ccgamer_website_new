@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 connected tutorial candidate #3480
+
+Both checks on 6de6b4ab failed at the same R415 open-floor expectation. Reproduced and corrected the blade-only contract, verified both release routes locally and updated the guided browser regressions for physical crossings. Owner authorised reviews and conditional merge after full clearance. Hosted qualification, current reviews and closed-gate production proof pending. See runtime checkpoint.
+
 ## 28 December 2026 · R504 Warden qualification dependency
 
 Draft #3480 at 7a0e229649c809a33f672a89addb1e191713a65a passed the earlier R133 gate but both native Node workflows stopped at the R362 Warden fixture: its extracted harness omitted the canonical baseWeapon constructor now used by the R504 loadout. Import the real constructor into that harness and add explicit equipped Pulse Blaster, unlocked firearm and full usable ammo assertions. Eight Warden/difficulty cases and 181 assertions passed in isolated V8 after reproducing the exact ReferenceError. Existing combat assertions retained. No runtime, Sanctuary test, predecessor, public access or release change. Hosted native course remains pending.

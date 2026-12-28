@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 // R491 assisted native course qualification: use real objective, damage, inventory,
 // puzzle, cache and exit owners; controlled player repositioning and simulated ticks.
 // Never set an objective, lesson completion, course index or reward flag directly.
@@ -101,27 +102,7 @@ try{
        // A completed objective must not advance by timer or menu reset.
        await page.waitForTimeout(1900);
        assert.equal(await page.evaluate(()=>run?.trainingChamber),id,id+" waits for physical crossing");
-       const dir=await page.evaluate(()=>{
-         const out=host.r504CourseExit,blocked=new Set((host.hazardRooms||[]).flatMap(h=>h.cells||[]).map(q=>q.x+","+q.y));
-         const key=q=>q.x+","+q.y,start={x:p1.x,y:p1.y},queue=[{...start,route:[]}],seen=new Set([key(start)]);
-         let route=null;
-         for(let i=0;i<queue.length;i++){
-           const q=queue[i];if(q.x===out.door.x&&q.y===out.door.y){route=q.route;break}
-           for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-             const n={x:q.x+dx,y:q.y+dy};
-             if(seen.has(key(n))||blocked.has(key(n))||(n.x===out.x&&n.y===out.y)||!r417PlayerWalkable(world.map,n.x,n.y,host)||host.enemies.some(e=>e.alive&&e.x===n.x&&e.y===n.y))continue;
-             seen.add(key(n));queue.push({...n,route:[...q.route,n]});
-           }
-         }
-         if(!route)throw Error("no legal safe path to completed lesson doorway");
-         for(const q of route){movePlayer(p1,q.x-p1.x,q.y-p1.y);if(mode!=="playing"||p1.x!==q.x||p1.y!==q.y||host.r504CourseHandoff)throw Error("door approach did not use legal movement")}
-         if(p1.x!==out.door.x||p1.y!==out.door.y)throw Error("not at threshold");
-         return out.direction;
-       });
-       const key=dir.x>0?"ArrowRight":dir.x<0?"ArrowLeft":dir.y>0?"ArrowDown":"ArrowUp";
-       await page.keyboard.down(key);
-       try{await page.waitForFunction(next=>run?.trainingChamber===next,order[index+1],{timeout:10000})}finally{await page.keyboard.up(key)}
-       assert.deepEqual(await page.evaluate(()=>world.r504CourseArrival?.direction),dir,id+" directional handoff");
+       await crossDoor(page,order[index+1],index+1);
        console.log("NATIVE KEYBOARD THRESHOLD PASS",id,"->",order[index+1]);
      }
      else await page.waitForFunction(()=>mode==="menu"&&!run&&Boolean(document.getElementById("ccg-tutorial-complete-banner")),null,{timeout:20000});

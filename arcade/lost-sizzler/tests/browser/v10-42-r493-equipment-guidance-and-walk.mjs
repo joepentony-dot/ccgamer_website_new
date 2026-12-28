@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -45,7 +46,7 @@ try{
    await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
    // Seed only the existing session retry pointer; use the actual visible
-   // Tutorial button and automatic guided-course transition.
+   // Tutorial button and connected guided-course transition.
    await page.evaluate(()=>{r491CourseRetryIndex=1});
    await press(page.locator("#tutorial-zone-btn"));await page.waitForSelector("#r491-training-dialogue");assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 2 of 21/);
    const intro=page.locator("#r491-training-dialogue");
@@ -69,10 +70,10 @@ try{
    }else if(spec.width===412)await press(await carried("rare-body"));
    else if(spec.width===360)await press(page.locator('#r80-wearable-strip [data-r80-equip-slot="body"]'));
    else await lead.tap();
-   await page.waitForSelector("#r491-training-complete",{timeout:10000});
+   await page.waitForFunction(()=>host.trainingFixture.complete&&host.r504CourseExit,null,{timeout:10000});
    assert.deepEqual(await page.evaluate(()=>[p1.wearables.body?.trainingGearId,host.trainingFixture.complete,PGR.inventoryKindCount(p1,"potion")]),["rare-body",true,before]);
-   await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="merchant-basics"&&r491Course.index===2,null,{timeout:20000});
-   console.log("EQUIPMENT LESSON one real equip, automatic next lesson PASS",spec);
+   await crossDoor(page,"merchant-basics",2,spec.touch?"touch":"gamepad");
+   console.log("EQUIPMENT LESSON one real equip, doorway to next lesson PASS",spec);
    await page.evaluate(()=>quitToMenu());await press(page.locator("#solo-btn"));await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
    await openInventory();assert.equal(await coach.count(),0);assert.equal(await page.locator(".r493-practice-action").count(),0);assert.equal(await page.locator("#r492-quest-journal-toggle").isVisible(),true);
    await press(page.locator("#inventory-close-top"));await page.waitForFunction(()=>mode==="playing");
