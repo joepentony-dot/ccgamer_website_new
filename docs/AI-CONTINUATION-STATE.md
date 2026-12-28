@@ -1,3 +1,19 @@
+## 28 December 2026 · #3481 qualification
+
+#3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
+
+## 28 December 2026 · #3481 qualification
+
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
+Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
+
+## 28 December 2026 · Cabinet score and launch candidate
+
+Launch routing and local, unranked Uridium display in arena/cabinet-scores-uridium-direct-launch off #3478. See emulator checkpoint. Keep #3480 first and rebase safely after deployment. No approval to publish or activate this successor.
+
 ## 28 December 2026 · R504 connected course 21/21 browser pass
 
 #3480 c31442c7a8 passed the assisted native 21-room course including 20 keyboard crossings. An older broad startup test waited for the retired auto-transition popup. Replace that expectation with real doorway movement. Full fresh checks and reviews remain required, access closed.

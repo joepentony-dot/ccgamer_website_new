@@ -39,7 +39,7 @@ const paths=["/js/ccg-c64/artwork/mobile-cabinet.mjs","/js/ccg-c64/app.js",
   "/js/ccg-c64/coi-bootstrap.js","/js/ccg-c64/game-catalog.js",manifest,
   "/resources/css/ccg-c64-desktop-cabinets.css","/resources/css/ccg-c64-emulator.css",
   ...["desktop-cabinet","mobile-bezel-artwork","mobile-bezel-geometry","mobile-bezel-observer",
-     "mobile-bezel-score-view","mobile-bezel-scores","turrican-selection"].map(n=>"/js/ccg-c64/artwork/"+n+".mjs")];
+     "cabinet-scores","mobile-bezel-score-view","mobile-bezel-scores","turrican-selection"].map(n=>"/js/ccg-c64/artwork/"+n+".mjs")];
 for(const path of paths)files.set(path,await publicFile(path,sha(read(path)),path===paths[0]?56:6,15000));
 const pageSource=(await publicFile("/emulator/c64/")).toString();
 for(const link of ['href="/resources/css/ccg-c64-emulator.css','src="/js/ccg-c64/coi-bootstrap.js']){
@@ -119,7 +119,7 @@ for(const {mobile,width,height,scale,zoom} of [
     const bytes=async url=>new Uint8Array(await (await fetch(url)).arrayBuffer());
     window.checkCabinet=async({entry,slug,slot})=>{
       const data=await bytes("/selection");
-      let machine;
+      let machine={};
       const frames=n=>{for(let i=0;i<n;i++)if(!machine.runFrame())throw Error("CPU stopped");};
       if(slot){
         const {C64Machine}=await import("/js/ccg-c64/core/machine.js");
@@ -133,11 +133,12 @@ for(const {mobile,width,height,scale,zoom} of [
       if(mobile)handle.select(game);
       else handle=await (slot?mod.mountTurricanCabinet:mod.mountDesktopCabinet)(game);
       if(!handle)throw Error("No cabinet "+slug);
+      const status=()=>[...stage.querySelectorAll(".ccg-library-score,.ccg-c64-mobile-bezel-scores")];
       const panels=()=>[...stage.querySelectorAll('.ccg-c64-mobile-bezel-panel[data-cabinet="library"]')];
       if(slot){
         const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
         await new Promise(r=>setTimeout(r,750));
-        if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Premature cabinet");
+        if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Premature cabinet");
         const key=KEY_MAP["Digit"+slot];
         machine.cia1.setKey(...key,true);frames(5);machine.cia1.setKey(...key,false);
         frames(slot===1?1495:595);
@@ -148,7 +149,20 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       await new Promise(r=>requestAnimationFrame(r));
+      while(!status().length){
+        if(performance.now()>limit)throw Error("Missing verified cabinet status "+slug);
+        await new Promise(r=>requestAnimationFrame(r));
+      }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
+      const native=slug==="uridium";
+      if(status().length!==(native?2:1)||!status().at(-1).textContent.includes(native?"GAME HIGH":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      for(const node of status()){
+        const r=node.getBoundingClientRect();
+        if(!r.height||!r.width||r.left<bounds.left-1||r.right>bounds.right+1||
+           r.top<bounds.top-1||r.bottom>bounds.bottom+1||
+           !(r.left>=screen.right-1||r.right<=screen.left+1||r.top>=screen.bottom-1||r.bottom<=screen.top+1))
+          throw Error("Score panel obscures gameplay "+slug);
+      }
       if(mobile){
         if(before!==JSON.stringify(boxes()))throw Error("Moved screen or controls "+slug);
         for(const panel of panels()){
@@ -161,6 +175,23 @@ for(const {mobile,width,height,scale,zoom} of [
               (panel.dataset.mobileBezelPosition!=="upper"||
                 getComputedStyle(panel.querySelector(".ccg-bezel-centre")).backgroundImage.includes("blob:"))))throw Error("Portrait layout "+slug);
         }
+        if(native){
+          const nodes=status();
+          cabinet.classList.remove("is-mobile-playing");
+          window.dispatchEvent(new Event("resize"));
+          if(!panels().every(p=>p.hidden))throw Error("Expected hidden Uridium panels");
+          // Hold the same selection past two score ticks, then restore portrait.
+          await new Promise(r=>setTimeout(r,325));
+          cabinet.classList.add("is-mobile-playing");
+          fitScreenToStage();
+          window.dispatchEvent(new Event("resize"));
+          while(panels().some(p=>p.hidden)){
+            if(performance.now()>limit)throw Error("Missing restored Uridium slots");
+            await new Promise(r=>requestAnimationFrame(r));
+          }
+          if(panels().length!==2||status().length!==2||nodes.some(n=>!n.isConnected))
+            throw Error("Uridium lost verified scores while temporarily hidden");
+        }
         handle.select(null);
       }else{
         if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
@@ -168,7 +199,7 @@ for(const {mobile,width,height,scale,zoom} of [
            Math.abs(screen.height-screen.width*272/384)>1)throw Error("Desktop layout "+slug);
         handle.dispose();
       }
-      if(panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
+      if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
     };
   },{mobile,zoom});
   for(const row of rows){
