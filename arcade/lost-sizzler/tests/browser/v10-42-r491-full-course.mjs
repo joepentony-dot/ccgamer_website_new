@@ -73,10 +73,22 @@ try{
          if(!r.rescued||!SYS.inSanctuary(world,r.x,r.y))throw Error("scout did not reach sanctuary");
        }
        else if(id==="recovery-basics"){go(f.target);for(let i=0;i<80&&mode==="playing";i++){updateAlert(100);updateDedicatedHazards(100)}return{ui:"recovery",fixture:f,mode}}
-       else if(id==="alchemy-basics"){openShop(host.shops[0],p1);buyShopItem("banishment");closeShop()}
-       else if(id==="death-stalker"||id==="count-loadula"){let e=id==="count-loadula"?host.stalker:host.enemies.find(e=>e.id===f.wardenId);go(adjacent(e));activateBanishment(p1);if(id==="death-stalker")kill(e);else for(let i=0;i<8&&e.awake;i++){hitStalker({x:e.x,y:e.y,power:e.hp,owner:p1.id})}}
-       else if(id==="guardian-basics"){kill(host.guardian)}
-       else if(id==="exit-basics"){kill(host.guardian);updateFloorObjective();go(world.exit);floorComplete("test")}
+       else if(id==="alchemy-basics"){
+         if(p1.banishmentEssence!==0||host.shrines.length!==f.essenceCost)throw Error("Earn practice Essence from empty");
+         for(const shrine of host.shrines){go(shrine);triggerShrine(p1)}
+         return {ui:"alchemy"};
+       }
+       else if(id==="death-stalker"||id==="count-loadula"){let e=id==="count-loadula"?host.stalker:host.enemies.find(e=>e.id===f.wardenId);go(adjacent(e));activateBanishment(p1);if(id==="death-stalker")kill(e);else{
+         const dir={x:e.x-p1.x,y:e.y-p1.y},before=e.hp;
+         if(!e.v142WardBroken||!window.CCGLostSizzlerMeleeAmmoV125.meleeAttack(p1,dir)||e.hp>=before)throw Error("Count failed to take a direct sword hit");
+         const hp=e.hp;fire1=0;
+         if(!(e.stunMs>0)||!firePlayer(p1,dir))throw Error("Expected a shot during movement stun");
+         stepProjectiles();
+         if(e.hp>=hp||bullets.some(b=>b.owner===p1.id&&b.ttl>0))throw Error("Count missed a point-blank shot during stun");
+         for(let i=0;i<8&&e.awake;i++)hitStalker({x:e.x,y:e.y,power:e.hp,owner:p1.id});
+       }}
+       else if(id==="guardian-basics"){if(host.guardian.maxHp!==8)throw Error("Unexpected practice HP "+host.guardian.maxHp);kill(host.guardian)}
+       else if(id==="exit-basics"){if(host.guardian.maxHp!==6)throw Error("Unexpected exit HP "+host.guardian.maxHp);kill(host.guardian);updateFloorObjective();go(world.exit);floorComplete("test")}
        else if(id==="sigil-basics"){triggerSigilRoom(p1);for(const e of host.enemies.filter(e=>e.sigilDefender))kill(e);updateFloorObjective();const item=host.items.find(i=>i.kind==="exitSigil"&&i.active);if(item)pickup(item);updateFloorObjective();go(world.exit);floorComplete("test")}
        sync();return{fixture:f,mode}
      },id);
@@ -89,8 +101,18 @@ try{
      }else if(results.ui==="quest"){
        await page.evaluate(()=>r418Dialogue.buttons[0].click());
        await page.waitForTimeout(650);await page.evaluate(()=>{const s=host.shrines.find(s=>s.id===host.trainingFixture.shrineId);p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1);const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1);r418Dialogue.buttons[0].click();sync()});
+     }else if(results.ui==="alchemy"){
+       await page.waitForFunction(()=>p1.banishmentEssence===host.trainingFixture.essenceCost,null,{timeout:5000});
+       await page.evaluate(()=>{openShop(host.shops[0],p1);buyShopItem("banishment");closeShop()});
      }else if(results.ui==="secret"){
-       await page.waitForTimeout(1600);await page.evaluate(()=>{requestAnimationFrame(()=>{});updateDoors();const c=host.chests.find(c=>c.id===host.trainingFixture.chestId);p1.x=p1.rx=c.x-1;p1.y=p1.ry=c.y;tryChest(p1,c.x,c.y);sync()});
+       await page.waitForTimeout(1600);await page.evaluate(()=>{requestAnimationFrame(()=>{});updateDoors();const c=host.chests.find(c=>c.id===host.trainingFixture.chestId);const key=host.items.find(i=>i.id===host.trainingFixture.bronzeId);
+         if(!c.locked||!key?.active||p1.bronzeKeys)throw Error("missing locked training chest");
+         p1.x=p1.rx=c.x-1;p1.y=p1.ry=c.y;tryChest(p1,c.x,c.y);
+         if(!c.locked||c.opened)throw Error("opened without key");
+         p1.x=p1.rx=key.x;p1.y=p1.ry=key.y;requestCollect(key,p1);
+         if(p1.bronzeKeys!==1)throw Error("key unavailable");
+         p1.x=p1.rx=c.x-1;tryChest(p1,c.x,c.y);
+         if(p1.bronzeKeys!==0||c.locked)throw Error("key was not spent exactly once");sync()});
      }else if(results.ui==="recovery"){await page.waitForFunction(()=>mode==="respawning",null,{timeout:10000});await page.evaluate(()=>finishPendingDeathRespawn({playerId:"P1"}));await page.evaluate(()=>{const cache=host.deathCaches.find(c=>c.id===host.trainingFixture.cacheId);p1.x=p1.rx=cache.x;p1.y=p1.ry=cache.y;triggerDeathCache(p1);sync()})}
      if(await page.evaluate(()=>mode==="levelup"))await page.click("#level-up-later");
      await page.evaluate(()=>sync());
@@ -102,6 +124,7 @@ try{
        // A completed objective must not advance by timer or menu reset.
        await page.waitForTimeout(1900);
        assert.equal(await page.evaluate(()=>run?.trainingChamber),id,id+" waits for physical crossing");
+       assert.ok(await page.evaluate(()=>host.r504CourseExit?.r505Path?.length>=2),id+" has a visible arrow route");
        await crossDoor(page,order[index+1],index+1);
        console.log("NATIVE KEYBOARD THRESHOLD PASS",id,"->",order[index+1]);
      }

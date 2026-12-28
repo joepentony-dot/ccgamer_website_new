@@ -220,15 +220,15 @@ function trainingChamberPlan(chamber){
   if(chamber==="sanctuary-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SANCTUARY TRAINING",copy:"Enter the lit Sanctuary. Rest on the green square for three seconds, even at full health, or drink your potion inside."};
   if(chamber==="guardian-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"GUARDIAN ARENA",copy:"Use your firearm or sword against the Citadel Guardian. Keep moving to avoid its attacks, use your potion if needed, and defeat the Guardian."};
   if(chamber==="recovery-basics")return {id:chamber,seed:"CCG-TRAINING-RECOVERY-01",title:"DEATH AND RECOVERY",copy:"Keep the practice potion in your pack. Stand on the ember tile until you die. Confirm respawn, then recover your potion, XP and score from the death box."};
-  if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"CHAMBER OF SECRETS",copy:"Look for the cracked wall. Walk into it to reveal the hidden passage, wait for it to open, then open the chest."};
+  if(chamber==="secret-basics")return {id:chamber,seed:"CCG-TRAINING-SECRET-2",title:"SECRETS AND BRONZE KEYS",copy:"Walk into the cracked wall on the right. Pick up the Bronze Key in the passage and use it on the locked chest. A key also opens a bronze door. A chest behind a paid bronze door costs no second key."};
   if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Move towards Sister Rowan from beside her to open dialogue. Choose Accept Quest, activate the shrine, then return and choose Claim Reward."};
   if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Your demonstration torch stays lit until the draught extinguishes it. Cross the wind first, then collect the fresh torch beyond it."};
-  if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
+  if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Cross four lanes to the south. Pause on the bare stone between rows. Watch which end lights up, let the bolt pass, then cross and collect the torch."};
   if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Enter the corridor, step sideways out of the boulder’s path and wait for the crash. If you get hit, Continue restarts this lesson."};
   if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Keep the practice potion — do not drink it. Open Items and drop it, cross empty-handed, shoot the rebuild switch, then defeat the thief and recover your potion."};
   if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Walk onto the purple rune. Watch the pads flash, then walk onto them in that order. If you miss one, replay the pattern for hints."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
-  if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
+  if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Step on each shrine to gather Banishment Essence. Defeating champions, destroying generators and clearing arenas can also fill your Vessel. Take it to the Alchemist and distil a Ward-Break Charge."};
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then fire your equipped Pulse Blaster. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Cross three blade banks from left to right. The outer banks take turns with the middle one. Wait on bare stone between them, then reach the torch without taking a hit."};
@@ -505,6 +505,7 @@ function prepareTrainingAlchemy(world,host,run){
       const spawn={x,y},shop={id:"training-banishment-alchemist",x:x+1,y,roomId:id,active:true,shopType:"hidden",title:"TRAINING BANISHMENT ALCHEMIST",v142Alchemist:true,scorePurchases:0,sold:{}};
       host.shops=host.shops||[];host.shops.push(shop);
       host.trainingFixture={id:run.trainingChamber,roomId:id,spawn,shopId:shop.id,itemIds:[],collectedIds:[],distilled:false,complete:false};
+      if(world.r413Training)host.trainingFixture.earnEssence=true;
       host.revision=(host.revision||0)+1;return spawn;
     }
   }
@@ -514,7 +515,19 @@ function seedTrainingAlchemy(player,run,host){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||run.trainingChamber!=="alchemy-basics"||f?.id!=="alchemy-basics")return false;
   if(PGR.inventoryKindCount(player,"banishment")!==0)return false;
   const need=Math.max(1,Math.floor(Number(window.CCGLostSizzlerV142ProceduralOverhaul?.essenceCost?.(player))||Number(C.stalker.flaskArtefacts)||3));
-  player.banishmentVessel=true;player.banishmentEssence=need;f.essenceCost=need;return true;
+  player.banishmentVessel=true;f.essenceCost=need;
+  if(!f.earnEssence){player.banishmentEssence=need;return true}
+  player.banishmentEssence=0;
+  // The isolated lesson has no Warden. Reserve exactly one charge for the
+  // same spent-shrine award owner used in a live campaign.
+  run.v142EssenceFloorBudget={[String(run.floor)]:{budget:need,awarded:0,threats:1}};
+  const sites=[[14,13],[19,13],[19,16],[14,16],[17,12],[17,17]];
+  if(need>sites.length)return false;
+  for(let i=0;i<need;i++){
+    const [x,y]=sites[i];
+    host.shrines.push({id:"training-essence-"+i,roomId:f.roomId,x,y,active:true});
+  }
+  return true;
 }
 function noteTrainingDistillation(run,host,shop,player,need){
   const f=host?.trainingFixture;
@@ -525,6 +538,14 @@ function trainingAlchemyObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="alchemy-basics"||!player)return null;
   if(f.distilled)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
+  if(f.earnEssence){
+    const full=player.banishmentEssence>=f.essenceCost;
+    const next=full?host.shops.find(s=>s.id===f.shopId):host.shrines.find(s=>s.active);
+    const dx=next?next.x-player.x:0,dy=next?next.y-player.y:0;
+    const steps=[dx?Math.abs(dx)+(dx>0?" east":" west"):"",dy?Math.abs(dy)+(dy>0?" south":" north"):""].filter(Boolean).join(", ");
+    if(full)return "VESSEL FULL · Distil a charge at the Alchemist "+steps;
+    return "BANISHMENT ESSENCE "+player.banishmentEssence+"/"+f.essenceCost+" · "+(next?"Step on shrine "+steps:"Filling the Vessel");
+  }
   return "ALCHEMY PRACTICE · Vessel "+Math.max(0,Number(player.banishmentEssence)||0)+"/"+f.essenceCost+" · Distil one Ward-Break Charge";
 }
 function trainingPuzzleObjective(run,host,player){
@@ -604,7 +625,7 @@ function trainingHazardObjective(run,host,player){
     const collected=f.itemIds.every(id=>f.collectedIds.includes(id)),progress=f.crossedRows.length+Number(collected),next=f.crossings.find((_,i)=>!f.crossedRows.includes(i));
     const state=next?SYS.hazardCellState(hazard,next.x,next.y,Number(host.floorElapsed||run.elapsed||0)):null;
     const guidance=!next?"Reach the torch":state.active||state.firing?"Cross: WAIT — bolts firing":state.warning?"Cross: WAIT — launcher warning":"Cross: CLEAR — next lane";
-    return label+" · "+progress+"/"+(f.crossings.length+1)+" · "+guidance;
+    return label+" · "+progress+"/"+(f.crossings.length+1)+" · "+guidance+(next?" SOUTH "+(i+1)+"/"+f.crossings.length:"");
   }
   const b=host.boulderTrap;if(!b||b.id!==f.boulderId)return label+" · Restart practice";
   if(b.triggered&&b.cleared&&!b.active)f.complete=true;
@@ -827,6 +848,7 @@ function trainingSecretObjective(run,host,player){
   if(!door||!chest)return "TRAINING UNAVAILABLE · Return to menu to retry";
   if(door.hidden||door.locked)return "SECRET PRACTICE · Walk into the cracked wall";
   if(!door.open)return "SECRET PRACTICE · Wait for the hidden door to open";
+  if(f.bronzeId)return player.bronzeKeys>0?"BRONZE KEY · Walk into the locked chest to spend one key":"BRONZE KEY · Pick up the key in the hidden passage";
   return "SECRET PRACTICE · Enter the passage and open the chest";
 }
 function trainingQuestObjective(run,host,player){
@@ -850,7 +872,7 @@ function r413TrainingLayout(seed,run){
   if(!run?.tutorialSandbox||!["combat-basics","equipment-basics","merchant-basics","trap-basics","alchemy-basics","recovery-basics","guardian-basics","quest-basics","wind-basics","crossbow-basics","boulder-basics","memory-basics","torch-basics","secret-basics","sanctuary-basics","rescue-basics","bridge-basics","death-stalker","count-loadula","exit-basics","sigil-basics"].includes(id))return null;
   let rng=W.hashString(seed);const random=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296);
   const sanctuary=["equipment-basics","merchant-basics","alchemy-basics"].includes(id);
-  const room={id:0,x:10,y:10,w:12,h:8,theme:sanctuary?"IRON_KEEP":"MOSS_CRYPT",depth:0,variant:0,signature:0,sanctuary,trainingRoom:true};
+  const room={id:0,x:10,y:10,w:12,h:id==="crossbow-basics"?10:8,theme:sanctuary?"IRON_KEEP":"MOSS_CRYPT",depth:0,variant:0,signature:0,sanctuary,trainingRoom:true};
   const map=Array.from({length:C.worldHeight},()=>Array(C.worldWidth).fill(1));
   for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)map[y][x]=0;
   const w={map,rooms:[room],edges:[],graph:[[]],start:{x:12,y:12},exit:{x:1,y:1},startRoomId:0,exitRoomId:-1,random,tunnelY:-1,doorSpecs:[],optionalCells:new Set(),lockedRooms:new Set(),hauntedCorridor:null,topology:{},floor:1,decor:[],fireplaces:[],sanctuaryRooms:sanctuary?[0]:[],sanctuaryPads:[],wallLights:[{x:16,y:10,roomId:0,radius:14,permanent:true,kind:"wall"}],r413Training:true};
@@ -885,7 +907,7 @@ function r413TrainingLayout(seed,run){
   }else if(id==="exit-basics"){
     w.exit={x:20,y:14};w.exitRoomId=0;
     h.objective={type:"explore_guardian",progress:0,target:1,complete:false};
-    h.guardian={...enemy("training-exit-guardian","guardian",20,17,16),guardian:true,weakness:"fire"};h.enemies.push(h.guardian);
+    h.guardian={...enemy("training-exit-guardian","guardian",6,17,16),guardian:true,weakness:"fire"};h.enemies.push(h.guardian);
     // The separate Sigil lesson covers obtaining this item; only the
     // prepared sandbox owns this starting flag, with no score or pickup.
     h.exitSigilCollected=true;
@@ -911,7 +933,7 @@ function r413TrainingLayout(seed,run){
     h.enemies.push(enemy("training-scout","scout",2,20,16));
     ["health","ammo","torch"].forEach((kind,i)=>h.items.push({id:"training-"+kind,kind,active:true,x:19+i,y:17}));
   }else if(id==="guardian-basics"){
-    h.guardian={...enemy("training-guardian","guardian",20,20,16),guardian:true,weakness:"fire"};h.enemies.push(h.guardian);
+    h.guardian={...enemy("training-guardian","guardian",8,20,16),guardian:true,weakness:"fire"};h.enemies.push(h.guardian);
   }
   return {world:w,host:h};
 }
@@ -1893,7 +1915,7 @@ function pendingLevelCount(p){return Math.max(0,Math.floor(Number(p?.pendingLeve
 function rememberPendingLevelChoice(p){if(!p||pendingLevelCount(p)<=0)return false;if(!levelQueue.includes(p))levelQueue.push(p);return true}
 function trimLevelQueue(){while(levelQueue.length&&pendingLevelCount(levelQueue[0])<=0)levelQueue.shift();return levelQueue[0]||null}
 function queueLevelChoice(p){if(!rememberPendingLevelChoice(p))return false;if(mode==="playing")showNextLevelChoice();return true}
-function deferLevelChoice(){const p=trimLevelQueue();if(mode!=="levelup"||!p)return false;const pending=pendingLevelCount(p),index=levelQueue.indexOf(p);if(index>=0)levelQueue.splice(index,1);UI.levelUp.classList.add("hidden");mode="playing";input.clear();r491ResumeLevelAudio();focusGameplayKeyboard();showToast("LEVEL-UP SAVED",pending===1?"Your unused upgrade is still available from the XP panel.":`${pending} unused upgrades are still available from the XP panel.`,"gold",6500);sync();return true}
+function deferLevelChoice(){const p=trimLevelQueue();if(mode!=="levelup"||!p)return false;const pending=pendingLevelCount(p),index=levelQueue.indexOf(p);if(index>=0)levelQueue.splice(index,1);UI.levelUp.classList.add("hidden");mode="playing";input.clear();r491ResumeLevelAudio();focusGameplayKeyboard();showToast("LEVEL-UP SAVED",pending===1?"Spend your unused upgrade from Items, Pause or the XP panel.":`${pending} upgrades saved. Open Items, Pause or the XP panel.`,"gold",6500);sync();return true}
 function reopenPendingLevelChoice(p=p1){if(!rememberPendingLevelChoice(p))return false;if(mode==="playing"){showNextLevelChoice();return true}if(mode==="levelup"){UI.levelUp?.classList.remove("hidden");return true}return false}
 // R415: concise stat cards display the actual attribute increment and its
 // immediate benefit, while keeping the complete rules available to assistive
@@ -2069,7 +2091,16 @@ function renderNamedDossier(){if(!UI.namedDossierList)return;const dossier=PGR.r
 function showNamedDossier(name="",pauseRun=true){dossierFocusName=typeof name==="string"?name:"";renderNamedDossier();UI.namedDossier?.classList.remove("hidden");if(pauseRun&&mode==="playing"){mode="dossier";input.clear()}}
 function hideNamedDossier(){UI.namedDossier?.classList.add("hidden");dossierFocusName="";if(mode==="dossier")mode="playing"}
 function inventoryUnavailableNotice(title,text,tone="cyan"){const notice=$("inventory-mobile-notice");if(notice){notice.textContent=`${title}: ${text}`;notice.className=`inventory-mobile-notice ${tone}`}showToast(title,text,tone,6000)}
+function r505UpgradeButton(id,available){
+  const button=document.getElementById(id);
+  if(!button)return;
+  const count=available?pendingLevelCount(p1):0;
+  button.classList.toggle("hidden",!count);
+  button.disabled=!count;
+  button.textContent=count===1?"SPEND 1 UPGRADE POINT":"SPEND "+count+" UPGRADE POINTS";
+}
 function renderInventoryPanel(){if(!p1)return;PGR.compactInventory?.(p1);r492RenderQuestJournal();
+  r505UpgradeButton("inventory-upgrades",true);
   const explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100),weapon=p1.weapon||baseWeapon(),clue=run.torchClueSeen&&Array.isArray(run.torchSequence)?`<small class="clue-log">CLUE LOG • FADED BLOOD: ${run.torchSequence.join(" → ")}</small>`:"";
   if(UI.inventoryObjective)UI.inventoryObjective.innerHTML=`<b>CURRENT OBJECTIVE</b><span>${esc(SYS.objectiveText(host,run,explore))}</span><small>${esc(PGR.floorInfo(run).name)}${run.modifier?` • ${esc(run.modifier.name)}`:""}</small>${clue}`;
   const cap=PGR.floorLevelCap(run),atCap=p1.level>=cap,load=document.getElementById("inventory-loadout");if(load)load.innerHTML=`<b>PLAYER STATUS</b><span>LV ${p1.level}/${cap} FLOOR CAP • HP ${p1.health}/${p1.maxHealth} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana} • EARNED XP ${p1.totalXp||0} • ${atCap?"XP STOPPED AT CAP":`LEVEL XP ${p1.xp}/${PGR.xpNeed(p1.level)}`}</span><small>${esc(weapon.displayName||weapon.name)} • MAP ${explore}% • ${p1.torchMs>0?`TORCH ${Math.ceil(p1.torchMs/1000)}s`:"NO ACTIVE TORCH"}</small>`;

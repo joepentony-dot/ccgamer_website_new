@@ -70,9 +70,10 @@ const compact492=plan({map},12,4,rooms.slice(0,1).map(room=>({room})),rooms.slic
 assert.equal(compact492.length,4,"R492 compatible emergency rooms retain the budget");
 assert.equal(new Set(compact492.map(q=>q.room.id)).size,4);
 assert.deepEqual(plan({map:map.map(row=>row.map(()=>1))},12,4,rooms.map(room=>({room})),[],schedule492(12,4)),[],"R492 must not force an unsafe gallery");
-const safeProductionPlanner=/const intended=floor>=5\?r492GalleryTypes\(floor,count\):null;\s*const placements=r478PlanHazardRooms\(world,floor,count,choices,emergency,intended,blocked\);/;
-assert.match(systems,safeProductionPlanner,"production installation must use the safe planner with the exact R492 schedule");
-assert.doesNotMatch(systems.replace("const intended=floor>=5?r492GalleryTypes(floor,count):null;","const intended=floor>=5?r486GalleryTypes(floor,count):null;"),safeProductionPlanner,"stale scheduler must fail");
+const safeProductionPlanner=/const intended=floor>=5\?r492GalleryTypes\(floor,count,run\):null;\s*const placements=r478PlanHazardRooms\(world,floor,count,choices,emergency,intended,blocked\);/;
+assert.match(systems,safeProductionPlanner,"production installation must use the safe planner with the run-aware R505 schedule");
+assert.doesNotMatch(systems.replace("r492GalleryTypes(floor,count,run):null;","r492GalleryTypes(floor,count):null;"),safeProductionPlanner,"dropping campaign state must fail");
+assert.doesNotMatch(systems.replace("const intended=floor>=5?r492GalleryTypes(floor,count,run):null;","const intended=floor>=5?r486GalleryTypes(floor,count):null;"),safeProductionPlanner,"stale scheduler must fail");
 assert.doesNotMatch(systems.replace("const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);","const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,null);"),safeProductionPlanner,"dropping blocked cells must fail");
 assert.match(systems,/const hazard=\{r298ArrowMechanism:mechanism\.length>0,id:primary\?[^\n]+roomId:room\.id,type,cells,groups,[^\n]+\};\s*host\.hazardRooms\.push\(hazard\);room\.dedicatedHazard=true;room\.hazardType=type/,"normal and emergency galleries must be owned by marked hazard rooms");
 assert.match(systems,/R67 intentionally does not restore ordinary FIRE\/SPIKE\/SHOCK traps/,"the base decorator must document the retired ordinary-trap boundary");
