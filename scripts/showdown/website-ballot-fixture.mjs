@@ -11,7 +11,14 @@ export function createWebsiteBallotFixture({id,entrants,genre='arcade',hours=48,
    typeof clock!=='function'||typeof resolveMember!=='function')fail('Synthetic website ballot dependencies required');
  let state={...createTournament({id,genre,entrants,hours}),voteSource:'website-fixture'};
  const ballots=new Map();
- const now=()=>{const t=clock();if(!validClock(t))fail('Invalid fixture clock');return t;};
+ let lastObservedClock=-1;
+ const now=()=>{
+  const t=clock();if(!validClock(t))fail('Invalid fixture clock');
+  // An observed deadline cannot be reopened by a wall-clock rollback.
+  // Fail closed until the clock catches up; never move the watermark backwards.
+  if(t<lastObservedClock)fail('Fixture clock moved backwards');
+  lastObservedClock=t;return t;
+ };
  const match=id=>state.matches.find(m=>m.id===id)||fail('Unknown match');
  const key=(id,attempt)=>JSON.stringify([id,attempt]);
  function open(matchId){

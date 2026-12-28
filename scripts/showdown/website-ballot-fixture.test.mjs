@@ -47,3 +47,21 @@ for(const n of [16,32,64])test('same knockout engine completes '+n+' website fix
  const s=b.snapshot();assert.equal(s.matches.filter(m=>m.result).length,n);assert.ok(podium(s));
  assert.ok(s.matches.every(m=>m.attempts.every(a=>a.videoIds.length===0)));
 });
+
+test('observed deadline remains closed after a clock rollback, without losing prior votes',async()=>{
+ const {b,set}=setup();b.open(id);await vote(b);
+ set(48*H);assert.equal(b.result(id).status,'awaiting');
+ set(48*H-1);await assert.rejects(vote(b,'two','B'),/clock moved backwards/);
+ assert.throws(()=>b.result(id),/clock moved backwards/);
+ assert.throws(()=>b.open('R1M2'),/clock moved backwards/);
+ set(48*H);await assert.rejects(vote(b,'two','B'),/closed/);
+ assert.deepEqual(b.settle(id).counts,{A:1,B:0});
+});
+test('delayed authentication cannot accept a ballot after an observed deadline and rollback',async()=>{
+ let release;const f=setup(16,{resolve:()=>new Promise(r=>{release=r;})});
+ f.b.open(id);const p=vote(f.b);
+ f.set(48*H);assert.equal(f.b.result(id).status,'awaiting');
+ f.set(48*H-1);release({synthetic:true,active:true,memberId:'demo-member-1'});
+ await assert.rejects(p,/clock moved backwards/);
+ f.set(48*H);assert.deepEqual(f.b.settle(id).counts,{A:0,B:0});
+});
