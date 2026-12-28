@@ -41,7 +41,7 @@ def fixture_zip():
     return buf.getvalue()
 
 
-def run_page(browser, origin, folder, width, success=False, stub=False, oversized=None):
+def run_page(browser, origin, folder, width, success=False, stub=False, oversized=None, interrupt=False):
     context = browser.new_context(viewport={"width": width, "height": 900},
                                   accept_downloads=True, service_workers="block")
     # Observe revocation independently of CSP (fetch would be blocked anyway).
@@ -65,9 +65,11 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
                 # This is an explicit UI-only test double, not a game package.
                 payload = base64.b64encode(fixture_zip()).decode()
                 route.fulfill(content_type="text/javascript", body=f"""
-                    export async function prepareFolder(files) {{
+                    export async function prepareFolder(files, {{signal}} = {{}}) {{
                       if (files.length !== 1 || !files[0].name.endsWith('.txt'))
                         throw Error('Synthetic test input required');
+                      await files[0].arrayBuffer();
+                      signal?.throwIfAborted();
                       return [];
                     }}
                     export function createZip() {{
@@ -100,6 +102,35 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
             expect(page.locator("#status")).to_contain_text("Select just the clean")
             expect(page.locator("#download")).to_be_hidden()
             expect(page.locator("#folder")).to_be_enabled()
+        if interrupt:
+            assert success and stub
+            # Real directory selection/File read; dispatch controlled lifecycle
+            # events rather than claiming the browser process actually froze.
+            page.evaluate("""() => {
+                const originalRead = File.prototype.arrayBuffer;
+                File.prototype.arrayBuffer = async function() {
+                    const bytes = await originalRead.call(this);
+                    File.prototype.arrayBuffer = originalRead;
+                    await new Promise(resolve => {window.releaseDraftRead = resolve;});
+                    window.finishedDraftRead = true;
+                    return bytes;
+                };
+            }""")
+            page.locator("#folder").set_input_files(str(folder))
+            page.locator("#build").click()
+            page.wait_for_function("typeof window.releaseDraftRead === 'function'")
+            page.evaluate("""() => {
+                document.dispatchEvent(new Event('freeze'));
+                document.dispatchEvent(new Event('resume'));
+                window.releaseDraftRead();
+            }""")
+            page.wait_for_function("window.finishedDraftRead === true")
+            expect(page.locator("#status")).to_contain_text("Choose the original game folder again")
+            expect(page.locator("#folder")).to_be_enabled()
+            expect(page.locator("#build")).to_be_disabled()
+            expect(page.locator("#download")).to_be_hidden()
+            assert page.locator("#folder").evaluate("node => node.files.length") == 0
+            assert page.locator("#download").get_attribute("href") is None
         page.locator("#folder").set_input_files(str(folder))
         expect(page.locator("#build")).to_be_enabled()
         page.locator("#build").click()
@@ -122,6 +153,20 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
                     assert "COLDITZ.EXE" not in archive.namelist()
                     assert hashlib.sha256(archive.read(FIXED_EXE)).hexdigest() == FIXED_SHA
 
+            # Completed output must also be revoked on interruption.
+            if interrupt:
+                old_url = page.locator("#download").get_attribute("href")
+                page.evaluate("document.dispatchEvent(new Event('freeze'))")
+                expect(page.locator("#folder")).to_be_disabled()
+                expect(page.locator("#download")).to_be_hidden()
+                assert page.locator("#download").get_attribute("href") is None
+                assert page.evaluate("url => window.__revokedPilotUrls.includes(url)", old_url)
+                page.evaluate("document.dispatchEvent(new Event('resume'))")
+                expect(page.locator("#folder")).to_be_enabled()
+                expect(page.locator("#build")).to_be_disabled()
+                page.locator("#folder").set_input_files(str(folder))
+                page.locator("#build").click()
+                expect(page.locator("#download")).to_be_visible()
             # Selecting another folder must invalidate the old download.
             old_url = page.locator("#download").get_attribute("href")
             with tempfile.TemporaryDirectory() as other:
@@ -308,6 +353,8 @@ def main():
                     if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
                         run_page(browser, origin, Path(original).resolve(), width, success=True, oversized=oversized)
                         print(f"{width}px: actual local game ZIP verified (not gameplay)", flush=True)
+                run_page(browser, origin, fixture, 390, success=True, stub=True, interrupt=True)
+                print("Draft picker: controlled native freeze/resume revokes stale read and completed ZIP", flush=True)
                 wrong = Path(directory, "wrong")
                 wrong.mkdir()
                 (wrong / "unrelated.txt").write_text("synthetic negative folder")

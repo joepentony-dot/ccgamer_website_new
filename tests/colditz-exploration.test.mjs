@@ -102,12 +102,12 @@ async function draftPickerFixture(t, synthetic=false) {
       removeAttribute(name){delete this[name];},
       fire(type,event={}){return this.listeners.get(type)?.(event);}};
   }
-  const input=element(),build=element(),download=element(),status=element(),lifecycle=element();
+  const input=element(),build=element(),download=element(),status=element(),lifecycle=element(),documentLifecycle=element();
   build.disabled=true;
   const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;
   URL.createObjectURL=blob=>{const url=originalCreate(blob);created.add(url);return url;};
   URL.revokeObjectURL=url=>{created.delete(url);originalRevoke(url);};
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:id=>({folder:input,build,download,status})[id]}});
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{...documentLifecycle,getElementById:id=>({folder:input,build,download,status})[id]}});
   Object.defineProperty(globalThis,'window',{configurable:true,value:lifecycle});
   t.after(async()=>{
     for(const url of created)originalRevoke(url);
@@ -130,7 +130,7 @@ async function draftPickerFixture(t, synthetic=false) {
     await writeFile(join(dir,filename),source);
   }
   await import(pathToFileURL(join(dir,'pilot.mjs')));
-  return {input,build,download,status,lifecycle,created};
+  return {input,build,download,status,lifecycle,documentLifecycle,created};
 }
 
 test('draft local preparation aborts on pagehide and restores with no old selection or stale download',async t=>{
@@ -216,6 +216,74 @@ test('draft actual original-folder interruption stops after first read and fresh
   input.files=files;
   input.fire('change');
   await build.fire('click');
+  assert.equal(reads,49);
+  const bytes=new Uint8Array(await (await fetch(download.href)).arrayBuffer());
+  assert.equal(bytes.length,1707445);
+  assert.equal(await digest(bytes),'6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b');
+});
+
+test('draft freeze aborts in-flight original folder reads and resume requires fresh explicit selection',async t=>{
+  const {input,build,download,documentLifecycle,created}=await draftPickerFixture(t,true);
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  input.files=[{async arrayBuffer(){reads++;await gate;return Uint8Array.of(1).buffer;}},
+    {async arrayBuffer(){reads++;return Uint8Array.of(2).buffer;}}];
+  input.fire('change');
+  const pending=build.fire('click');
+  assert.equal(reads,1);
+  documentLifecycle.fire('freeze');
+  documentLifecycle.fire('resume');
+  release();await pending;
+  assert.equal(reads,1);
+  assert.equal(input.files.length,0);
+  assert.equal(input.disabled,false);
+  assert.equal(build.disabled,true);
+  assert.equal(download.hidden,true);
+  assert.equal(created.size,0);
+});
+
+test('draft freeze revokes a completed ZIP and overlapping navigation cannot rearm the picker early',async t=>{
+  const {input,build,download,lifecycle,documentLifecycle,created}=await draftPickerFixture(t,true);
+  const files=[{async arrayBuffer(){return Uint8Array.of(3).buffer;}},
+    {async arrayBuffer(){return Uint8Array.of(4).buffer;}}];
+  input.files=files;input.fire('change');await build.fire('click');
+  assert.equal(created.size,1);
+  documentLifecycle.fire('freeze');
+  assert.equal(created.size,0);
+  assert.equal(download.hidden,true);
+  assert.equal(input.files.length,0);
+  lifecycle.fire('pagehide');
+  documentLifecycle.fire('resume');
+  assert.equal(input.disabled,true,'navigation is still suspended');
+  lifecycle.fire('pageshow',{persisted:true});
+  assert.equal(input.disabled,false);
+  assert.equal(build.disabled,true);
+  input.files=files;input.fire('change');await build.fire('click');
+  assert.equal(created.size,1);
+  documentLifecycle.fire('freeze');
+  lifecycle.fire('pagehide');
+  lifecycle.fire('pageshow',{persisted:true});
+  assert.equal(input.disabled,true,'document is still frozen');
+  documentLifecycle.fire('resume');
+  assert.equal(input.disabled,false);
+  assert.equal(build.disabled,true);
+  assert.equal(created.size,0);
+  input.files=files;input.fire('change');await build.fire('click');
+  assert.equal(created.size,1);
+});
+
+test('draft freeze during genuine original read aborts and a fresh selection reproduces the approved ZIP',{skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async t=>{
+  const {input,build,download,documentLifecycle,created}=await draftPickerFixture(t);
+  const data=await Promise.all(sourceFiles.map(spec=>readFile(join(process.env.COLDITZ_ORIGINAL_FOLDER,spec.path))));
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const files=sourceFiles.map((spec,i)=>({webkitRelativePath:'original/'+spec.path,size:data[i].length,
+    async arrayBuffer(){reads++;if(i===0)await gate;const b=data[i];return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);}}));
+  input.files=files;input.fire('change');const pending=build.fire('click');
+  assert.equal(reads,1);
+  documentLifecycle.fire('freeze');documentLifecycle.fire('resume');release();await pending;
+  assert.equal(reads,1);assert.equal(created.size,0);assert.equal(input.files.length,0);
+  input.files=files;input.fire('change');await build.fire('click');
   assert.equal(reads,49);
   const bytes=new Uint8Array(await (await fetch(download.href)).arrayBuffer());
   assert.equal(bytes.length,1707445);
