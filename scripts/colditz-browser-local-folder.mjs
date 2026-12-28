@@ -12,9 +12,29 @@ export function prepareBrowserLocalApp() {
   if (!picker || !status) throw Error('Missing local folder controls');
   picker.disabled = false;
   status.textContent = 'Choose your clean Colditz Escape v1.3 folder. Files stay in this browser.';
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     let processing = false;
     let completed = false;
+    const controller = new AbortController();
+    const {signal} = controller;
+    function detach() {
+      picker.removeEventListener('change', onChange);
+      window.removeEventListener('pagehide', onPageHide);
+    }
+    function onPageHide() {
+      if (completed) return;
+      // The old document may survive in the back/forward cache. Do not
+      // continue its initialization with a selection made before pagehide.
+      // Reject the original one-shot loader; only a fresh document/session
+      // may start over. Do not interfere with an already handed-off guest.
+      completed = true;
+      controller.abort();
+      detach();
+      picker.value = '';
+      picker.disabled = true;
+      status.textContent = 'Private folder preparation interrupted. Reopen the private rehearsal and choose your folder again.';
+      reject(Error('Private folder preparation interrupted by page lifecycle'));
+    }
     async function onChange() {
       // The input's disabled attribute is presentation, not transaction state.
       // A queued change must never start a second verification or replace an
@@ -29,18 +49,22 @@ export function prepareBrowserLocalApp() {
       picker.disabled = true;
       status.textContent = 'Verifying original files…';
       try {
-        const entries = await prepareFolder(files);
+        const entries = await prepareFolder(files, {signal});
+        signal.throwIfAborted();
         const executable = entries.find(entry => entry.path === fixedName);
         executable.bytes = await guardFullDrop(executable.bytes);
+        signal.throwIfAborted();
         const bytes = new Uint8Array(await createZip(entries).arrayBuffer());
+        signal.throwIfAborted();
         completed = true;
-        picker.removeEventListener('change', onChange);
+        detach();
         picker.value = '';
         picker.disabled = true;
         status.textContent = 'Verified local files. Select Start when ready.';
         // The only destination is the runtime's in-memory virtual filesystem.
         resolve(bytes);
       } catch {
+        if (completed) return; // An interrupted operation cannot re-enable the picker.
         picker.value = '';
         status.textContent = 'Folder rejected. Choose a clean, complete Windows v1.3 folder.';
         picker.disabled = false;
@@ -48,6 +72,7 @@ export function prepareBrowserLocalApp() {
         processing = false;
       }
     }
+    window.addEventListener('pagehide', onPageHide);
     picker.addEventListener('change', onChange);
   });
 }

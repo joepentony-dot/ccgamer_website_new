@@ -46,3 +46,40 @@ test('local original archive integration', {skip:!process.env.COLDITZ_ORIGINAL_F
   await assert.rejects(prepareFolder(mutated),/Checksum mismatch/);
   if(process.env.COLDITZ_TEST_ZIP) await writeFile(process.env.COLDITZ_TEST_ZIP,new Uint8Array(await createZip(result).arrayBuffer()));
 });
+
+test('cancelled local verification stops before opening another original file',async()=>{
+  const controller=new AbortController();
+  let readCount=0;
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const files=sourceFiles.map(spec=>({webkitRelativePath:'original/'+spec.path,size:spec.size,
+    async arrayBuffer(){readCount++; await gate; return new ArrayBuffer(spec.size);}}));
+  const pending=prepareFolder(files,{signal:controller.signal});
+  assert.equal(readCount,1);
+  controller.abort();
+  release();
+  await assert.rejects(pending,{name:'AbortError'});
+  assert.equal(readCount,1);
+  await assert.rejects(prepareFolder(files,{signal:controller.signal}),{name:'AbortError'});
+  assert.equal(readCount,1);
+});
+
+test('genuine original-folder cancellation reads only active file, then clean retry retains exact fixed archive', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER}, async()=>{
+  const controller=new AbortController();
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  let readCount=0, release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const data=await Promise.all(sourceFiles.map(spec=>readFile(join(root,spec.path))));
+  const files=sourceFiles.map((spec,i)=>({webkitRelativePath:'original/'+spec.path,size:spec.size,
+    async arrayBuffer(){readCount++;if(i===0) await gate; const b=data[i];return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);}}));
+  const pending=prepareFolder(files,{signal:controller.signal});
+  assert.equal(readCount,1);
+  controller.abort();
+  release();
+  await assert.rejects(pending,{name:'AbortError'});
+  assert.equal(readCount,1);
+  const entries=await prepareFolder(files);
+  assert.equal(readCount,49);
+  assert.equal(await digest(new Uint8Array(await createZip(entries).arrayBuffer())),
+    '6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b');
+});

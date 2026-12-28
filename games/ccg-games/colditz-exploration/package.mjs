@@ -28,7 +28,11 @@ export async function patchExecutable(input) {
 }
 // File selection is explicit. Only exact matching game paths from ONE chosen root
 // may enter the archive; unrelated files, saves, personal content and original EXE are excluded.
-export async function prepareFolder(files) {
+export async function prepareFolder(files, {signal} = {}) {
+  // A private rehearsal may be abandoned while a File read or digest is
+  // pending. Stop before opening further files; the current browser read
+  // cannot be cancelled, but its result must not enter a stale package.
+  signal?.throwIfAborted();
   const entries = new Map();
   let root;
   if (files.length > 500) throw new Error('Select just the clean Colditz Escape folder.');
@@ -51,10 +55,18 @@ export async function prepareFolder(files) {
   if (missing.length) throw new Error('Missing original game files: ' + missing.slice(0,5).map(s => s.path).join(', '));
   const assets = [];
   for (const spec of sourceFiles) {
+    signal?.throwIfAborted();
     const bytes = new Uint8Array(await entries.get(spec.path).arrayBuffer());
-    if (bytes.length !== spec.size || await digest(bytes) !== spec.sha256) throw new Error('Checksum mismatch: ' + spec.path + '. Use a clean v1.3 extraction.');
-    if (spec.path === executable) assets.push({path:fixedName, bytes:await patchExecutable(bytes)});
-    else assets.push({path:spec.path, bytes});
+    signal?.throwIfAborted();
+    if (bytes.length !== spec.size) throw new Error('Checksum mismatch: ' + spec.path + '. Use a clean v1.3 extraction.');
+    const actual = await digest(bytes);
+    signal?.throwIfAborted();
+    if (actual !== spec.sha256) throw new Error('Checksum mismatch: ' + spec.path + '. Use a clean v1.3 extraction.');
+    if (spec.path === executable) {
+      const patched = await patchExecutable(bytes);
+      signal?.throwIfAborted();
+      assets.push({path:fixedName, bytes:patched});
+    } else assets.push({path:spec.path, bytes});
   }
   return assets;
 }

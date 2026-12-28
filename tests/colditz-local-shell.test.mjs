@@ -30,7 +30,7 @@ test('local-only browser picker is explicit, single use, and has no network tran
   const source = await readFile(new URL('../scripts/colditz-browser-local-folder.mjs',import.meta.url),'utf8');
   assert.match(source,/picker\.addEventListener\('change', onChange\)/);
   assert.match(source,/picker\.removeEventListener\('change', onChange\)/);
-  assert.match(source,/await prepareFolder\(files\)/);
+  assert.match(source,/await prepareFolder\(files, \{signal\}\)/);
   assert.match(source,/await guardFullDrop\(executable.bytes\)/);
   assert.match(source,/requested = true/);
   assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB|serviceWorker)\b/);
@@ -91,9 +91,14 @@ test('exact derived private shell has no app archive HTTP route; only verified r
 async function pickerFixture(t, syntheticSuccess = false) {
   const dir = await mkdtemp(join(tmpdir(), 'ccg-colditz-picker-'));
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const lifecycle = new EventTarget();
+  Object.defineProperty(globalThis,'window',{configurable:true,value:lifecycle});
   t.after(async () => {
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else delete globalThis.document;
+    if (originalWindow) Object.defineProperty(globalThis,'window',originalWindow);
+    else delete globalThis.window;
     await rm(dir,{recursive:true,force:true});
   });
   const sources = {
@@ -132,7 +137,7 @@ async function pickerFixture(t, syntheticSuccess = false) {
   assert.throws(prepareBrowserLocalApp,/already requested/);
   assert.equal(listeners.size,1);
   const change = [...listeners][0];
-  return {picker,status,listeners,result,change};
+  return {picker,status,listeners,result,change,lifecycle};
 }
 
 function controlledFile(spec, gate, read) {
@@ -184,7 +189,7 @@ test('oversized native-style FileList is refused before enumeration or file read
 });
 
 test('synthetic success lifecycle makes handoff terminal and drops stale events', async t=>{
-  const {picker,status,listeners,result,change} = await pickerFixture(t,true);
+  const {picker,status,listeners,result,change,lifecycle} = await pickerFixture(t,true);
   let reads=0, release;
   const gate=new Promise(resolve=>{release=resolve;});
   picker.files=[{arrayBuffer:async()=>{reads++;await gate;return Uint8Array.of(1,2,3).buffer;}}];
@@ -198,6 +203,8 @@ test('synthetic success lifecycle makes handoff terminal and drops stale events'
   assert.equal(listeners.size,0);
   assert.equal(picker.disabled,true);
   assert.equal(picker.files.length,0);
+  assert.match(status.textContent,/Verified local files/);
+  lifecycle.dispatchEvent(new Event('pagehide'));
   assert.match(status.textContent,/Verified local files/);
   picker.disabled=false;
   picker.files=[{arrayBuffer:async()=>{reads++;throw Error('stale selection');}}];
@@ -235,4 +242,71 @@ test('actual private original-folder picker retry hands off the exact verified g
   await change();
   assert.equal(unrelatedReads,0);
   assert.match(status.textContent,/Verified local files/);
+});
+
+test('private folder picker fails closed on pagehide during verification; no stale handoff after restore', async t=>{
+  const {picker,status,listeners,result,change,lifecycle}=await pickerFixture(t,true);
+  let reads=0, release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const outcome=result.then(bytes=>({bytes}),error=>({error}));
+  picker.files=[{arrayBuffer:async()=>{reads++;await gate;return Uint8Array.of(1,2,3).buffer;}}];
+  const pending=change();
+  lifecycle.dispatchEvent(new Event('pagehide'));
+  lifecycle.dispatchEvent(new Event('pageshow'));
+  release();
+  await pending;
+  const settled=await outcome;
+  assert.match(settled.error?.message??'',/interrupted/i);
+  assert.equal(settled.bytes,undefined);
+  assert.equal(picker.disabled,true);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,0);
+  assert.match(status.textContent,/interrupted/i);
+  picker.disabled=false;
+  picker.files=[{arrayBuffer:async()=>{reads++;throw Error('stale selection');}}];
+  await change();
+  assert.equal(reads,1);
+});
+
+test('private folder picker pagehide before selection is terminal, even on restored document',async t=>{
+  const {picker,status,listeners,result,change,lifecycle}=await pickerFixture(t,true);
+  const outcome=result.then(bytes=>({bytes}),error=>({error}));
+  lifecycle.dispatchEvent(new Event('pagehide'));
+  lifecycle.dispatchEvent(new Event('pageshow'));
+  let reads=0;
+  picker.disabled=false;
+  picker.files=[{arrayBuffer:async()=>{reads++;return Uint8Array.of(1).buffer;}}];
+  await change();
+  const settled=await outcome;
+  assert.match(settled.error?.message??'',/interrupted/i);
+  assert.equal(reads,0);
+  assert.equal(listeners.size,0);
+  assert.match(status.textContent,/interrupted/i);
+});
+
+test('pagehide during genuine original-folder read rejects the entire private handoff', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async t=>{
+  const {picker,status,listeners,result,change,lifecycle}=await pickerFixture(t);
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const outcome=result.then(bytes=>({bytes}),error=>({error}));
+  picker.files=await Promise.all(sourceFiles.map(async(spec,i)=>{
+    const b=await readFile(join(root,spec.path));
+    return {webkitRelativePath:'original/'+spec.path,size:b.length,arrayBuffer:async()=>{
+      reads++;if(i===0) await gate;return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
+    }};
+  }));
+  const pending=change();
+  assert.equal(reads,1);
+  lifecycle.dispatchEvent(new Event('pagehide'));
+  const settled=await outcome;
+  assert.match(settled.error?.message??'',/interrupted/i);
+  assert.equal(settled.bytes,undefined);
+  assert.equal(picker.files.length,0);
+  assert.equal(listeners.size,0);
+  release();
+  await pending;
+  assert.equal(reads,1);
+  assert.equal(picker.disabled,true);
+  assert.match(status.textContent,/interrupted/i);
 });
