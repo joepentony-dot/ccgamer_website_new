@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 Warden qualification dependency
+
+Draft #3480 at 7a0e229649c809a33f672a89addb1e191713a65a passed the earlier R133 gate but both native Node workflows stopped at the R362 Warden fixture: its extracted harness omitted the canonical baseWeapon constructor now used by the R504 loadout. Import the real constructor into that harness and add explicit equipped Pulse Blaster, unlocked firearm and full usable ammo assertions. Eight Warden/difficulty cases and 181 assertions passed in isolated V8 after reproducing the exact ReferenceError. Existing combat assertions retained. No runtime, Sanctuary test, predecessor, public access or release change. Hosted native course remains pending.
+
 ## 28 December 2026 · R504 qualification correction
 
 Both R504 draft #3480 Node gates failed at the existing R133 extracted movement owner (missing new training-only helper). Scope the three new dash, enemy-roster and Warp dispatches to authored tutorial worlds, keeping normal campaign callers outside the training-only helpers. Actual-source isolated reproduction corrected, 18 dash cases and 813 doorway/Warp assertions passed; native CI and Chromium remain outstanding. No predecessor check, access, version or release change. See runtime record.
