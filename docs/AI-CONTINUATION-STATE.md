@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 qualification correction
+
+Both R504 draft #3480 Node gates failed at the existing R133 extracted movement owner (missing new training-only helper). Scope the three new dash, enemy-roster and Warp dispatches to authored tutorial worlds, keeping normal campaign callers outside the training-only helpers. Actual-source isolated reproduction corrected, 18 dash cases and 813 doorway/Warp assertions passed; native CI and Chromium remain outstanding. No predecessor check, access, version or release change. See runtime record.
+
 ## 28 December 2026 · R504 hosted qualification integration
 
 Existing R504 branch reconciled with Arena #3478 main 7c957bc554169001402106f0edbeded323cffb76; both continuation histories retained. Prepare a single draft PR for native Chromium qualification, not a release. No release approval, access change, production merge or repeated predecessor checks. R504 build markers remain unchanged until release preparation.

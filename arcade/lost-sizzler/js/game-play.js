@@ -1675,7 +1675,7 @@ function movePlayer(p,dx,dy,dash=false){
       r492RefreshCommittedQuest();
     }
     updateRoomMessage(p,false);reveal(p);movementTriggers(p,true);
-    if(dash&&r504TrainingDashBoundary(run,world,host,p,nx,ny))break;
+    if(dash&&world?.r413Training&&run?.tutorialSandbox&&r504TrainingDashBoundary(run,world,host,p,nx,ny))break;
   }
   if(dash){S.sfx("dash");trailBetween(ox,oy,p.x,p.y,p===p2?P.green:P.cyan)}
 }
@@ -2532,7 +2532,7 @@ function update(dt){
   if(host?.r504CourseHandoff&&typeof r504CommitCourseHandoff==="function"&&r504CommitCourseHandoff())return;
   for(const p of localPlayers())if(p&&Number(p.health)<=0)enforceCanonicalDeathState(p);
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
-  restrictTrainingEnemies(run,world,host);
+  if(world?.r413Training&&run?.tutorialSandbox)restrictTrainingEnemies(run,world,host);
   // Pick up teleport/knockback changes made outside a deliberate movement.
   reconcileSequenceTorchOccupants();
   if(host.r434PendingLoot?.length){host.r434LootRetryMs=(host.r434LootRetryMs||0)-dt;if(host.r434LootRetryMs<=0){host.r434LootRetryMs=1000;r434RetryGuaranteedLoot(localPlayers().find(p=>p.health>0));}}
