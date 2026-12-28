@@ -33,10 +33,229 @@ export function readUridiumDisplay(machine){
   return {score,high};
 }
 
+// Exact owner-approved Defender 16K CRT. Its visible score field uses
+// custom glyphs 8..17 for decimal digits and 0 for leading blanks.
+// The opening/difficulty screen has the same HUD; do not display its
+// zero (or a retained game score) until the native game state is present.
+export function readDefenderDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0||
+     regs?.[17]!==27||(regs[22]&24)!==24||regs[24]!==226||
+     ram[0x50]!==1||ram[0xb1]!==1||ram[0xd2]!==0||ram[0x31]!==1||
+     ram[0x314]!==0xe5||ram[0x315]!==0x94)return null;
+  // The fixed radar frame and the right-hand HUD separator identify
+  // this exact visible field, rather than a numeric pattern elsewhere.
+  if(ram[0x380a]!==0x12||ram[0x3811]!==0x1a||ram[0x3815]!==0x1b||
+     ram[0x381c]!==0x13||ram[0x3858]!==0||ram[0x3859]!==0x51||ram[0x385a]!==0x14)return null;
+  let score=null;
+  for(let i=0x3850;i<=0x3857;i++){
+    const glyph=ram[i];
+    if(glyph===0&&score===null&&i<0x3856)continue;
+    if(glyph<8||glyph>17)return null;
+    score=(score??0)*10+glyph-8;
+  }
+  return {score,high:null};
+}
+
+// Pitfall's selected 8K CRT: the native score is packed decimal, not the
+// sprite-rendered countdown. Attract mode retains 2,000 in RAM and in the
+// HUD; the 0x80 gameplay state is required to distinguish actual play.
+export function readPitfallDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==16||regs[24]!==8||
+     ram[0x69]!==0x80||ram[0x314]!==0xd6||ram[0x315]!==0x92)return null;
+  let score=0;
+  for(let i=0x2d;i>=0x2b;i--){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(tens>9||units>9)return null;
+    score=score*100+tens*10+units;
+  }
+  return {score,high:null};
+}
+
+// Selected Q-Bert 16K CRT, single-player native game only. The score
+// is duplicated in the player's saved and current decimal fields. Do
+// not infer which active player owns a score in the two-player mode.
+export function readQbertDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==60||regs[22]!==24||regs[24]!==120||
+     ram[0x25]!==0||ram[0x1f01]!==0||ram[0x3a]!==0xff||
+     ram[0x314]!==0x50||ram[0x315]!==0x94)return null;
+  // The live HUD uses the player's nonzero heading colour, the fixed
+  // separator colour, and a separate level/round heading on the right.
+  if(!ram[0x5c29]||ram[0x5c31]!==0x20||ram[0x5c32]!==0x20||
+     ram[0x5c45]!==0x0b||ram[0x5c4b]!==0x0b||ram[0x5c78]!==0xfc)return null;
+  let score=0;
+  for(let i=0x1200;i<=0x1203;i++){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(byte!==ram[i+0x10]||tens>9||units>9)return null;
+    score=score*100+tens*10+units;
+  }
+  return {score,high:null};
+}
+
+// Omega Race's exact original 8K cartridge. Both center HUD lines use
+// glyphs 1..10 for decimal digits. Confirm the current score against the
+// game's packed-decimal mirror, and match the spare-ship icons. The demo
+// uses the same panel with zero current points and no spare ships.
+export function readOmegaRaceDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0||
+     regs?.[17]!==27||regs[22]!==11||regs[24]!==30)return null;
+  const cell=(row,col)=>ram[0x400+row*40+col];
+  const label=(row,col,bytes)=>bytes.every((v,i)=>cell(row,col+i)===v);
+  if(!label(10,11,[0x3b,0,0,0,0x1d,0x0d,0x19,0x1c,0x0f,0])||
+     !label(12,11,[0x3b,0x12,0x13,0x27,0x1d,0x0d,0x19,0x1c,0x0f,0])||
+     !label(14,11,[0x3b,0x1d,0x12,0x13,0x1a,0,0])||
+     [10,12,14].some(row=>cell(row,27)!==0x3a)||
+     cell(9,11)!==0x41||cell(9,27)!==0x40||
+     cell(15,11)!==0x3f||cell(15,27)!==0x3e)return null;
+  const digits=row=>{
+    let value=0;
+    for(let col=21;col<=26;col++){
+      const glyph=cell(row,col);
+      if(glyph<1||glyph>10)return null;
+      value=value*10+glyph-1;
+    }
+    return value;
+  };
+  const score=digits(10),high=digits(12);
+  if(score===null||high===null)return null;
+  let mirror=0;
+  for(let i=0x1c;i>=0x1a;i--){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(tens>9||units>9)return null;
+    mirror=mirror*100+tens*10+units;
+  }
+  const lifeState=ram[0x24];
+  // 0xff is the observed completed-game state, not 255 spare ships.
+  if(lifeState>2&&lifeState!==0xff)return null;
+  const spares=lifeState===0xff?0:lifeState;
+  if(mirror!==score||cell(14,18)!==(spares>=1?0x42:0)||
+     cell(14,20)!==(spares===2?0x42:0)||cell(14,22)!==0)return null;
+  // A score of zero with no spare ships is indistinguishable from the
+  // attract panel in the tested states, so leave both values unavailable.
+  if(!spares&&!score)return null;
+  return {score,high};
+}
+
+// Wizard of Wor's selected 16K CRT has distinct blue and yellow HUDs.
+// Only the yellow field has a verified scored replay. Match its digit mirror
+// and both character halves; never reinterpret it as a personal best or rank.
+export function readWizardOfWorDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0||
+     regs?.[17]!==27||regs[22]!==31||regs[24]!==18||
+     ram[0x8d]!==0x81||ram[0x8e]!==0xbf)return null;
+  const cell=(r,c)=>ram[0x400+r*40+c];
+  // Maze radar surround, plus the yellow native score box, not the
+  // high-score screen which can also show two numeric boxes.
+  if(![0x7a,0x69,0x6c,0x69,0x7a].every((glyph,i)=>cell(18,17+i)===glyph)||
+     ![21,24].every(r=>Array.from({length:10},(_,i)=>cell(r,29+i)).every(glyph=>glyph===0x3d))||
+     ![22,23].every(r=>cell(r,29)===0x3d&&cell(r,38)===0x3d))return null;
+  const top=[0x10,0x11,0x12,0x12,0x13,0x14,0x15,0x16,0x17,0x18];
+  const bottom=[0x24,0x25,0x26,0x27,0x28,0x29,0x2e,0x2a,0x2b,0x2c];
+  let score=null;
+  for(let i=0;i<6;i++){
+    const digit=ram[0x22f+i],upper=cell(22,31+i),lower=cell(23,31+i);
+    if(digit===0x25&&score===null&&i<5&&upper===0&&lower===0)continue;
+    if(digit>9||upper!==top[digit]||lower!==bottom[digit])return null;
+    score=(score??0)*10+digit;
+  }
+  return score===null?null:{score,high:null};
+}
+
+// Gorf exact approved 16K CRT. The attract demo can share the entire
+// score HUD and gameplay mode. Require the native reserve-ship strip:
+// a real zero-reserve last ship is conservatively withheld, not guessed.
+// Compare the six visible score glyphs with the game's little-endian BCD.
+export function readGorfDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==216||regs[24]!==2||
+     ram[0x0d]!==1||ram[0x06]!==11||ram[0x45]!==7)return null;
+  if(![0x2f,0x21,0x2c,0x2e,0x23,0x3d].every((v,i)=>ram[0x4001+i]===v)||
+     ![0x26,0x2f,0x21,0x2c,0x2e,0x23,0x3d].every((v,i)=>ram[0x401b+i]===v))return null;
+  let reserve=0,blank=false;
+  for(let i=0x4011;i<=0x4015;i++){
+    const glyph=ram[i];
+    if(glyph===0){blank=true;continue;}
+    if(glyph!==0x3e||blank)return null;
+    reserve++;
+  }
+  if(!reserve)return null;
+  let score=0,mirror=0;
+  for(let i=0x4007;i<=0x400c;i++){
+    const glyph=ram[i];
+    if(glyph<0x33||glyph>0x3c)return null;
+    score=score*10+glyph-0x33;
+  }
+  for(let i=0xb3;i>=0xb1;i--){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(tens>9||units>9)return null;
+    mirror=mirror*100+tens*10+units;
+  }
+  return mirror===score?{score,high:null}:null;
+}
+
+// Tapper's selected original 16K CRT, first saloon and PLAYER 1 UP.
+// The demonstration plays and scores too. Require the actual native
+// player's label and saloon geometry, not the numeric HUD alone.
+export function readTapperDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==8||regs[24]!==18)return null;
+  const base=0x4400;
+  const player1=[0x90,0x8c,0x81,0x99,0x85,0x92,0xa0,0xb1,0xa0,0x95,0x90,0xae];
+  if(!player1.every((v,i)=>ram[base+960+i]===v)||
+     ram[base+40+14]!==0x37||ram[base+40+25]!==0x36||
+     ram[base+920+1]!==0xac||ram[base+920+32]!==0xac)return null;
+  // Native score has seven individual decimal digits mirrored into
+  // four custom glyph quadrants per visible digit, right-aligned.
+  let score=0,seen=false;
+  for(let i=0;i<7;i++){
+    const digit=ram[0x801+i],col=base+i*2;
+    if(digit>9)return null;
+    if(!seen&&digit===0&&i!==6){
+      if([col,col+1,col+40,col+41].some(addr=>ram[addr]!==0xa0))return null;
+    }else{
+      seen=true;
+      // Eight and nine use a separate native glyph block.
+      const left=digit<8?0xc0+2*digit:0xe0+2*(digit-8);
+      if(ram[col]!==left||ram[col+1]!==left+0x10||
+         ram[col+40]!==left+1||ram[col+41]!==left+0x11)return null;
+    }
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
+// Exact-media registrations only; there is no title-only fallback.
+const localReaders=new Map([
+  ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH",retainHigh:true}],
+  ["defender",{id:"owner-crt-defender",sha256:"17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38",
+    bytes:16464,read:readDefenderDisplay,label:"GAME SCORE",highLabel:null}],
+  ["pitfall",{id:"owner-crt-pitfall",sha256:"c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5",
+    bytes:8272,read:readPitfallDisplay,label:"GAME SCORE",highLabel:null}],
+  ["omega-race",{id:"owner-crt-omega-race",sha256:"4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a",
+    bytes:8272,read:readOmegaRaceDisplay,label:"GAME SCORE",highLabel:"GAME HIGH"}],
+  ["tapper",{id:"owner-crt-tapper",sha256:"d1bc6c1b9e0b2cd981c84922d375fc0107d4616465c1ee5829dd6ecc8804cf89",
+    bytes:16464,read:readTapperDisplay,label:"PLAYER 1",highLabel:null}],
+  ["gorf",{id:"owner-crt-gorf",sha256:"c6ed057da40040fb7dbace9924880aaa2c7ceeadd0c6bc2e92f2f43fdc1fdf14",
+    bytes:16464,read:readGorfDisplay,label:"GAME SCORE",highLabel:null}],
+  ["wizard-of-wor",{id:"owner-crt-wizard-of-wor",sha256:"bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60",
+    bytes:16464,read:readWizardOfWorDisplay,label:"YELLOW SCORE",highLabel:null}],
+  ["q-bert",{id:"owner-crt-q-bert",sha256:"aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7",
+    bytes:16464,read:readQbertDisplay,label:"PLAYER 1",highLabel:null}],
+]);
+
 export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
   if(!isCurrent()||!panels?.length||!entry?.approved)return null;
-  const native=slug==="uridium"&&entry.id===uridium&&entry.format==="crt"&&
-    entry.sha256===cartridge&&entry.bytes===82144;
+  const reader=localReaders.get(slug);
+  const native=reader&&entry.id===reader.id&&entry.format==="crt"&&
+    entry.sha256===reader.sha256&&entry.bytes===reader.bytes;
   const doc=panels[0].ownerDocument,win=doc.defaultView,owned=[];
   let timer=null,disposed=false,prior=null,best=null;
   function line(parent,label,value){
@@ -57,21 +276,34 @@ export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
     line(panels.at(-1),"HIGH SCORES","NOT TRACKED");
     return {dispose};
   }
-  const current=line(panels[0],"PLAYER 1","—");
-  const high=line(panels.at(-1),"GAME HIGH","—");
+  const current=line(panels[0],reader.label,"—");
+  const high=reader.highLabel?line(panels.at(-1),reader.highLabel,"—"):null;
   const format=n=>n===null?"—":n.toLocaleString("en-GB");
+  let previousFrame;
   function sample(){
     if(disposed||!isCurrent()){dispose();return;}
     try{
-      const next=readUridiumDisplay(machine);
+      // Uridium's animated centre may show a partial score on a slow device.
+      // Apply the independently tested different-frame guard only to its
+      // reader; the other exact-media readers keep their qualified semantics.
+      const frame=machine?.busTraceFrame;
+      if(reader.retainHigh&&Number.isInteger(frame)&&frame===previousFrame){
+        timer=win.setTimeout(sample,125);
+        return;
+      }
+      previousFrame=frame;
+      const next=reader.read(machine);
       if(!next){
-        current.textContent=high.textContent="—";
+        current.textContent="—";
+        if(high)high.textContent="—";
         best=null;
       }else if(next.score===prior?.score){
-        if(next.high!==null&&next.high===prior.high)best=next.high;
+        // A confirmed Uridium game high can rise, but not fall during a valid HUD.
+        // Do not make an unverified assumption about the other titles' highs.
+        if(next.high!==null&&next.high===prior.high&&(!reader.retainHigh||best===null||next.high>best))best=next.high;
         const scoreText=format(next.score),highText=format(best);
         if(current.textContent!==scoreText)current.textContent=scoreText;
-        if(high.textContent!==highText)high.textContent=highText;
+        if(high&&high.textContent!==highText)high.textContent=highText;
       }
       prior=next;
       timer=win.setTimeout(sample,125);

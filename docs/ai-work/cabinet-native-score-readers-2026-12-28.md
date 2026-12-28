@@ -1,0 +1,538 @@
+# Cabinet native score readers — separate development checkpoint
+
+28 December 2026. Development only, no release, no review requests, no PR
+against main, no changes to the interactive owner's #3481 or R504 #3480.
+Parent: #3481 8fbc24c25208044b606f227b5aa35789e946fd09.
+Main at preparation: 7c957bc554169001402106f0edbeded323cffb76.
+The four Arena cabinets keep their independent ownership and priority;
+FaceOff remains excluded. No paid expenditure and no score-service calls.
+
+## Defender — original selected 16K CRT
+
+- Slug `defender`, catalogue entry `owner-crt-defender`, approved CRT,
+  16,464 bytes. Exact media SHA-256:
+  `17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38`.
+- Existing approved artwork, 42,998 bytes, local SHA-256 independently
+  checked: `11ecea1ba29dacef8005ea836ae6d04720f7272a9b723b635331b03b73b466fe`.
+  No raster/artwork, controls, geometry, cache, or launch changes.
+- Repository catalogue and manifest read at exact parent, native core
+  sources and existing firmware restored locally with Git blob identity
+  verification. No media, firmware, RAM dumps or game images added.
+- Added a read-only current `GAME SCORE` field for this exact approved
+  edition only. Digits are native visible HUD glyphs, guarded by the
+  correct VIC bank/registers, radar and score separators, and observed
+  gameplay-state signatures. No claimed game-high, personal best, rank,
+  leaderboard, storage, score-service or account integration.
+- The native reader deliberately withholds uncertain and malformed
+  states. The visible score belongs to the game, not an Arena record.
+  Two-player, prolonged attract, game-over/restart and physical touch
+  behaviour are not qualified.
+
+## Actual evidence
+
+Commands (checkout root; Node v24.24.0):
+
+- `node tests/defender-native-display.mjs play` — PASS. Normal native
+  PAL frames, F1/Space via actual keyboard matrix and port 1 joystick
+  direction/FIRE only. Frames 300/400/650/800 withheld; frame 900
+  score 0, 1250 score 25, 1500 score 175, 1750 score 325, 1800 score
+  475, 2000 score 500, 2400 score 525. Cold reset returned null.
+  The 175 HUD was also visually inspected in the native framebuffer.
+- `node tests/defender-native-display.mjs idle` — PASS, all 2,000
+  untouched intro/difficulty frames withheld.
+- `node tests/defender-native-display.mjs wrong-port` — PASS, all
+  1,500 wrong-port keyboard/joystick menu frames withheld.
+- `node --test tests/cabinet-scores.test.mjs` — 4/4 pass. Both
+  desktop and portrait panel mocks for every approved row, cross-game
+  isolation using each native fixture, wrong SHA/ID/length/format,
+  unapproved media, malformed digits, invalid states, and cleanup.
+  This is a unit lifecycle test, not another artwork/browser census.
+- Existing Uridium native run passed, 0 → 10 → 110, game high 12,000.
+- `node --check tests/cabinet-coverage-browser.mjs` — PASS.
+  The existing full 448-row coverage retains its regular behaviour
+  with the Defender-specific expected label. New checkout-only
+  `--defender-native` focus mode verifies selected media, exact
+  artwork, native score 175 mounted in the existing cabinet component
+  and unchanged geometry across desktop and both portrait profiles.
+  Attempted the focus mode locally; exact WebP and modules loaded,
+  but Chromium could not launch (system executable target missing,
+  Playwright bundled binary absent). No native browser assertion has
+  run; no browser or physical handset acceptance claimed. Run this
+  focused command on an available existing zero-cost Chromium runner
+  before proposing integration. Do not weaken the existing full gate.
+
+## Cumulative status
+
+Of the 448 artwork selections, 2 have locally native-tested candidate
+readers (Uridium + Defender), 446 remain explicitly untracked. This
+is not a public scoring activation. Commando and Donkey Kong were
+briefly probed from their exact approved CRTs but no verified score
+transition was obtained, so neither was added. Keep all artwork and
+the four-game Arena priority separate. Reconcile upon eventual
+actual #3481/R504 release in coordination with Master Control before
+requesting review/qualification or release. Verify portrait score
+restoration after temporary hidden bands/rotation, switching, and
+native restarts. No new cache version allocated.
+
+## 11:52 GMT continuation — Pitfall and Q-Bert
+
+Parent of this checkpoint: `57bae9b02b05b55da310f7e2b36ccbb7cadf1c1c`.
+At preflight #3481 is still draft at 8fbc24c25208044b606f227b5aa35789e946fd09.
+It remains under interactive Master Control; no changes to that PR, R504,
+the primary Arena games, any public gate, cache version or release slot.
+
+Two additional exact approved selections now have development-only local
+score readers using the existing desktop/mobile component:
+
+| Selection | Selected CRT | Bytes | Media SHA-256 | Existing artwork SHA-256 |
+| --- | --- | ---: | --- | --- |
+| Pitfall | owner-crt-pitfall | 8,272 | c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5 | 70589a57333c53d08ed66d499381c9bcac54168234b9c893e198462e1c561f23 |
+| Q-Bert | owner-crt-q-bert | 16,464 | aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7 | 14baf06c4aa7ff8196352f6189ccc75138c2fcc13162fae20e4c5072ee9c85ab |
+
+Exact catalogue ID, manifest, media size/hash, artwork size/hash
+(46,744 and 34,462 bytes respectively), original firmware hashes and
+native CRT hardware type were checked. These media and artwork are
+unchanged; no game/firmware bytes or game RAM/framebuffer exports are
+included in this commit. All native play used the repository's existing
+PAL machine, physical keyboard matrix and joystick directions/FIRE.
+
+- **Pitfall** — GAME SCORE, packed decimal score separated from countdown;
+  title/attract has apparent 2,000 but the reader refuses it. The native
+  replay enters real port-1 play and shows score 2,000 at frame 1000,
+  then 1,900 at 1200, 1500 and 2200 after the game's own deduction.
+  The native display at 1000/1200 was visually inspected. No
+  game-high or personal-best interpretation.
+- **Q-Bert** — PLAYER 1, conservatively limited to single-player mode.
+  The native Digit1 start and joystick port-1 movement produced scores
+  0, 50, 75, 125, 175, 225 at the tested frames; the native HUD was
+  visually inspected at stable 175 and 225. The reader validates the
+  player/mode and video/HUD signatures and equal native decimal field
+  copies. The game-over native final 225 persists until the title
+  clears; a subsequent two-player game is deliberately untracked.
+  No game-high reading or guessing which player owns an active score.
+
+### Local qualification
+
+- `node tests/pitfall-native-display.mjs play`, `idle`, `wrong-port`:
+  PASS, 3,000 frames per case (9,000 total), exact native inputs,
+  all attract and wrong-port frames withheld, native cold reset clears.
+- `node tests/qbert-native-display.mjs play`, `idle`, `two-player`:
+  PASS, 4,000 frames per case (12,000 total), including actual entry
+  into the two-player native game and all its frames withheld; title,
+  level intro, game-over transition, new mode and cold reset checked.
+- `node --test tests/cabinet-scores.test.mjs`: 8/8 PASS, including
+  cross-title/cross-edition isolation across the approved manifest
+  on both panel arrangements, invalid identities/formats/checksums/
+  lengths, malformed digits/copies, mode guard and lifecycle cleanup.
+  These are component unit mocks, not physical devices or a new full
+  artwork census.
+- Existing `node tests/uridium-native-display.mjs` and
+  `node tests/defender-native-display.mjs play`: PASS.
+- `node --check tests/cabinet-coverage-browser.mjs`: PASS. Dedicated
+  checkout-only focus commands `--pitfall-native` and `--q-bert-native`
+  retain all previous geometry, control, byte identity, CSP and disposal
+  assertions. Both were attempted; each verified its exact WebP and
+  modules before Chromium exited 127 because the executable target
+  was absent. No local browser assertion was executed. Use the
+  existing zero-cost Chromium runner when available; do not bypass
+  full normal 448-row gate or treat syntax checks as browser acceptance.
+
+Actual native states above are not exhaustive for arbitrary later levels,
+scores above the observed values, complete playthroughs, or physical touch.
+Pitfall game-over/restart beyond native cold reset still needs checking.
+Q-Bert two-player support remains intentionally withheld. Further River
+Raid probing reached attract footage only, with no genuine player score
+transition: no reader or false status was added.
+
+**Latest cumulative count supersedes the earlier count:** 4 locally
+native-tested candidate artwork selections (Uridium, Defender, Pitfall,
+Q-Bert); 444 other selections still explicitly untracked. No production
+deployment, public ranking, score writes, account requests, new PR or
+review request. FaceOff hold preserved. Reconcile on actual #3481/R504
+release in coordination with Master Control and retain primary Arena
+priority. No additional expenditure.
+
+## 12:52 GMT continuation — Omega Race and current #3481 reconciliation
+
+Previous development tip: `52435c0dc3a6fba178ff84ecf74363bf71fcae66`.
+Current checkout base for this work: #3481 draft
+`04cabb2e495f6b608b10740d190e1a22f54a4d0d` on actual R504 main
+`9a76236ac5073853df96d133fc08e3bcdce3ab67`. The separate development
+branch preserves the previous two checkpoints and integrates the latest
+cabinet changes, including Master Control's temporary-portrait-hide
+restoration fix and its existing qualification assertion. No writes to
+#3481, its reviews, main, public access, Arena or backend; no cache
+slot allocation and no new branch/PR.
+
+### Omega Race — local GAME SCORE and GAME HIGH
+
+- Slug `omega-race`, selected catalogue ID `owner-crt-omega-race`,
+  approved original 8K CRT, 8,272 bytes, native cartridge hardware 0.
+  Exact media SHA-256:
+  `4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a`.
+- Existing artwork independently verified, 43,276 bytes, SHA-256
+  `f27cfffdfda4ca2a6e88a2abe4ecc63fd700a3bda51e732059a9a0a5f6ae1f78`.
+  All 44 copied native core source blobs matched the exact current
+  #3481 head; the selected manifest and original firmware hashes
+  matched as well. No copyrighted media, ROM, art, memory dump or
+  screenshot is added; only source and tests.
+- Native screen glyphs at the two distinct center HUD rows are decoded
+  as decimal numbers, after checking the proper video state, surrounding
+  labels and borders, current-score packed-decimal mirror and spare-ship
+  glyphs. The observed native 0xff game-over state still permits valid
+  final scores. The demo can draw the same score/high panel: a 0-current,
+  no-spares state is withheld rather than presenting an attract score.
+  Accordingly a real last-life or finished game with zero points is
+  conservatively unavailable; other reserve counts above the two
+  observed spare icons are also withheld pending native verification.
+  No claim of rank, personal best or server validation.
+
+Qualification with Node v24.24.0:
+
+- `node tests/omega-race-native-display.mjs play` — PASS, 6,500 actual
+  native frames. C64 keyboard matrix and port 1 joystick only. Intro
+  withheld; live 0, 350, 1,350, 2,350, 3,850, 4,850; the actual
+  game-over high changes to 4,850, score disappears on return to
+  attract even while the high remains visible in-game, and a fresh
+  F1 start returns score 0 / native high 4,850. Cold reset clears.
+  Score and high HUD visually inspected in the native framebuffer
+  during exploratory play; no points injected. The first qualification
+  exposed the native game-over life sentinel; corrected and reran both
+  tests, rather than waiving the failed assertion.
+- `node tests/omega-race-native-display.mjs idle` — PASS, 6,500
+  unattended native frames, including more than 1,000 real attract
+  score-board frames, all withheld; reset clear.
+- `node --test tests/cabinet-scores.test.mjs` — 10/10 PASS, both panel
+  arrangements, each of the five registered readers isolated from
+  every other approved artwork selection, malformed glyphs and mirror,
+  missing HUD, bad media identity, invalid lifecycle and cleanup.
+- `node --check tests/cabinet-coverage-browser.mjs` and new reader /
+  native replay syntax — PASS. Checkout-only
+  `--omega-race-native` focus mode prepares the same actual native
+  replay, exact media/artwork/firmware checks, score 350/high 0, CSP,
+  desktop and both portrait geometry, control bounds, temporary hidden
+  bands and disposal. Preserved existing #3481 Uridium portrait
+  restoration check and extended it to focused native candidates.
+  Chromium remains unavailable locally (system wrapper's executable
+  target absent; Playwright bundled binary absent). No browser or
+  physical device acceptance, no repeated 448-image census; run
+  the focused modes on an available existing zero-cost runner before
+  proposing integrated qualification. Existing public full gate intact.
+
+**Cumulative:** 5/448 artwork selections now have candidate native
+readers (Uridium, Defender, Pitfall, Q-Bert, Omega Race), 443 remain
+explicitly untracked, independent of the four primary Arena cabinets.
+Additional native exploration: Radar Rat Race produced a visible 100
+and later 0 after new play on the exact approved cartridge; investigate
+its title/attract vs actual play guard next. Wizard of Wor showed separate
+yellow/blue HUD scores, not yet attributed to player/mode. H.E.R.O.,
+Jungle Hunt and Congo Bongo did not yield a verified score transition
+under these inputs; none of these five is registered. Continue only
+verified isolated development, preserve FaceOff hold, £0, and primary
+Arena priority. Independent qualification and Master Control release
+remain required. No public deployment, score write or access change.
+
+## 13:45 GMT continuation — reconcile the separate Uridium retention correction
+
+Actual published baseline 7d9fb99d02234a29755da31f1c2baa4d290803ab
+(#3481). Existing reader development tip e52bfb91487266a4fa0739dac01ba5c9c9056f99.
+The comparison was diverged only by #3481's protected squash ancestry; all
+common changed file blobs on the two trees were byte-identical except the
+three cumulative native reader/test files and the four new native test
+scripts (plus this separate development receipt). No shared documentation,
+runtime entry points, CSS, service worker, release workflows or Arena
+paths were changed by this continuation.
+
+Integrate the existing fix 61be553188e5b4c47c8e905b749cad4b3ec5207a
+into the cumulative reader registry, without replacing the Defender,
+Pitfall, Q-Bert or Omega Race registrations/decoders. Only the exact
+Uridium registration receives the distinct-PAL-frame sampler guard and
+non-decreasing confirmed game-high protection while the HUD remains valid.
+The other readers keep their previously qualified behavior; in particular
+Pitfall's score can decrease and Omega Race's native game high is not
+silently subjected to Uridium's rules. Invalid HUD, new score owner,
+reset and disposal retain their existing clear behavior. No score service,
+storage, public ranking, user account or pilot change.
+
+Evidence, Node v24.24.0, actual published native emulator sources restored
+and checked against 34 exact dependency blobs; exact selected catalogue,
+firmware and CRT hashes checked. No media/ROM/artwork bytes, game memory
+or screenshots are part of this source-only checkpoint.
+
+- `node --test tests/cabinet-scores.test.mjs`: 12/12 pass, including both
+  retention regressions from 61be5531. Negative control against uncorrected
+  e52bfb9 registry: 10/12 pass, exactly the two Uridium cases fail;
+  reproducible 12,000 -> 2,000 and repeated same-frame false confirmation.
+- `node tests/uridium-native-display.mjs`: 1,420 genuine PAL frames,
+  score 0 -> 10 -> 110, confirmed native high 12,000 retained across every
+  subsequent valid HUD. Both component panel mocks sampled twice each
+  frame, plus a sparse held-frame sequence matching the new browser focus
+  probe (560, 999/1000, 1084/1085, 1164/1165). A real cold reset clears
+  values; all timer/DOM owners cleaned up on disposal. Existing frame
+  assertions retained. This is native execution plus component mocks,
+  not browser or physical-device qualification.
+- Actual play commands for `defender-native-display.mjs`,
+  `pitfall-native-display.mjs`, `qbert-native-display.mjs` and
+  `omega-race-native-display.mjs` all return exit 0 using exact media
+  and previously checked replay assertions; no decoder was changed.
+- Existing browser suite retains all artwork/geometry/CSP/control/
+  rotation/cleanup assertions and all four prior focus options.
+  Added checkout-only `--uridium-native`: replay real port-two inputs,
+  hold the same native PAL frame across two sampler ticks, require
+  confirmation on the next frame, retain 12,000 through score changes
+  and portrait restoration on the three existing profiles.
+  Syntax check passes. Exact staged frame sequence reproduced in native
+  component test as above. Actual Chromium is still blocked locally:
+  /usr/bin/chromium exits 127, /usr/lib/chromium/chromium absent, no
+  bundled executable present. No browser result or physical-phone
+  acceptance claimed. Require actual focused browser qualification
+  with existing zero-cost runner before Master Control integration.
+- Radar Rat Race remains NOT TRACKED. The exact approved CRT
+  d42eb347789689daab789adc0b5501b4453413744a261ea177c4fad624e8d835
+  was probed in 4,000 normal PAL frames with inputs and 4,000 idle
+  frames. The apparent 100 field exists even in the unattended title
+  alongside the instructions, the 20,000 native high and displayed
+  zero current score. The tested gameplay inputs entered the maze but
+  did not provide a verified scored transition; cannot use 100 as a
+  player's score. No guessed registration or rank added.
+
+Keep five native candidate selections, 443 other cabinet selections
+explicitly untracked, independent of the four priority Arena boards.
+No repeated 448 live census, releases, PRs or review requests. Keep
+FaceOff excluded; original authorised 1541 DOS 2.6 firmware remains
+unavailable. The separate keyboard candidate f189ea33fcc39b353998593e7bb329c68eeaa4f7
+must be preserved: it also touches the browser harness, so combine
+both independent test extensions at Master Control's actual integration
+point. This development checkpoint deliberately allocates no v368+
+cache slot and does not change keyboard or release files. Master Control
+owns publishing failure recovery and the Uridium/keyboard cache/release
+sequence. Production still on the verified #3481 baseline during
+preparation. £0.
+
+## 14:46 GMT continuation — Wizard of Wor (yellow HUD only)
+
+Parent of this development-only successor:
+`b9d19ac7303c116a65995a9bc57e8b85b448a559`. Actual main at preflight
+`21e4bb257f51515169c95f0c4f4f583491d23a55` (#3484 generated archive,
+following #3483 publishing recovery). Compared with #3481, these
+production updates affect publishing workflow, documentation and
+sitemaps, not the native cabinet code or catalogue. #3482 remains
+separate, active draft at `2c28732138d5be3ef6111cc880ec7106794947af`
+when inspected. Do not overwrite its keyboard/viewport/browser changes.
+Master Control must reconcile the combined browser test and cache
+version from actual main at its integration slot. No PR or release
+from this development job.
+
+Concrete new native evidence from previously retained Wizard of Wor
+play snapshots showed the right yellow HUD increase while the left
+blue HUD remained zero. The exact approved selection is
+`owner-crt-wizard-of-wor`, original 16K CRT, 16,464 bytes,
+SHA-256 `bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60`.
+Existing artwork, 46,326 bytes, independently verified SHA-256
+`5ed82816d831555b1a45661663eee5b9489d8f38bbb4504206641b36213c926a`.
+Exact current main catalogue/manifest blob identities, native core
+machine blob identity, original firmware hashes, cartridge hardware 0 and
+media identity checked. No game, firmware, artwork, framebuffer or RAM
+bytes are added to this checkpoint.
+
+- New read-only **YELLOW SCORE** field, not PLAYER 1, high, PB, rank,
+  or a server score. Check the native maze video mode and game state,
+  radar surround, score-box boundaries, and the actual yellow decimal
+  mirror against both visible glyph halves. Leading blanks are guarded.
+  The exact native artwork/media registration is mandatory. Blue's
+  separate score remains untracked: do not infer its control ownership
+  or represent the yellow value as the current account's score.
+- Native Node v24.24.0 play: 5,000 PAL frames, real keyboard matrix and
+  joystick port 1, initial title withheld, 4,149 valid maze frames,
+  0 at 852, 100 at 1064, 200 at 2573, 300 at 2899. No points were
+  injected. The earlier expected title return at 3500 was disproved by
+  the independent native trace (the game still had a live 300 HUD);
+  corrected that test to the observed stable 300 at 3500 and 4800,
+  reran and passed. Cold reset clears the field.
+- Port 2 negative control: 5,000 PAL frames, enters genuine maze at
+  852, 3,313 valid frames of unscored yellow 0; title return at 4165
+  and all frames from 4800 withheld. Exact final replay passed.
+- Idle: 5,000 untouched title/instructions/hi-score display frames,
+  none accepted; cold reset clear. Together 15,000 replay frames.
+  The tested scored range was 0–300; higher scores, blue field, full
+  two-player mode, complete scored game-over/restart, physical touch
+  and browser timing are not qualified.
+- `node --test tests/cabinet-scores.test.mjs` 14/14 passed, including
+  all previous Uridium retention and cross-selection lifecycle tests
+  unchanged in meaning; new exact-media isolation, both panel mocks,
+  malformed mirror/glyph, title, wrong edition, and disposal checks.
+  Syntax checks of new native replay and cabinet browser harness pass.
+  Checkout-only `--wizard-of-wor-native` uses the proven first 1,100
+  native frames, expected 100, all existing geometry, control bounds,
+  CSP, restored portrait and cleanup assertions across three profiles.
+  No actual Chromium here: launcher still lacks executable binary.
+  Require focused actual browser qualification and normal release gates.
+  No new full artwork census, public deployment or score service access.
+
+Cumulative native **candidate** readers: six selected editions (Uridium,
+Defender, Pitfall, Q-Bert, Omega Race, Wizard of Wor yellow HUD). All five
+earlier readers, the separate Uridium retention fix and its tests remain.
+442 other artwork selections still untracked, independent of the four
+priority Arena leaderboards. Keep FaceOff excluded, owner-only firmware
+authorization outstanding, all existing safeguards and £0 expenditure.
+
+## 15:46 GMT continuation — Gorf native local display
+
+Development parent 48d5cf87f5f13d3641fc6441ffced00d2d5f87a2.
+At preflight main remained 21e4bb257f51515169c95f0c4f4f583491d23a55
+(#3484). Actual comparison from #3481 showed only seven publishing,
+continuation and sitemap paths; no cabinet or native core changes.
+Preserve Master Control's separate Uridium retention and keyboard
+release, existing candidate readers, four Arena priority and FaceOff
+exclusion; no cache, PR, release, production or access changes here.
+
+The exact approved Gorf selection, owner-crt-gorf, original 16K CRT,
+16,464 bytes, SHA-256
+c6ed057da40040fb7dbace9924880aaa2c7ceeadd0c6bc2e92f2f43fdc1fdf14,
+has actual scored native play. Its approved artwork, 62,320 bytes,
+SHA-256 2464932b49a131dfb32b5b547f8a7426a171a11467d800b84f47c804716d0a60,
+was checked; existing 34 native core dependency Git blobs, media,
+firmware hashes and catalogue/manifest identities matched the exact
+development parent. Source-only changes, no new media or artwork.
+
+- Read-only GAME SCORE, not PB, game high, rank or server score.
+  Require exact CRT identity, gameplay/VIC mode, visible score/HSCORE
+  labels, a nonempty contiguous native reserve-ship strip and matching
+  six decimal glyphs and three packed-decimal mirror bytes. The native
+  attract demo activates the same video/game state and shows the score
+  HUD with zero reserves. Last ship with zero reserves and the Hall of
+  Fame therefore remain deliberately unavailable; no fabricated final
+  or game-high value. Native framebuffer at frame 1000 visually showed
+  SCORE 000100, five reserves and HSCORE 000000. At frame 3500 the
+  distinct native Hall of Fame showed 700; deliberately not accepted
+  by this conservative reader.
+- Node v24.24.0, tests/gorf-native-display.mjs play: PASS, 6,000 PAL
+  frames of actual keyboard/joystick port 1 input; 2,287 valid frames,
+  score 0 at frame 671, 50 at 774, 100 at 949, 150 at 1751, 200 at
+  2335, 250 at 2495, 300 at 2527, 350 at 2623, 400 at 2731, 450 at
+  2767, 500 at 2781, 550 at 2847, unavailable after 2958. No score
+  injection. Real cold reset clears.
+- Port2 control: PASS, 6,000 PAL frames; genuine started game,
+  1,755 valid frames and only 0, withheld after 2426. Idle: PASS,
+  6,000 actual unattended frames including the native attract sequence,
+  zero accepted. Both cold resets clear. Total 18,000 native replay
+  frames; no full multi-stage or physical handset qualification.
+- node --test tests/cabinet-scores.test.mjs: 16/16 PASS, all previous
+  Uridium, Defender, Pitfall, Q-Bert, Omega Race and Wizard of Wor
+  tests retained, exact selection across both panel mocks, malformed
+  glyphs and mirror, attract-like state, stale cleanup and no
+  cross-title identity bleed. Syntax checks of source, native test and
+  cabinet browser harness passed. New checkout-only --gorf-native
+  focus uses the verified sequence through frame 1000 for real score
+  100, keeps existing CSP, media/art, layout, control, portrait
+  restoration and cleanup checks on all three existing profiles.
+  Actual Chromium remains unavailable locally, so no browser or
+  physical handset claim and no repeat published 448 census.
+- Wizard of Wor blue HUD remains withheld: new direct port-two and
+  both-port 8,500 frame exploratory traces never showed a positive
+  blue score. The previously verified yellow reader is unchanged.
+
+Seven selected editions have locally native-tested candidate readers.
+441 other artwork selections remain explicitly untracked, separate
+from the four primary Arena leaderboards. Preserve all prior safeguards;
+Master Control alone reconciles the browser harness with the separate
+keyboard correction and allocates a future cache slot. No PR, release,
+score write, pilot or public access change and £0 expenditure.
+
+## 16:52 GMT continuation — Tapper and the actual keyboard release
+
+New development-only checkpoint base: exact current published main
+`4e70a385442313e83e96f041766a4d2e713cf754` (#3482, cache v368).
+Cumulative score parent `068d7ebe9524558526df0d91be82598684846c7e`
+contains Gorf, Wizard of Wor, Omega Race, Q-Bert, Pitfall, Defender and
+the distinct-frame Uridium retention correction. All seven decoders
+and native replay source files retained; no cache slot allocated.
+
+The published Pages job is 161847544194. Its nine postpush workflows
+have eight successes, but cabinet job 161852936695 (52330355679) failed:
+published 448 WebP hashes, desktop 448, 390x844 portrait 448 and three
+keyboard screen/RETURN/pan checks passed; 844x390 real touch pan timed
+out at the negative-scroll assertion. Master Control already owns
+the corrective follow-up `d7f904bceae739f8725b414a9b2ed9eee218dcf9`
+and the held release slot. No reruns, PR, release, review requests,
+or keyboard CSS/markup modifications here.
+
+Reconciled browser harness using the exact published #3482 test as
+one side, #3481 as common base, and the cumulative Gorf checkpoint
+as the other. Conflict-free; all six published keyboard sizes,
+real CDP swipe, RETURN matrix, restored geometry, CSP, controls and
+previous score focus modes preserved. Added only the new Tapper
+focus replay/label checks. Browser syntax passed. A further
+conflict-free **source-only rehearsal** of the existing Master Control
+keyboard correction with this eight-reader harness is durable blob
+`f975f0294b6e796cab7f1c065e4d09785c937f8f` (syntax checked, exact
+Git blob identity). It preserves the corrective settled-layout/hit-test
+and timeout diagnostic as well as the genuine touch pan gate.
+Do NOT use it ahead of actual corrective acceptance, replace
+Master Control's work, allocate v369 or treat rehearsal as proof.
+Reconcile again on actual current main at the authorised integration
+slot. Current candidate leaves the v368 release and publishing files
+unchanged. The local Chromium wrapper still exits 127 because the
+executable target is absent, so no new actual browser claim.
+
+### Tapper — read-only PLAYER 1 field
+
+- Exact approved cabinet row/entry `owner-crt-tapper`, original 16K
+  CRT, 16,464 bytes, SHA-256
+  `d1bc6c1b9e0b2cd981c84922d375fc0107d4616465c1ee5829dd6ecc8804cf89`.
+  Approved artwork 65,506 bytes SHA-256
+  `d9f8a8fdf940287526a8157f0afeba696831603d6e94f2dc351ebabe24810504`.
+- Exact catalogue Git blob `4d50e86f548c1c574cc7f2fc556ce73458a2e074`,
+  manifest `af43db3c41b5ee9b56736c97eee8293fcc61df68`, 34 native source
+  dependency blobs and all three original firmware SHA-256 values
+  checked against actual main. Existing media/firmware/art are unchanged
+  and never included in this source-only checkpoint.
+- Native reader is deliberately limited to the observed first-saloon
+  Player 1 UP HUD: exact VIC mode, visible player ownership and fixed
+  saloon markers; seven unpacked decimal mirror digits validated
+  against all four native character quadrants, including leading
+  blanks. The separate high-digit glyph block was identified from
+  the existing native character set and boundary-tested synthetically;
+  only the native played range 0–250 was observed. Withhold extra
+  scenes, player 2, demo, OUT and malformed or partial transitions.
+  Do not infer a game-high, PB, rank, leaderboard, current account or
+  terminal score. The demonstration can genuinely score 2,000;
+  never accept it as a player's value.
+- Node v24.24.0 `node tests/tapper-native-display.mjs play`: PASS,
+  4,000 actual PAL frames, 2,821 accepted native HUD frames, real
+  keyboard matrix and port-two joystick sequence only. 0 at 726,
+  50 at 858, 100 at 1581, 150 at 2195, 200 at 2780, 250 at 3393;
+  field cleared at 3419 (native OUT seen at 3500), new game 0 at
+  3617 then 50 at 3980. Temporary transitions also withheld.
+  Native visual inspection independently confirmed 50 and the
+  OUT/restart HUD; cold reset clears.
+- Idle negative control: 4,000 actual frames, zero accepted;
+  1,235 frames with a nonzero native decimal mirror in the demo
+  video mode (including visually inspected demonstration and
+  separate bonus scene). Wrong-port control: 4,000 actual frames,
+  3,147 legitimate unscored Player 1 HUD frames, only 0. Both
+  cold resets clear. Total 12,000 new qualification frames;
+  no score injection. Separate earlier exploratory snapshots were
+  not uploaded and are not qualification frames.
+- `node --test tests/cabinet-scores.test.mjs`: 19/19 PASS using
+  the exact current published manifest (both desktop and portrait
+  component mock arrangements across every approved selection),
+  all prior reader/Uridium retention cases, exact-media isolation,
+  malformed mirror/quadrants, demo/Player 2/OUT and stale owner,
+  plus explicitly synthetic high-digit parser boundary. Source and
+  browser harness syntax pass. Checkout-only `--tapper-native`
+  replays the proven input to frame 1000 and expects 50 with
+  original geometry, control, CSP, restored portrait and disposal
+  checks; the new keyboard checks remain in the harness. Actual
+  Chromium still required on the existing zero-cost runner.
+  Real two-player mode, later scenes and physical handset acceptance
+  remain unqualified.
+
+Cumulative native candidates: eight exact selected editions
+(Uridium, Defender, Pitfall, Q-Bert, Omega Race, Wizard of Wor yellow,
+Gorf, Tapper). 440 other artwork selections remain untracked, separate
+from the four primary Arena leaderboards. Only Uridium's original
+local display is live; its retention correction and other readers
+remain development-only until coordinated release. No account, score
+write, ranking, new PR, branch/ref change, release or expenditure.
+FaceOff remains excluded and authorised reference firmware outstanding.
