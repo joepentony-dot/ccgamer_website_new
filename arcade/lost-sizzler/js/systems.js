@@ -518,6 +518,11 @@ window.CCGSystems=(()=>{
           const cells=[];for(const [offset,direction,group] of [[1,1,0],[3,-1,2]])for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
           const hazard={id:"training-crossbow-gallery",roomId:room.id,type:"arrows",r298ArrowMechanism:true,cells,groups:4,period:2050,warningMs:780,activeMs:560,phase:0,title:"TRAINING CROSSBOW GALLERY"};
           const spawn={x:x+2,y},goal={x:x+2,y:y+4};
+          // Accept safe crossings anywhere along the complete firing
+          // lane for animation, but prevent going around either row's ends.
+          if(world.r413Training)for(const row of [y+1,y+3]){
+            for(let col=room.x;col<=room.x+room.w;col++)if(col<x||col>x+4)world.map[row][col]=1;
+          }
           host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="arrows";room.dangerous=true;
           const item={id:"training-crossbow-torch",...goal,kind:"torch",active:true};host.items.push(item);
           host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:[{x:x+2,y:y+1},{x:x+2,y:y+3}],crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};

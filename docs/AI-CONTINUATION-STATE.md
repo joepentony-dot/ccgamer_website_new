@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 training work in progress
+
+R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
+
 ## 28 December 2026 · Dungeon Carnage R503
 
 R502 #3476 deployed at e4eedf7955dba620b4738d9aa0cd4e6719d726eb with public access closed. R503 restores Continue on failed hazard practice, expands Lesson 4 to three blade banks and protects ordinary doorway supplies. Owner approved merge subject to full checks and independent review. Verify the served revision and closed gate. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).

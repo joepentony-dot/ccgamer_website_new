@@ -229,7 +229,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Walk onto the purple rune. Watch the pads flash, then walk onto them in that order. If you miss one, replay the pattern for hints."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
-  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
+  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then fire your equipped Pulse Blaster. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Cross three blade banks from left to right. The outer banks take turns with the middle one. Wait on bare stone between them, then reach the torch without taking a hit."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
@@ -357,6 +357,11 @@ function prepareTrainingTrap(world,host,run){
         for(const dy of [0,-1,1])if(safe(q.x,q.y+dy))cells.push({x:q.x,y:q.y+dy,group:index%2});
       }
       if(course&&cells.length!==9)continue;
+      // Extend the walls to the ends of the three blade strips. Leave
+      // every safe waiting column open and keep the approach accessible.
+      if(course)for(const q of crossings)for(let row=room.y;row<=room.y+room.h;row++){
+        if(Math.abs(row-q.y)>1)world.map[row][q.x]=1;
+      }
       const hazard={id:"training-blade-bank",roomId:room.id,type:"blade",cells,groups:2,period:2300,warningMs:700,activeMs:560,phase:0,title:"TRAINING BLADE GALLERY"};
       host.hazardRooms=host.hazardRooms||[];host.hazardRooms.push(hazard);
       room.dedicatedHazard=true;room.hazardType="blade";room.dangerous=true;
@@ -404,8 +409,9 @@ function prepareTrainingRescue(world,host,run){
   const directions=[[1,0],[-1,0],[0,1],[0,-1]];
   for(const id of world.sanctuaryRooms||[]){
     const room=world.rooms.find(r=>r.id===id);if(!room)continue;
-    // Search outward from Sanctuary through passable cells only. Retain a short
-    // authored approach route instead of placing the scout behind a locked door.
+    // Search from every refuge tile so the distance is the shortest actual
+    // escort, not the length of a winding approach to an adjacent doorway.
+    const minSteps=world.r413Training?12:4;
     const queue=[],seen=new Set();
     for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
       if(!safe(x,y)||!SYS.inSanctuary(world,x,y))continue;
@@ -413,7 +419,7 @@ function prepareTrainingRescue(world,host,run){
     }
     for(let i=0;i<queue.length;i++){
       const current=queue[i];
-      if(current.path.length>=5&&!SYS.inSanctuary(world,current.x,current.y)){
+      if(current.path.length>minSteps&&!SYS.inSanctuary(world,current.x,current.y)){
         const target=current.path[0],spawn=current.path[current.path.length-2],scout=current.path[current.path.length-1];
         if(SYS.inSanctuary(world,spawn.x,spawn.y)||!SYS.pathStep(world,host,scout,target,true))continue;
         const threatened=(host.enemies||[]).some(e=>e.alive&&current.path.some(p=>Math.abs(p.x-e.x)+Math.abs(p.y-e.y)<3));
@@ -422,7 +428,7 @@ function prepareTrainingRescue(world,host,run){
         host.trainingFixture={id:run.trainingChamber,roomId:id,spawn:{...spawn},target:{...target},route:current.path.map(p=>({...p})),scoutId:host.rescue.id,itemIds:[],collectedIds:[],complete:false};
         host.revision=(host.revision||0)+1;return spawn;
       }
-      if(current.path.length>=9)continue;
+      if(current.path.length>=minSteps+5)continue;
       for(const [dx,dy] of directions){const x=current.x+dx,y=current.y+dy,k=x+","+y;if(seen.has(k)||!safe(x,y))continue;seen.add(k);queue.push({x,y,path:[...current.path,{x,y}]})}
     }
   }
@@ -471,6 +477,7 @@ function prepareTrainingWarden(world,host,run){
 function seedTrainingWarden(player,run,host){
   if(!run?.tutorialSandbox||!["death-stalker","count-loadula"].includes(run.trainingChamber)||host?.trainingFixture?.id!==run.trainingChamber)return false;
   if(!PGR.inventoryAdd(player,{kind:"banishment",name:"Ward-Break Charge",short:"WARD BREAK",qty:1}))return false;
+  player.weapon=player.weapon||baseWeapon();player.firearmUnlocked=true;
   player.health=player.maxHealth;player.mana=player.maxMana;return true;
 }
 function trainingWardenObjective(run,host,player){
@@ -589,7 +596,9 @@ function trainingHazardObjective(run,host,player){
   if(arrows){
     const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
     if(!hazard)return label+" · Restart practice";
-    for(const [i,q] of f.crossings.entries())if(player.x===q.x&&player.y===q.y&&!SYS.hazardCellState(hazard,q.x,q.y,Number(host.floorElapsed||run.elapsed||0)).active&&!f.crossedRows.includes(i))f.crossedRows.push(i);
+    const i=f.crossedRows.length,lane=f.crossings[i];
+    if(lane&&player.y===lane.y&&hazard.cells.some(c=>c.x===player.x&&c.y===player.y)&&
+        !SYS.hazardCellState(hazard,player.x,player.y,Number(host.floorElapsed||run.elapsed||0)).active)f.crossedRows.push(i);
     if(f.crossedRows.length===f.crossings.length&&f.itemIds.every(id=>f.collectedIds.includes(id)))f.complete=true;
     if(f.complete)return "TRAINING COMPLETE · Returning to menu";
     const collected=f.itemIds.every(id=>f.collectedIds.includes(id)),progress=f.crossedRows.length+Number(collected),next=f.crossings.find((_,i)=>!f.crossedRows.includes(i));
@@ -1027,6 +1036,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(authored){
     const fields=["enemies","items","doors","chests","generators","npcs","shops","blockingDecor","hazardRooms","switches","shrines","traps","arenas","timedRooms"];
+    host.trainingEnemyIds=new Set(host.enemies.map(enemy=>enemy.id));
     host.r491AuthoredRoster=Object.fromEntries(fields.map(key=>[key,[...(host[key]||[])]]));
   }
   sync();

@@ -1,3 +1,13 @@
+## 28 December 2026 · R504 training checkpoint on R503
+
+Owner wants consecutive rooms through the entire 21-lesson tutorial, avoiding resets to the original briefing point. Retain individual practice and same-room retries. Connected traversal and door handoffs remain to implement. Preserve campaign isolation, skip/resume and all current completion safeguards. Continue with the existing course owner and chamber fixtures.
+
+First edits equip both Warden lessons with the Pulse Blaster, full ammunition and Ward-Break Charge. Authored rescue now requires at least twelve escort steps instead of four. Wall off paths round the blade banks and crossbow lanes. Track actual safe ordered crossbow crossings. Trigger the practice boulder only inside its rolling lane. Exclude furniture ambushes and filter unrelated enemies by authored roster, preserving the scripted bridge thief. Verify dash and teleport handling and every late spawn source in real play. Do not treat this as complete.
+
+R503 post-release browser job 161428471482 saw a startup major notice before Sanctuary entry, after the same tree passed in #3477. Draining retained toasts can create another major notice and separate browser calls leave a timing gap. In the next test revision wait for both owners in one page task before entry. Keep original 20-second and 16-notice bounds, real toast lifecycle, final guard and all dialogue assertions. Four isolated Node timing cases including a deliberately stuck queue passed. No browser acceptance claimed.
+
+Local checks from arcade/lost-sizzler: node tests/v10-42-r453-all-authored-training.mjs and CCG_BASELINE="$PWD/js" node tests/v10-42-r453-all-authored-training.mjs passed for all 21 fixtures, roster isolation, Warden supply, Sanctuary distance, ordinary walking bypasses, boulder trigger, and onboarding. node --check and git diff --check passed. Chromium launcher lacks its executable here. Full browser, campaign, accessible controls, hardware, exact version, fresh main after #3478, independent qualification and release authority remain outstanding. Preserve closed public gate and itch hold.
+
 ## 28 December 2026 · R503 hazard training and doorway supplies
 
 R502 #3476 cleared all ten PR workflows and independent review. Deployment and smoke checks confirmed e4eedf7955dba620b4738d9aa0cd4e6719d726eb and V10.42 r502 with the Round 2 gate closed. Preserve R499–R502, including all ten optional minibosses.

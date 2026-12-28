@@ -1563,7 +1563,13 @@ function updateBossFight(dt){
     fight.attackMs=phase===3?1850:phase===2?2450:3100;
   }
 }
-function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
+function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;
+  // The briefing doorway is outside the rolling lane. Start the warning
+  // only when the learner steps into the path that must be dodged.
+  if(world.r413Training&&run?.tutorialSandbox&&host.trainingFixture?.boulderId===b.id&&
+     (p.x<Math.min(b.start.x,b.end.x)||p.x>Math.max(b.start.x,b.end.x)||
+      p.y<Math.min(b.start.y,b.end.y)||p.y>Math.max(b.start.y,b.end.y)))return;
+  const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
 // R340: preserve warning time and roll cadence across slow frames. Every
 // crossed cell is checked, with a bounded catch-up window and no off-lane roll.
 function updateBoulder(dt){
@@ -1808,6 +1814,7 @@ function furnitureAmbushCell(blocker,attacker){
   return open[0];
 }
 function furnitureAmbush(blocker,attacker){
+  if(run?.tutorialSandbox&&world?.r413Training)return false;
   if(!["barrel","bookcase"].includes(blocker?.type)||host.v131FurnitureEnemyReleased||Math.random()>=FURNITURE_ENEMY_CHANCE)return false;
   const spawn=furnitureAmbushCell(blocker,attacker);if(!spawn)return false;
   const kind=blocker.type==="bookcase"?"ambusher":"scout",floor=Math.max(1,Number(run?.floor||1)),hp=2+floor;
@@ -2495,11 +2502,22 @@ function updateSanctuaryRecovery(p,dt){
   return true;
 }
 function updateLastResortHealth(p,dt){const healthRemains=(host.items||[]).some(i=>i.active&&i.kind==="health");if(healthRemains||p.health>=p.maxHealth){p.healthRegenMs=0;return}p.healthRegenMs=(p.healthRegenMs||0)+dt;if(p.healthRegenMs<120000)return;p.healthRegenMs-=120000;p.health=Math.min(p.maxHealth,p.health+1);p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+1 HP",P.green);showToast("LAST-RESORT RECOVERY","No health pickups remain on this floor. Two minutes survived: +1 health.","green",7000)}
+function restrictTrainingEnemies(runState,worldState,h){
+  if(!runState?.tutorialSandbox||!worldState?.r413Training||!h?.trainingEnemyIds||
+     h.trainingFixture?.id!==runState.trainingChamber)return;
+  for(let i=h.enemies.length-1;i>=0;i--){
+    const e=h.enemies[i];
+    if(h.trainingEnemyIds.has(e.id))continue;
+    if(runState.trainingChamber==="bridge-basics"&&e.bridgeThief&&e.id===h.weightBridge?.thiefId)continue;
+    h.enemies.splice(i,1);h.revision++;
+  }
+}
 function update(dt){
   if(mode==="questdialogue"){fireBuffer1=fireBuffer2=0;r418DialoguePad();return}
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   for(const p of localPlayers())if(p&&Number(p.health)<=0)enforceCanonicalDeathState(p);
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
+  restrictTrainingEnemies(run,world,host);
   // Pick up teleport/knockback changes made outside a deliberate movement.
   reconcileSequenceTorchOccupants();
   if(host.r434PendingLoot?.length){host.r434LootRetryMs=(host.r434LootRetryMs||0)-dt;if(host.r434LootRetryMs<=0){host.r434LootRetryMs=1000;r434RetryGuaranteedLoot(localPlayers().find(p=>p.health>0));}}
