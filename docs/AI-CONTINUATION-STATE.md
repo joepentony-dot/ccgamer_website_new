@@ -1,3 +1,7 @@
+## 27 December 2026 · Dungeon Carnage R502
+
+R501 #3475 deployed at d13a07e6cdd3f629eceae1816be78ee27c090807 with the public gate closed. R502 expands the roster to ten dedicated optional minibosses and excludes their side chambers from sanctuary overflow. Owner authorised R502 after complete checks and independent review. Coordinate against current main and verify the served build and closed gate. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
+
 ## 27 December 2026 · Dungeon Carnage R501
 
 R500 #3474 is verified live. Follow it with the player artwork on dungeon/r501-adventurer-artwork. Owner authorised R501 subject to final checks and independent review. Keep the public gate closed and verify the production deployment. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).

@@ -1653,7 +1653,7 @@ window.CCGSystems=(()=>{
   }
   // R492 optional miniboss: enter only otherwise unreserved campaign rooms.
   // The final startWorld owner runs this after scenery, trials and NPC placement.
-  function r492MinibossCell(world,host,run,allowSideRoom=false){
+  function r492MinibossCell(world,host,run,placement="existing"){
     if(!run||run.tutorial||run.tutorialSandbox||run.daily||run.weekly||run.specialMode||host?.trainingFixture||!world?.start||!host?.enemies)return null;
     if(host.enemies.some(e=>e.r492Bellkeeper||e.r492AshenDuelist||e.r500Miniboss))return null;
     const forbidden=lootForbiddenCells(host),occupied=new Set(),busy=new Set([world.startRoomId,world.exitRoomId,host.sigilRoomId,...(world.sanctuaryRooms||[])]);
@@ -1663,7 +1663,7 @@ window.CCGSystems=(()=>{
     for(const rows of [host.hazardRooms,host.arenas,host.timedRooms,host.generators,host.floorTrial?.nodes,host.floorTrial?.roomIds?.map(roomId=>({roomId})),[host.rescue,host.boulderTrap,host.skeletonHorde,host.spiderNest,host.memoryPuzzle,host.sequenceTorchPuzzle,host.weightBridge,host.r114BossFight,host.r305Vault,host.r307Merchant,host.r309Runes,host.r321Stone,host.r328Station,host.r341Brake,host.r403Salvage,host.r405Sluice]])for(const q of rows||[])if(q?.roomId!=null)busy.add(q.roomId);
     for(const q of [...(host.switches||[]),...(host.shrines||[])])if(q.active!==false)busy.add(q.roomId??W.roomAt(world,q.x,q.y));
     for(const e of host.enemies)if(e.alive&&(e.follower||e.champion||e.guardian||e.sigilDefender||e.deathStalker||e.r115TrialTarget))busy.add(W.roomAt(world,e.x,e.y));
-    if(allowSideRoom){
+    if(placement!=="existing"){
       for(const q of [...(host.shops||[]),...(host.npcs||[]),...(host.r414Residents||[]),host.r349Questgiver,host.r383Resident,host.trader,host.startShop]){
         if(q)busy.add(q.roomId??W.roomAt(world,q.x,q.y));
       }
@@ -1673,6 +1673,7 @@ window.CCGSystems=(()=>{
     const add=(x,y)=>{const k=cell(x,y);if(reachable.has(k)||unsafe.has(k)||world.map?.[y]?.[x]!==0||!W.playerWalkable(world.map,x,y,view))return;reachable.add(k);queue.push({x,y})};
     add(world.start.x,world.start.y);
     for(let i=0;i<queue.length;i++)for(const [dx,dy] of DIRS)add(queue[i].x+dx,queue[i].y+dy);
+    if(placement==="annex")return r500SideRoom(world,host,reachable,forbidden,occupied);
     const rooms=(world.rooms||[]).filter(r=>r&&Number(r.depth)>2&&!busy.has(r.id)&&!r.optional&&!r.sanctuary&&!r.sigilRoom&&!r.dangerous&&!r.dedicatedHazard&&!r.voidRoom&&!r.shopRoom&&!r.traderRoom);
     const points=[];
     for(const r of rooms){
@@ -1685,7 +1686,7 @@ window.CCGSystems=(()=>{
       }
     }
     points.sort((a,b)=>b.depth-a.depth||a.centrality-b.centrality||a.roomId-b.roomId||a.y-b.y||a.x-b.x);
-    return points[0]||(allowSideRoom?r500SideRoom(world,host,reachable,forbidden,occupied):null);
+    return points[0]||(placement==="either"?r500SideRoom(world,host,reachable,forbidden,occupied):null);
   }
   // Later floors can have every eligible room reserved. Only carve a
   // dead-end side room if it has one clear entrance and an intact wall
@@ -1737,15 +1738,24 @@ window.CCGSystems=(()=>{
   }
   // Preserve the existing optional fights and the five-floor boss cadence.
   // The same room search runs after placement and never consumes campaign RNG.
+  // The two established fights get first refusal in startWorld. These five
+  // are only allowed in new dead ends, never in a room on the main route.
+  const r502Annexes=Object.freeze({
+    3:["emberback","Emberback",11,1,"ice"],
+    6:["glasswing","Glasswing",15,1,"fire"],
+    8:["marshal","Chain Marshal",18,3,"shock"],
+    11:["oracle","Mire Oracle",22,2,"fire"],
+    14:["stormhart","Stormhart",29,4,"ice"]
+  });
   const r500Encounters=Object.freeze({
     4:["briar","Briar Matron",13,1,"fire"],
     7:["tide","Tidebreaker",19,3,"shock"],
     13:["reaper","Ivory Reaper",28,4,"ice"]
   });
   function r500PrepareMiniboss(world,host,run){
-    const plan=r500Encounters[Number(run?.floor)];
+    const floor=Number(run?.floor),annex=r502Annexes[floor],plan=annex||r500Encounters[floor];
     if(!plan)return null;
-    const q=r492MinibossCell(world,host,run,true);
+    const q=r492MinibossCell(world,host,run,annex?"annex":"either");
     if(!q)return null;
     const [type,championName,base,armor,weakness]=plan;
     const hp=Math.max(10,Math.ceil(base*PGR.difficulty(run).enemyHp));

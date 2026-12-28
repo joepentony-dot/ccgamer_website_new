@@ -1063,6 +1063,50 @@ window.CCGAI=(()=>{
     if(!options.length){e.moveCooldown=650;return false}
     const q=options[0];e.x=q.x;e.y=q.y;e.facing={x:q.dx,y:q.dy};e.aiState="chase";e.moveCooldown=650;return true;
   }
+  // All five encounters submit floor coordinates to the same warning,
+  // escape and impact checks. A second pulse uses the original cast only.
+  function r502Cast(type,e,seen,d,radius,mark){
+    const at=(forward,side)=>({x:e.x+d.x*forward-d.y*side,y:e.y+d.y*forward+d.x*side});
+    const cells=[];
+    if(type==="emberback"&&radius<=2){
+      cells.push({x:seen.x,y:seen.y});
+      for(const x of [-1,1])for(const y of [-1,1])cells.push({x:seen.x+x,y:seen.y+y});
+      return mark(cells,d,2050,false,"Hot cracks! Take one straight step.");
+    }
+    if(type==="glasswing"&&radius<=3){
+      // Two curtains at equal distances on opposite sides of the moth.
+      for(const n of [-radius,radius])for(let k=-3;k<=3;k++)cells.push(at(n,k));
+      return mark(cells,d,1850,false,"Mirror wings! Step out of the two bright bands.");
+    }
+    if(type==="marshal"&&radius<=4&&(seen.x===e.x||seen.y===e.y)){
+      for(let i=1;i<=4;i++)cells.push(at(i,0));
+      return mark(cells,d,1750,false,"Chain cast! Sidestep, then watch the sides.");
+    }
+    if(type==="oracle"&&radius<=2){
+      const parity=(seen.x+seen.y)%2;
+      for(let y=e.y-2;y<=e.y+2;y++)for(let x=e.x-2;x<=e.x+2;x++){
+        if((x+y)%2===parity)cells.push({x,y});
+      }
+      return mark(cells,d,1900,false,"Marsh hex! Step onto an unmarked square.");
+    }
+    if(type==="stormhart"&&radius<=3){
+      for(const k of [-2,0,2])cells.push({x:seen.x-d.y*k,y:seen.y+d.x*k});
+      return mark(cells,d,1700,false,"Forked lightning! Watch for a second flash.");
+    }
+    return false;
+  }
+  function r502Aftershock(type,marked,dir,mark){
+    const cells=[];
+    for(const q of marked){
+      // Flanks of the chain, or the four neighbours of each lightning strike.
+      const offsets=type==="marshal"?[[dir.y,-dir.x],[-dir.y,dir.x]]:DIRS;
+      for(const [dx,dy] of offsets){
+        const cell={x:q.x+dx,y:q.y+dy};
+        if(!cells.some(other=>r483Same(other,cell)))cells.push(cell);
+      }
+    }
+    mark(cells,dir,1550,true,type==="marshal"?"Chains snap back! The centre lane is clear.":"Lightning spreads! The first tiles are clear.");
+  }
   // A cast owns a fixed set of tiles. Recheck its path at impact so a new
   // obstacle can cancel damage but cannot cause a cast to follow a player.
   function r500ChampionStep(e,seen,players,dt,host,map,hooks,world){
@@ -1116,10 +1160,12 @@ window.CCGAI=(()=>{
       r484ClearWindup(e);
       e.moveCooldown=e.attackCooldown=type==="briar"?2100:2600;
       if(!r483Same(e,origin)||!safe(e)||!dir)return true;
-      for(const p of players)if(p.health>0&&marked.some(q=>r483Same(q,p))&&clear(p))hooks.melee?.(e,p,type==="briar"?1:2);
-      if(type==="reaper"&&!second&&e.alive&&players.some(p=>p.health>0&&W.roomAt(world,p.x,p.y)===room)){
-        const next={x:-dir.y,y:dir.x};
-        mark(fan(next),next,1350,true,"Second sweep! Get clear of the new arc.");
+      for(const p of players)if(p.health>0&&marked.some(q=>r483Same(q,p))&&clear(p))hooks.melee?.(e,p,type==="briar"||type==="emberback"||type==="glasswing"?1:2);
+      if((type==="reaper"||type==="marshal"||type==="stormhart")&&!second&&e.alive&&players.some(p=>p.health>0&&W.roomAt(world,p.x,p.y)===room)){
+        if(type==="reaper"){
+          const next={x:-dir.y,y:dir.x};
+          mark(fan(next),next,1350,true,"Second sweep! Get clear of the new arc.");
+        }else r502Aftershock(type,marked,dir,mark);
       }
       return true;
     }
@@ -1127,6 +1173,7 @@ window.CCGAI=(()=>{
     const dx=seen.x-e.x,dy=seen.y-e.y,radius=Math.max(Math.abs(dx),Math.abs(dy));
     const d=Math.abs(dx)>=Math.abs(dy)?{x:Math.sign(dx),y:0}:{x:0,y:Math.sign(dy)};
     if(e.attackCooldown<=0&&clear(seen)){
+      if(r502Cast(type,e,seen,d,radius,mark))return true;
       if(type==="briar"&&radius<=4){
         const row=[-1,0,1].map(i=>({x:seen.x+d.y*i,y:seen.y-d.x*i}));
         if(mark(row,d,1800,false,"Thorns! Step off the marked row."))return true;
@@ -1142,7 +1189,11 @@ window.CCGAI=(()=>{
       }
     }
     if(e.moveCooldown>0)return false;
-    e.moveCooldown=type==="reaper"?520:810;
+    // Ranged casters hold their distance. The marshal closes until the
+    // target is lined up, while the tortoise advances slowly between cracks.
+    e.moveCooldown=type==="reaper"?520:type==="emberback"?1100:type==="marshal"?660:810;
+    if((type==="glasswing"||type==="stormhart")&&radius<=3&&e.attackCooldown>0)return false;
+    if(type==="oracle"&&radius<=2&&e.attackCooldown>0)return false;
     const step=DIRS.map(([x,y])=>({x:e.x+x,y:e.y+y})).filter(q=>open(q)&&passable(e,host,map,q.x,q.y,world)&&man(q,seen)<man(e,seen))
       .sort((a,b)=>dist(a,seen)-dist(b,seen))[0];
     if(!step)return false;
