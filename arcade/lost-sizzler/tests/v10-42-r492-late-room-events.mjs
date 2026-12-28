@@ -69,6 +69,18 @@ for(const roll of [.99,.999999]){a=scenario(roll,s=>s.players[0].armor=5);assert
 for(const armor of [0,-2,12,14,NaN,2.5]){a=scenario(.97,s=>s.players[0].armor=armor);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.ok(Object.is(a.players[0].armor,armor));}
 a=scenario(.97,s=>{s.players[0].armor=20;s.players[0].wearables={head:{armourBonus:6},body:{armourBonus:9}}});assert.equal(a.players[0].armor,21);
 
+// R505: the ambient wake must affect only a powered ordinary nest with a
+// future cooldown, never a scripted/sigil nest or an already-due spawn.
+const wakeNests=()=>[gen("warden-gen",5000),gen("gen0",4000,{powered:false}),gen("gen1",3000,{roomId:9}),gen("gen2",2000,{alive:false}),gen("gen3",0),gen("gen4",NaN),gen("gen5",6000)];
+a=scenario(.1,s=>{s.host.sigilRoomId=9;s.host.generators=wakeNests();});
+assert.deepEqual(a.messages,["MONSTER NEST AWAKENS"]);assert.deepEqual(a.host.generators.map(g=>g.spawnCooldown),[5000,4000,3000,2000,0,NaN,0]);
+for(const roll of [0,.24999]){
+ a=scenario(roll,s=>{s.host.sigilRoomId=9;s.host.generators=wakeNests().slice(0,-1);});
+ assert.deepEqual(a.messages,[]);assert.deepEqual(a.host.generators.map(g=>g.spawnCooldown),[5000,4000,3000,2000,0,NaN]);
+ assert.equal(a.host.nextEvent,42000);assert.equal(a.run.alert,40);
+}
+console.log("R505 ambient nest wake isolation PASS");
+
 // R505: no random room event may interfere with a sealed campaign objective.
 // Cover all legacy and late event bands, not just the former late-event guard.
 const locks=[

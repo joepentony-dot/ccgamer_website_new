@@ -1,3 +1,7 @@
+## 28 December 2026 · R505 ambient nest event isolation
+
+Existing R505 branch parent `e859980fcf4163aa1ef5aace057f8f2bf4667183`. Actual source reproduced the legacy ambient wake selecting a scripted nest instead of the only eligible ordinary nest. Restrict wake to living, powered ordinary gen IDs outside the Sigil room with finite positive cooldown. Preserve event cadence and legitimate wake, leave dead, unpowered, already-due and scripted nests untouched. Modified canonical late-room-events suite passed 644/644 assertions in isolated V8 (old source failed new mixed-nest assertion); full game-play.js syntax parsed. No native Node/Chromium qualification, new event count, release approval, PR, cache or public access change. Current main observed 21e4bb257f51515169c95f0c4f4f583491d23a55; Master Control coordinates production. Next assess meaningful trap variation, cumulative targets and native qualification on fresh main. £0.
+
 ## 28 December 2026 · R505 arena isolation and late-floor restorative event
 
 Parent `3c212fec4f4c48985289eebd89e87ac4cfa1ecd7` on the existing independent Dungeon branch. Current main observed `21e4bb257f51515169c95f0c4f4f583491d23a55`, three commits ahead of the cabinet base; no Dungeon source overlap, shared continuation document needs reconciliation later. Owner reports R504 fully live and 5/5, cabinet published 448x3 and publishing runner repair under Master Control; no duplicated postpush checks or competing release.
