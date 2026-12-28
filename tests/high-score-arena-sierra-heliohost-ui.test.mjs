@@ -1286,3 +1286,59 @@ for(const game of ['Crossfire','Dropzone']){
   });
  }
 }
+
+// A later focus read races the same game's slow automatic board and PB.
+// Each response is captured at dispatch and delivered through the real client.
+for(const game of ['Crossfire','Dropzone']){
+ for(const order of ['focus first','automatic first','sign out']){
+  test(game+' keeps the newer focus snapshot / '+order,async t=>{
+   const x=setup({personalBest:true}),paint=captureArenaPaint(x),fetchFixture=x.scoreFetchImpl;
+   const counts={board:0,best:0},held={};
+   x.scoreFetchImpl=async(url,options)=>{
+    const response=await fetchFixture(url,options);
+    const kind=url.endsWith('_board')?'board':url.endsWith('_personal_best')?'best':null;
+    if(!kind)return response;
+    const n=++counts[kind];
+    if(n===1)return response;
+    const wait=Promise.withResolvers();held[kind+n]=wait;await wait.promise;
+    if(n===2)return response;
+    // A later snapshot from another session of the same fixture member.
+    const point={score:1250,achievedAt:'2026-12-28T00:00:00Z'};
+    return json(kind==='board'?[{displayName:'Fixture Player',...point}]:point);
+   };
+   const drop=game==='Dropzone'?dropFixture(x):null;
+   const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});
+   assert(c);t.after(()=>{c.dispose();for(const d of Object.values(held))d.resolve();});
+   await until(()=>counts.board===1&&counts.best===1,'opening reads');await turn();
+   if(drop)drop.title(c);
+   else for(let i=0;i<25;i++)c.observe(ram(0,true),meta);
+   await startRanked(x,c);
+   if(drop){
+    await until(()=>status(x,'STARTING GAME'),'fresh FIRE');
+    drop.tick(c,0);drop.tick(c,930);drop.tick(c,930,true,25);
+   }else{
+    await until(()=>status(x,'COMMUNITY GAME · SCORE NOT INDEPENDENTLY VERIFIED'),'fresh F1');
+    for(let i=0;i<33;i++)c.observe(ram(0,true),meta);
+    c.observe(ram(0),meta);c.observe(ram(930),meta);
+    for(let i=0;i<25;i++)c.observe(ram(930,true),meta);
+   }
+   await until(()=>held.board2&&held.best2,'settlement reads');
+   x.doc.visibilityState='visible';x.win.dispatchEvent(new Event('focus'));
+   await until(()=>held.board3&&held.best3,'later focus reads');
+   const deliver=async n=>{held['board'+n].resolve();held['best'+n].resolve();await turn();await turn();};
+   if(order==='sign out')x.logout();
+   if(order==='automatic first')await deliver(2);
+   await deliver(3);
+   if(order!=='automatic first')await deliver(2);
+   assert.equal(paint.boards.at(-1)?.rows[0]?.score,1250);
+   assert.equal(paint.best.at(-1),order==='sign out'?null:1250);
+   if(order==='sign out'){
+    assert(!paint.best.includes(930)&&!paint.best.includes(1250));
+    assert(entryControl(x,'SIGN IN'));
+   }else assert(entryControl(x,'PERSONAL BEST · 1,250 POINTS'));
+   assert.deepEqual(counts,{board:3,best:3});
+   assert.deepEqual(actions(x),['board','start','finish','board','board']);
+   assert(x.bestReads.every(r=>r.memberBearer));
+  });
+ }
+}

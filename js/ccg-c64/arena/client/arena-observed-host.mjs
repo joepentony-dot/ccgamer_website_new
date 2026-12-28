@@ -2,7 +2,7 @@
 import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261227_arena_results_v1';
 import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261227_arena_results_v1';
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261227_arena_results_v1';
 export function createObservedArenaHost({enabled=false,paradroidAdmission=false,aztecAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  const profile=admittedArenaRunProfile(gameKey,{paradroidAdmission,aztecAdmission});
  if(enabled!==true||!['c64-paradroid','c64-aztec-challenge'].includes(gameKey)||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;
@@ -21,7 +21,7 @@ export function createObservedArenaHost({enabled=false,paradroidAdmission=false,
   invalidate();const rev=epoch,t=transport();if(!t)return null;
   const next=makeRun({enabled:true,gameKey,paradroidAdmission,aztecAdmission,transport:t,autoRecover:true,prepareStart:()=>current()&&rev===epoch&&observer.canArm===true,
    onStatus:s=>{if(current()&&rev===epoch)onStatus(s);},
-   onBoard:rows=>{if(current()&&rev===epoch)reader.publish(rows);},
+   beginBoardRead:reader.beginRead,onBoard:(rows,order)=>{if(current()&&rev===epoch)reader.publish(rows,order);},
    onResult:d=>{if(current()&&rev===epoch)onResult(d);}});
   if(!next){t.close();return null;}
   run=next;activeTransport=t;

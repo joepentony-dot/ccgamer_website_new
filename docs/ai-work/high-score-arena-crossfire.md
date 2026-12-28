@@ -1,3 +1,13 @@
+## 28 December 2026 — Order successful refreshes across Arena hosts
+
+Detached offline work only. The board reader now allocates a sequence when a settlement or other refresh starts. A later successful response wins in either arrival order, including valid empty boards. Failed reads do not supersede successful reads. The automatic entry panel retains its per-member and per-attempt checks and lets later focus reads settle independently. No new requests, no active flags or scoring policy changes.
+
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern="overlapping|out-of-order|pending private" tests/high-score-arena-paradroid-ranked-cabinet.test.mjs tests/high-score-arena-shared-board-reader.test.mjs` passed 40/40 after the fix.
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern="newer focus snapshot" tests/high-score-arena-sierra-heliohost-ui.test.mjs` passed 6/6 through the mounted Crossfire and Dropzone fixtures. The same new tests against the original runtime in preflight/before failed 4/6 (930 replaced or obscured 1250), with both sign-outs passing. An initial symlink to that runtime was denied by the sandbox, so the comparison used a local copy.
+- `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern=arena-board-reader tests/arena-supabase-result-cache.test.mjs` reproduced three stale imports, then passed 3/3 after aligning the reader to the existing detached Arena revision. All six changed modules passed node --check. This is not a release revision. Recalculate all imports and service worker on a separately approved future integration with real main.
+
+Next run the shared, UI and diagnostic regressions with external fetch disabled. Signed-in production acceptance, the closed games and original local-only Aztec disk remain separate.
+
 ## 28 December 2026 — Offline board and personal best ordering failures
 
 Detached parent 18ebf662d7c24570922e6b369ac0c775898964ba. Main remains e4eedf7955dba620b4738d9aa0cd4e6719d726eb. Matched eight related files to the parent. Added in-memory timing tests across four game profiles, using the real three hosts and shared panel. Synthetic test boundaries only, with no production calls, eligibility or score writes.

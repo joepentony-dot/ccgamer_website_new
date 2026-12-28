@@ -22,7 +22,7 @@ const routes = [
  ['arena/games/aztec-challenge/ranked-cabinet.mjs','../../client/arena-participation.mjs','../../client/arena-supabase-transport.mjs','../../view/arena-entry-panel.mjs'],
  ['arena/view/arena-entry-panel.mjs','../client/arena-supabase-transport.mjs'],
  ['arena/client/arena-participation.mjs','./arena-supabase-transport.mjs'],
- ...['arena-top5-host','arena-top5-dropzone-host','arena-observed-host'].map(name=>['arena/client/'+name+'.mjs','./arena-supabase-transport.mjs','./arena-supabase-ranked-run.mjs'])
+ ...['arena-top5-host','arena-top5-dropzone-host','arena-observed-host'].map(name=>['arena/client/'+name+'.mjs','./arena-supabase-transport.mjs','./arena-supabase-ranked-run.mjs','./arena-board-reader.mjs'])
 ];
 for(const [file,...paths] of routes){
  const parent=file===entry?entry:'js/ccg-c64/'+file;

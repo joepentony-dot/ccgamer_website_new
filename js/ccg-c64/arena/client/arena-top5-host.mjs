@@ -7,7 +7,7 @@ const GAME='c64-crossfire-sierra-online';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
 const PROFILE=arenaScoreProfile(GAME);
 const active=new Set(['starting','booting','running']);
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261227_arena_results_v1';
 export {COMMUNITY_BOARD_LABEL};
 export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurrent=()=>true,prepareStart,onAbortStart=()=>{},onStatus=()=>{},onBoard=()=>{},onResult=()=>{},makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||typeof prepareStart!=='function'||!observer)return null;
@@ -31,7 +31,7 @@ export function createArenaTop5Host({enabled=false,win,fetchImpl,observer,isCurr
   invalidate();const rev=epoch;const transport=create();if(!transport)return false;index=0;
   // Community mode starts from the existing verified cartridge's observed
   // GAME OVER screen. No independent cold-boot proof is claimed.
-  const next=makeRun({enabled:true,gameKey:GAME,transport,autoRecover:true,prepareStart:async()=>current()&&rev===epoch&&await prepare()===true,onStatus:s=>{if(current()&&rev===epoch){if(s.phase==='local-only'){try{onAbortStart();}catch{}}onStatus(s);}},onResult:diagnostic=>{if(current()&&rev===epoch)onResult(diagnostic);},onBoard:rows=>{if(current()&&rev===epoch){boardReader.publish(rows);}}});
+  const next=makeRun({enabled:true,gameKey:GAME,transport,autoRecover:true,prepareStart:async()=>current()&&rev===epoch&&await prepare()===true,onStatus:s=>{if(current()&&rev===epoch){if(s.phase==='local-only'){try{onAbortStart();}catch{}}onStatus(s);}},onResult:diagnostic=>{if(current()&&rev===epoch)onResult(diagnostic);},beginBoardRead:boardReader.beginRead,onBoard:(rows,order)=>{if(current()&&rev===epoch){boardReader.publish(rows,order);}}});
   if(!next){transport.close();return false;}run=next;activeTransport=transport;
   return await next.start({publishName,consent:true});
  }

@@ -13,7 +13,7 @@ function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:
 const TERMINAL=new Set(['recorded','not-ranked','rejected','review-required','expired','cancelled','busy-cancelled','zero-score']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
-export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,aztecAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},now=()=>Date.now(),autoRecover=false,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)}={}){
+export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,aztecAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},beginBoardRead=()=>undefined,onBoard=()=>{},onResult=()=>{},now=()=>Date.now(),autoRecover=false,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)}={}){
  const registered=admittedArenaRunProfile(gameKey,{dropzoneAdmission,paradroidAdmission,aztecAdmission});
  const profile=registered&&{kind:registered.finalKind,min:registered.minScore,max:registered.maxScore};
  if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
@@ -95,7 +95,11 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  }
  async function refreshBoard(){
   if(closed)return;
-  try{const rows=await transport.board(ARENA_BOARD_CAPACITY);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
+  try{
+   const order=beginBoardRead();
+   const rows=await transport.board(ARENA_BOARD_CAPACITY);
+   if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows,order);}
+  }catch{}
  }
  // Do not infer a private best from a public name or from the submitted score.
  async function refreshPersonalBest(){
