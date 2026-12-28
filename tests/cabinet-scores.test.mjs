@@ -210,3 +210,32 @@ test("Omega Race rejects mismatched decimal mirror, HUD, malformed glyphs and at
   f.tick();assert.deepEqual(f.values(),["—","—"]);
   current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
 });
+test("Uridium retains the confirmed game high across a repeated partial centre field",()=>{
+  for(const mobile of [false,true]){
+    const f=fixture(),machine=sample(),panels=mobile?f.panels:f.panels.slice(0,1);
+    const h=mountCabinetScores({panels,entry:uridium,machine,slug:"uridium",isCurrent:()=>true});
+    const digit=(offset,n)=>{
+      machine.mem.ram[0x4800+offset]=n;
+      machine.mem.ram[0x4800+offset+40]=n+128;
+    };
+    f.tick();assert.deepEqual(f.values(),["110","12,000"]);
+    // At low PAL speed two timer ticks can sample the same changing field.
+    digit(95,48);f.tick();f.tick();f.tick();
+    assert.deepEqual(f.values(),["110","12,000"]);
+    digit(95,1);digit(96,3);f.tick();
+    assert.deepEqual(f.values(),["110","12,000"]);
+    f.tick();assert.deepEqual(f.values(),["110","13,000"]);
+    digit(1,48);f.tick();assert.deepEqual(f.values(),["—","—"]);
+    digit(1,1);digit(96,2);f.tick();f.tick();
+    assert.deepEqual(f.values(),["110","12,000"]);
+    h.dispose();assert.equal(f.timers.size,0);
+    assert.deepEqual(f.values(),[]);
+  }
+});
+test("timer ticks on a single emulated PAL frame never confirm partial digits",()=>{
+  const f=fixture(),machine=sample();machine.busTraceFrame=1;
+  const h=mountCabinetScores({...f,machine,entry:uridium,slug:"uridium",isCurrent:()=>true});
+  f.tick();f.tick();assert.deepEqual(f.values(),["—","—"]);
+  machine.busTraceFrame++;f.tick();assert.deepEqual(f.values(),["110","12,000"]);
+  h.dispose();
+});

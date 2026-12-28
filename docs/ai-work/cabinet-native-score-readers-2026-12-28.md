@@ -231,3 +231,80 @@ under these inputs; none of these five is registered. Continue only
 verified isolated development, preserve FaceOff hold, £0, and primary
 Arena priority. Independent qualification and Master Control release
 remain required. No public deployment, score write or access change.
+
+## 13:45 GMT continuation — reconcile the separate Uridium retention correction
+
+Actual published baseline 7d9fb99d02234a29755da31f1c2baa4d290803ab
+(#3481). Existing reader development tip e52bfb91487266a4fa0739dac01ba5c9c9056f99.
+The comparison was diverged only by #3481's protected squash ancestry; all
+common changed file blobs on the two trees were byte-identical except the
+three cumulative native reader/test files and the four new native test
+scripts (plus this separate development receipt). No shared documentation,
+runtime entry points, CSS, service worker, release workflows or Arena
+paths were changed by this continuation.
+
+Integrate the existing fix 61be553188e5b4c47c8e905b749cad4b3ec5207a
+into the cumulative reader registry, without replacing the Defender,
+Pitfall, Q-Bert or Omega Race registrations/decoders. Only the exact
+Uridium registration receives the distinct-PAL-frame sampler guard and
+non-decreasing confirmed game-high protection while the HUD remains valid.
+The other readers keep their previously qualified behavior; in particular
+Pitfall's score can decrease and Omega Race's native game high is not
+silently subjected to Uridium's rules. Invalid HUD, new score owner,
+reset and disposal retain their existing clear behavior. No score service,
+storage, public ranking, user account or pilot change.
+
+Evidence, Node v24.24.0, actual published native emulator sources restored
+and checked against 34 exact dependency blobs; exact selected catalogue,
+firmware and CRT hashes checked. No media/ROM/artwork bytes, game memory
+or screenshots are part of this source-only checkpoint.
+
+- `node --test tests/cabinet-scores.test.mjs`: 12/12 pass, including both
+  retention regressions from 61be5531. Negative control against uncorrected
+  e52bfb9 registry: 10/12 pass, exactly the two Uridium cases fail;
+  reproducible 12,000 -> 2,000 and repeated same-frame false confirmation.
+- `node tests/uridium-native-display.mjs`: 1,420 genuine PAL frames,
+  score 0 -> 10 -> 110, confirmed native high 12,000 retained across every
+  subsequent valid HUD. Both component panel mocks sampled twice each
+  frame, plus a sparse held-frame sequence matching the new browser focus
+  probe (560, 999/1000, 1084/1085, 1164/1165). A real cold reset clears
+  values; all timer/DOM owners cleaned up on disposal. Existing frame
+  assertions retained. This is native execution plus component mocks,
+  not browser or physical-device qualification.
+- Actual play commands for `defender-native-display.mjs`,
+  `pitfall-native-display.mjs`, `qbert-native-display.mjs` and
+  `omega-race-native-display.mjs` all return exit 0 using exact media
+  and previously checked replay assertions; no decoder was changed.
+- Existing browser suite retains all artwork/geometry/CSP/control/
+  rotation/cleanup assertions and all four prior focus options.
+  Added checkout-only `--uridium-native`: replay real port-two inputs,
+  hold the same native PAL frame across two sampler ticks, require
+  confirmation on the next frame, retain 12,000 through score changes
+  and portrait restoration on the three existing profiles.
+  Syntax check passes. Exact staged frame sequence reproduced in native
+  component test as above. Actual Chromium is still blocked locally:
+  /usr/bin/chromium exits 127, /usr/lib/chromium/chromium absent, no
+  bundled executable present. No browser result or physical-phone
+  acceptance claimed. Require actual focused browser qualification
+  with existing zero-cost runner before Master Control integration.
+- Radar Rat Race remains NOT TRACKED. The exact approved CRT
+  d42eb347789689daab789adc0b5501b4453413744a261ea177c4fad624e8d835
+  was probed in 4,000 normal PAL frames with inputs and 4,000 idle
+  frames. The apparent 100 field exists even in the unattended title
+  alongside the instructions, the 20,000 native high and displayed
+  zero current score. The tested gameplay inputs entered the maze but
+  did not provide a verified scored transition; cannot use 100 as a
+  player's score. No guessed registration or rank added.
+
+Keep five native candidate selections, 443 other cabinet selections
+explicitly untracked, independent of the four priority Arena boards.
+No repeated 448 live census, releases, PRs or review requests. Keep
+FaceOff excluded; original authorised 1541 DOS 2.6 firmware remains
+unavailable. The separate keyboard candidate f189ea33fcc39b353998593e7bb329c68eeaa4f7
+must be preserved: it also touches the browser harness, so combine
+both independent test extensions at Master Control's actual integration
+point. This development checkpoint deliberately allocates no v368+
+cache slot and does not change keyboard or release files. Master Control
+owns publishing failure recovery and the Uridium/keyboard cache/release
+sequence. Production still on the verified #3481 baseline during
+preparation. £0.

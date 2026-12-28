@@ -143,7 +143,7 @@ export function readOmegaRaceDisplay(machine){
 
 // Exact-media registrations only; there is no title-only fallback.
 const localReaders=new Map([
-  ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH"}],
+  ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH",retainHigh:true}],
   ["defender",{id:"owner-crt-defender",sha256:"17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38",
     bytes:16464,read:readDefenderDisplay,label:"GAME SCORE",highLabel:null}],
   ["pitfall",{id:"owner-crt-pitfall",sha256:"c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5",
@@ -182,16 +182,28 @@ export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
   const current=line(panels[0],reader.label,"—");
   const high=reader.highLabel?line(panels.at(-1),reader.highLabel,"—"):null;
   const format=n=>n===null?"—":n.toLocaleString("en-GB");
+  let previousFrame;
   function sample(){
     if(disposed||!isCurrent()){dispose();return;}
     try{
+      // Uridium's animated centre may show a partial score on a slow device.
+      // Apply the independently tested different-frame guard only to its
+      // reader; the other exact-media readers keep their qualified semantics.
+      const frame=machine?.busTraceFrame;
+      if(reader.retainHigh&&Number.isInteger(frame)&&frame===previousFrame){
+        timer=win.setTimeout(sample,125);
+        return;
+      }
+      previousFrame=frame;
       const next=reader.read(machine);
       if(!next){
         current.textContent="—";
         if(high)high.textContent="—";
         best=null;
       }else if(next.score===prior?.score){
-        if(next.high!==null&&next.high===prior.high)best=next.high;
+        // A confirmed Uridium game high can rise, but not fall during a valid HUD.
+        // Do not make an unverified assumption about the other titles' highs.
+        if(next.high!==null&&next.high===prior.high&&(!reader.retainHigh||best===null||next.high>best))best=next.high;
         const scoreText=format(next.score),highText=format(best);
         if(current.textContent!==scoreText)current.textContent=scoreText;
         if(high&&high.textContent!==highText)high.textContent=highText;
