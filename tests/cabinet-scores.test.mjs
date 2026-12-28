@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mountCabinetScores,readUridiumDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
+import {mountCabinetScores,readUridiumDisplay,readDefenderDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
 const cabinets=JSON.parse(readFileSync("emulator/c64/desktop-cabinets.json")).entries;
-const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:82144});
+const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:row.slug==="defender"?16464:82144});
 function fixture(){
   const timers=new Set();
   const doc={defaultView:{setTimeout(fn){timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)}},
@@ -14,6 +14,7 @@ function fixture(){
     values:()=>panels.flatMap(panel=>panel.children.map(box=>box.children[0].children[1].textContent))};
 }
 const uridium=entryFor(cabinets.find(row=>row.slug==="uridium"));
+const defender=entryFor(cabinets.find(row=>row.slug==="defender"));
 function sample(){
   const ram=new Uint8Array(65536),regs=new Uint8Array(64);
   regs[17]=27;regs[22]=192;regs[24]=45;
@@ -29,7 +30,7 @@ test("all approved cabinets isolate untracked scores and clean up both layouts",
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const handle=mountCabinetScores({panels,machine:sample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:row.slug==="defender"?["—"]:["NOT TRACKED"],row.slug);
     handle.dispose();
     assert.equal(f.timers.size,0);
     assert.deepEqual(f.values(),[]);
@@ -51,5 +52,41 @@ test("invalid frames, changed media, stale owners and Uridium+ never inherit sco
   assert.deepEqual(f.values(),["—","—"]);
   machine.cia2.vicBank=0;
   assert.equal(readUridiumDisplay(machine),null);
+  current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
+});
+
+function defenderSample(){
+  const ram=new Uint8Array(65536),regs=new Uint8Array(64);
+  regs[17]=27;regs[22]=216;regs[24]=226;
+  for(const [address,value] of [[0x50,1],[0xb1,1],[0xd2,0],[0x31,1],
+    [0x314,0xe5],[0x315,0x94],[0x380a,0x12],[0x3811,0x1a],
+    [0x3815,0x1b],[0x381c,0x13],[0x3858,0],[0x3859,0x51],[0x385a,0x14],
+    [0x3855,9],[0x3856,15],[0x3857,13]])ram[address]=value;
+  return {mem:{ram},vic2:{regs},cia2:{vicBank:0}};
+}
+test("Defender only displays exact CRT's native game score; no high, no bleed",()=>{
+  for(const row of cabinets)for(const mobile of [true,false]){
+    const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
+    const h=mountCabinetScores({panels,machine:defenderSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
+    f.tick();
+    assert.deepEqual(f.values(),row.slug==="defender"?["175"]:row.slug==="uridium"?["—","—"]:["NOT TRACKED"],row.slug);
+    h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
+  }
+  for(const change of [{sha256:"0".repeat(64)},{bytes:16463},{format:"prg"},{id:"owner-crt-defender-64"},{approved:false}]){
+    const f=fixture(),h=mountCabinetScores({...f,entry:{...defender,...change},slug:"defender",machine:defenderSample(),isCurrent:()=>true});
+    assert.deepEqual(f.values(),change.approved===false?[]:["NOT TRACKED"]);
+    assert.equal(f.timers.size,0);h?.dispose();
+  }
+});
+test("Defender rejects menu state, malformed glyphs, wrong video state and stale mounts",()=>{
+  const machine=defenderSample(),f=fixture();let current=true;
+  mountCabinetScores({...f,entry:defender,slug:"defender",machine,isCurrent:()=>current});
+  assert.deepEqual(f.values(),["—"]);f.tick();assert.deepEqual(f.values(),["175"]);
+  for(const [address,value] of [[0x50,0],[0xb1,0],[0xd2,4],[0x314,0x31],[0x3859,0],[0x3856,0],[0x3857,18]]){
+    const prior=machine.mem.ram[address];machine.mem.ram[address]=value;
+    assert.equal(readDefenderDisplay(machine),null,address.toString(16));f.tick();assert.deepEqual(f.values(),["—"]);
+    machine.mem.ram[address]=prior;f.tick();f.tick();assert.deepEqual(f.values(),["175"]);
+  }
+  machine.vic2.regs[24]=20;assert.equal(readDefenderDisplay(machine),null);
   current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
 });

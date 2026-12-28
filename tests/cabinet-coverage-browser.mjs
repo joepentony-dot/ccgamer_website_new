@@ -6,15 +6,24 @@ import {createHash} from "node:crypto";
 import {createRequire} from "node:module";
 import {setTimeout as sleep} from "node:timers/promises";
 import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwork-browser-csp.mjs";
-import {verifiedSelections} from "./desktop-immersive-serving-release.mjs";
+
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
+const focus=process.argv.includes("--defender-native");
+assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
 const sha=b=>createHash("sha256").update(b).digest("hex");
 const read=path=>fs.readFileSync("."+path);
 const manifest="/emulator/c64/desktop-cabinets.json";
-const rows=JSON.parse(read(manifest)).entries;
-assert.equal(verifiedSelections.size,448);
+const allRows=JSON.parse(read(manifest)).entries;
+const rows=focus?allRows.filter(row=>row.slug==="defender"):allRows;
+const verifiedSelections=focus?new Map(rows.map(row=>{
+  const entry=JSON.parse(read("/emulator/c64/library.json")).entries.find(e=>e.id===row.entryId);
+  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===16464);
+  return [row.slug,entry];
+})):(await import("./desktop-immersive-serving-release.mjs")).verifiedSelections;
+assert.equal(rows.length,focus?1:448);
+assert.equal(verifiedSelections.size,focus?1:448);
 
 async function publicFile(path,expected,attempts=3,delay=3000){
   if(!live)return read(path.endsWith("/")?path+"index.html":path);
@@ -98,7 +107,7 @@ for(const {mobile,width,height,scale,zoom} of [
   });
   await page.goto("http://localhost/");
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
-  await page.evaluate(async ({mobile,zoom})=>{
+  await page.evaluate(async ({mobile,zoom,focus})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
     const controls=[...cabinet.querySelectorAll("[data-mobile-playbar],[data-mobile-game-actions],.ccg-c64-touch-controls,.ccg-c64-touch-options,.ccg-c64-mobile-keyboard,.ccg-c64-mobile-vault")];
     const boxes=()=>[screenBezel,...controls].map(el=>el.getBoundingClientRect().toJSON());
@@ -121,14 +130,27 @@ for(const {mobile,width,height,scale,zoom} of [
       const data=await bytes("/selection");
       let machine={};
       const frames=n=>{for(let i=0;i<n;i++)if(!machine.runFrame())throw Error("CPU stopped");};
-      if(slot){
+      if(slot||focus){
         const {C64Machine}=await import("/js/ccg-c64/core/machine.js");
         machine=new C64Machine();
         const rom=file=>bytes("/emulator/c64/firmware/"+file+".bin");
         machine.loadROMs({kernal:await rom("kernal-901227-03"),basic:await rom("basic-901226-01"),charRom:await rom("chargen-901225-01")});
         machine.loadCartridge(data);
-        frames(240);
+        if(slot)frames(240);
       }
+      const defenderFrames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          machine.cia1.setKey(...KEY_MAP.F1,i>=350&&i<360);
+          machine.cia1.setKey(...KEY_MAP.Space,i>=500&&i<510);
+          let p=0xff;
+          if(i>=650&&i<680)p=0xef;
+          if(i>=800)p=(i%40<20?0xef:0xff)&(i%400<250?0xf7:0xfb);
+          machine.joyPort1=p;machine.joyPort2=0xff;
+          frames(1);
+        }
+      };
+      if(focus)await defenderFrames(1,400);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
       else handle=await (slot?mod.mountTurricanCabinet:mod.mountDesktopCabinet)(game);
@@ -154,8 +176,17 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
-      const native=slug==="uridium";
-      if(status().length!==(native?2:1)||!status().at(-1).textContent.includes(native?"GAME HIGH":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      const uridium=slug==="uridium",defender=slug==="defender";
+      if(status().length!==(uridium?2:1)||!status().at(-1).textContent.includes(uridium?"GAME HIGH":defender?"GAME SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      if(focus){
+        if(!status()[0].textContent.includes("—"))throw Error("Defender menu score leaked");
+        await defenderFrames(401,1500);
+        const deadline=performance.now()+3000;
+        while(status()[0]?.querySelector("strong")?.textContent!=="175"){
+          if(performance.now()>deadline)throw Error("Defender actual score not rendered");
+          await new Promise(r=>setTimeout(r,30));
+        }
+      }
       for(const node of status()){
         const r=node.getBoundingClientRect();
         if(!r.height||!r.width||r.left<bounds.left-1||r.right>bounds.right+1||
@@ -184,7 +215,7 @@ for(const {mobile,width,height,scale,zoom} of [
       }
       if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
     };
-  },{mobile,zoom});
+  },{mobile,zoom,focus});
   for(const row of rows){
     const entry=verifiedSelections.get(row.slug);
     gameBytes=media(entry);
