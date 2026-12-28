@@ -375,3 +375,66 @@ earlier readers, the separate Uridium retention fix and its tests remain.
 442 other artwork selections still untracked, independent of the four
 priority Arena leaderboards. Keep FaceOff excluded, owner-only firmware
 authorization outstanding, all existing safeguards and £0 expenditure.
+
+## 15:46 GMT continuation — Gorf native local display
+
+Development parent 48d5cf87f5f13d3641fc6441ffced00d2d5f87a2.
+At preflight main remained 21e4bb257f51515169c95f0c4f4f583491d23a55
+(#3484). Actual comparison from #3481 showed only seven publishing,
+continuation and sitemap paths; no cabinet or native core changes.
+Preserve Master Control's separate Uridium retention and keyboard
+release, existing candidate readers, four Arena priority and FaceOff
+exclusion; no cache, PR, release, production or access changes here.
+
+The exact approved Gorf selection, owner-crt-gorf, original 16K CRT,
+16,464 bytes, SHA-256
+c6ed057da40040fb7dbace9924880aaa2c7ceeadd0c6bc2e92f2f43fdc1fdf14,
+has actual scored native play. Its approved artwork, 62,320 bytes,
+SHA-256 2464932b49a131dfb32b5b547f8a7426a171a11467d800b84f47c804716d0a60,
+was checked; existing 34 native core dependency Git blobs, media,
+firmware hashes and catalogue/manifest identities matched the exact
+development parent. Source-only changes, no new media or artwork.
+
+- Read-only GAME SCORE, not PB, game high, rank or server score.
+  Require exact CRT identity, gameplay/VIC mode, visible score/HSCORE
+  labels, a nonempty contiguous native reserve-ship strip and matching
+  six decimal glyphs and three packed-decimal mirror bytes. The native
+  attract demo activates the same video/game state and shows the score
+  HUD with zero reserves. Last ship with zero reserves and the Hall of
+  Fame therefore remain deliberately unavailable; no fabricated final
+  or game-high value. Native framebuffer at frame 1000 visually showed
+  SCORE 000100, five reserves and HSCORE 000000. At frame 3500 the
+  distinct native Hall of Fame showed 700; deliberately not accepted
+  by this conservative reader.
+- Node v24.24.0, tests/gorf-native-display.mjs play: PASS, 6,000 PAL
+  frames of actual keyboard/joystick port 1 input; 2,287 valid frames,
+  score 0 at frame 671, 50 at 774, 100 at 949, 150 at 1751, 200 at
+  2335, 250 at 2495, 300 at 2527, 350 at 2623, 400 at 2731, 450 at
+  2767, 500 at 2781, 550 at 2847, unavailable after 2958. No score
+  injection. Real cold reset clears.
+- Port2 control: PASS, 6,000 PAL frames; genuine started game,
+  1,755 valid frames and only 0, withheld after 2426. Idle: PASS,
+  6,000 actual unattended frames including the native attract sequence,
+  zero accepted. Both cold resets clear. Total 18,000 native replay
+  frames; no full multi-stage or physical handset qualification.
+- node --test tests/cabinet-scores.test.mjs: 16/16 PASS, all previous
+  Uridium, Defender, Pitfall, Q-Bert, Omega Race and Wizard of Wor
+  tests retained, exact selection across both panel mocks, malformed
+  glyphs and mirror, attract-like state, stale cleanup and no
+  cross-title identity bleed. Syntax checks of source, native test and
+  cabinet browser harness passed. New checkout-only --gorf-native
+  focus uses the verified sequence through frame 1000 for real score
+  100, keeps existing CSP, media/art, layout, control, portrait
+  restoration and cleanup checks on all three existing profiles.
+  Actual Chromium remains unavailable locally, so no browser or
+  physical handset claim and no repeat published 448 census.
+- Wizard of Wor blue HUD remains withheld: new direct port-two and
+  both-port 8,500 frame exploratory traces never showed a positive
+  blue score. The previously verified yellow reader is unchanged.
+
+Seven selected editions have locally native-tested candidate readers.
+441 other artwork selections remain explicitly untracked, separate
+from the four primary Arena leaderboards. Preserve all prior safeguards;
+Master Control alone reconciles the browser harness with the separate
+keyboard correction and allocates a future cache slot. No PR, release,
+score write, pilot or public access change and £0 expenditure.

@@ -167,6 +167,39 @@ export function readWizardOfWorDisplay(machine){
   return score===null?null:{score,high:null};
 }
 
+// Gorf exact approved 16K CRT. The attract demo can share the entire
+// score HUD and gameplay mode. Require the native reserve-ship strip:
+// a real zero-reserve last ship is conservatively withheld, not guessed.
+// Compare the six visible score glyphs with the game's little-endian BCD.
+export function readGorfDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==216||regs[24]!==2||
+     ram[0x0d]!==1||ram[0x06]!==11||ram[0x45]!==7)return null;
+  if(![0x2f,0x21,0x2c,0x2e,0x23,0x3d].every((v,i)=>ram[0x4001+i]===v)||
+     ![0x26,0x2f,0x21,0x2c,0x2e,0x23,0x3d].every((v,i)=>ram[0x401b+i]===v))return null;
+  let reserve=0,blank=false;
+  for(let i=0x4011;i<=0x4015;i++){
+    const glyph=ram[i];
+    if(glyph===0){blank=true;continue;}
+    if(glyph!==0x3e||blank)return null;
+    reserve++;
+  }
+  if(!reserve)return null;
+  let score=0,mirror=0;
+  for(let i=0x4007;i<=0x400c;i++){
+    const glyph=ram[i];
+    if(glyph<0x33||glyph>0x3c)return null;
+    score=score*10+glyph-0x33;
+  }
+  for(let i=0xb3;i>=0xb1;i--){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(tens>9||units>9)return null;
+    mirror=mirror*100+tens*10+units;
+  }
+  return mirror===score?{score,high:null}:null;
+}
+
 // Exact-media registrations only; there is no title-only fallback.
 const localReaders=new Map([
   ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH",retainHigh:true}],
@@ -176,6 +209,8 @@ const localReaders=new Map([
     bytes:8272,read:readPitfallDisplay,label:"GAME SCORE",highLabel:null}],
   ["omega-race",{id:"owner-crt-omega-race",sha256:"4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a",
     bytes:8272,read:readOmegaRaceDisplay,label:"GAME SCORE",highLabel:"GAME HIGH"}],
+  ["gorf",{id:"owner-crt-gorf",sha256:"c6ed057da40040fb7dbace9924880aaa2c7ceeadd0c6bc2e92f2f43fdc1fdf14",
+    bytes:16464,read:readGorfDisplay,label:"GAME SCORE",highLabel:null}],
   ["wizard-of-wor",{id:"owner-crt-wizard-of-wor",sha256:"bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60",
     bytes:16464,read:readWizardOfWorDisplay,label:"YELLOW SCORE",highLabel:null}],
   ["q-bert",{id:"owner-crt-q-bert",sha256:"aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7",

@@ -10,7 +10,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -194,8 +194,8 @@ for(const {mobile,width,height,scale,zoom} of [
           frames(1);
         }
       };
-      const nativeFrames=focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:["omega-race","wizard-of-wor"].includes(focus)?omegaFrames:defenderFrames;
-      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor"].includes(focus)?250:400;
+      const nativeFrames=focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
+      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf"].includes(focus)?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
@@ -222,7 +222,7 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
-      const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall"].includes(slug);
+      const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf"].includes(slug);
       if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":slug==="q-bert"?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       if(focus==="uridium"){
@@ -246,9 +246,9 @@ for(const {mobile,width,height,scale,zoom} of [
         }
       }else if(focus){
         if(!status()[0].textContent.includes("—"))throw Error(focus+" menu score leaked");
-        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:omega?1400:focus==="wizard-of-wor"?1100:1500);
+        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:omega?1400:focus==="wizard-of-wor"?1100:focus==="gorf"?1000:1500);
         const deadline=performance.now()+3000;
-        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":omega?"350":focus==="wizard-of-wor"?"100":"175")){
+        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":omega?"350":["wizard-of-wor","gorf"].includes(focus)?"100":"175")){
           if(performance.now()>deadline)throw Error(focus+" actual score not rendered");
           await new Promise(r=>setTimeout(r,30));
         }
@@ -290,7 +290,7 @@ for(const {mobile,width,height,scale,zoom} of [
           if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
             throw Error("Native cabinet lost verified scores while temporarily hidden");
           if(focus){
-            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="wizard-of-wor"?"100":"175";
+            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
             if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
             if(focus==="uridium"&&status()[1]?.querySelector("strong")?.textContent!=="12,000")throw Error("Uridium high changed on portrait restore");
           }
