@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 import queue
 import threading
+import time
 from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[2]
@@ -203,7 +204,8 @@ class SessionEvidence:
         "starving for",
     )
     FAILURE_TYPES = ("disallowed", "request-failed", "http-status", "javascript",
-                     "popup", "crash", "websocket", "navigation", "page-closed", "storage", "cookie")
+                     "popup", "crash", "websocket", "navigation", "page-closed", "storage", "cookie",
+                     "transport-lifecycle")
 
     def __init__(self):
         self.markers = dict.fromkeys(self.MARKERS, 0)
@@ -211,6 +213,7 @@ class SessionEvidence:
         self._document_boundary = None
         self._cookie_boundary = None
         self._cookie_response_checks = 0
+        self._pending_http_requests = 0
 
     def console(self, event):
         for marker in self.markers:
@@ -237,6 +240,39 @@ class SessionEvidence:
         finally:
             self._cookie_response_checks -= 1
 
+    def request_started(self, _request):
+        # Retain only a numeric lifecycle balance, not Request objects, URLs,
+        # response bodies, or private launch capability. A response event means
+        # headers arrived; only requestfinished confirms the body completed.
+        self._pending_http_requests += 1
+
+    def request_ended(self, _request, *, failed=False):
+        if failed:
+            self.fail("request-failed")
+        if self._pending_http_requests <= 0:
+            self.fail("transport-lifecycle")
+        else:
+            self._pending_http_requests -= 1
+
+    def assert_transport_complete(self):
+        self.assert_clean()
+        if self._pending_http_requests:
+            raise RuntimeError("Private session HTTP requests still in flight; no completed boundary verified")
+
+    def wait_for_transport(self, page):
+        # Give ordinary loopback asset/range requests a bounded chance to
+        # finish; pump Playwright on the owning thread. No sleep or hidden
+        # retries when transport is already complete. A late body failure
+        # remains terminal even if the request count returns to zero.
+        deadline = time.monotonic() + 3
+        while self._pending_http_requests:
+            self.assert_clean()
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            page.wait_for_timeout(min(50, remaining * 1000))
+        self.assert_transport_complete()
+
     def assert_clean(self):
         failed = {k: v for k, v in self.failures.items() if v}
         if failed:
@@ -244,6 +280,7 @@ class SessionEvidence:
 
     def verify_boundary(self, page):
         self.assert_clean()
+        self.wait_for_transport(page)
         if self._document_boundary is not None:
             self._document_boundary(page)
         try:
@@ -271,6 +308,10 @@ class SessionEvidence:
         self.assert_clean()
         if self._document_boundary is not None:
             self._document_boundary(page)
+        # A new request can start while browser storage/cookie observations
+        # dispatch callbacks. Do not preserve or certify a checkpoint across
+        # an incomplete body; the earlier bounded wait is not a stale pass.
+        self.assert_transport_complete()
 
     def attach(self, ctx, page, launch_url, browser_local_folder):
         # One new blank page, one exact immutable launch document. Same-origin
@@ -328,7 +369,9 @@ class SessionEvidence:
         page.on("console", self.console)
         page.on("pageerror", lambda _: self.fail("javascript"))
         page.on("crash", lambda _: self.fail("crash"))
-        ctx.on("requestfailed", lambda _: self.fail("request-failed"))
+        ctx.on("request", self.request_started)
+        ctx.on("requestfinished", self.request_ended)
+        ctx.on("requestfailed", lambda request: self.request_ended(request, failed=True))
         ctx.on("response", self.response)
         ctx.on("page", lambda _: self.fail("popup"))
 
@@ -435,7 +478,7 @@ def start_verified_guest(page, start, evidence, browser_local_folder, preload=No
     try:
         if page.evaluate(ARM_START_JS) is not True:
             raise RuntimeError("Private Start activation interlock unavailable")
-        evidence.assert_clean()
+        evidence.assert_transport_complete()
         start.click()
     finally:
         consumed = page.evaluate(FINISH_START_JS) is True

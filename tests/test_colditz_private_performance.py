@@ -324,6 +324,102 @@ console.log(JSON.stringify(await eval('('+source+')')()));
         with self.assertRaisesRegex(RuntimeError, "storage"):
             evidence.assert_clean()
 
+    def test_transport_boundary_rechecks_new_request_during_storage_and_latches_failure(self):
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        def storage(_):
+            evidence.request_started(object())
+            return clean_storage_receipt()
+        with self.assertRaisesRegex(RuntimeError, "HTTP requests still in flight"):
+            evidence.verify_boundary(SimpleNamespace(evaluate=storage))
+        evidence.assert_clean()
+        evidence.request_ended(object(), failed=True)
+        self.assertEqual(evidence._pending_http_requests, 0)
+        with self.assertRaisesRegex(RuntimeError, "request-failed"):
+            evidence.verify_boundary(SimpleNamespace(evaluate=lambda _: clean_storage_receipt()))
+
+    def test_transport_wait_pumps_completion_and_counts_unbalanced_events_as_failure(self):
+        from types import SimpleNamespace
+        evidence = GAMEPLAY.SessionEvidence()
+        calls = []
+        evidence.request_started(object())
+        def pump(ms):
+            self.assertGreater(ms, 0)
+            self.assertLessEqual(ms, 50)
+            calls.append(ms)
+            evidence.request_ended(object())
+        page = SimpleNamespace(evaluate=lambda _: clean_storage_receipt(), wait_for_timeout=pump)
+        evidence.verify_boundary(page)
+        self.assertEqual(len(calls), 1)
+        evidence.verify_boundary(page)
+        self.assertEqual(len(calls), 1)
+        evidence.request_ended(object())
+        with self.assertRaisesRegex(RuntimeError, "transport-lifecycle"):
+            evidence.verify_boundary(page)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional Chromium fixture")
+    def test_native_checkpoint_boundary_requires_completed_response_bodies(self):
+        # Actual Chromium receives HTTP 200 headers but the body is still
+        # in flight. The old boundary only looked at status and cookies;
+        # a failed/truncated late body could cross a checkpoint receipt.
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from playwright.sync_api import sync_playwright
+
+        release = threading.Event()
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                if self.path == "/slow":
+                    self.send_header("Content-Length", "8")
+                    self.end_headers()
+                    self.wfile.write(b"part")
+                    self.wfile.flush()
+                    if release.wait(10):
+                        self.wfile.write(b"done")
+                    return
+                self.end_headers()
+                self.wfile.write(b'<title>synthetic session</title><link rel=icon href="data:,">')
+            def log_message(self, *args):
+                pass
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            launch = f"http://127.0.0.1:{server.server_port}/private/boxedwine.html"
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.launch(headless=True)
+                    try:
+                        ctx = browser.new_context(service_workers="block")
+                        try:
+                            page = ctx.new_page()
+                            evidence = GAMEPLAY.SessionEvidence()
+                            evidence.attach(ctx, page, launch, True)
+                            page.goto(launch)
+                            evidence.verify_boundary(page)
+                            # Resolve on response headers, not body completion.
+                            self.assertTrue(page.evaluate("""async () => {
+                                const response = await fetch('/slow');
+                                window.fixtureBody = response.text();
+                                return response.ok;
+                            }"""))
+                            with self.assertRaisesRegex(RuntimeError, "HTTP requests still in flight"):
+                                evidence.verify_boundary(page)
+                            evidence.assert_clean()  # incomplete is not a violation yet
+                            release.set()
+                            self.assertEqual(page.evaluate("fixtureBody"), "partdone")
+                            evidence.verify_boundary(page)
+                        finally:
+                            release.set()
+                            ctx.close()
+                    finally:
+                        browser.close()
+            finally:
+                release.set()
+                server.shutdown()
+                thread.join(timeout=5)
+
     def test_private_cookie_evidence_rejects_occupied_or_unavailable_context(self):
         from types import SimpleNamespace
         launch = "http://127.0.0.1:9876/private/boxedwine.html?storage=memory"
@@ -915,7 +1011,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
     def test_shared_start_requires_one_consumed_guarded_activation(self):
         from types import SimpleNamespace
         for scenario in ("valid", "guard-absent", "not-consumed", "interrupted-click",
-                         "evidence-failed-while-arming"):
+                         "evidence-failed-while-arming", "request-started-while-arming"):
             with self.subTest(scenario=scenario):
                 events = []
                 evidence = GAMEPLAY.SessionEvidence()
@@ -929,6 +1025,8 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                         events.append("arm")
                         if scenario == "evidence-failed-while-arming":
                             evidence.fail("navigation")
+                        if scenario == "request-started-while-arming":
+                            evidence.request_started(object())
                         return scenario != "guard-absent"
                     if source == GAMEPLAY.FINISH_START_JS:
                         events.append("finish")
@@ -949,7 +1047,7 @@ class PrivateLocalFolderReadback(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         GAMEPLAY.start_verified_guest(page, start, evidence, False)
                     self.assertEqual(events, ["arm", "finish"] if scenario in
-                                     ("guard-absent", "evidence-failed-while-arming")
+                                     ("guard-absent", "evidence-failed-while-arming", "request-started-while-arming")
                                      else ["arm", "click", "finish"])
 
     def test_executable_start_interlock_blocks_early_duplicate_and_replaced_activation(self):
