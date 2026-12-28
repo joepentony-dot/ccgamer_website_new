@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-// Use the movement owner for every approach tile and a held input for the threshold.
+// Use the movement owner for every approach tile and a real directional input at the threshold.
 // No teleport, course mutation or completion shortcut.
 export async function crossDoor(page,next,index,control="keyboard"){
   await page.waitForFunction(()=>mode==="playing"&&host?.trainingFixture?.complete&&host.r504CourseExit,null,{timeout:20000});
@@ -28,15 +28,11 @@ export async function crossDoor(page,next,index,control="keyboard"){
   if(control==="touch"){
     const button=page.locator('.v104-touch-btn[data-dir="'+key.slice(5).toLowerCase()+'"]:visible');
     await button.waitFor({state:"visible"});
-    const rect=await button.boundingBox();
-    const client=await page.context().newCDPSession(page);
-    try{
-      await client.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:rect.x+rect.width/2,y:rect.y+rect.height/2}]});
-      await arrived();
-    }finally{
-      await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
-      await client.detach();
-    }
+    // The touch pad commits a step on pointerdown. Keep the original
+    // Playwright device session active through the return to campaign play.
+    await button.tap();
+    await arrived();
+    assert.ok(await page.evaluate(()=>navigator.maxTouchPoints>0),"mobile touch retained after handoff");
   }else if(control==="gamepad"){
     // Simulate a standard pad at the browser boundary. The installed controller
     // host must reserve the slot, observe neutral and deliver the movement.

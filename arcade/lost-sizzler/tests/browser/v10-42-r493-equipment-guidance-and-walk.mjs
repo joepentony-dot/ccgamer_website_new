@@ -28,7 +28,7 @@ try{
   await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
   await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
-  const press=async l=>{await l.scrollIntoViewIfNeeded();await(spec.touch?l.tap():l.click())};
+  const press=async l=>{await l.waitFor({state:"visible"});await(spec.touch?l.tap():l.click())};
   const coach=page.locator(".r493-equipment-coach"),lead=coach.locator(".r493-practice-next");
   const checkJacket=async()=>{
    await page.waitForFunction(()=>mode==="inventory"&&host.trainingFixture.gearStage===0);
@@ -41,7 +41,7 @@ try{
    assert.ok(geom.visible&&geom.left>=-1&&geom.right<=geom.width+1&&geom.scroll<=geom.client+1&&geom.bottom<=geom.loadoutTop+1,JSON.stringify(geom));
   };
   const carried=async id=>page.locator('#inventory-list [data-r80-equip="'+await page.evaluate(id=>p1.inventory.findIndex(i=>i.trainingGearId===id),id)+'"]');
-  const openInventory=async()=>{if(spec.touch)await press(page.locator('#v104-touch-controls [data-action="inventory"]'));else await page.keyboard.press("Tab");await page.waitForFunction(()=>mode==="inventory")};
+  const openInventory=async()=>{if(spec.touch)await press(page.locator('#v104-touch-controls.active [data-action="inventory"]'));else await page.keyboard.press("Tab");await page.waitForFunction(()=>mode==="inventory")};
   try{
    await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});

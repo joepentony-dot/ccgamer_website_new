@@ -1,3 +1,9 @@
+## 28 December 2026 · R504 connected course 21/21 browser pass
+
+#3480 c31442c7a8 passed the assisted native 21-room course including 20 keyboard crossings. An older broad startup test waited for the retired auto-transition popup. Replace that expectation with real doorway movement. Full fresh checks and reviews remain required, access closed.
+
+The 320-wide equipment check crossed by touch then could not see campaign Items. Use the existing session's real tap and require visible activated controls. Fresh browser validation pending.
+
 ## 28 December 2026 · R504 HUD regression harness
 
 #3480 at 900517ccc5 cleared R415, 21 authored starts and R504 doorway checks. Full qualification stopped in R93 at a missing course helper. Import the real course HUD functions in the extracted test and check the directions in addition to existing standalone and campaign assertions. Native Node R93 passed locally. Hosted checks and reviews must follow this new head.
