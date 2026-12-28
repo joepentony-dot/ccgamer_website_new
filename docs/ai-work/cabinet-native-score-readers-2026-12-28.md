@@ -308,3 +308,70 @@ cache slot and does not change keyboard or release files. Master Control
 owns publishing failure recovery and the Uridium/keyboard cache/release
 sequence. Production still on the verified #3481 baseline during
 preparation. £0.
+
+## 14:46 GMT continuation — Wizard of Wor (yellow HUD only)
+
+Parent of this development-only successor:
+`b9d19ac7303c116a65995a9bc57e8b85b448a559`. Actual main at preflight
+`21e4bb257f51515169c95f0c4f4f583491d23a55` (#3484 generated archive,
+following #3483 publishing recovery). Compared with #3481, these
+production updates affect publishing workflow, documentation and
+sitemaps, not the native cabinet code or catalogue. #3482 remains
+separate, active draft at `2c28732138d5be3ef6111cc880ec7106794947af`
+when inspected. Do not overwrite its keyboard/viewport/browser changes.
+Master Control must reconcile the combined browser test and cache
+version from actual main at its integration slot. No PR or release
+from this development job.
+
+Concrete new native evidence from previously retained Wizard of Wor
+play snapshots showed the right yellow HUD increase while the left
+blue HUD remained zero. The exact approved selection is
+`owner-crt-wizard-of-wor`, original 16K CRT, 16,464 bytes,
+SHA-256 `bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60`.
+Existing artwork, 46,326 bytes, independently verified SHA-256
+`5ed82816d831555b1a45661663eee5b9489d8f38bbb4504206641b36213c926a`.
+Exact current main catalogue/manifest blob identities, native core
+machine blob identity, original firmware hashes, cartridge hardware 0 and
+media identity checked. No game, firmware, artwork, framebuffer or RAM
+bytes are added to this checkpoint.
+
+- New read-only **YELLOW SCORE** field, not PLAYER 1, high, PB, rank,
+  or a server score. Check the native maze video mode and game state,
+  radar surround, score-box boundaries, and the actual yellow decimal
+  mirror against both visible glyph halves. Leading blanks are guarded.
+  The exact native artwork/media registration is mandatory. Blue's
+  separate score remains untracked: do not infer its control ownership
+  or represent the yellow value as the current account's score.
+- Native Node v24.24.0 play: 5,000 PAL frames, real keyboard matrix and
+  joystick port 1, initial title withheld, 4,149 valid maze frames,
+  0 at 852, 100 at 1064, 200 at 2573, 300 at 2899. No points were
+  injected. The earlier expected title return at 3500 was disproved by
+  the independent native trace (the game still had a live 300 HUD);
+  corrected that test to the observed stable 300 at 3500 and 4800,
+  reran and passed. Cold reset clears the field.
+- Port 2 negative control: 5,000 PAL frames, enters genuine maze at
+  852, 3,313 valid frames of unscored yellow 0; title return at 4165
+  and all frames from 4800 withheld. Exact final replay passed.
+- Idle: 5,000 untouched title/instructions/hi-score display frames,
+  none accepted; cold reset clear. Together 15,000 replay frames.
+  The tested scored range was 0–300; higher scores, blue field, full
+  two-player mode, complete scored game-over/restart, physical touch
+  and browser timing are not qualified.
+- `node --test tests/cabinet-scores.test.mjs` 14/14 passed, including
+  all previous Uridium retention and cross-selection lifecycle tests
+  unchanged in meaning; new exact-media isolation, both panel mocks,
+  malformed mirror/glyph, title, wrong edition, and disposal checks.
+  Syntax checks of new native replay and cabinet browser harness pass.
+  Checkout-only `--wizard-of-wor-native` uses the proven first 1,100
+  native frames, expected 100, all existing geometry, control bounds,
+  CSP, restored portrait and cleanup assertions across three profiles.
+  No actual Chromium here: launcher still lacks executable binary.
+  Require focused actual browser qualification and normal release gates.
+  No new full artwork census, public deployment or score service access.
+
+Cumulative native **candidate** readers: six selected editions (Uridium,
+Defender, Pitfall, Q-Bert, Omega Race, Wizard of Wor yellow HUD). All five
+earlier readers, the separate Uridium retention fix and its tests remain.
+442 other artwork selections still untracked, independent of the four
+priority Arena leaderboards. Keep FaceOff excluded, owner-only firmware
+authorization outstanding, all existing safeguards and £0 expenditure.

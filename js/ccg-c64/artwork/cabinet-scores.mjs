@@ -141,6 +141,32 @@ export function readOmegaRaceDisplay(machine){
   return {score,high};
 }
 
+// Wizard of Wor's selected 16K CRT has distinct blue and yellow HUDs.
+// Only the yellow field has a verified scored replay. Match its digit mirror
+// and both character halves; never reinterpret it as a personal best or rank.
+export function readWizardOfWorDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0||
+     regs?.[17]!==27||regs[22]!==31||regs[24]!==18||
+     ram[0x8d]!==0x81||ram[0x8e]!==0xbf)return null;
+  const cell=(r,c)=>ram[0x400+r*40+c];
+  // Maze radar surround, plus the yellow native score box, not the
+  // high-score screen which can also show two numeric boxes.
+  if(![0x7a,0x69,0x6c,0x69,0x7a].every((glyph,i)=>cell(18,17+i)===glyph)||
+     ![21,24].every(r=>Array.from({length:10},(_,i)=>cell(r,29+i)).every(glyph=>glyph===0x3d))||
+     ![22,23].every(r=>cell(r,29)===0x3d&&cell(r,38)===0x3d))return null;
+  const top=[0x10,0x11,0x12,0x12,0x13,0x14,0x15,0x16,0x17,0x18];
+  const bottom=[0x24,0x25,0x26,0x27,0x28,0x29,0x2e,0x2a,0x2b,0x2c];
+  let score=null;
+  for(let i=0;i<6;i++){
+    const digit=ram[0x22f+i],upper=cell(22,31+i),lower=cell(23,31+i);
+    if(digit===0x25&&score===null&&i<5&&upper===0&&lower===0)continue;
+    if(digit>9||upper!==top[digit]||lower!==bottom[digit])return null;
+    score=(score??0)*10+digit;
+  }
+  return score===null?null:{score,high:null};
+}
+
 // Exact-media registrations only; there is no title-only fallback.
 const localReaders=new Map([
   ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH",retainHigh:true}],
@@ -150,6 +176,8 @@ const localReaders=new Map([
     bytes:8272,read:readPitfallDisplay,label:"GAME SCORE",highLabel:null}],
   ["omega-race",{id:"owner-crt-omega-race",sha256:"4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a",
     bytes:8272,read:readOmegaRaceDisplay,label:"GAME SCORE",highLabel:"GAME HIGH"}],
+  ["wizard-of-wor",{id:"owner-crt-wizard-of-wor",sha256:"bde1e911b7a41ffe8149c0289fd6a6bb58222267422724bfd03ceefdaef55b60",
+    bytes:16464,read:readWizardOfWorDisplay,label:"YELLOW SCORE",highLabel:null}],
   ["q-bert",{id:"owner-crt-q-bert",sha256:"aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7",
     bytes:16464,read:readQbertDisplay,label:"PLAYER 1",highLabel:null}],
 ]);
