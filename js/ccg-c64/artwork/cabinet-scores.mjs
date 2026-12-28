@@ -57,11 +57,54 @@ export function readDefenderDisplay(machine){
   return {score,high:null};
 }
 
+// Pitfall's selected 8K CRT: the native score is packed decimal, not the
+// sprite-rendered countdown. Attract mode retains 2,000 in RAM and in the
+// HUD; the 0x80 gameplay state is required to distinguish actual play.
+export function readPitfallDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==27||regs[22]!==16||regs[24]!==8||
+     ram[0x69]!==0x80||ram[0x314]!==0xd6||ram[0x315]!==0x92)return null;
+  let score=0;
+  for(let i=0x2d;i>=0x2b;i--){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(tens>9||units>9)return null;
+    score=score*100+tens*10+units;
+  }
+  return {score,high:null};
+}
+
+// Selected Q-Bert 16K CRT, single-player native game only. The score
+// is duplicated in the player's saved and current decimal fields. Do
+// not infer which active player owns a score in the two-player mode.
+export function readQbertDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0x4000||
+     regs?.[17]!==60||regs[22]!==24||regs[24]!==120||
+     ram[0x25]!==0||ram[0x1f01]!==0||ram[0x3a]!==0xff||
+     ram[0x314]!==0x50||ram[0x315]!==0x94)return null;
+  // The live HUD uses the player's nonzero heading colour, the fixed
+  // separator colour, and a separate level/round heading on the right.
+  if(!ram[0x5c29]||ram[0x5c31]!==0x20||ram[0x5c32]!==0x20||
+     ram[0x5c45]!==0x0b||ram[0x5c4b]!==0x0b||ram[0x5c78]!==0xfc)return null;
+  let score=0;
+  for(let i=0x1200;i<=0x1203;i++){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(byte!==ram[i+0x10]||tens>9||units>9)return null;
+    score=score*100+tens*10+units;
+  }
+  return {score,high:null};
+}
+
 // Exact-media registrations only; there is no title-only fallback.
 const localReaders=new Map([
   ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH"}],
   ["defender",{id:"owner-crt-defender",sha256:"17a7fa9458c1192902757ced6a2af13c4052d2eec8c3ef16a44a384fe6ec8c38",
     bytes:16464,read:readDefenderDisplay,label:"GAME SCORE",highLabel:null}],
+  ["pitfall",{id:"owner-crt-pitfall",sha256:"c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5",
+    bytes:8272,read:readPitfallDisplay,label:"GAME SCORE",highLabel:null}],
+  ["q-bert",{id:"owner-crt-q-bert",sha256:"aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7",
+    bytes:16464,read:readQbertDisplay,label:"PLAYER 1",highLabel:null}],
 ]);
 
 export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){

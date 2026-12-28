@@ -10,16 +10,18 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focus=process.argv.includes("--defender-native");
+const focused=["defender","pitfall","q-bert"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
+const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
 const sha=b=>createHash("sha256").update(b).digest("hex");
 const read=path=>fs.readFileSync("."+path);
 const manifest="/emulator/c64/desktop-cabinets.json";
 const allRows=JSON.parse(read(manifest)).entries;
-const rows=focus?allRows.filter(row=>row.slug==="defender"):allRows;
+const rows=focus?allRows.filter(row=>row.slug===focus):allRows;
 const verifiedSelections=focus?new Map(rows.map(row=>{
   const entry=JSON.parse(read("/emulator/c64/library.json")).entries.find(e=>e.id===row.entryId);
-  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===16464);
+  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(focus==="pitfall"?8272:16464));
   return [row.slug,entry];
 })):(await import("./desktop-immersive-serving-release.mjs")).verifiedSelections;
 assert.equal(rows.length,focus?1:448);
@@ -150,7 +152,28 @@ for(const {mobile,width,height,scale,zoom} of [
           frames(1);
         }
       };
-      if(focus)await defenderFrames(1,400);
+      const pitfallFrames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          machine.cia1.setKey(...KEY_MAP.F1,i>=350&&i<360);
+          machine.cia1.setKey(...KEY_MAP.Space,i>=500&&i<510);
+          let p=0xff;
+          if(i>=650&&i<680||i>=780&&i<810)p=0xef;
+          if(i>=900)p=(i%22<11?0xef:0xff)&0xf7;
+          machine.joyPort1=p;machine.joyPort2=0xff;frames(1);
+        }
+      };
+      const qbertFrames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          machine.cia1.setKey(...KEY_MAP.Digit1,i>=400&&i<420);
+          machine.joyPort1=i>=1000&&i%35<8?(i%420<140?0xf7:i%420<280?0xfd:0xfb):0xff;
+          machine.joyPort2=0xff;frames(1);
+        }
+      };
+      const nativeFrames=focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:defenderFrames;
+      const menuFrame=focus==="q-bert"?399:400;
+      if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
       else handle=await (slot?mod.mountTurricanCabinet:mod.mountDesktopCabinet)(game);
@@ -176,14 +199,14 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
-      const uridium=slug==="uridium",defender=slug==="defender";
-      if(status().length!==(uridium?2:1)||!status().at(-1).textContent.includes(uridium?"GAME HIGH":defender?"GAME SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      const uridium=slug==="uridium",localScore=["defender","pitfall"].includes(slug);
+      if(status().length!==(uridium?2:1)||!status().at(-1).textContent.includes(uridium?"GAME HIGH":localScore?"GAME SCORE":slug==="q-bert"?"PLAYER 1":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(focus){
-        if(!status()[0].textContent.includes("—"))throw Error("Defender menu score leaked");
-        await defenderFrames(401,1500);
+        if(!status()[0].textContent.includes("—"))throw Error(focus+" menu score leaked");
+        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:1500);
         const deadline=performance.now()+3000;
-        while(status()[0]?.querySelector("strong")?.textContent!=="175"){
-          if(performance.now()>deadline)throw Error("Defender actual score not rendered");
+        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":"175")){
+          if(performance.now()>deadline)throw Error(focus+" actual score not rendered");
           await new Promise(r=>setTimeout(r,30));
         }
       }

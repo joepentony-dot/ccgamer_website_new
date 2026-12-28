@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mountCabinetScores,readUridiumDisplay,readDefenderDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
+import {mountCabinetScores,readUridiumDisplay,readDefenderDisplay,readPitfallDisplay,readQbertDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
 const cabinets=JSON.parse(readFileSync("emulator/c64/desktop-cabinets.json")).entries;
-const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:row.slug==="defender"?16464:82144});
+const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:["defender","q-bert"].includes(row.slug)?16464:row.slug==="pitfall"?8272:82144});
 function fixture(){
   const timers=new Set();
   const doc={defaultView:{setTimeout(fn){timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)}},
@@ -15,6 +15,8 @@ function fixture(){
 }
 const uridium=entryFor(cabinets.find(row=>row.slug==="uridium"));
 const defender=entryFor(cabinets.find(row=>row.slug==="defender"));
+const pitfall=entryFor(cabinets.find(row=>row.slug==="pitfall"));
+const qbert=entryFor(cabinets.find(row=>row.slug==="q-bert"));
 function sample(){
   const ram=new Uint8Array(65536),regs=new Uint8Array(64);
   regs[17]=27;regs[22]=192;regs[24]=45;
@@ -30,7 +32,7 @@ test("all approved cabinets isolate untracked scores and clean up both layouts",
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const handle=mountCabinetScores({panels,machine:sample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:row.slug==="defender"?["—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:["defender","pitfall","q-bert"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     handle.dispose();
     assert.equal(f.timers.size,0);
     assert.deepEqual(f.values(),[]);
@@ -69,7 +71,7 @@ test("Defender only displays exact CRT's native game score; no high, no bleed",(
     const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
     const h=mountCabinetScores({panels,machine:defenderSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
     f.tick();
-    assert.deepEqual(f.values(),row.slug==="defender"?["175"]:row.slug==="uridium"?["—","—"]:["NOT TRACKED"],row.slug);
+    assert.deepEqual(f.values(),row.slug==="defender"?["175"]:row.slug==="uridium"?["—","—"]:["pitfall","q-bert"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
     h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
   }
   for(const change of [{sha256:"0".repeat(64)},{bytes:16463},{format:"prg"},{id:"owner-crt-defender-64"},{approved:false}]){
@@ -88,5 +90,76 @@ test("Defender rejects menu state, malformed glyphs, wrong video state and stale
     machine.mem.ram[address]=prior;f.tick();f.tick();assert.deepEqual(f.values(),["175"]);
   }
   machine.vic2.regs[24]=20;assert.equal(readDefenderDisplay(machine),null);
+  current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
+});
+
+function pitfallSample(){
+  const ram=new Uint8Array(65536),regs=new Uint8Array(64);
+  regs[17]=27;regs[22]=16;regs[24]=8;
+  ram[0x69]=0x80;ram[0x314]=0xd6;ram[0x315]=0x92;
+  ram[0x2b]=0x00;ram[0x2c]=0x19;ram[0x2d]=0x00;
+  return {mem:{ram},vic2:{regs},cia2:{vicBank:0x4000}};
+}
+test("Pitfall exact CRT has its own read-only score; no bleed into any other approved edition",()=>{
+  for(const row of cabinets)for(const mobile of [true,false]){
+    const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
+    const h=mountCabinetScores({panels,machine:pitfallSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
+    f.tick();
+    assert.deepEqual(f.values(),row.slug==="pitfall"?["1,900"]:row.slug==="uridium"?["—","—"]:["defender","q-bert"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
+  }
+  for(const change of [{sha256:"0".repeat(64)},{bytes:8271},{format:"prg"},{id:"owner-crt-pitfall-ii"},{approved:false}]){
+    const f=fixture(),h=mountCabinetScores({...f,entry:{...pitfall,...change},slug:"pitfall",machine:pitfallSample(),isCurrent:()=>true});
+    assert.deepEqual(f.values(),change.approved===false?[]:["NOT TRACKED"]);
+    assert.equal(f.timers.size,0);h?.dispose();
+  }
+});
+test("Pitfall rejects attract, reset and malformed native fields, handles decreasing scores",()=>{
+  const machine=pitfallSample(),f=fixture();let current=true;
+  machine.mem.ram[0x2c]=0x20;
+  mountCabinetScores({...f,entry:pitfall,slug:"pitfall",machine,isCurrent:()=>current});
+  f.tick();assert.deepEqual(f.values(),["2,000"]);
+  machine.mem.ram[0x2c]=0x19;f.tick();f.tick();assert.deepEqual(f.values(),["1,900"]);
+  for(const [address,value] of [[0x69,0x10],[0x69,0],[0x314,0xff],[0x315,0],[0x2b,0xa0],[0x2c,0x1f],[0x2d,0xff]]){
+    const prior=machine.mem.ram[address];machine.mem.ram[address]=value;
+    assert.equal(readPitfallDisplay(machine),null,address.toString(16));f.tick();assert.deepEqual(f.values(),["—"]);
+    machine.mem.ram[address]=prior;f.tick();f.tick();assert.deepEqual(f.values(),["1,900"]);
+  }
+  machine.cia2.vicBank=0;assert.equal(readPitfallDisplay(machine),null);
+  current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
+});
+
+function qbertSample(){
+  const ram=new Uint8Array(65536),regs=new Uint8Array(64);
+  regs[17]=60;regs[22]=24;regs[24]=120;
+  for(const [addr,value] of [[0x3a,0xff],[0x314,0x50],[0x315,0x94],[0x5c29,0x0e],
+    [0x5c31,0x20],[0x5c32,0x20],[0x5c45,0x0b],[0x5c4b,0x0b],[0x5c78,0xfc],
+    [0x1202,0x02],[0x1203,0x25],[0x1212,0x02],[0x1213,0x25]])ram[addr]=value;
+  return {mem:{ram},vic2:{regs},cia2:{vicBank:0x4000}};
+}
+test("Q-Bert only displays the exact CRT single-player score; no other board or second-player substitution",()=>{
+  for(const row of cabinets)for(const mobile of [true,false]){
+    const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
+    const h=mountCabinetScores({panels,machine:qbertSample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
+    f.tick();
+    assert.deepEqual(f.values(),row.slug==="q-bert"?["225"]:row.slug==="uridium"?["—","—"]:["defender","pitfall"].includes(row.slug)?["—"]:["NOT TRACKED"],row.slug);
+    h.dispose();assert.equal(f.timers.size,0);assert.deepEqual(f.values(),[]);
+  }
+  for(const change of [{sha256:"0".repeat(64)},{bytes:16463},{format:"prg"},{id:"owner-crt-q-berts-qubes"},{approved:false}]){
+    const f=fixture(),h=mountCabinetScores({...f,entry:{...qbert,...change},slug:"q-bert",machine:qbertSample(),isCurrent:()=>true});
+    assert.deepEqual(f.values(),change.approved===false?[]:["NOT TRACKED"]);
+    assert.equal(f.timers.size,0);h?.dispose();
+  }
+});
+test("Q-Bert rejects ambiguous player, HUD and unequal BCD copies; final score clears on reset",()=>{
+  const machine=qbertSample(),f=fixture();let current=true;
+  mountCabinetScores({...f,entry:qbert,slug:"q-bert",machine,isCurrent:()=>current});
+  f.tick();assert.deepEqual(f.values(),["225"]);
+  for(const [address,value] of [[0x25,1],[0x1f01,1],[0x3a,0],[0x314,0],[0x5c29,0],[0x5c45,0],[0x1203,0x26],[0x1212,0x03],[0x1213,0xfa]]){
+    const prior=machine.mem.ram[address];machine.mem.ram[address]=value;
+    assert.equal(readQbertDisplay(machine),null,address.toString(16));f.tick();assert.deepEqual(f.values(),["—"]);
+    machine.mem.ram[address]=prior;f.tick();f.tick();assert.deepEqual(f.values(),["225"]);
+  }
+  machine.vic2.regs[24]=20;assert.equal(readQbertDisplay(machine),null);
   current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
 });

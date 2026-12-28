@@ -73,3 +73,81 @@ actual #3481/R504 release in coordination with Master Control before
 requesting review/qualification or release. Verify portrait score
 restoration after temporary hidden bands/rotation, switching, and
 native restarts. No new cache version allocated.
+
+## 11:52 GMT continuation — Pitfall and Q-Bert
+
+Parent of this checkpoint: `57bae9b02b05b55da310f7e2b36ccbb7cadf1c1c`.
+At preflight #3481 is still draft at 8fbc24c25208044b606f227b5aa35789e946fd09.
+It remains under interactive Master Control; no changes to that PR, R504,
+the primary Arena games, any public gate, cache version or release slot.
+
+Two additional exact approved selections now have development-only local
+score readers using the existing desktop/mobile component:
+
+| Selection | Selected CRT | Bytes | Media SHA-256 | Existing artwork SHA-256 |
+| --- | --- | ---: | --- | --- |
+| Pitfall | owner-crt-pitfall | 8,272 | c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5 | 70589a57333c53d08ed66d499381c9bcac54168234b9c893e198462e1c561f23 |
+| Q-Bert | owner-crt-q-bert | 16,464 | aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7 | 14baf06c4aa7ff8196352f6189ccc75138c2fcc13162fae20e4c5072ee9c85ab |
+
+Exact catalogue ID, manifest, media size/hash, artwork size/hash
+(46,744 and 34,462 bytes respectively), original firmware hashes and
+native CRT hardware type were checked. These media and artwork are
+unchanged; no game/firmware bytes or game RAM/framebuffer exports are
+included in this commit. All native play used the repository's existing
+PAL machine, physical keyboard matrix and joystick directions/FIRE.
+
+- **Pitfall** — GAME SCORE, packed decimal score separated from countdown;
+  title/attract has apparent 2,000 but the reader refuses it. The native
+  replay enters real port-1 play and shows score 2,000 at frame 1000,
+  then 1,900 at 1200, 1500 and 2200 after the game's own deduction.
+  The native display at 1000/1200 was visually inspected. No
+  game-high or personal-best interpretation.
+- **Q-Bert** — PLAYER 1, conservatively limited to single-player mode.
+  The native Digit1 start and joystick port-1 movement produced scores
+  0, 50, 75, 125, 175, 225 at the tested frames; the native HUD was
+  visually inspected at stable 175 and 225. The reader validates the
+  player/mode and video/HUD signatures and equal native decimal field
+  copies. The game-over native final 225 persists until the title
+  clears; a subsequent two-player game is deliberately untracked.
+  No game-high reading or guessing which player owns an active score.
+
+### Local qualification
+
+- `node tests/pitfall-native-display.mjs play`, `idle`, `wrong-port`:
+  PASS, 3,000 frames per case (9,000 total), exact native inputs,
+  all attract and wrong-port frames withheld, native cold reset clears.
+- `node tests/qbert-native-display.mjs play`, `idle`, `two-player`:
+  PASS, 4,000 frames per case (12,000 total), including actual entry
+  into the two-player native game and all its frames withheld; title,
+  level intro, game-over transition, new mode and cold reset checked.
+- `node --test tests/cabinet-scores.test.mjs`: 8/8 PASS, including
+  cross-title/cross-edition isolation across the approved manifest
+  on both panel arrangements, invalid identities/formats/checksums/
+  lengths, malformed digits/copies, mode guard and lifecycle cleanup.
+  These are component unit mocks, not physical devices or a new full
+  artwork census.
+- Existing `node tests/uridium-native-display.mjs` and
+  `node tests/defender-native-display.mjs play`: PASS.
+- `node --check tests/cabinet-coverage-browser.mjs`: PASS. Dedicated
+  checkout-only focus commands `--pitfall-native` and `--q-bert-native`
+  retain all previous geometry, control, byte identity, CSP and disposal
+  assertions. Both were attempted; each verified its exact WebP and
+  modules before Chromium exited 127 because the executable target
+  was absent. No local browser assertion was executed. Use the
+  existing zero-cost Chromium runner when available; do not bypass
+  full normal 448-row gate or treat syntax checks as browser acceptance.
+
+Actual native states above are not exhaustive for arbitrary later levels,
+scores above the observed values, complete playthroughs, or physical touch.
+Pitfall game-over/restart beyond native cold reset still needs checking.
+Q-Bert two-player support remains intentionally withheld. Further River
+Raid probing reached attract footage only, with no genuine player score
+transition: no reader or false status was added.
+
+**Latest cumulative count supersedes the earlier count:** 4 locally
+native-tested candidate artwork selections (Uridium, Defender, Pitfall,
+Q-Bert); 444 other selections still explicitly untracked. No production
+deployment, public ranking, score writes, account requests, new PR or
+review request. FaceOff hold preserved. Reconcile on actual #3481/R504
+release in coordination with Master Control and retain primary Arena
+priority. No additional expenditure.
