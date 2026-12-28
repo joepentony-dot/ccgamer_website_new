@@ -105,6 +105,45 @@ class AudioDiagnosticTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 diag.summarise(bad)
 
+    def test_unsafe_browser_number_is_not_a_valid_endpoint_counter_or_identity(self):
+        # The browser receipt is JSON from JS Number counters. Integer-looking
+        # numbers outside the exact JS range must not produce precise deltas.
+        for field in ("id", "renderedFrames", "starvedFrames", "starvationEpisodes",
+                      "nonzeroSamples", "queueFailures"):
+            with self.subTest(field=field):
+                bad = snapshot(rendered=2**53-1)
+                bad["devices"][0][field] = 2**53
+                self.assertFalse(diag.report_interval(snapshot(), bad)["available"])
+        good = snapshot(rendered=2**53-1, id=2**53-1)
+        self.assertEqual(diag.summarise(good)["devices"][0]["renderedFrames"], 2**53-1)
+
+    def test_unqualified_input_clock_cannot_support_coherent_endpoint_deltas(self):
+        for rate in (None, True, 0, -1, 11025.5, 2**53, "11025"):
+            with self.subTest(rate=rate):
+                first = snapshot()
+                last = snapshot(rendered=88200)
+                for point in (first, last):
+                    point["devices"][0]["inputRate"] = rate
+                # A cumulative output-clock reading is still useful; queue
+                # depth is unknown, and comparing invalid input clocks is not.
+                self.assertIsNone(diag.summarise(first)["latencyComponents"]["devices"][0]["inputRate"])
+                interval = diag.compare_samples(first, last)
+                self.assertTrue(interval["deviceReset"])
+                self.assertNotIn("devices", interval)
+                self.assertTrue(diag.timed_report(observation(1000, first),
+                    observation(2000, last))["deviceEndpointObservationGap"])
+        # Even one unqualified input clock among otherwise valid devices
+        # is an incomplete interval; do not report the other as all devices.
+        first, last = snapshot(), snapshot(rendered=88200)
+        first["devices"].append(dict(first["devices"][0], id=2))
+        last["devices"].append(dict(last["devices"][0], id=2))
+        del last["devices"][1]["inputRate"]
+        self.assertTrue(diag.compare_samples(first, last)["deviceReset"])
+        self.assertTrue(diag.timed_report(observation(1000, first),
+            observation(2000, last))["deviceEndpointObservationGap"])
+        # Equal validated integer rates still support exact output-frame deltas.
+        self.assertTrue(diag.compare_samples(snapshot(), snapshot(rendered=88200))["allDevicesAdvanced"])
+
     def test_rate_change_and_impossible_delta_require_discontinuous_report(self):
         prior = snapshot(rendered=44100)
         changed = snapshot(rendered=88200)
@@ -458,6 +497,43 @@ assert.equal(sample().deviceCounterPolls.baseline,preManual.baseline+1);
 assert.equal(sample().deviceCounterPolls.advanced,preManual.advanced);
 assert.deepEqual(sample().deviceFaultPolls,preFaults);
 end('a');assert.equal(sample(),null);
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
+    def test_executable_malformed_input_clock_never_contributes_to_periodic_pairs(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=1000,audio=structuredClone(first);
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'),sample=eval('('+read+')'),end=eval('('+stop+')');
+const poll=()=>{time+=1000;audio.devices[0].renderedFrames+=44100;timer()};
+begin('clock');poll();
+for (const rate of [11025.5, Number.MAX_SAFE_INTEGER+1, null, true, 0, -1, '11025']) {
+  const before=sample(), device=audio.devices[0];
+  device.inputRate=rate;
+  device.starvedFrames++;
+  poll();poll();
+  const bad=sample();
+  assert.equal(bad.deviceCounterPolls.unavailable,before.deviceCounterPolls.unavailable+2);
+  assert.equal(bad.deviceCounterPolls.advanced,before.deviceCounterPolls.advanced);
+  assert.deepEqual(bad.deviceFaultPolls,before.deviceFaultPolls);
+  device.inputRate=11025;poll();
+  assert.equal(sample().deviceCounterPolls.baseline,before.deviceCounterPolls.baseline+1);
+  poll();assert.equal(sample().deviceCounterPolls.advanced,before.deviceCounterPolls.advanced+1);
+}
+end('clock');assert.equal(sample(),null);
 """
         result = subprocess.run(["node","--input-type=module","-e",harness],
             input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,

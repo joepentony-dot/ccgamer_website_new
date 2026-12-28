@@ -7,6 +7,18 @@ Latency components are endpoint estimates, not an end-to-end measurement.
 """
 import math
 
+MAX_JS_SAFE_INTEGER = 2**53 - 1
+
+
+def safe_js_integer(value):
+    # Match Number.isSafeInteger at the Python receipt boundary. Python can
+    # represent arbitrarily large integers; the browser counter cannot.
+    return type(value) is int and -MAX_JS_SAFE_INTEGER <= value <= MAX_JS_SAFE_INTEGER
+
+
+def valid_input_rate(value):
+    return safe_js_integer(value) and value > 0
+
 
 def latency_components(snapshot, devices):
     """Expose the existing pinned worklet's numeric latency components.
@@ -22,7 +34,7 @@ def latency_components(snapshot, devices):
         # Reject booleans, nonfinite/malformed values and integers outside
         # the representable browser numeric receipt range.
         if type(value) is int:
-            return value if 0 <= value <= 2**53 - 1 else None
+            return value if safe_js_integer(value) and value >= 0 else None
         if type(value) is float and math.isfinite(value) and value >= 0:
             return value
         return None
@@ -36,7 +48,7 @@ def latency_components(snapshot, devices):
         rate = nonnegative(row.get("inputRate"))
         # Runtime rates and ring frame counts are integer values; do not
         # invent a queue duration for a malformed or unavailable device.
-        rate = rate if type(rate) is int and rate > 0 else None
+        rate = rate if valid_input_rate(rate) else None
         frames = row.get("queuedFrames")
         ready = row.get("ready") if type(row.get("ready")) is bool else None
         closing = row.get("closing") if type(row.get("closing")) is bool else None
@@ -69,12 +81,12 @@ def summarise(snapshot):
         if not isinstance(device, dict):
             raise ValueError("Invalid audio device")
         identity = device.get("id")
-        if type(identity) not in (int, str) or identity == "" or identity in identities:
+        if not (safe_js_integer(identity) or type(identity) is str and identity) or identity in identities:
             raise ValueError("Missing or duplicate audio device id")
         identities.add(identity)
         for key in ("renderedFrames", "starvedFrames", "starvationEpisodes", "nonzeroSamples", "queueFailures"):
             value = device.get(key)
-            if type(value) is not int or value < 0:
+            if not safe_js_integer(value) or value < 0:
                 raise ValueError("Invalid device counter: " + key)
         if device["starvedFrames"] > device["renderedFrames"]:
             raise ValueError("Starved output frames exceed rendered output frames")
@@ -98,6 +110,12 @@ def compare_samples(previous, current):
         return {"deviceReset": True, "reason": reason, "latencyComponentSnapshots": latency}
     if first["outputRate"] != second["outputRate"] or a.keys() != b.keys():
         return reset("output rate or device identity changed")
+    # Cumulative output-frame arithmetic can be reported on its own, but
+    # two equally malformed input clocks do not establish that the same
+    # device/rate persisted across the interval.
+    if any(not valid_input_rate(row.get("inputRate"))
+           for row in (*a.values(), *b.values())):
+        return reset("invalid or unavailable input rate")
     if any(a[i].get("inputRate") != b[i].get("inputRate") for i in a):
         return reset("input rate changed")
     keys = ("renderedFrames", "starvedFrames", "starvationEpisodes", "nonzeroSamples", "queueFailures")
@@ -201,7 +219,7 @@ START_MONITOR = """token => {
       for (const device of audio.devices) {
         const id = device?.id;
         if (!(Number.isSafeInteger(id) || (typeof id === 'string' && id.length)) ||
-            devices.has(id) || !Number.isFinite(device.inputRate) || device.inputRate <= 0 ||
+            devices.has(id) || !Number.isSafeInteger(device.inputRate) || device.inputRate <= 0 ||
             !counterKeys.every(k => Number.isSafeInteger(device[k]) && device[k] >= 0) ||
             device.starvedFrames > device.renderedFrames) {
           devices.clear();
