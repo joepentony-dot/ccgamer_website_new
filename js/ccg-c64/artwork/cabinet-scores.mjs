@@ -390,7 +390,42 @@ export function readDonkeyKongDisplay(machine){
   return {score,high:null};
 }
 
+// Pole Position exact selected 16K CRT. The HUD is a separate raster
+// display; the score's native glyphs are 0x1c..0x25, with zero-valued
+// leading blanks. TOP and the lap/timer are separate fields.
+// The same HUD is present during PREPARE TO QUALIFY. Require the native
+// racing state, nonzero timer, exact HUD labels and the blue score row.
+export function readPolePositionDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0x4000||regs?.[17]!==59||regs[22]!==216||regs[24]!==120||
+     ram[0x314]!==0x94||ram[0x315]!==0x88||ram[0x59]!==1||
+     ram[0x62]!==0||![0x27,0xab].includes(ram[0x7f]))return null;
+  for(const [address,glyphs] of [
+    [0x5c2e,[0x14,0x0f,0x10]], // TOP
+    [0x5c3a,[0x14,0x09,0x0d,0x05]], // TIME
+    [0x5c41,[0x0c,0x01,0x10]], // LAP
+    [0x5c7c,[0x13,0x03,0x0f,0x12,0x05]], // SCORE
+    [0x5c91,[0x13,0x10,0x05,0x05,0x04]] // SPEED
+  ])for(let i=0;i<glyphs.length;i++)
+    if(ram[address+i]!==glyphs[i]||(colors[address+i-0x5c00]&15)!==6)return null;
+  const tens=ram[0x5c63]-0x1c,units=ram[0x5c64]-0x1c;
+  if(tens<0||tens>9||units<0||units>9||tens*10+units===0)return null;
+  let score=null;
+  for(let a=0x5c81;a<=0x5c87;a++){
+    if((colors[a-0x5c00]&15)!==6)return null;
+    const glyph=ram[a];
+    if(glyph===0&&score===null&&a<0x5c87)continue;
+    if(glyph<0x1c||glyph>0x25)return null;
+    score=(score??0)*10+glyph-0x1c;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["pole-position",{id:"owner-crt-pole-position",sha256:"575bd0898ca9432eac48a45554cc79c00c6db83114f5e2ab30d1e9d917ed2e9a",
+    bytes:16464,read:readPolePositionDisplay,label:"GAME SCORE",highLabel:null}],
   ["donkey-kong",{id:"owner-crt-donkey-kong",sha256:"54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940",
     bytes:16464,read:readDonkeyKongDisplay,label:"PLAYER 1",highLabel:null}],
   ["attack-of-the-mutant-camels",{id:"owner-crt-attack-of-the-mutant-camels",sha256:"bc44a7007c8df7477f4b94ff71bd61493860cee028c2ca9daee56d9e06481ba1",

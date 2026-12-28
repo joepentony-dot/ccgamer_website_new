@@ -1112,3 +1112,102 @@ Four Arena boards remain higher priority, with no permission, scoring
 or ledger changes. FaceOff still excluded pending owner-authorised
 reference 1541 firmware. No branch/ref/PR/production/cache/media
 changes or expenditure; Master Control remains sole release owner.
+
+## 22:56 GMT continuation — Pole Position qualifying race
+
+Fresh main remains accepted R505 #3487
+5a2d240191a5d82707c1c544f6ac9bc7f477ad77, all five exact push workflows
+completed successfully. Previous detached de66893fee48d64f23d6c79affa4b6537123ba97
+(tree 9fc10d99d96238c71fdde81f090a589422b1be48) was recovered 17/17 exact
+source/test/docs Git blobs; all thirteen reader implementations, twelve
+prior added replay files and original Uridium replay/retention preserved.
+Ten relevant original main files (catalogue, manifest, main app, both CSS,
+emulator index, native machine and CIA and both cabinet mount modules)
+were matched by Git blob readback. No actual production path outside
+this isolated score-reader accumulation changed.
+
+### Exact Pole Position selected 16K CRT
+- Owner-approved library entry `owner-crt-pole-position`, 16,464 bytes,
+  SHA-256 575bd0898ca9432eac48a45554cc79c00c6db83114f5e2ab30d1e9d917ed2e9a,
+  actual main Git blob 0624170abfa00beb9136ca827bc86d0885af71be.
+- Existing approved WebP 56,566 bytes, SHA-256
+  a9bde52955a2994e90e031603d5c8529b9ddbfc6df00ee4eb48d1193ae20d85e,
+  Git blob e8f799c2084ed00d2010e9bddb0c6de46df3d78f. Exact local user
+  repository files only; no new media, game memory, screenshots or ROM
+  bytes in this source checkpoint.
+- Genuine visible SCORE uses separate right-aligned native glyphs from
+  TOP, TIME, LAP and SPEED. The same HUD exists during PREPARE TO QUALIFY;
+  require the active qualification state, native raster registers/IRQ,
+  five fixed HUD headings and colors, nonzero timer and coherent decimal
+  glyphs. Two observed active track phases ($7f = $27 and $ab); the
+  second was confirmed visually around frame 4250. No independent score
+  mirror identified; no artificial top/PB/rank or score submission.
+- Initial exploration: natural port-one/port-two 4,000 frames each,
+  followed by fresh detailed 9,000 frame native traces each of actual play,
+  unattended title and alternate joystick with keyboard start. Actual
+  player score 100 at frame 1750, 220 at 2500, 490 at 4000, 590 at 4250,
+  1,000 at 6500, 1,030 at 7000; actual GAME OVER at 7250 retained 1,100
+  in both TOP and SCORE with time zero. Neither is displayed after
+  expiration. Score and native state verified through actual rendered
+  frame observations; no RAM injection, altered media or fake progression.
+
+Final-source native replay `node tests/pole-position-native-display.mjs
+play|idle|port2` produced all required assertions and results (17,500 PAL
+frames; three fresh native processes):
+- Play 8,500 frames, 5,510 valid, 5,380 positive, peak verified active
+  score 1,030, first positive 10 at 1576; 130 accepted zero frames.
+  981 preparation and 1,436 retained-positive terminal frames all
+  withheld. 2,931 valid frames in the second track phase. All ten
+  digit values observed in actual player's score; no score regression
+  in the active run; cold reset and malformed read-only RAM/color
+  snapshot controls passed.
+- Idle 4,500 frames, every frame withheld.
+- Port-two 4,500 frames, every frame withheld, including 4,071 real
+  PREPARE TO QUALIFY frames, not a claimed score of zero.
+- Score boundary checks, exact CRT/WebP/firmware and approved manifest
+  identity, source syntax and 30/30 unit tests passed. No in-game fresh
+  restart, other circuit, qualified full race or higher score qualified.
+- Extended ORIGINAL focused browser harness `--pole-position-native`
+  (blob adc171a93f17c51abf464b1737c692dedd0980a8) for title/preparation
+  suppression, 0 -> 100 -> 350 -> 590 -> 1,000 on the actual native
+  machine, portrait hide/restore and terminal suppression. Preserved
+  all existing three-profile geometry/controls/CSP, real six-size CDP
+  keyboard pan/RETURN, cleanup and 448 manifest gates. Syntax passed;
+  actual focused invocation verified the one checkout artwork/module
+  group then failed at Chromium launch, because this environment's
+  /usr/bin/chromium wrapper has no /usr/lib/chromium/chromium target
+  (exit 127; installed Playwright package 1.57.0). No bundled binary
+  found, unlike previous 21:59 environment. No browser test was
+  bypassed or claimed; run original focused harness in the available
+  existing Chromium environment before integration. No live or
+  physical-handset acceptance.
+
+### New Congo Bongo material evidence, still NOT TRACKED
+The exact approved original 16K CRT `owner-crt-congo-bongo`, SHA-256
+69ebaf90fbb5b19d55602fb5470eeb21058f4f8ec4099c138fdfd35a82083b80,
+main Git blob e6d879af586388c6c3ada20d697aef88fa138ab7, is distinct
+from all registered readers. Earlier coarse input did not enter
+main gameplay. On actual menu observation, the second selection asks
+J for joystick or K for keyboard, not a difficulty number. New two
+6,000-frame observations with one normal Digit1 press frames 850–879,
+KeyJ 1300–1329, fire 1750–1789 and 1900–1939 plus from 1700
+alternating fire (i%24<12) with direction cycle i%800 <300 up,
+<500 right, <650 left, else down. Correct control is port two in this
+new trace: visible six-digit field at $0400 uses digits $50..$59,
+actual score 0 at 1500, 10 at 1750–2500, 70 at 3000, 130 at 3500,
+180 at 4000, 200 at 4250–4500. Native title after last life at 4750
+and high 200 at 5000. Port one trace all observed points zero.
+This is promising reproducible *exploration*, not an implemented
+reader: independent play/terminal guard, full native replay, exact
+artwork readback, focused browser and independent release checks
+still required. Do not repeat earlier identical coarse probes.
+H.E.R.O., Jungle Hunt, Choplifter, Lode Runner had no verified positive
+player points in their sampled exploratory runs; no guessed registration.
+Toy Bizarre and remaining unsupported selections stay untracked.
+
+FOURTEEN candidate readers in this source accumulation (prior thirteen
+preserved, new Pole Position native/unit qualified but browser blocked),
+434 other selections untracked. Only original Uridium is live. Four
+Arena boards still priority and FaceOff excluded, missing authorised
+1541 reference DOS firmware. £0; no PR/ref/production/cache/permissions/
+ranking/score/media changes. Master Control alone owns release.
