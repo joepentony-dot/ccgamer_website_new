@@ -1211,3 +1211,109 @@ preserved, new Pole Position native/unit qualified but browser blocked),
 Arena boards still priority and FaceOff excluded, missing authorised
 1541 reference DOS firmware. £0; no PR/ref/production/cache/permissions/
 ranking/score/media changes. Master Control alone owns release.
+
+## 23:51 GMT continuation — Congo Bongo native score reader
+
+Fresh main remains accepted R505 #3487
+5a2d240191a5d82707c1c544f6ac9bc7f477ad77. All five completed exact
+push workflows were independently re-read: 52370676463 smoke,
+52370676425 Pages, 52370676704 SEO, 52370676445 Site Safety and
+52370676396 full. Recovered parent checkpoint
+2f6f7d146d201638dc9033d408ce717b05add1fe, tree
+5bf4cae8053a926a357884d2552feed68dd3509f, and all 18 cumulative
+paths by exact Git blob. Parent 30/30 unit tests passed; all 14
+prior readers and their replay files retained. Recovered exact
+native core tree (including 44 source modules), existing catalogue,
+manifest, original local owner-approved firmware/media and artwork
+by Git blob and SHA-256 readback. No raw game assets, machine RAM
+or screenshots added to this source-only candidate.
+
+### Selected original Congo Bongo 16K CRT
+
+- Approved entry `owner-crt-congo-bongo`, 16,464 bytes, SHA-256
+  69ebaf90fbb5b19d55602fb5470eeb21058f4f8ec4099c138fdfd35a82083b80,
+  actual Git blob e6d879af586388c6c3ada20d697aef88fa138ab7.
+- Existing approved cabinet WebP 98,230 bytes, SHA-256
+  b96bf6c6fbda392a8fcaaf5b58e1e916aa5c64b631ff83a1fa078ac75cec91df,
+  actual Git blob 2dab8b9471b740fcc2eed555dbfedf75edba6a9e.
+- New native observations: three fresh 6,500 PAL-frame traces
+  (port two, port one, no input). Normal Digit1 at 850–879, J at
+  1300–1329, alternate fire and direction from 1700. This input
+  variation reached 60 rather than the previous exploratory 200;
+  200 is NOT counted as qualified in this implementation.
+- Confirmed actual six-digit HUD at $0400..$0405, decimal glyphs
+  $50..$59 and a distinct unpacked native mirror $71..$76.
+  Two visible spare-life slots agree with the remaining-spares
+  field; during death the retained visible points remain but sprite
+  mask changes from $fd to $01. Last active life (zero spares) is
+  valid, not confused with terminal $ff; terminal state changes to
+  $47=2 with retained score even after return to title. Require
+  original first-board HUD, exact video/IRQ, active flags, mask,
+  score/lives colour and mirror agreement. No high/PB/rank.
+  Other boards, fresh in-game restart and scores above 90 are not
+  qualified; cold reset is tested. The reader is presentation only,
+  and wrong/unapproved media remains untracked.
+
+Actual repaired-source replay tests (24,000 PAL frames across
+four independent fresh processes; exact positive-play assertions
+then repeated on the same source with strengthened boundary
+assertions for another 13,000 frames, not counted in 24,000):
+`node tests/congo-bongo-native-display.mjs play|varied|idle|port1`.
+- Play: 6,500 frames, 1,443 valid and 997 positive; 0 at 1303,
+  10 at 1749, 20 at 2562, 30 at 2613, 40 at 2755, 50 at 2805,
+  60 at 2878. 468 positive retained death HUD frames withheld;
+  3,303 terminal retained-mirror frames withheld (categories may
+  overlap). Verified death suppression at 1850/2350, active
+  restoration at 1900/2500, 60 at 2950 and terminal withheld
+  at 2975/3200. Malformed read-only mirror/HUD/life/mode/colour
+  snapshots rejected, original native RAM unmodified.
+- Varied: 6,500 frames, 1,675 valid, 1,229 positive, peak 90
+  (first positive 1749, 90 at 3134), all ten digit values observed
+  in actual score progression. 465 positive retained death HUD
+  frames and 1,894 terminal retained-mirror frames withheld.
+- Idle: 4,500 frames, every frame withheld.
+- Port-one control: 6,500 frames, 4,402 legitimate score-bearing
+  zero frames following normal keyboard start, zero positive scores.
+  No invented score. All four cold-reset assertions passed.
+- 32/32 final unit tests, including all 448 approved entries in
+  both layouts, exact selection isolation, wrong-media/approval
+  controls, active/death/terminal/mirror and stale-owner behavior.
+  Syntax passes (reader, native replay, original browser harness).
+- Added checkout-only `--congo-bongo-native` to the ORIGINAL
+  focused browser harness (Git blob 226f868b5d8d70233f026d66d676ffde6a59a6dd):
+  title → 0 → 10 → withheld → 10 → withheld → 10 → 30 → 50 → 60,
+  portrait restoration and retained terminal suppression. All prior
+  focus branches, three geometry profiles, keyboard six-size
+  CDP pan/RETURN and header assertions, CSP, exact media checks and
+  cleanup remain intact. The environment still lacks the actual
+  /usr/lib/chromium/chromium binary; do not repeat the known wrapper
+  failure with no material change. Neither Pole Position nor Congo
+  Bongo has actually run its original Chromium focus yet.
+  Mandatory actual browser and independent release qualification
+  are outstanding; no full 448 candidate, live or physical
+  handset claim.
+
+### New Zenji exploration (not tracked)
+
+Exact approved owner-crt-zenji, 16,464 bytes, SHA-256
+29e211658311377fddf8dd4a7084c0b960cfa740512281e22c57108c1a1d11ac,
+Git blob b8ae00f80d961ca242f1606c6e1a55971a197665. Two distinct
+4,500-frame normal PAL traces (one port each), with F1 at 350–364,
+Digit1 530–544, Space 650–664, Enter 810–824, fire 750–789 and
+920–959, then from 1000 alternate fire i%24<12 and direction
+i%600<150 right, <300 left, <450 up, otherwise down. The visible
+GAME 1/FACES HUD uses paired custom glyphs at $4400, current zero
+pair $4d/$4e at $4418; FACES 4 became 3 and later 2 in observations,
+and timer elapsed, but **no positive score** was identified.
+Do not confuse countdown or lives with points; keep Zenji NOT
+TRACKED until a genuinely scored progression is observed from
+new input, do not repeat these exact probes. No screen image or
+game material added to the repository.
+
+Cumulative FIFTEEN candidate native readers (433 remaining selections
+untracked); only original Uridium currently live. All 14 prior native
+reader implementations and 14 replay files remain intact. £0,
+no PR, ref, production/cache, score, rank, permissions or media changes.
+Master Control remains sole integration/release owner; four Arena
+boards retain priority. FaceOff remains excluded pending
+owner-authorised reference 1541 DOS firmware.

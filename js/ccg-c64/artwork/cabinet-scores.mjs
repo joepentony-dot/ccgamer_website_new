@@ -423,7 +423,34 @@ export function readPolePositionDisplay(machine){
   return {score,high:null};
 }
 
+// Congo Bongo's exact 16K CRT, observed first board. The six visible
+// decimal digits have a separate unpacked mirror. The HUD can persist
+// while the player dies and at GAME OVER; require active native sprites,
+// the live state and agreement with the two spare-life slots.
+export function readCongoBongoDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0||![23,151].includes(regs?.[17])||regs[22]!==216||
+     regs[24]!==19||regs[21]!==253||ram[0x314]!==0xd9||ram[0x315]!==0x98||
+     ram[0x43]!==1||ram[0x47]!==1||ram[0x64]!==46||ram[0x65]!==1||
+     ram[0x66]!==0||ram[0x6a]>2)return null;
+  // Distinct player HUD vs menu/score table, and observed board number 01.
+  if(ram[0x41b]!==0x51||ram[0x426]!==0x50||ram[0x427]!==0x51)return null;
+  for(let i=0;i<8;i++)if((colors[i]&15)!==9)return null;
+  for(let i=0;i<2;i++)if(ram[0x406+i]!== (i<ram[0x6a]?0x7f:2))return null;
+  let score=0;
+  for(let i=0;i<6;i++){
+    const digit=ram[0x400+i]-0x50;
+    if(digit<0||digit>9||digit!==ram[0x71+i])return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["congo-bongo",{id:"owner-crt-congo-bongo",sha256:"69ebaf90fbb5b19d55602fb5470eeb21058f4f8ec4099c138fdfd35a82083b80",
+    bytes:16464,read:readCongoBongoDisplay,label:"GAME SCORE",highLabel:null}],
   ["pole-position",{id:"owner-crt-pole-position",sha256:"575bd0898ca9432eac48a45554cc79c00c6db83114f5e2ab30d1e9d917ed2e9a",
     bytes:16464,read:readPolePositionDisplay,label:"GAME SCORE",highLabel:null}],
   ["donkey-kong",{id:"owner-crt-donkey-kong",sha256:"54b2068d68f5bb71cb6292a1d5d601f405396bc052c68e413374588d4b5a3940",
