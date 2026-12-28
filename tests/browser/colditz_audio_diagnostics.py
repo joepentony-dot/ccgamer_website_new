@@ -153,6 +153,13 @@ START_MONITOR = """token => {
   // observations of coherent periodic pairs (not measured acoustic lag).
   const cadencePolls = {measuredPairs:0, unavailablePairs:0,
     belowHalfRatePairs:0, aboveOneAndHalfRatePairs:0};
+  // A replenished queue at both manual endpoints can conceal a transient
+  // low input reserve. Observe bounded numeric queue depth at the existing
+  // periodic poll only; the two clocks and separate queuedMs read must not
+  // be mixed. 10ms is a diagnostic bin, not an acceptance threshold.
+  const queueLowMs = 10;
+  const queuePolls = {measuredPolls:0, unavailablePolls:0,
+    emptyPolls:0, lowReservePolls:0, lowReserveThresholdMs:queueLowMs};
   let priorPollMs = null;
   const counterKeys = ['renderedFrames','starvedFrames','starvationEpisodes','nonzeroSamples','queueFailures'];
   let priorDevices = null, lastObservedDevices = null;
@@ -251,6 +258,21 @@ START_MONITOR = """token => {
     devicePolls[outcome]++;
     priorDevices = lastObservedDevices = current;
     priorPollMs = current ? now : null;
+    return current;
+  }
+  function inspectQueueDepth(audio, current, now) {
+    // Each poll measures all active devices or marks the receipt unavailable.
+    // An empty ring is just an observed queue state, not a rendered underrun.
+    if (!current || now === null || !audio.devices.every(device =>
+        Number.isSafeInteger(device.inputRate) && device.inputRate > 0 &&
+        Number.isSafeInteger(device.queuedFrames) && device.queuedFrames >= 0)) {
+      queuePolls.unavailablePolls++;
+      return;
+    }
+    queuePolls.measuredPolls++;
+    if (audio.devices.some(device => device.queuedFrames === 0)) queuePolls.emptyPolls++;
+    if (audio.devices.some(device => device.queuedFrames / device.inputRate <= queueLowMs / 1000))
+      queuePolls.lowReservePolls++;
   }
   function inspectManualDeviceCounters(audio) {
     // A new periodic baseline is required after a manual break. Repeated
@@ -347,7 +369,8 @@ START_MONITOR = """token => {
         typeof audio.state !== 'string') polls.unavailable++;
     else if (audio.failed || audio.state !== 'running') polls.notRunning++;
     else polls.running++;
-    inspectDeviceCounters(audio, lastPollMs);
+    const current = inspectDeviceCounters(audio, lastPollMs);
+    inspectQueueDepth(audio, current, lastPollMs);
   }
   // Page lifecycle interruptions can occur between two successful periodic
   // polls and need not change visibility. Never bridge a counter pair over
@@ -405,7 +428,8 @@ START_MONITOR = """token => {
         longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
         deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls},
-        deviceCadencePolls:{...cadencePolls}, manualCounterBreaks, contextEvents};
+        deviceCadencePolls:{...cadencePolls}, deviceQueuePolls:{...queuePolls},
+        manualCounterBreaks, contextEvents};
     },
     stop() {
       active = false;
@@ -524,6 +548,7 @@ def timed_report(previous, current):
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
         "deviceCadencePolls": None,
+        "deviceQueuePolls": None,
         "manualCounterBreaks": None,
         "contextEvents": None,
         "guestWarnings": None,
@@ -661,6 +686,30 @@ def timed_report(previous, current):
                 **delta, "observationGap": (counter_delta["observationGap"] or
                     bool(counter_delta["discontinuous"] or delta["unavailablePairs"]) or
                     not delta["measuredPairs"])}
+    # Low queue reserve is measured on the guest INPUT frames clock. A
+    # poll counts once even if several devices are low/empty. These are
+    # observations, not the durations of starvation or physical latency.
+    # Missing/older/malformed receipts cannot imply a clean queue interval.
+    qa, qb = previous.get("deviceQueuePolls"), current.get("deviceQueuePolls")
+    queue_keys = ("measuredPolls", "unavailablePolls", "emptyPolls", "lowReservePolls")
+
+    def valid_queue_polls(row, backend, counters):
+        return (isinstance(row, dict) and row.get("lowReserveThresholdMs") == 10 and
+                all(type(row.get(k)) is int and row[k] >= 0 for k in queue_keys) and
+                row["measuredPolls"] + row["unavailablePolls"] == backend["count"] and
+                row["measuredPolls"] <= backend["running"] and
+                row["measuredPolls"] <= backend["count"] - counters["unavailable"] and
+                row["emptyPolls"] <= row["lowReservePolls"] <= row["measuredPolls"])
+
+    if (counter_delta is not None and valid_queue_polls(qa, a, ca) and
+            valid_queue_polls(qb, b, cb) and all(qb[k] >= qa[k] for k in queue_keys)):
+        delta = {k: qb[k] - qa[k] for k in queue_keys}
+        delta["lowReserveThresholdMs"] = 10
+        if valid_queue_polls(delta, backend_delta, counter_delta):
+            result["deviceQueuePolls"] = {**delta,
+                "observationGap": (counter_delta["observationGap"] or
+                    bool(counter_delta["discontinuous"] or delta["unavailablePolls"]) or
+                    not delta["measuredPolls"])}
     # The event listener has its own evidence coverage, independent of
     # periodic counter polls. Count delivered events without claiming the
     # duration or precise state history; a queued event may arrive late.
@@ -701,6 +750,8 @@ def timed_report(previous, current):
                     result["deviceFaultPolls"]["observationGap"] = True
                 if result["deviceCadencePolls"] is not None:
                     result["deviceCadencePolls"]["observationGap"] = True
+                if result["deviceQueuePolls"] is not None:
+                    result["deviceQueuePolls"]["observationGap"] = True
     # These are host-observed log-marker increments, not the time or
     # duration of a guest starvation event. Allow delivery while either
     # observation is in progress; missing/reset/malformed counts stay unknown.

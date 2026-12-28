@@ -758,6 +758,64 @@ console.log(JSON.stringify([firstReceipt,secondReceipt,lateReceipt]));
             self.assertIsNone(diag.timed_report(first,
                 dict(second,deviceCadencePolls=invalid))["deviceCadencePolls"])
 
+    def test_periodic_queue_depth_retains_empty_and_low_reserve_between_endpoints(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null, time=1000, audio=first;
+globalThis.setInterval=fn=>{timer=fn;return 42};
+globalThis.clearInterval=()=>{timer=null};
+globalThis.document={visibilityState:'visible',addEventListener:()=>{},removeEventListener:()=>{}};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>audio}};
+const begin=eval('('+start+')'), sample=eval('('+read+')'), end=eval('('+stop+')');
+const device=audio.devices[0];
+const poll=(frames)=>{time+=1000;device.renderedFrames+=44100;device.queuedFrames=frames;timer()};
+device.queuedFrames=2205; device.queuedMs=0; // conflicting parallel field is NOT used
+begin('reserve');
+const a=structuredClone(sample());
+poll(0);
+poll(110); // ~9.98ms at 11025Hz, not 2.49ms at output rate
+poll(111); // ~10.07ms: no longer low
+poll(2205);
+const b=structuredClone(sample());
+assert.equal(b.deviceQueuePolls.measuredPolls,5);
+assert.equal(b.deviceQueuePolls.emptyPolls,1);
+assert.equal(b.deviceQueuePolls.lowReservePolls,2);
+poll(-1); // invalid queue bytes must not be interpreted as zero
+device.closing=true;poll(0);
+device.closing=false;poll(2205);
+const c=structuredClone(sample());
+end('reserve');
+console.log(JSON.stringify([a,b,c]));
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        a,b,c=json.loads(result.stdout)
+        for receipt in (a,b,c):
+            receipt.update(hostBeforeNs=receipt["before"]*1_000_000,
+                           hostAfterNs=receipt["after"]*1_000_000)
+        report=diag.timed_report(a,b)
+        self.assertEqual(report["audio"]["starvedOutputMs"],0)
+        for endpoint in report["audio"]["latencyComponentSnapshots"].values():
+            self.assertEqual(endpoint["devices"][0]["queuedDurationMs"],200)
+        self.assertEqual(report["deviceQueuePolls"],{
+            "measuredPolls":4,"unavailablePolls":0,"emptyPolls":1,
+            "lowReservePolls":2,"lowReserveThresholdMs":10,"observationGap":False})
+        self.assertEqual(diag.timed_report(b,c)["deviceQueuePolls"],{
+            "measuredPolls":1,"unavailablePolls":2,"emptyPolls":0,
+            "lowReservePolls":0,"lowReserveThresholdMs":10,"observationGap":True})
+        for invalid in (None, dict(b["deviceQueuePolls"],emptyPolls=3),
+                        dict(b["deviceQueuePolls"],measuredPolls=9),
+                        dict(b["deviceQueuePolls"],lowReserveThresholdMs=20)):
+            self.assertIsNone(diag.timed_report(a,dict(b,deviceQueuePolls=invalid))["deviceQueuePolls"])
+
     def test_context_events_survive_running_endpoints_and_reject_missing_coverage(self):
         def context(attached=True, attachments=1, detachments=0, events=0, nonrunning=0, state="running"):
             return dict(attached=attached, attachments=attachments, detachments=detachments,
@@ -1292,16 +1350,17 @@ class AudioBrowserFixture(unittest.TestCase):
                     window.testAudio=initial;
                     window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
                 }""",snapshot())
+                page.evaluate("() => testAudio.devices[0].queuedFrames=2205")
                 token=diag.start_monitor(page)
                 try:
                     before=diag.observe(page)
-                    page.evaluate("() => testAudio.devices[0].renderedFrames += 1")
+                    page.evaluate("() => {testAudio.devices[0].renderedFrames += 1; testAudio.devices[0].queuedFrames=0}")
                     page.wait_for_function(
                         "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
                         arg=before["deviceCounterPolls"]["advanced"],timeout=5000)
                     slow=diag.observe(page)
                     self.assertEqual(slow["deviceCadencePolls"]["belowHalfRatePairs"],1)
-                    page.evaluate("() => testAudio.devices[0].renderedFrames += 132300")
+                    page.evaluate("() => {testAudio.devices[0].renderedFrames += 132300; testAudio.devices[0].queuedFrames=2205}")
                     page.wait_for_function(
                         "n => ccgPrivateAudioObservation.sample().deviceCounterPolls.advanced > n",
                         arg=slow["deviceCounterPolls"]["advanced"],timeout=5000)
@@ -1309,6 +1368,9 @@ class AudioBrowserFixture(unittest.TestCase):
                     self.assertEqual(report["deviceCadencePolls"]["measuredPairs"],2)
                     self.assertEqual(report["deviceCadencePolls"]["belowHalfRatePairs"],1)
                     self.assertEqual(report["deviceCadencePolls"]["aboveOneAndHalfRatePairs"],1)
+                    self.assertEqual(report["deviceQueuePolls"]["measuredPolls"],2)
+                    self.assertEqual(report["deviceQueuePolls"]["emptyPolls"],1)
+                    self.assertEqual(report["deviceQueuePolls"]["lowReservePolls"],1)
                     self.assertEqual(report["deviceCounterPolls"]["stalled"],0)
                     self.assertEqual(report["audio"]["starvedOutputMs"],0)
                 finally:
