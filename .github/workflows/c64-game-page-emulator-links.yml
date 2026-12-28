@@ -19,6 +19,7 @@ on:
       - "tests/c64-new-game-auto-emulator-link.test.mjs"
       - "tests/ccg-c64-game-page-autoload.test.mjs"
       - ".github/workflows/c64-game-page-emulator-links.yml"
+      - ".github/workflows/games-publishing.yml"
       - "scripts/c64-play-links/**"
       - "play/**"
       - "play-links.json"
@@ -77,6 +78,10 @@ jobs:
         run: |
           python scripts/c64-play-links/browser-test.py
           python scripts/c64-play-links/verify-browser-launch.py --base HEAD^
+          # A publishing-runner correction must exercise a real launch even with unchanged route data.
+          if ! git diff --quiet HEAD^ -- .github/workflows/games-publishing.yml; then
+            python scripts/c64-play-links/verify-browser-launch.py --slug crossfire
+          fi
 
   youtube-public-metadata:
     name: Read fresh public YouTube metadata (no writes)

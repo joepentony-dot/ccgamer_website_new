@@ -1,3 +1,31 @@
+## 28 December 2026 · Landscape swipe follow-up after #3482
+
+#3482 merged 4e70a385442313e83e96f041766a4d2e713cf754, 22/22 workflows, 54/54 checks and three independent review results clear. Prior six real gestures passed in 161807913793. Job 161847543006 received the prior stylesheet before Pages verified this SHA at 15:54:21 GMT. Published 161849282870 and diagnostic retry 161852936695 verified all 448 files, desktop, portrait and the first three touch sizes, then timed out waiting for negative native scroll at 844×390. Do not retry unchanged. Post-deployment qualification remains blocked. No installed handset claim.
+
+Candidate to test the nested scrolling and resize handoff. During typing only, the bezel clips zoomed pixels without becoming a scroll container. Permit vertical native touch and pinch on the canvas. Confirm geometry and an actual stage hit after resetting the prompt position. Preserve the real touch input, existing 2500ms timeout, scroll threshold, fixed keyboard, geometry, RETURN and close checks. Print measured bounds and hit target on failure. Root cause not established yet. Cache v369 and keyboard CSS v2 must be reconciled against actual main before integration. No server, media, scoring, input binding or workflow changes.
+
+Node 24.24.0 with filesystem-only permissions, no fetch. 11/11 high-score-arena-owner-d64-boot checks passed. Service worker and browser script syntax passed. Hosted Chromium and independent code/security reviews, owner authority, current main, predecessor disposition and live qualification still required. No companion release or access grants. £0.
+
+## 28 December 2026 · Wide landscape phones
+
+Job 161804619647 on 2c28732138 passed 568×320 including actual travel and matrix RETURN. The 844×390 keyboard measured only 120.44px. Above 760px the desktop READY/WARP hint also enters the grid. While the virtual keyboard is open, exclude that duplicate help block from the reading layout and assert it occupies no space. Check restoration on close. All prior checks remain required.
+
+## 28 December 2026 · Keyboard beside the short landscape control row
+
+Job 161801281608 on 83f279b1df measured 209.21875px for the right panel at 568×320. Seven 24px rows, six gaps, header, padding and border need 225px. Keep all keys and game actions, letting the right column span both the action and picture tracks up to 375px tall. Keep the signed-off portrait and desktop layouts. Require the same browser checks and renewed reviews.
+
+## 28 December 2026 · Short landscape keyboard fit
+
+The 568×320 browser check in job 161797511840 caught the bottom row extending below the panel on e047affc21. Size the seven grid tracks from the space left by the header, keeping their 24px minimum and the panel scroll fallback. Reclaim vertical padding in short landscape only, respecting safe insets. Retain all portrait, landscape, fractional zoom, real pan, matrix RETURN and restore assertions. Requalify before release.
+
+## 28 December 2026 · Mobile keyboard integration after publishing recovery
+
+#3483 passed all eight push workflows including the actual Crossfire browser launch in job 161782584195. #3484 deployed as 21e4bb257f51515169c95f0c4f4f583491d23a55 with the exact served release verified in job 161788764240 and live navigation and short links both successful. #3482 retains the seven intended paths from 2b01636475, identical to the detached f189ea33fc tree before reconciliation. Preserve the two publishing workflow changes, publication log and generated sitemaps. Cache v367 → v368. Initial stacked checks and reviews passed. Require fresh full qualification, independent reviews, current main and coordinated protected release. No scoring, account or access changes. £0.
+
+## 28 December 2026 · Mobile text-adventure keyboard development
+
+Owner requested a movable C64 display for text adventures. Separate successor to cabinet #3481 at 04cabb2e49 on R504. With the on-screen keyboard open on coarse pointers, reserve space below the screen in portrait or beside it in landscape. Use native pan within the stage, keep the PAL ratio and optical zoom, start clipped views at the command line. Reuse the existing keyboard and normal controls on close. No code changes to input, game logic or score readers. Bump the stylesheet revision and public code cache to v368 with the exact-token test kept in sync. Node 24 passed 17/17 checks across ccg-c64-mobile-layout, ccg-c64-mobile-consolidation, ccg-c64-mobile-in-game-vault and high-score-arena-owner-d64-boot. Browser script syntax and extracted setup parse passed. Added Chromium layout, swipe, RETURN matrix and restoration coverage at six sizes to the cabinet suite. Browser result, independent reviews and hosted release checks still required. Local Chromium launcher has no executable. No release until #3481 live and verified and separate authority confirmed. Reconcile with actual main and latest cache before integration. Keep closed gates and £0.
+
 ## 28 December 2026 · #3481 qualification
 
 Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
