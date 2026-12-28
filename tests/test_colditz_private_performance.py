@@ -1349,6 +1349,7 @@ const visualViewport={width:scenario==='visual-zoom-stable'?512:1024,height:768,
   removeEventListener:(name,cb)=>{if(visualListeners.get(name)===cb)visualListeners.delete(name)}};
 if(scenario!=='visual-missing')events.visualViewport=visualViewport;
 let canvasWidth=320, focused=true, canvasVisible=scenario!=='css-hidden';
+let geometryUnavailable=scenario==='geometry-read-initial';
 let canvasX=scenario==='canvas-offscreen-left'?-320:scenario==='canvas-partially-visible'?-160:0;
 let canvasY=scenario==='canvas-offscreen-bottom'?768:scenario==='canvas-partially-visible'?-120:0;
 if(scenario==='visual-panned-off-canvas'){
@@ -1362,7 +1363,10 @@ let canvas={nodeType:1,isConnected:true,
     if(scenario==='visibility-api-error')throw Error('unavailable');
     return canvasVisible;
   },width:scenario==='zero-backing'?0:640,height:480,
-  getBoundingClientRect:()=>({x:canvasX,y:canvasY,width:canvasWidth,height:240})};
+  getBoundingClientRect:()=>{
+    if(geometryUnavailable)throw Error('synthetic geometry read failure');
+    return {x:canvasX,y:canvasY,width:canvasWidth,height:240};
+  }};
 const border={nodeType:1,getBoundingClientRect:()=>({x:0,y:0,width:320,height:240}),
   querySelector:()=>scenario==='missing-canvas'?null:canvas};
 const fullTarget={contains:element=>element===canvas};
@@ -1372,7 +1376,8 @@ if(scenario==='full-css-hidden')canvasVisible=false;
 if(['full-blurred','windowed-blurred'].includes(scenario))focused=false;
 const document={...events,visibilityState:scenario==='hidden'?'hidden':'visible',
   fullscreenElement:scenario==='full-unrelated'?otherTarget:
-    fullscreenScenarios.includes(scenario)?fullTarget:scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
+    (fullscreenScenarios.includes(scenario) || (fullscreen===true && scenario.startsWith('geometry-read-')))?fullTarget:
+    scenario==='starts-fullscreen'?{}:null,hasFocus:()=>focused,
   querySelector:selector=>scenario==='missing'||selector==='canvas#canvas'?null:border,
   documentElement:{nodeType:1,scrollWidth:1024,scrollHeight:768}};
 const body={nodeType:1,parentNode:document.documentElement};
@@ -1442,6 +1447,8 @@ if(scenario==='focus')schedule(()=>{focused=false;listeners.get('blur')()},100);
 if(scenario==='pagehide')schedule(()=>listeners.get('pagehide')?.(),100);
 if(scenario==='freeze')schedule(()=>listeners.get('freeze')?.(),100);
 if(scenario==='canvas-resize')schedule(()=>{canvasWidth=100;geometryCallback()},100);
+if(scenario==='geometry-read-observer')schedule(()=>{geometryUnavailable=true;geometryCallback()},100);
+if(scenario==='geometry-read-endpoint')schedule(()=>{geometryUnavailable=true},5900);
 if(scenario==='backing-mutation')schedule(()=>{backingCallback()},100);
 // The original node and geometry are restored before the observer callback.
 if(scenario==='canvas-detached')schedule(()=>recordRemoval(border,canvas),100);
@@ -1478,7 +1485,7 @@ const result=await resultPromise;
 assert.equal(listeners.size,0);
 assert.equal(visualListeners.size,0);
 assert.equal(tasks.length,0);
-const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused','visual-viewport-unavailable','canvas-outside-visual-viewport'].includes(result.reason) && result.rafCallbacks===0;
+const rejectedInitial=['canvas-visibility-unavailable','canvas-not-visible','windowed-not-focused','visual-viewport-unavailable','canvas-outside-visual-viewport','geometry-observation-unavailable'].includes(result.reason) && result.rafCallbacks===0;
 assert.equal(disconnected,['hidden','missing','missing-canvas','zero-backing','unsupported','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:1);
 assert.equal(geometryDisconnected,['hidden','missing','missing-canvas','zero-backing','starts-fullscreen','no-geometry-observers','full-unrelated','full-blurred','full-missing'].includes(scenario) || rejectedInitial?0:2+surfaceObservers.length);
 console.log(JSON.stringify(result));
@@ -1586,6 +1593,60 @@ class PerformanceEvidence(unittest.TestCase):
                 sample=self.sample(scenario)
                 self.assertFalse(sample["complete"])
                 self.assertEqual(sample["reason"],reason)
+
+    def test_geometry_read_failure_is_incomplete_and_cleans_up(self):
+        for scenario in ("geometry-read-initial", "geometry-read-observer", "geometry-read-endpoint"):
+            for fullscreen in (False, True):
+                with self.subTest(scenario=scenario, fullscreen=fullscreen):
+                    result = self.sample(scenario, fullscreen=fullscreen)
+                    self.assertFalse(result["complete"], result)
+                    self.assertEqual(result["reason"], "geometry-observation-unavailable")
+                    self.assertIsNone(result["after"])
+                    if scenario == "geometry-read-initial":
+                        self.assertIsNone(result["before"])
+                        self.assertEqual(result["rafCallbacks"], 0)
+                    else:
+                        self.assertEqual(result["before"]["fullscreen"], fullscreen)
+                        self.assertGreater(result["rafCallbacks"], 0)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_failed_geometry_sample_resolves_and_permits_fresh_measurement(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 900, "height": 600})
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div class="emscripten_border"><canvas width="640" height="480"></canvas></div>')
+                # Real browser scheduling, synthetic geometry failure only.
+                # Fail at the endpoint without changing the game or surface.
+                result = page.evaluate("""async source => {
+                    const canvas = document.querySelector('canvas');
+                    const original = canvas.getBoundingClientRect;
+                    const start = performance.now();
+                    canvas.getBoundingClientRect = function(){
+                      if(performance.now()-start > 5500) throw Error('fixture geometry unavailable');
+                      return original.call(this);
+                    };
+                    let timer;
+                    try {
+                      return await Promise.race([
+                        eval('('+source+')')(false),
+                        new Promise(resolve=>{timer=setTimeout(()=>resolve({complete:false,reason:'fixture-unresolved'}),9500)})
+                      ]);
+                    } finally { clearTimeout(timer); delete canvas.getBoundingClientRect; }
+                }""", PROBE.SAMPLE)
+                self.assertEqual(result["reason"], "geometry-observation-unavailable", result)
+                self.assertFalse(result["complete"])
+                self.assertIsNone(result["after"])
+                # A fresh unaffected sample can still finish normally in the
+                # same browser document; no reload, input or resize.
+                stable = page.evaluate(PROBE.SAMPLE, False)
+                self.assertTrue(stable["complete"], stable)
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
 
     def test_visual_viewport_is_part_of_stable_geometry(self):
         for scenario, reason in (

@@ -81,18 +81,24 @@ SAMPLE = """(mode) => new Promise(resolve => {
   };
   const visibilityReason=visible=>visible===false?'canvas-not-visible':'canvas-visibility-unavailable';
   const geometry=()=>{
-    const {border,canvas}=findCanvas();
-    const visualViewport=visualViewportGeometry(window.visualViewport);
-    const canvasRect=rectFor(canvas);
-    return {viewport:[innerWidth,innerHeight], scrollSize:[
-      document.documentElement.scrollWidth,document.documentElement.scrollHeight],
-      pixelRatio:devicePixelRatio, visualViewport,
-      borderRect:rectFor(border), canvasRect,
-      canvasViewportOverlap:viewportOverlap(canvasRect,visualViewport),
-      backingSize:canvas ? [canvas.width,canvas.height] : null,
-      canvasVisible:canvasVisibility(canvas),
-      fullscreen:!!document.fullscreenElement,
-      visible:document.visibilityState==='visible', focused:document.hasFocus()};
+    // A failing browser geometry read is not a stable sample. In particular,
+    // an exception in an asynchronous ResizeObserver/rAF/watchdog callback
+    // would otherwise escape the Promise executor and leave the manual
+    // session waiting indefinitely, even after finish cancelled its watchdog.
+    try {
+      const {border,canvas}=findCanvas();
+      const visualViewport=visualViewportGeometry(window.visualViewport);
+      const canvasRect=rectFor(canvas);
+      return {viewport:[innerWidth,innerHeight], scrollSize:[
+        document.documentElement.scrollWidth,document.documentElement.scrollHeight],
+        pixelRatio:devicePixelRatio, visualViewport,
+        borderRect:rectFor(border), canvasRect,
+        canvasViewportOverlap:viewportOverlap(canvasRect,visualViewport),
+        backingSize:canvas ? [canvas.width,canvas.height] : null,
+        canvasVisible:canvasVisibility(canvas),
+        fullscreen:!!document.fullscreenElement,
+        visible:document.visibilityState==='visible', focused:document.hasFocus()};
+    } catch { return null; }
   };
   const before=geometry();
   let geometryObserversSupported=false;
@@ -154,6 +160,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
     const elapsed=performance.now()-start;
     const intervals=frameTimes.slice(1).map((x,i)=>x-frameTimes[i]).sort((a,b)=>a-b);
     const span=frameTimes.length>1 ? frameTimes.at(-1)-frameTimes[0] : 0;
+    if (reason==='complete' && (!before || !after)) reason='geometry-observation-unavailable';
     if (reason==='complete' &&
         (!after.visible || before.fullscreen!==after.fullscreen ||
          before.focused!==after.focused || changedGeometry(after))) reason='geometry-or-visibility-changed';
@@ -190,7 +197,8 @@ SAMPLE = """(mode) => new Promise(resolve => {
   // ResizeObserver's initial notification is normal, not an interruption.
   function onGeometry(){
     const current=geometry();
-    if(changedGeometry(current))finish('canvas-geometry-changed');
+    if(!current)finish('geometry-observation-unavailable');
+    else if(changedGeometry(current))finish('canvas-geometry-changed');
     else if(current.canvasVisible!==true)finish(visibilityReason(current.canvasVisible));
   }
   // A canvas backing-store resize clears its drawing surface; even a
@@ -216,6 +224,7 @@ SAMPLE = """(mode) => new Promise(resolve => {
   }
   // The ordinary controlled-size path still refuses fullscreen. A separate
   // manual diagnostic explicitly expects it and never changes viewport size.
+  if(!before) return finish('geometry-observation-unavailable');
   if(before.fullscreen!==expectedFullscreen)
     return finish(expectedFullscreen?'fullscreen-inactive':'fullscreen-active');
   if(!before.visible) return finish('not-visible');
