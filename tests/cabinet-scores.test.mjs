@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {mountCabinetScores,readUridiumDisplay} from "../js/ccg-c64/artwork/cabinet-scores.mjs";
+const cabinets=JSON.parse(readFileSync("emulator/c64/desktop-cabinets.json")).entries;
+const entryFor=row=>({approved:row.approved,format:row.mediaFormat,id:row.entryId,sha256:row.sha256,bytes:82144});
+function fixture(){
+  const timers=new Set();
+  const doc={defaultView:{setTimeout(fn){timers.add(fn);return fn},clearTimeout(fn){timers.delete(fn)}},
+    createElement(){return {ownerDocument:doc,children:[],append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n)}},
+      remove(){this.parent.children=this.parent.children.filter(n=>n!==this)}}}};
+  const panels=[doc.createElement(),doc.createElement()];
+  return {panels,timers,tick:()=>{for(const fn of [...timers]){timers.delete(fn);fn()}},
+    values:()=>panels.flatMap(panel=>panel.children.map(box=>box.children[0].children[1].textContent))};
+}
+const uridium=entryFor(cabinets.find(row=>row.slug==="uridium"));
+function sample(){
+  const ram=new Uint8Array(65536),regs=new Uint8Array(64);
+  regs[17]=27;regs[22]=192;regs[24]=45;
+  const field=(i,bytes)=>{ram.set(bytes,0x4800+i);ram.set(bytes.map(n=>n+128),0x4800+i+40)};
+  field(1,[1,30,25,48,122,123,48]);
+  field(81,[48,48,48,48,48,1,1,0]);
+  field(90,[48,48,48,48,48,1,2,0,0,0]);
+  return {mem:{ram},vic2:{regs},cia2:{vicBank:0x4000}};
+}
+test("all approved cabinets isolate untracked scores and clean up both layouts",()=>{
+  assert.equal(cabinets.length,448);
+  for(const row of cabinets)for(const mobile of [true,false]){
+    const f=fixture(),panels=mobile?f.panels:f.panels.slice(0,1);
+    const handle=mountCabinetScores({panels,machine:sample(),entry:entryFor(row),slug:row.slug,isCurrent:()=>true});
+    f.tick();
+    assert.deepEqual(f.values(),row.slug==="uridium"?["110","12,000"]:["NOT TRACKED"],row.slug);
+    handle.dispose();
+    assert.equal(f.timers.size,0);
+    assert.deepEqual(f.values(),[]);
+  }
+});
+test("invalid frames, changed media, stale owners and Uridium+ never inherit scores",()=>{
+  for(const change of [{sha256:"0".repeat(64)},{bytes:10},{id:"owner-crt-more-uridiumplus-8fedb08d66b1"}]){
+    const f=fixture();
+    const h=mountCabinetScores({...f,entry:{...uridium,...change},machine:sample(),slug:"uridium",isCurrent:()=>true});
+    assert.deepEqual(f.values(),["NOT TRACKED"]);assert.equal(f.timers.size,0);h.dispose();
+  }
+  const f=fixture(),machine=sample();let current=true;
+  mountCabinetScores({...f,entry:uridium,machine,slug:"uridium",isCurrent:()=>current});
+  assert.deepEqual(f.values(),["—","—"]);f.tick();
+  assert.deepEqual(f.values(),["110","12,000"]);
+  machine.mem.ram[0x4800+97]=51;f.tick();
+  assert.deepEqual(f.values(),["110","12,000"]);
+  machine.mem.ram[0x4800+121]=0;f.tick();
+  assert.deepEqual(f.values(),["—","—"]);
+  machine.cia2.vicBank=0;
+  assert.equal(readUridiumDisplay(machine),null);
+  current=false;f.tick();assert.deepEqual(f.values(),[]);assert.equal(f.timers.size,0);
+});

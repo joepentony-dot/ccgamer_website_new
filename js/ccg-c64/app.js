@@ -146,7 +146,7 @@ async function mountMobileBezelPresentation() {
       !mobilePlayActive || !screenStage || !screenBezel) return;
   mobileBezelMountPending = true;
   try {
-    const {mountMobileCabinet} = await import("./artwork/mobile-cabinet.mjs");
+    const {mountMobileCabinet} = await import("./artwork/mobile-cabinet.mjs?ccg_rev=20261228_cabinet_scores_v1");
     if (!mobilePlayActive || !mobilePlayMedia.matches) return;
     mobileBezelPresentation = mountMobileCabinet({
       stage: screenStage, screen: screenBezel,
@@ -189,12 +189,12 @@ async function mountSelectedDesktopArtwork(entry, bytes) {
     activeLibraryEntryId === entry.id && currentSessionGame.gameKey === "library:" + entry.id;
   if (!isCurrent()) return;
   try {
-    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v3");
+    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261228_cabinet_scores_v1");
     if (!isCurrent()) return;
     desktopArtworkModule = module;
     const controller = entry.id === "turrican-trilogy"
       ? await module.mountTurricanCabinet({entry, bytes, machine: verifiedMachine, stage: screenStage, isCurrent})
-      : await module.mountDesktopCabinet({entry, bytes, stage: screenStage, isCurrent});
+      : await module.mountDesktopCabinet({entry, bytes, machine: verifiedMachine, stage: screenStage, isCurrent});
     if (!isCurrent()) controller?.dispose();
   } catch {
     // Optional cabinets must never interrupt the verified game load.

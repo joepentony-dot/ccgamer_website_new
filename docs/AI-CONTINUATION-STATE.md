@@ -1,3 +1,7 @@
+## 28 December 2026 · Cabinet score and launch candidate
+
+Launch routing and local, unranked Uridium display in arena/cabinet-scores-uridium-direct-launch off #3478. See emulator checkpoint. Keep #3480 first and rebase safely after deployment. No approval to publish or activate this successor.
+
 ## 28 December 2026 — Arena cabinet refresh integration
 
 R503 #3477 merged at bb2f2e9e76715a74470790cc5b68a878d1ccc549 after 9/9 checks and renewed independent review. The reviewed and merged trees match. Preserve the closed game gate. [Arena](ai-work/high-score-arena-crossfire.md) integrates the 23-commit refresh and consent changes from 9f78c699d684642d277d0541af618bc01817dbb1 with this base. No scoring switches, production database changes or private windows. Require current reviews, CI, coordinated release and live verification.

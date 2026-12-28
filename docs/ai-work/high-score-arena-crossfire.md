@@ -1,3 +1,7 @@
+## 28 December 2026 · Cabinet score and launch candidate
+
+After #3478, separate candidate arena/cabinet-scores-uridium-direct-launch. Uridium is an unranked display only. Native exact cartridge and PAL joystick probe tests/uridium-native-display.mjs, with no writes or account access. Existing four Arena paths unchanged except direct Sierra link. Aztec CRT remains ordinary play only. D64 intake, member pilot, registration and scoring flags untouched. Preserve all independent work and validate again on integration.
+
 ## 28 December 2026 — Cabinet switch and disposal protection
 
 Integrate 9f78c699d684642d277d0541af618bc01817dbb1 with R503 bb2f2e9e76715a74470790cc5b68a878d1ccc549. Only the shared continuation log overlapped the 25-path Arena change. Preserve main's newer D64 test and service worker. Advance the complete Arena import chain to 20261228_arena_refresh_v1 and the numeric public code cache from v365 to v366. Recheck if main changes.

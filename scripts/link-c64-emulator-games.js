@@ -153,6 +153,27 @@ for (const entry of [...validMedia, ...additionalCRT, ...packed, ...activatedArc
 // emulator catalogue titles. Never use fuzzy matching for autoplay/editions.
 // The source game titles, original media and existing stable IDs stay intact.
 const verifiedPageTitleAliases = new Map([
+  // Exact launch editions. This mapping grants no ranked access. Aztec is casual CRT only.
+  ["aztec-challenge", ["Aztec Challenge", "owner-crt-more-aztec-challenge", {
+    pageTitle: "Aztec Challenge", bytes: 65728, hardwareType: 19,
+    sha256: "5bea5808239bd9eefafd1c20a3d3b2c0cb65bac52b68e71b569f77f2e3ad4795"
+  }]],
+  ["crossfire", ["Crossfire (Sierra Online)", "owner-crt-more-crossfiresierraonline-0c60e852f438", {
+    pageTitle: "Crossfire", bytes: 65728, hardwareType: 19,
+    sha256: "0c60e852f438ab9b6b325a1ecedb69ae1bbff9d1519584e52d6bb31df26c14ab"
+  }]],
+  ["dropzone", ["Dropzone", "owner-crt-more-dropzone", {
+    pageTitle: "Dropzone", bytes: 82144, hardwareType: 19,
+    sha256: "0bed973b322510b8a8b717fc7305ec54246dc3b00c0aa0f701702864c92253c7"
+  }]],
+  ["paradroid", ["Paradroid", "owner-crt-more-paradroid", {
+    pageTitle: "Paradroid", bytes: 65728, hardwareType: 19,
+    sha256: "996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8"
+  }]],
+  ["uridium", ["Uridium", "owner-crt-more-uridium-14770873b1ee", {
+    pageTitle: "Uridium", bytes: 82144, hardwareType: 19,
+    sha256: "14770873b1ee255fed185d4ff9b1ca90474c7a6c8fa03d5f552bb8b17631c29e"
+  }]],
   ["stalag-1", ["Stalag I", "owner-crt-more-stalag-i", {
     pageTitle: "Stalag 1",
     sha256: "dd054d35628deb8d9df09d54b6a0221518cff89b0b91c241b1b668a1b7f6f308",

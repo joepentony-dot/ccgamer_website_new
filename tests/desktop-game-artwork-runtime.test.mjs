@@ -4,7 +4,7 @@ import fs from "node:fs";
 const app=fs.readFileSync(new URL("../js/ccg-c64/app.js",import.meta.url),"utf8");
 const code=app.slice(app.indexOf("let desktopArtworkGeneration = 0;"),app.indexOf("// Game-specific Arena registration"));
 assert.ok(code.includes("async function mountSelectedDesktopArtwork"));
-const importExpression='import("./artwork/desktop-cabinet.mjs?ccg_rev=20261220_desktop_artwork_v3")';
+const importExpression='import("./artwork/desktop-cabinet.mjs?ccg_rev=20261228_cabinet_scores_v1")';
 assert.equal(code.split(importExpression).length,2);
 const source=code.replace(importExpression,"loadModule()");
 function fixture({enabled=true,desktop=true,entryId="owner-crt-example"}={}){
