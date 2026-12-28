@@ -252,6 +252,7 @@ async function checkKeyboardReading(page,zoom){
     const rect=e=>e.getBoundingClientRect().toJSON();
     const kb=document.querySelector(".ccg-c64-mobile-keyboard");
     return {stage:rect(screenStage),screen:rect(screenBezel),keys:rect(kb),
+      help:rect(document.querySelector('[data-play-help]')),
       pad:rect(document.querySelector(".ccg-c64-touch-controls")),
       scroll:screenStage.scrollTop,range:screenStage.scrollHeight-screenStage.clientHeight,
       clipped:[...kb.querySelectorAll("button")].filter(e=>{
@@ -267,6 +268,7 @@ async function checkKeyboardReading(page,zoom){
     const a=await measure(),s=a.stage,k=a.keys;
     assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
       (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
+    assert.equal(a.help.height,0,'desktop hint reserved space while typing');
     if(w>h&&h<=375){
       const actions=await page.locator("[data-mobile-game-actions] button").evaluateAll(buttons=>
         buttons.map(b=>b.getBoundingClientRect().toJSON()));
@@ -301,6 +303,7 @@ async function checkKeyboardReading(page,zoom){
   const after=await measure();
   assert.deepEqual(after.screen,before.screen);
   assert.deepEqual(after.pad,before.pad);
+  assert.deepEqual(after.help,before.help);
   assert.equal(after.scroll,0);
   await session.detach();
 }

@@ -1,3 +1,7 @@
+## 28 December 2026 · Wide landscape phones
+
+Job 161804619647 on 2c28732138 passed 568×320 including actual travel and matrix RETURN. The 844×390 keyboard measured only 120.44px. Above 760px the desktop READY/WARP hint also enters the grid. While the virtual keyboard is open, exclude that duplicate help block from the reading layout and assert it occupies no space. Check restoration on close. All prior checks remain required.
+
 ## 28 December 2026 · Keyboard beside the short landscape control row
 
 Job 161801281608 on 83f279b1df measured 209.21875px for the right panel at 568×320. Seven 24px rows, six gaps, header, padding and border need 225px. Keep all keys and game actions, letting the right column span both the action and picture tracks up to 375px tall. Keep the signed-off portrait and desktop layouts. Require the same browser checks and renewed reviews.

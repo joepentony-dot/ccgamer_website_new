@@ -3421,7 +3421,9 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
    vertical scrolling belongs to the display, never to a held matrix key. */
 @media (pointer: coarse) {
   .ccg-c64-console.is-mobile-playing:has(> .ccg-c64-mobile-keyboard:not([hidden])) {
-    & > :is(.ccg-c64-touch-controls, .ccg-c64-touch-options),
+    /* Wide touch phones also render the desktop READY/WARP hint.
+       Keep that duplicate panel out of the reading grid while typing. */
+    & > :is(.ccg-c64-touch-controls, .ccg-c64-touch-options, .ccg-c64-play-help),
     & .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel {
       display: none !important;
     }
