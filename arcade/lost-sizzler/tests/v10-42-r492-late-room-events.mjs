@@ -75,7 +75,8 @@ const locks=[
  s=>{s.host.sigilLockdown=true;return ()=>{s.host.sigilLockdown=false;}},
  s=>{s.host.memoryPuzzle={lockdownActive:true};return ()=>{s.host.memoryPuzzle.lockdownActive=false;}},
  s=>{s.host.r114BossFight={triggered:true,cleared:false};return ()=>{s.host.r114BossFight.cleared=true;}},
- s=>{s.host.timedRooms=[{triggered:true,cleared:true},{triggered:true,cleared:false}];return ()=>{s.host.timedRooms[1].cleared=true;}}
+ s=>{s.host.timedRooms=[{triggered:true,cleared:true},{triggered:true,cleared:false}];return ()=>{s.host.timedRooms[1].cleared=true;}},
+ s=>{s.host.arenas=[{triggered:true,cleared:true},{triggered:false,cleared:false},{triggered:true,cleared:false}];return ()=>{s.host.arenas[2].cleared=true;}}
 ];
 for(const lock of locks)for(const roll of [.1,.3,.6,.72,.80,.88,.97,.999]){
  const s={run:{floor:12,alert:40},host:{nextEvent:10,revision:7,alertLevel:40,enemies:[{alive:true,aiState:"idle"}],generators:[gen("gen0",4000)],items:[]},world:{rooms:[{x:0,y:0,w:4,h:4}]},players:[{id:"P1",health:5,armor:5,torchMs:10000,inventory:[{kind:"torch",qty:2}]}]};
@@ -91,6 +92,37 @@ for(const lock of locks)for(const roll of [.1,.3,.6,.72,.80,.88,.97,.999]){
  step(1);assert.equal(s.host.nextEvent,42000);assert.equal(s.host.revision,8);
  assert.equal(messages.length,1);assert.ok(draws>=2);
 }
-console.log("R505 sealed room-event isolation and exact resume PASS (32 cases)");
+console.log("R505 sealed room-event isolation and exact resume PASS (40 cases)");
+
+// R505: when ember recovery has no recipient on floors 13–15, the
+// same event band can offer a bounded healing current instead.
+const wounded=s=>{s.run.floor=13;Object.assign(s.players[0],{health:3,maxHealth:6,torchMs:0,armor:4,gold:9,hpBarMs:4000});};
+for(const floor of [13,14,15])for(const roll of [.88,.91,.95999]){
+ a=scenario(roll,s=>{wounded(s);s.run.floor=floor;
+   s.players.push({id:"P2",health:5,maxHealth:6,torchMs:0},{id:"P3",health:0,maxHealth:6},{id:"P4",health:6,maxHealth:6},{id:"P5",health:7,maxHealth:6},{id:"P6",health:2.5,maxHealth:6},{id:"P7",health:2,maxHealth:NaN});
+ });
+ assert.deepEqual(a.messages,["RESTORATIVE DRAFT"]);
+ assert.deepEqual(a.players.map(p=>p.health),[4,6,0,6,7,2.5,2]);
+ assert.equal(a.players[0].hpBarMs,4000);assert.equal(a.players[1].hpBarMs,3000);
+ assert.equal(a.players[0].inventory[0].qty,2);assert.equal(a.players[0].armor,4);assert.equal(a.players[0].gold,9);
+ assert.equal(a.players[0].torchMs,0);assert.equal(a.run.alert,40);assert.equal(a.host.revision,1);
+}
+for(const floor of [1,8,12]){
+ a=scenario(.91,s=>{wounded(s);s.run.floor=floor;});
+ assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].health,3);
+}
+a=scenario(.91,s=>{wounded(s);s.players[0].torchMs=10000;});
+assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.equal(a.players[0].health,3);assert.equal(a.players[0].torchMs,16000);
+a=scenario(.91,s=>{wounded(s);s.players[0].health=6;});
+assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].health,6);
+a=scenario(.91,s=>{wounded(s);s.players[0].health=0;});
+assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].health,0);
+a=scenario(.91,s=>{wounded(s);s.run.tutorialSandbox=true;s.world.r413Training=true;});
+assert.deepEqual(a.messages,[]);assert.equal(a.players[0].health,3);
+for(const lock of locks){
+ a=scenario(.91,s=>{wounded(s);lock(s);});
+ assert.deepEqual(a.messages,[]);assert.equal(a.players[0].health,3);assert.equal(a.host.nextEvent,1);
+}
+console.log("R505 late restorative draft, ember priority and protected recovery PASS");
 
 console.log("R492 late room events PASS");

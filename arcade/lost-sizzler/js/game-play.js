@@ -2360,7 +2360,8 @@ function r492LateRoomEvent(roll){
   if(Number(run?.floor||1)<8||run?.tutorialSandbox||host.trainingFixture||
     host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
     (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
-    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared))return false;
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+    (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return false;
   const living=localPlayers().filter(p=>p&&p.health>0);
   if(!living.length)return false;
   if(roll<.80){
@@ -2390,7 +2391,19 @@ function r492LateRoomEvent(roll){
       const add=Math.min(6000,Math.max(0,cap-p.torchMs));
       p.torchMs+=add;gained+=add;
     }
-    if(!gained)return false;
+    if(!gained){
+      // A late-floor recovery event is an alternative to unused ember relief,
+      // not a second reward. Never revive, over-heal or spend carried supplies.
+      if(Number(run.floor)<13)return false;
+      let restored=0;
+      for(const p of living){
+        if(!Number.isInteger(p.health)||!Number.isInteger(p.maxHealth)||p.health>=p.maxHealth)continue;
+        p.health+=1;p.hpBarMs=Math.max(Number(p.hpBarMs)||0,3000);restored++;
+      }
+      if(!restored)return false;
+      showToast("RESTORATIVE DRAFT","A brief healing current restores one health to each wounded survivor. Potions are unchanged.","green",6500);
+      return true;
+    }
     showToast("EMBER RESURGENCE","Active flames recover up to six seconds of light. Reserve torches are unchanged.","gold",6500);
     return true;
   }
@@ -2416,7 +2429,8 @@ function updateRoomEvents(dt){
   // owns a sealed encounter. Resume the same remaining delay on release.
   if(host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
     (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
-    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared))return;
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+    (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return;
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
   if(r<.25){const live=(host.generators||[]).filter(g=>g.alive);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
   else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of host.enemies.filter(e=>e.alive&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}

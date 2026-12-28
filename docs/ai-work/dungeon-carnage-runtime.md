@@ -1,3 +1,9 @@
+## 28 December 2026 · R505 arena isolation and late-floor restorative event
+
+Parent `3c212fec4f4c48985289eebd89e87ac4cfa1ecd7` on the existing independent Dungeon branch. Current main observed `21e4bb257f51515169c95f0c4f4f583491d23a55`, three commits ahead of the cabinet base; no Dungeon source overlap, shared continuation document needs reconciliation later. Owner reports R504 fully live and 5/5, cabinet published 448x3 and publishing runner repair under Master Control; no duplicated postpush checks or competing release.
+
+Extend sealed event suspension to active two-wave arenas; cleared and untriggered arenas do not retain the lock. Add Restorative Draft on floors 13–15 only when the existing ember event cannot extend an active flame: one HP per living wounded player with valid integer health/cap, no revive, over-heal, potion use or gear changes. Ember takes priority; ordinary early-floor behavior retained. Actual-source isolated V8 suite: previous code fails new arena assertion, modified code passes 634/634 assertions, 40 sealed lock/resume cases and nine late-floor/roll cases plus boundary, invalid health, multiplayer, resource and protected scenarios. Full gameplay body syntax parsed. Native Node/Chromium, additional trap variety, cumulative acceptance audit, fresh-main integration and review still outstanding. No new trap count, version bump, PR, release or access change. £0.
+
 ## 28 December 2026 · R505 campaign room-event isolation
 
 Base is merged cabinet #3481 `7d9fb99d02234a29755da31f1c2baa4d290803ab` (tree `de0bdd4da9ee139ad023337539f44fae37489158`) on complete R504 #3480. Interactive Master Control owns cabinet deployment/postpush and shared release slot through 14:00 GMT or handoff. Do not duplicate those checks or release work. New independent Dungeon candidate only; no release approval, version bump, access changes or new PR. R504 already includes the Sanctuary startup notification test correction, so do not repeat it.
