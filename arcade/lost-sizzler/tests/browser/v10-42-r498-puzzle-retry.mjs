@@ -78,9 +78,23 @@ try{
     await page.evaluate(()=>{r491CourseRetryIndex=7});await tap(page.locator("#tutorial-zone-btn"));
     await begin(8);
     const order=await page.evaluate(()=>host.memoryPuzzle.sequence.slice());
-    await walk("rune");await page.waitForFunction(()=>host.memoryPuzzle.phase==="input");
+    const replay=async()=>{
+      await walk("rune");
+      await page.waitForFunction(()=>{
+        const z=host.memoryPuzzle;
+        if(z?.phase!=="show"||z.flashTile!==0)return false;
+        const camera=cameras.get(p1.id),v=window.__ccgDungeonCamera;
+        if(!camera||!v||v.zoom!==1)return false;
+        return [...z.tiles,z.activator].every(q=>{
+          const x=q.x*C.tile-camera.x,y=q.y*C.tile-camera.y;
+          return x>=0&&y>=0&&x+C.tile<=v.logicalWidth&&y+C.tile<=v.logicalHeight;
+        });
+      },null,{timeout:5000});
+      await page.waitForFunction(()=>host.memoryPuzzle.phase==="input");
+    };
+    await replay();
     await walk(order[1]);await checkRetry();await mission("0/"+order.length+".*rune");
-    await walk("rune");await page.waitForFunction(()=>host.memoryPuzzle.phase==="input");
+    await replay();
     for(const [i,n] of order.entries()){
       await mission(i+"/"+order.length+".*pad "+(n+1));await walk(n);
     }

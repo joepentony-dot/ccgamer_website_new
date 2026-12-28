@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read=n=>fs.readFileSync(new URL('../js/'+n,import.meta.url),'utf8');
 const core=read('game-core.js'),systems=read('systems.js'),play=read('game-play.js');
-const C={worldHeight:64,worldWidth:64,enemy:{lineOfSightRange:10},stalker:{name:'Count Loadula',banishHpBase:8,banishPromptDistance:8,startFloor:2,enabled:true,moveMs:850,spawnDelayMs:90000,drainDistance:6,nearDistance:18,drainPerSecond:10,hitDamage:3}};
+const C={tile:42,worldHeight:64,worldWidth:64,enemy:{lineOfSightRange:10},stalker:{name:'Count Loadula',banishHpBase:8,banishPromptDistance:8,startFloor:2,enabled:true,moveMs:850,spawnDelayMs:90000,drainDistance:6,nearDistance:18,drainPerSecond:10,hitDamage:3}};
 const walk=(map,x,y,h)=>map[y]?.[x]===0&&!(h?.doors||[]).some(d=>d.x===x&&d.y===y&&(d.locked||!d.open));
 const W={hashString:()=>12134,roomAt:(w,x,y)=>w.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.id??-1,playerWalkable:walk,walkable:walk,sameRoom:(w,a,b)=>a.x===b.x};
 const PGR={roomCompletion:(seen,w)=>w.rooms.filter(r=>!r.optional&&seen.has(Math.floor(r.x+r.w/2)+','+Math.floor(r.y+r.h/2))).length/Math.max(1,w.rooms.filter(r=>!r.optional).length),difficulty:()=>({stalker:1})};
@@ -28,6 +28,29 @@ for(const [id,fn] of Object.entries(ids)){
  assert.ok(w.rooms.length<=2,id+' room bound');assert.equal(h.generators.length,0);
  const spawn=(ctx[fn]||ctx.SYS[fn])(w,h,run);
  assert.ok(spawn,id+' fixture');assert.equal(h.trainingFixture.id,id);
+ if(id==="memory-basics"){
+  vm.runInContext(slice(read("game-render.js"),"cameraClampFor","camFor"),ctx);
+  const mem=h.memoryPuzzle,size=ctx.C.tile,points=[...mem.tiles,mem.activator];
+  assert.equal(mem.sequence[0],0);
+  for(const [width,height] of [[640,360],[720,405],[768,432],[1280,720]]){
+   const v={w:width,h:height};
+   for(const phase of ["idle","show","input"]){
+    const sample={...mem,phase};
+    for(const q of [...points,{x:mem.activator.x+1,y:mem.activator.y}]){
+     const target=ctx.memoryPuzzleOverviewTarget(sample,{rx:q.x,ry:q.y},v);
+     assert.equal(target.followPlayer,false,"training board must stay framed through reset");
+     const cam=ctx.cameraClampFor(target.x,target.y,v);
+     for(const t of points){
+      const x=t.x*size-cam.x,y=t.y*size-cam.y;
+      assert.ok(x>=0&&x+size<=width&&y>=0&&y+size<=height,"complete memory pad or rune visible");
+     }
+    }
+   }
+  }
+  const player={rx:mem.activator.x,ry:mem.activator.y};
+  assert.equal(ctx.memoryPuzzleOverviewTarget({...mem,id:"campaign"},player,{w:640,h:360}).followPlayer,true);
+  assert.equal(ctx.memoryPuzzleOverviewTarget(mem,{rx:mem.activator.x,ry:mem.activator.y+6},{w:640,h:360}).followPlayer,true);
+ }
  assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' trainer');
  const npc=h.r413Instructor;
  // The automatic introduction needs no physical bump, but every instructor

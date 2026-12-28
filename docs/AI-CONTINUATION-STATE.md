@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 memory replay framing
+
+Owner reported pad 1 disappeared on reset. Reproduced the training camera pan at 640 and 720. Keep all five pads and replay rune framed. Pending fresh exact-head reviews and hosted course checks on #3480. Closed access retained.
+
 ## 28 December 2026 · R504 connected tutorial candidate #3480
 
 Both checks on 6de6b4ab failed at the same R415 open-floor expectation. Reproduced and corrected the blade-only contract, verified both release routes locally and updated the guided browser regressions for physical crossings. Owner authorised reviews and conditional merge after full clearance. Hosted qualification, current reviews and closed-gate production proof pending. See runtime checkpoint.
