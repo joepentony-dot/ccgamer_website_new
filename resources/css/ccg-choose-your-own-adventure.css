@@ -360,3 +360,10 @@
   .illustrated-cover .book-cover-title{top:5%;font-size:clamp(28px,7vw,48px)}
   #gamebook .story-page{box-shadow:none}
 }
+
+/* Scene-specific edition assets: preserve the reserved art frame and original
+   SVG until the local image really loads. Queued scenes are unchanged. */
+#gamebook .illustrated-scene{isolation:isolate}
+#gamebook .illustrated-scene .edition-scene-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:1;opacity:0}
+#gamebook .illustrated-scene.edition-art-ready .edition-scene-art{opacity:1}
+#gamebook .illustrated-scene.edition-art-ready>.art-svg{visibility:hidden}

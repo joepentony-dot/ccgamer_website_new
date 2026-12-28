@@ -9,22 +9,23 @@ const narrative=html.match(/id="story-data">([\s\S]*?)<\/script>/)[1];
 const story=JSON.parse(narrative);
 const ledger=JSON.parse(read('docs/ai-work/adventure-illustrated-scene-ledger.json'));
 const src=read('js/ccg-choose-your-own-adventure.js');
-function fixture(){
+function fixture(art=null){
   let modal='';
   const storage=new Map();
   const context=vm.createContext({
     document:{getElementById:id=>id==='story-data'?{textContent:narrative}:null,addEventListener(){},createElement:()=>({addEventListener(){},querySelector(){return null;}}),body:{appendChild(node){modal=node.innerHTML;}}},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
   });
-  const body=src.replace(/render\(st\.steps\?'story':'cover'\);\s*$/,'');
-  vm.runInContext(body+'\nrender=()=>{};globalThis.probe={renderCover,currentPage,go,back,modal,story:STORY,findEnding:k=>discovered.push(k),state:()=>st};',context);
+  let body=src.replace(/render\(st\.steps\?'story':'cover'\);\s*$/,'');
+  if(art!==null)body=body.replace('const SCENE_ART=Object.freeze({});','const SCENE_ART=Object.freeze('+JSON.stringify(art)+');');
+  vm.runInContext(body+'\nrender=()=>{};globalThis.probe={renderCover,currentPage,go,back,modal,artSection,sceneIllustration,sceneArt:SCENE_ART,story:STORY,findEnding:k=>discovered.push(k),state:()=>st};',context);
   return {...context.probe,getModal:()=>modal,storage};
 }
 test('ledger matches every existing story and all 26 endings',()=>{
   assert.equal(ledger.scenes.length,130);
   assert.deepEqual(ledger.scenes.map(s=>s.id),Object.keys(story));
   assert.equal(ledger.scenes.filter(s=>s.ending).length,26);
-  for(const x of ledger.scenes){assert.equal(x.title,story[x.id].title);assert.equal(x.ending,story[x.id].grade??null);assert.equal(x.status,'queued');}
+  for(const x of ledger.scenes){assert.equal(x.title,story[x.id].title);assert.equal(x.ending,story[x.id].grade??null);assert.ok(['queued','integrated'].includes(x.status));}
 });
 test('cover uses responsive local artwork and retains inline fallback and credits',()=>{
   const p=fixture(), cover=p.renderCover();
@@ -54,4 +55,33 @@ test('ending gallery does not reveal titles or grades for locked endings',()=>{
   for(const [k,s] of Object.entries(story))if(s.grade)assert.ok(!content.includes(s.title));
   const found=ledger.scenes.find(s=>s.ending);p.findEnding(found.id);p.modal('journal');content=p.getModal();
   assert.equal((content.match(/data-ending-grade="locked"/g)||[]).length,25);assert.ok(content.includes('data-ending-grade="'+found.ending+'"'));
+});
+
+test('scene artwork registry equals the integrated ledger and uses real budgeted WebPs',()=>{
+  const p=fixture(), entries=ledger.scenes.filter(s=>s.status==='integrated');
+  assert.deepEqual(Object.keys(p.sceneArt).sort(),entries.map(s=>s.id).sort());
+  for(const entry of entries){
+    assert.ok(p.sceneArt[entry.id].trim());
+    assert.equal(entry.plannedPath,'resources/images/adventure/scenes/'+entry.id+'.webp');
+    for(const [path,max] of [[entry.plannedPath,ledger.sceneArtProfile.largeMaxBytes],[entry.plannedPath.replace(/\.webp$/,'-480.webp'),ledger.sceneArtProfile.smallMaxBytes]]){
+      const buf=readFileSync(new URL(path,root));assert.equal(buf.toString('ascii',0,4),'RIFF');assert.equal(buf.toString('ascii',8,12),'WEBP');assert.ok(buf.length<=max);
+    }
+  }
+  for(const entry of ledger.scenes.filter(s=>s.status==='queued')){
+    assert.equal(p.sceneIllustration(entry.id),'');
+    assert.doesNotMatch(p.artSection(story[entry.id],entry.id),/edition-scene-art/);
+  }
+});
+test('synthetic scene registry fixture exercises responsive markup, failure fallback and safe text',()=>{
+  const p=fixture({s001:'Brothers & "television" <scene>',e01:'Ending illustration'});
+  const markup=p.currentPage();
+  assert.match(markup,/s001-480\.webp 480w/);
+  assert.match(markup,/s001\.webp 960w/);
+  assert.match(markup,/width="960" height="720" loading="lazy"/);
+  assert.match(markup,/Brothers &amp; &quot;television&quot; &lt;scene&gt;/);
+  assert.match(markup,/classList.remove\('edition-art-ready'\);this.hidden=true/);
+  assert.match(markup,/<svg class="art-svg"/);
+  assert.equal(p.sceneIllustration('../cover'),'');
+  p.go(0);assert.doesNotMatch(p.currentPage(),/edition-scene-art/);
+  p.modal('journal');assert.doesNotMatch(p.getModal(),/e01\.webp|Ending illustration/);
 });

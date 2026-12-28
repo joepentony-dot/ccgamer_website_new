@@ -116,7 +116,7 @@
       "theme": "money",
       "ending": null,
       "status": "queued",
-      "artDirection": "The great pocket-money audit. Every penny has its own dramatic importance. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Overhead close-up of a child's savings spread on a kitchen table: British coins, bus ticket, marble, stray button, handwritten C64 savings notebook. Older brother's hand points to the total. No computer at home yet.",
       "plannedPath": "resources/images/adventure/scenes/s011.webp"
     },
     {
@@ -127,7 +127,7 @@
       "theme": "kitchen",
       "ending": null,
       "status": "queued",
-      "artDirection": "The parental finance committee. A schoolwork argument is wheeled out for the first time. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Warm evening in the family kitchen: mother pouring tea, father seated with a sceptical look, younger boy explaining schoolwork benefits while his brother backs him up. No purchased computer or future games in frame.",
       "plannedPath": "resources/images/adventure/scenes/s012.webp"
     },
     {
@@ -149,7 +149,7 @@
       "theme": "tape",
       "ending": null,
       "status": "queued",
-      "artDirection": "The price of happiness. Even a cassette has become a luxury item. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Child's-eye view of the shop counter: an ordinary small cassette case and a handful of insufficient coins, brother and shopkeeper in the background. Generic fictional case artwork, no real cover copied.",
       "plannedPath": "resources/images/adventure/scenes/s014.webp"
     },
     {
@@ -171,7 +171,7 @@
       "theme": "spectrum",
       "ending": null,
       "status": "queued",
-      "artDirection": "The bargain that costs everything. Two words: buyer’s remorse. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "The younger boy carries home a boxed black rubber-key Spectrum; older brother regards the purchase with visible dismay in the hallway. Show no C64 owned, no other path's hardware.",
       "plannedPath": "resources/images/adventure/scenes/s016.webp"
     },
     {
@@ -182,7 +182,7 @@
       "theme": "kitchen",
       "ending": null,
       "status": "queued",
-      "artDirection": "Saturday: paid employment. The road to 64K runs through the garage. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Driveway on a grey Saturday: younger brother washing a period family car with bucket and sponge, older brother leaning against the garage doorway offering unhelpful advice. No gaming hardware.",
       "plannedPath": "resources/images/adventure/scenes/s017.webp"
     },
     {
@@ -193,7 +193,7 @@
       "theme": "market",
       "ending": null,
       "status": "queued",
-      "artDirection": "Saturday market: treasure and tat. The Saturday market is an adventure in itself. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Wide view of a bustling outdoor British market, striped stall canopies, socks and secondhand goods; focal C64 breadbin on a folding table between alarm clocks and an iron, the younger boy staring in delight.",
       "plannedPath": "resources/images/adventure/scenes/s018.webp"
     },
     {
@@ -204,7 +204,7 @@
       "theme": "kitchen",
       "ending": null,
       "status": "queued",
-      "artDirection": "The great borrowing scheme. Bank of Brother is open. Terms apply. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Close composition of brothers negotiating a loan at the kitchen table: scattered football stickers, a few coins, amused older brother with arms folded. No computer yet.",
       "plannedPath": "resources/images/adventure/scenes/s019.webp"
     },
     {
@@ -215,7 +215,7 @@
       "theme": "kitchen",
       "ending": null,
       "status": "queued",
-      "artDirection": "One more job, one more coin. There was never a more determined cleaner. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Low viewpoint along kitchen skirting boards: younger boy scrubbing a corner while father inspects his work and older brother points to a missed patch. Enamel cleaning bucket, dated flooring.",
       "plannedPath": "resources/images/adventure/scenes/s020.webp"
     },
     {
@@ -226,7 +226,7 @@
       "theme": "kitchen",
       "ending": null,
       "status": "queued",
-      "artDirection": "The family pact. A momentous deal is struck around the kitchen table. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Both brothers seated with their parents at the kitchen table, a small savings notebook and family agreement gesture. Quiet hopeful expressions; no computer before purchase.",
       "plannedPath": "resources/images/adventure/scenes/s021.webp"
     },
     {
@@ -237,7 +237,7 @@
       "theme": "c64",
       "ending": null,
       "status": "queued",
-      "artDirection": "There it is. The Commodore 64.. The authentic 1982-era Commodore 64. The dream is real. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Triumphant home arrival: brothers at a wooden TV stand connecting a newly unpacked beige breadbin C64 to a period CRT; cardboard packaging and cables nearby; screen shows an authentic blue BASIC-style display without fabricated legible commands.",
       "plannedPath": "resources/images/adventure/scenes/s022.webp"
     },
     {
@@ -248,7 +248,7 @@
       "theme": "tape",
       "ending": null,
       "status": "queued",
-      "artDirection": "The game you can't play. An entire game, entirely unplayable. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Younger boy studies the worn corners of a generic cassette case in a room without a computer; older brother gesturing towards the television, amused. Keep the cassette central.",
       "plannedPath": "resources/images/adventure/scenes/s023.webp"
     },
     {
@@ -259,7 +259,7 @@
       "theme": "market",
       "ending": null,
       "status": "queued",
-      "artDirection": "The used-machine negotiation. Always make them plug it in. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "At the secondhand stall, seller searching a tangled box of cables and Christmas lights while older brother examines the C64 ports. Younger brother waits anxiously. Do not portray the purchase as completed.",
       "plannedPath": "resources/images/adventure/scenes/s024.webp"
     },
     {
@@ -270,7 +270,7 @@
       "theme": "market",
       "ending": null,
       "status": "queued",
-      "artDirection": "The trader's great offer. A bargain is only a bargain if it turns on. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Close-up on the trader's bundle: secondhand breadbin C64, two unidentified cassette cases and a battered red-and-black joystick with tape around the handle; brothers inspect before committing.",
       "plannedPath": "resources/images/adventure/scenes/s025.webp"
     },
     {
@@ -281,7 +281,7 @@
       "theme": "living",
       "ending": null,
       "status": "queued",
-      "artDirection": "The loan agreement. A sibling contract. Not legally enforceable, but terrifying. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Brothers at the living-room table, informal loan contract written on the back of a cereal packet and a small pile of coins. Older brother looks pleased with his terms. No C64 present.",
       "plannedPath": "resources/images/adventure/scenes/s026.webp"
     },
     {
@@ -292,7 +292,7 @@
       "theme": "tape",
       "ending": null,
       "status": "queued",
-      "artDirection": "The £2 cassette gamble. You cannot judge a game by handwritten labels. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Close-up on three battered generic cassettes at a market stall, one blank, one discoloured, one with simple handwritten GOOD GAME label, a child's coin held above the selection. No purchased hardware.",
       "plannedPath": "resources/images/adventure/scenes/s027.webp"
     },
     {
@@ -303,7 +303,7 @@
       "theme": "spectrum",
       "ending": null,
       "status": "queued",
-      "artDirection": "Return of the rubber-keyed mistake. Sometimes the greatest victory is admitting defeat. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Computer shop returns counter: unopened or neatly repacked Spectrum box beside a regretful younger boy, patient salesman listening, C64 demonstrator visible further back. No completed trade shown.",
       "plannedPath": "resources/images/adventure/scenes/s028.webp"
     },
     {
@@ -314,7 +314,7 @@
       "theme": "tape",
       "ending": null,
       "status": "queued",
-      "artDirection": "PRESS PLAY ON TAPE. The most famous instruction in C64 history. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Low angle across a genuine-style Commodore 1530 Datasette and breadbin C64 towards the CRT; both brothers watching the tape counter and waiting. No game title screen yet.",
       "plannedPath": "resources/images/adventure/scenes/s029.webp"
     },
     {
@@ -325,7 +325,7 @@
       "theme": "code",
       "ending": null,
       "status": "queued",
-      "artDirection": "Ten lines of BASIC, endless ambition. Everyone begins somewhere: 10 PRINT. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Younger boy typing BASIC on the breadbin C64 beside its open programming manual, proud father looking over his shoulder; older brother smiling at the looping blue screen. Avoid inaccurate readable BASIC listing.",
       "plannedPath": "resources/images/adventure/scenes/s030.webp"
     },
     {
@@ -336,7 +336,7 @@
       "theme": "living",
       "ending": null,
       "status": "queued",
-      "artDirection": "Your first audience. The C64 does some of the arguing for you. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Three boys gathered around a CRT in a modest living room, friend with generic computer magazine finally interested, older brother standing near the C64. Warm light, natural expressions.",
       "plannedPath": "resources/images/adventure/scenes/s031.webp"
     },
     {
@@ -347,7 +347,7 @@
       "theme": "crt",
       "ending": null,
       "status": "queued",
-      "artDirection": "A game finally loads. At last: an actual game. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Both brothers react with delight to a finally loaded colourful generic 8-bit game on the CRT, Datasette stopped and joystick ready. No named game or copied screenshot.",
       "plannedPath": "resources/images/adventure/scenes/s032.webp"
     },
     {
@@ -358,7 +358,7 @@
       "theme": "tape",
       "ending": null,
       "status": "queued",
-      "artDirection": "LOAD ERROR. The two cruelest words.. You waited for ages. It was not personal. It felt personal. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Close view of frustrated younger brother pressing the spacebar and calm older brother turning the cassette over. Blue CRT with simple LOAD ERROR text; no smashed cassette before choice.",
       "plannedPath": "resources/images/adventure/scenes/s033.webp"
     },
     {
@@ -369,7 +369,7 @@
       "theme": "code",
       "ending": null,
       "status": "queued",
-      "artDirection": "The game your brother cannot win. A masterpiece with unfair difficulty. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Younger boy grinning beside the C64 after his unfair BASIC game, older brother holding a save cassette out of reach. Distinct comic staging, no destroyed hardware.",
       "plannedPath": "resources/images/adventure/scenes/s034.webp"
     },
     {
@@ -391,7 +391,7 @@
       "theme": "living",
       "ending": null,
       "status": "queued",
-      "artDirection": "Two brothers. One joystick.. A lifetime of arguments measured in extra lives. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
+      "artDirection": "Two brothers in tense competition, one offering the black-and-red joystick to the other while CRT game glow lights their faces; a domestic, humorous rivalry without an actual fight.",
       "plannedPath": "resources/images/adventure/scenes/s036.webp"
     },
     {
@@ -1439,5 +1439,19 @@
       "artDirection": "THE BOX IN THE LOFT. BITTERSWEET ENDING · The memories are waiting. Visualise this exact moment; use the corresponding story prose as source for action, characters and equipment.",
       "plannedPath": "resources/images/adventure/scenes/e27.webp"
     }
-  ]
+  ],
+  "sceneArtProfile": {
+    "large": [
+      960,
+      720
+    ],
+    "small": [
+      480,
+      360
+    ],
+    "smallSuffix": "-480.webp",
+    "largeMaxBytes": 200000,
+    "smallMaxBytes": 90000,
+    "policy": "Only integrated entries with both verified local WebPs and nonempty descriptive alt text are registered. Original SVG retained on missing or failed art. Queued scenes never request speculative paths."
+  }
 }
