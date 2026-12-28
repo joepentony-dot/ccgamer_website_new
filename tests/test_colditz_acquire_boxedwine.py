@@ -1,10 +1,14 @@
-"""No network calls or game assets in acquisition contract unit tests."""
+"""No upstream network calls or game assets; preflight uses a synthetic loopback fixture."""
 import copy
+import functools
+import http.server
+import threading
 import hashlib
 import importlib.util
 import io
 import ssl
 import urllib.error
+import urllib.request
 import json
 import os
 import tempfile
@@ -17,6 +21,10 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts/colditz-acquire-boxedwin
 SPEC = importlib.util.spec_from_file_location("colditz_acquire", SCRIPT)
 MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
+PREFLIGHT_SPEC = importlib.util.spec_from_file_location(
+    "colditz_preflight", SCRIPT.parents[1] / "tests/browser/colditz-runtime-preflight.py")
+PREFLIGHT = importlib.util.module_from_spec(PREFLIGHT_SPEC)
+PREFLIGHT_SPEC.loader.exec_module(PREFLIGHT)
 
 
 def identity_fixture():
@@ -532,6 +540,96 @@ class AcquisitionBoundary(unittest.TestCase):
     @unittest.skipUnless(os.getenv("COLDITZ_VERIFIED_WINE_ROOT"), "optional private filesystem test")
     def test_real_verified_root(self):
         MOD.verify_root(Path(os.environ["COLDITZ_VERIFIED_WINE_ROOT"]))
+
+
+class PreflightBoundary(unittest.TestCase):
+    # These are inert fixture bytes, not a runtime or original game.
+    fixtures = {"boxedwine.html": b"<html>synthetic test</html>",
+                "boxedwine.wasm": b"synthetic wasm sentinel",
+                "boxedwine.css": b"/* synthetic */"}
+
+    def specs(self):
+        return {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                for name, data in self.fixtures.items()}
+
+    def populate(self, folder):
+        for name, data in self.fixtures.items():
+            (folder / name).write_bytes(data)
+
+    def test_preflight_reuses_complete_exact_official_pin(self):
+        expected = MOD.validate_identity(identity_fixture())["runtime"]
+        self.assertEqual(PREFLIGHT.runtime_file_specs(),
+                         {**expected, "fsfs.js": MOD.AUX, MOD.ROOT_NAME: MOD.ROOT})
+
+    def test_preflight_serves_only_verified_snapshot_and_immutable_launch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            source.mkdir()
+            staged = root / "stage"
+            staged.mkdir()
+            self.populate(source)
+            (source / "not-runtime.sav").write_bytes(b"synthetic excluded file")
+            with patch.object(PREFLIGHT, "runtime_file_specs", return_value=self.specs()):
+                names = PREFLIGHT.stage_runtime(source, staged)
+            self.assertEqual(names, frozenset(self.fixtures))
+            self.assertEqual({p.name for p in staged.iterdir()}, set(self.fixtures))
+            # A source mutation must not alter the verified served snapshot.
+            (source / "boxedwine.wasm").write_bytes(b"changed source")
+            # Even an unexpected local staging sibling must be unreachable.
+            (staged / "not-runtime.sav").write_bytes(b"synthetic excluded file")
+            launch = "/boxedwine.html?storage=memory&network=off"
+            server = http.server.ThreadingHTTPServer(
+                ("127.0.0.1", 0), functools.partial(PREFLIGHT.Handler, directory=str(staged),
+                                                    allowed_names=names, launch_path=launch))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            origin = f"http://127.0.0.1:{server.server_port}"
+            try:
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                for name, data in self.fixtures.items():
+                    path = launch if name == "boxedwine.html" else "/" + name
+                    with opener.open(origin + path, timeout=3) as response:
+                        self.assertEqual(response.read(), data)
+                        self.assertEqual(response.headers["Cache-Control"], "no-store")
+                        self.assertEqual(response.headers["Content-Security-Policy"], PREFLIGHT.CSP)
+                        if name.endswith(".wasm"):
+                            self.assertEqual(response.headers["Content-Type"], "application/wasm")
+                    with opener.open(urllib.request.Request(origin + path, method="HEAD"), timeout=3) as response:
+                        self.assertEqual(response.read(), b"")
+                        self.assertEqual(int(response.headers["Content-Length"]), len(data))
+                for path, status in (
+                    ("/", 404), ("/not-runtime.sav", 404), ("/%62oxedwine.wasm", 404),
+                    ("/other/../boxedwine.wasm", 404), ("/boxedwine.html", 403),
+                    ("/boxedwine.html?storage=persistent&network=on", 403)):
+                    for method in ("GET", "HEAD"):
+                        with self.subTest(path=path, method=method), self.assertRaises(urllib.error.HTTPError) as failure:
+                            opener.open(urllib.request.Request(origin + path, method=method), timeout=3)
+                        self.assertEqual(failure.exception.code, status)
+                        failure.exception.close()
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
+
+    def test_preflight_rejects_missing_changed_or_linked_pin_before_listener(self):
+        for invalid in ("missing", "altered", "symlink"):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                self.populate(root)
+                target = root / "boxedwine.wasm"
+                target.unlink()
+                if invalid == "altered":
+                    target.write_bytes(b"x" * len(self.fixtures[target.name]))
+                elif invalid == "symlink":
+                    other = root / "other"
+                    other.write_bytes(self.fixtures[target.name])
+                    target.symlink_to(other)
+                with patch.object(PREFLIGHT, "runtime_file_specs", return_value=self.specs()), \
+                        patch.object(PREFLIGHT, "run_verified_bootstrap") as boot:
+                    with self.assertRaises((ValueError, FileNotFoundError)):
+                        PREFLIGHT.main(root)
+                    boot.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -118,7 +118,10 @@ jobs:
   runtime-preflight:
     # Public standard runner; no game data, deployments, secrets, binary uploads
     # or paid services. Download only the official pinned engine and Wine root.
-    runs-on: ubuntu-latest
+    # Match the supported browser runner used by the preparation job, so
+    # recovery of the exact upstream bytes cannot fall through to an unpinned
+    # system Chrome or a missing Playwright executable.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -135,5 +138,7 @@ jobs:
         run: python scripts/colditz-acquire-boxedwine.py --output "$RUNNER_TEMP/ccg-boxedwine-164"
       - name: Install existing CCG browser-test dependency
         run: python -m pip install playwright==1.55.0
+      - name: Install Playwright-pinned headless Chromium for runtime preflight
+        run: python -m playwright install chromium --only-shell
       - name: Verify real runtime safe bootstrap before private gameplay
         run: python tests/browser/colditz-runtime-preflight.py "$RUNNER_TEMP/ccg-boxedwine-164/runtime"
