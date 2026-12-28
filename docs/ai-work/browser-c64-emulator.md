@@ -1,3 +1,7 @@
+## 28 December 2026 · Short landscape keyboard fit
+
+The 568×320 browser check in job 161797511840 caught the bottom row extending below the panel on e047affc21. Size the seven grid tracks from the space left by the header, keeping their 24px minimum and the panel scroll fallback. Reclaim vertical padding in short landscape only, respecting safe insets. Retain all portrait, landscape, fractional zoom, real pan, matrix RETURN and restore assertions. Requalify before release.
+
 ## 28 December 2026 · Mobile keyboard integration after publishing recovery
 
 #3483 passed all eight push workflows including the actual Crossfire browser launch in job 161782584195. #3484 deployed as 21e4bb257f51515169c95f0c4f4f583491d23a55 with the exact served release verified in job 161788764240 and live navigation and short links both successful. #3482 retains the seven intended paths from 2b01636475, identical to the detached f189ea33fc tree before reconciliation. Preserve the two publishing workflow changes, publication log and generated sitemaps. Cache v367 → v368. Initial stacked checks and reviews passed. Require fresh full qualification, independent reviews, current main and coordinated protected release. No scoring, account or access changes. £0.

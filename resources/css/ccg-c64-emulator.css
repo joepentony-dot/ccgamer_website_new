@@ -3500,6 +3500,12 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
     & > .ccg-c64-mobile-game-actions { grid-area: actions; }
     & > .ccg-c64-screen-stage { grid-area: picture; align-self: stretch; }
     & > .ccg-c64-mobile-keyboard { grid-area: keys; align-self: stretch; }
+    /* Measure rows from the available height, not the longest key label. */
+    & .ccg-c64-mobile-keyboard-keys { flex: 1 1 0; min-height: 0; }
+    @media (max-height: 350px) {
+      padding-block: max(2px, env(safe-area-inset-top)) max(2px, env(safe-area-inset-bottom));
+      & > .ccg-c64-mobile-keyboard { padding-block: 2px; }
+    }
   }
 }
 
