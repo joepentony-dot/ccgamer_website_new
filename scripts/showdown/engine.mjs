@@ -58,6 +58,14 @@ function openAttempt(state,id,{openedAt,videoIds}){
   if (m.result || m.slots.some(x => !x) || (last(m) && last(m).status !== 'tie')) fail('Match not ready');
   if(!time(openedAt))fail('Invalid opening time');
   if (last(m) && openedAt < last(m).closedAt) fail('Rematch precedes previous settlement');
+  // A later round (including the third-place playoff) cannot start before
+  // both feeder matches have actually settled. A publication time or a
+  // clock rollback must not retroactively admit votes before qualification.
+  for (const sourceId of m.sources) {
+    const source = getMatch(next, sourceId), settled = last(source);
+    if (!source.result || settled?.status !== 'decided' || source.result.attempt !== settled.number ||
+        !time(settled.closedAt) || openedAt < settled.closedAt) fail('Opening precedes feeder settlement');
+  }
   const used = next.matches.flatMap(x => x.attempts.flatMap(a => a.videoIds));
   if (videoIds.some(x => used.includes(x))) fail('Video already assigned');
   const deadline = openedAt + (m.attempts.length ? 24 : next.hours) * HOUR;
