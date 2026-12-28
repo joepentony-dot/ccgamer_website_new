@@ -804,3 +804,53 @@ test('direct stage-seven return rejects skipped fourth loss, missing reset, wron
  const skipped=seventhActive();for(let i=1;i<=3;i++){skipped.ram[2]=i;skipped.observe(200,28);}
  skipped.transition(5,200);assert.equal(skipped.o.phase,'invalid');assert.equal(skipped.o.final,null);
 });
+
+for(const outcome of ['retry','timeout','opt-out']){
+ test('Aztec pending FIRE prompt follows native game state: '+outcome,async t=>{
+  const db=fakeAuthenticatedArena(),id=member.memberId,machine={};
+  db.win=Object.assign(new EventTarget(),db.win);
+  let enabled=true;
+  db.win.localStorage={getItem:key=>enabled&&key.endsWith(id)?'yes':null};
+  db.win.ccgCommunityAuth={getProfileReady:async()=>({id,display_name:'Fixture Pilot'})};
+  const f=rankedCabinetDom(db.win);
+  const c=mountAztecRankedCabinetCandidate({...f,aztecAdmission:true,mediaVerified:true,
+   freshMachine:true,getMachine:()=>machine,fetchImpl:db.fetchImpl});
+  assert(c);t.after(()=>c.dispose());
+  const shows=text=>f.inserted.some(panel=>panel.children.some(n=>n.textContent===text));
+  const actions=()=>db.calls.filter(x=>x.body.p_request).map(x=>x.body.p_request.action);
+  await until(()=>shows('AUTOMATIC LEADERBOARDS: ON'));
+  const samples=captureTrace(300),card=samples[0];
+  const tick=(s,byte=255)=>{
+   const delivered=c.filterNativeFire(byte);
+   c.observe({...s,meta:{ran:true,mask:255^delivered}});
+   return delivered;
+  };
+  for(let i=0;i<25;i++)tick(card);
+  assert.equal(c.filterNativeFire(239),255);
+  await until(()=>c.filterNativeFire(255)===239);
+  for(let i=0;i<8;i++)assert.equal(tick(card),239);
+  for(let i=0;i<60;i++)assert.equal(tick(card),255);
+  const prompt='HOLD FIRE TO START THE GAME';
+  assert(!shows('AUTOMATIC SCORE ACTIVE'),'membership alone cannot confirm gameplay');
+  assert(shows(prompt));assert.deepEqual(actions(),['start']);
+  if(outcome==='retry'){
+   assert.equal(tick(samples[1],239),239);
+   assert(!shows(prompt));assert(shows('AUTOMATIC SCORE ACTIVE'));
+   for(const s of samples.slice(2))tick(s);
+   await until(()=>shows('SCORE ACCEPTED'));
+   assert.deepEqual(actions(),['start','finish']);
+   assert.equal(db.best,300);
+  }else{
+   if(outcome==='opt-out'){
+    enabled=false;db.win.dispatchEvent(new Event('focus'));
+   }else for(let i=68;i<=600;i++)assert.equal(tick(card),255);
+   await until(()=>actions().includes('cancel'));
+   assert(!shows(prompt));assert(!shows('AUTOMATIC SCORE ACTIVE'));
+   assert.equal(tick(card,239),239,'native local controls remain available');
+   for(const s of samples.slice(1))tick(s);
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(actions(),['start','cancel']);
+   assert.equal(db.best,0);
+  }
+ });
+}
