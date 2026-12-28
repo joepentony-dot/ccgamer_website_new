@@ -1,3 +1,7 @@
+## 28 December 2026 · Dungeon Carnage R503
+
+R502 #3476 deployed at e4eedf7955dba620b4738d9aa0cd4e6719d726eb with public access closed. R503 restores Continue on failed hazard practice, expands Lesson 4 to three blade banks and protects ordinary doorway supplies. Owner approved merge subject to full checks and independent review. Verify the served revision and closed gate. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).
+
 ## 27 December 2026 · Dungeon Carnage R502
 
 R501 #3475 deployed at d13a07e6cdd3f629eceae1816be78ee27c090807 with the public gate closed. R502 expands the roster to ten dedicated optional minibosses and excludes their side chambers from sanctuary overflow. Owner authorised R502 after complete checks and independent review. Coordinate against current main and verify the served build and closed gate. See [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md).

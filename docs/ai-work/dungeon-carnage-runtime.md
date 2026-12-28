@@ -1,3 +1,19 @@
+## 28 December 2026 · R503 hazard training and doorway supplies
+
+R502 #3476 cleared all ten PR workflows and independent review. Deployment and smoke checks confirmed e4eedf7955dba620b4738d9aa0cd4e6719d726eb and V10.42 r502 with the Round 2 gate closed. Preserve R499–R502, including all ten optional minibosses.
+
+The owner reported a stuck boulder lesson after Continue and requested more blades. Reproduced the spent trap and failed flag at 6/8 health. Route Continue through the existing guarded same-lesson restart only on a failed no-damage lesson. R503 restored full health and an untriggered stone at Lesson 6, with the same score, gold and course position. A real dodge then reached Lesson 7. Lesson 4 now teaches nine blades in three alternating banks, separated by two clear columns, followed by the torch. Only actual cells in sequence grant credit. Keep the small non-authored fallback intact.
+
+A separate live-runtime sample on a local server found a loose rapid pickup in an ordinary doorway on R502-hazards-11 floor 5 in R501 and R502. A breakable crate at (27,17) blocked the reachability proof. For generated loose supplies only, a secondary check simulates removing destructible crates in a copy. Keep locks, protected rooms, explicit owners and essential items excluded. Real collision and occupancy still govern the destination.
+
+Local Node passed R353 training, R415 repairs, R453 authored fixtures including ordered credit, R492 hazard and generator reservations including supply protections, R500 minibosses and the version contract. Chrome passed R495 at 390×844 and 320×568 with real movement, damage, retry and progression. R491 assisted course 21/21, R490 generated 30 worlds with 1,256 doors and 80 galleries, R490 assisted 15 floors with three keys and 55,170 points. The paired R502/R503 sample covered 16 seeds × 15 floors, 640 galleries. Zero final door, wind or gallery pickup overlaps. The only recorded difference was the one repaired overlap. It observed 13 gallery types, including 192 crossbow rooms, with the same type schedule on each seed. Assess meaningful campaign trap variation and room events next. Manual hardware and difficulty checks remain outstanding.
+
+Initial #3477 fast and full checks caught the stale R502 heading in both visible changelogs. Updated both headings and active labels, retained all earlier entries and added R503 notes. The unmodified public-route and version contracts passed locally. An additional 1280×720 touch-enabled Chromium run passed the real blade and boulder retry path.
+
+The next full run failed R68 solid furniture in Chromium shard 1. Instrumenting the installed runtime reproduced delayed chestPile removal at (45,49) on R503-furniture-1. R54 cleared its collision at a doorway but kept the solid decoration. Now retire just the matching blocking decoration at the cleared cell so it cannot return on reconciliation. Keep adjacent crates and passable details. R54 targeted contract, R58 and the original R68 browser assertions passed locally. Across 110 fixed floor-one seeds, the delayed mismatch count went from one to zero. The original R68 assertions remain in place.
+
+Owner approved R503 after R502 live verification, green checks and clean independent review. Verify exact release and closed gate. Keep itch publication deferred.
+
 ## 27 December 2026 · R502 optional side chambers
 
 #3475 passed all nine PR and five push workflows. Pages 52180986428 and smoke 52180986272 confirmed d13a07e6cdd3f629eceae1816be78ee27c090807, V10.42 r501 / 20261227r501 and the closed Round 2 gate. Keep R499's single jacket, R500's encounters, R501's player art and the integrated cabinet fix.

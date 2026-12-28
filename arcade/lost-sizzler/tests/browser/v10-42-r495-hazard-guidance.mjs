@@ -34,7 +34,7 @@ try{
   const walk=async(target,allowHazard=false)=>{
     for(let i=0;i<50;i++){
       const move=await page.evaluate(({target,allowHazard})=>{
-        const f=host.trainingFixture,h=host.hazardRooms.find(q=>q.id===f.hazardId),goal=target==="approach"?{x:f.crossing.x-1,y:f.crossing.y}:f[target],start={x:p1.x,y:p1.y},dirs=[[1,0,"ArrowRight"],[-1,0,"ArrowLeft"],[0,1,"ArrowDown"],[0,-1,"ArrowUp"]],q=[{...start,key:null}],seen=new Set([start.x+","+start.y]);
+        const f=host.trainingFixture,h=host.hazardRooms.find(q=>q.id===f.hazardId),goal=typeof target==="object"?target:target==="approach"?{x:f.crossing.x-1,y:f.crossing.y}:f[target],start={x:p1.x,y:p1.y},dirs=[[1,0,"ArrowRight"],[-1,0,"ArrowLeft"],[0,1,"ArrowDown"],[0,-1,"ArrowUp"]],q=[{...start,key:null}],seen=new Set([start.x+","+start.y]);
         const cells=new Set(h.cells.map(c=>c.x+","+c.y));while(q.length){const p=q.shift();if(p.x===goal.x&&p.y===goal.y)return{key:p.key,start};
           for(const [dx,dy,key] of dirs){const x=p.x+dx,y=p.y+dy,k=x+","+y;if(seen.has(k)||!r417PlayerWalkable(world.map,x,y,host)||(!allowHazard&&cells.has(k)))continue;seen.add(k);q.push({x,y,key:p.key||key})}}
         return null;
@@ -49,13 +49,12 @@ try{
       if(await page.evaluate(()=>mode!=="playing"))return;
     }assert.fail("route exceeded movement bound: "+target)
   };
-  // Wait for the unselected group: every cell in the authored lane is safe,
-  // providing ample real time to move and stop on the middle tile.
-  const clearWindow=()=>page.waitForFunction(()=>{
+  // Choose a fresh safe window for the bank immediately ahead.
+  const clearWindow=(index=0)=>page.waitForFunction(index=>{
     const f=host.trainingFixture,h=host.hazardRooms.find(q=>q.id===f.hazardId),elapsed=Number(host.floorElapsed??run.elapsed??0);
-    const t=Math.max(0,elapsed+Number(h.phase||0)),within=t%h.period,state=SYS.hazardCellState(h,f.crossing.x,f.crossing.y,elapsed);
-    return !state.warning&&!state.active&&state.group===1&&within<1100;
-  },null,{timeout:15000});
+    const t=Math.max(0,elapsed+Number(h.phase||0)),within=t%h.period,q=f.crossings[index],state=SYS.hazardCellState(h,q.x,q.y,elapsed);
+    return !state.warning&&!state.active&&state.group!==index%2&&within<850;
+  },index,{timeout:15000});
   try{
    await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
@@ -74,15 +73,56 @@ try{
    assert.equal(await page.evaluate(()=>r491Course.index),3);await tap(restart);await begin();
    const restarted=await page.evaluate(()=>({health:p1.health,score,gold:run.gold,failed:host.trainingFixture.failed,crossed:host.trainingFixture.crossed,index:r491Course.index}));
    assert.deepEqual(restarted,{...before,failed:false,crossed:false,index:3});
-   assert.match(await mission.innerText(),/0\/2/);
+   assert.match(await mission.innerText(),/0\/4/);
    await walk("approach");assert.equal(await page.evaluate(()=>host.trainingFixture.crossed),false,"approach must not cross the blade");
-   await clearWindow();await page.waitForFunction(()=>UI.mission.textContent.includes("Cross: CLEAR"),null,{timeout:1000});assert.match(await mission.innerText(),/0\/2.*Cross: CLEAR/i);
-   await walk("crossing",true);await page.waitForFunction(()=>host.trainingFixture.crossed===true,null,{timeout:5000});
-   assert.match(await mission.innerText(),/1\/2.*Reach the torch/i);
-   await walk("goal",true);await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="crossbow-basics"&&r491Course.index===4,null,{timeout:20000});
+   await clearWindow();await page.waitForFunction(()=>UI.mission.textContent.includes("Cross: CLEAR"),null,{timeout:1000});assert.match(await mission.innerText(),/0\/4.*Cross: CLEAR/i);
+   const banks=await page.evaluate(()=>host.trainingFixture.crossings);
+   assert.equal(banks.length,3);
+   for(const [index,q] of banks.entries()){
+     if(index){await walk({x:q.x-1,y:q.y});await clearWindow(index)}
+     await walk(q,true);
+     await page.waitForFunction(n=>host.trainingFixture.banksCleared===n,index+1,{timeout:3000});
+     assert.match(await mission.innerText(),new RegExp((index+1)+"/4"));
+     if(index===2)assert.match(await mission.innerText(),/Reach the torch/i);
+     await walk({x:q.x+1,y:q.y});
+     assert.equal(await page.evaluate(()=>p1.health===p1.maxHealth),true);
+   }
+   await walk("goal");await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="crossbow-basics"&&r491Course.index===4,null,{timeout:20000});
    // Genuine next chapter: same progress semantics, first crossing not assumed.
    await tap(page.getByRole("button",{name:"Begin practice",exact:true}));await page.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="crossbow-basics");
    assert.match(await mission.innerText(),/CROSSBOW PRACTICE.*0\/3.*Cross/i);
+   // Enter the boulder lesson through the actual tutorial menu and take a hit.
+   await page.evaluate(async()=>{await quitToMenu();r491CourseRetryIndex=5});
+   await tap(page.locator("#tutorial-zone-btn"));
+   const startBoulder=async()=>{
+     await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="boulder-basics"&&r491Course.index===5);
+     assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 6 of 21/);
+     await tap(page.getByRole("button",{name:"Begin practice",exact:true}));
+     await page.waitForFunction(()=>mode==="playing");
+     return page.evaluate(()=>({health:p1.health,score,gold:run.gold,index:r491Course.index,triggered:host.boulderTrap.triggered,failed:host.trainingFixture.failed,complete:host.trainingFixture.complete}));
+   };
+   const approach=async()=>{
+     const start=await page.evaluate(()=>({x:p1.x,y:p1.y,row:world.edges[0].path[0].y,endX:host.trainingFixture.spawn.x}));
+     const step=async key=>{
+       await page.keyboard.press(key,{delay:55});
+       await page.waitForFunction(()=>performance.now()-(directionalTapState.get(p1)?.at||0)>DOUBLE_TAP_DASH_MS,null,{timeout:3000});
+     };
+     await step("ArrowRight");
+     for(let i=0;i<Math.abs(start.y-start.row);i++)await step(start.y>start.row?"ArrowUp":"ArrowDown");
+     for(let x=start.x+1;x<start.endX;x++)await step("ArrowRight");
+     await page.waitForFunction(()=>host.boulderTrap.triggered,null,{timeout:3500});
+   };
+   const clean=await startBoulder();
+   assert.ok(!clean.triggered&&!clean.failed&&!clean.complete);
+   await approach();
+   await page.waitForFunction(()=>mode==="paused"&&host.trainingFixture.failed&&p1.health<p1.maxHealth,null,{timeout:12000});
+   assert.match(await pause.locator(".panel > p").first().innerText(),/Continue/);
+   await tap(pause.locator("#resume-btn"));
+   assert.deepEqual(await startBoulder(),clean,"Continue must replay lesson 6 with full health and a new boulder");
+   await approach();
+   await page.keyboard.press("ArrowDown",{delay:55});
+   await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="wind-basics"&&r491Course.index===6,null,{timeout:20000});
+   console.log("R503 three blade banks, boulder failure, Continue, safe retry and Lesson 7 PASS",viewport);
    await page.evaluate(()=>quitToMenu());await tap(page.locator("#solo-btn"));
    await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
    // No generic or stale training failure copy leaks into a campaign pause.
