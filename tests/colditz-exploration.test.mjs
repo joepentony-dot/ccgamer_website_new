@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile, writeFile} from 'node:fs/promises';
+import {readFile, writeFile, mkdtemp, rm} from 'node:fs/promises';
 import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {pathToFileURL} from 'node:url';
 import {sourceFiles} from '../games/ccg-games/colditz-exploration/manifest.mjs';
 import {prepareFolder,patchExecutable,createZip,crc32,digest,fixedDigest,fixedName} from '../games/ccg-games/colditz-exploration/package.mjs';
 
@@ -82,4 +84,140 @@ test('genuine original-folder cancellation reads only active file, then clean re
   assert.equal(readCount,49);
   assert.equal(await digest(new Uint8Array(await createZip(entries).arrayBuffer())),
     '6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b');
+});
+
+// Exercise the served preparation module with controlled DOM events. A stub
+// package is used only for the timing fixture; the optional original-folder
+// test below runs the actual verifier and checks the existing approved digest.
+async function draftPickerFixture(t, synthetic=false) {
+  const dir=await mkdtemp(join(tmpdir(),'ccg-colditz-draft-'));
+  const originalDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
+  const originalWindow=Object.getOwnPropertyDescriptor(globalThis,'window');
+  const created=new Set();
+  function element() {
+    return {disabled:false,hidden:true,files:[],listeners:new Map(),href:undefined,
+      get value(){return this.files.length?'selected':'';},
+      set value(value){if(value==='')this.files=[];},
+      addEventListener(type,fn){this.listeners.set(type,fn);},
+      removeAttribute(name){delete this[name];},
+      fire(type,event={}){return this.listeners.get(type)?.(event);}};
+  }
+  const input=element(),build=element(),download=element(),status=element(),lifecycle=element();
+  build.disabled=true;
+  const originalCreate=URL.createObjectURL,originalRevoke=URL.revokeObjectURL;
+  URL.createObjectURL=blob=>{const url=originalCreate(blob);created.add(url);return url;};
+  URL.revokeObjectURL=url=>{created.delete(url);originalRevoke(url);};
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{getElementById:id=>({folder:input,build,download,status})[id]}});
+  Object.defineProperty(globalThis,'window',{configurable:true,value:lifecycle});
+  t.after(async()=>{
+    for(const url of created)originalRevoke(url);
+    URL.createObjectURL=originalCreate;URL.revokeObjectURL=originalRevoke;
+    if(originalDocument)Object.defineProperty(globalThis,'document',originalDocument);else delete globalThis.document;
+    if(originalWindow)Object.defineProperty(globalThis,'window',originalWindow);else delete globalThis.window;
+    await rm(dir,{recursive:true,force:true});
+  });
+  for(const filename of ['pilot.mjs','package.mjs','manifest.mjs']){
+    let source=await readFile(new URL('../games/ccg-games/colditz-exploration/'+filename,import.meta.url),'utf8');
+    if(synthetic&&filename==='package.mjs')source=`
+      export async function prepareFolder(files,{signal}={}) {
+        const bytes=await files[0].arrayBuffer();
+        signal?.throwIfAborted();
+        await files[1].arrayBuffer();
+        return bytes;
+      }
+      export function createZip(bytes){return new Blob([bytes]);}
+    `;
+    await writeFile(join(dir,filename),source);
+  }
+  await import(pathToFileURL(join(dir,'pilot.mjs')));
+  return {input,build,download,status,lifecycle,created};
+}
+
+test('draft local preparation aborts on pagehide and restores with no old selection or stale download',async t=>{
+  const {input,build,download,status,lifecycle,created}=await draftPickerFixture(t,true);
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  input.files=[{async arrayBuffer(){reads++;await gate;return Uint8Array.of(1).buffer;}},
+    {async arrayBuffer(){reads++;return Uint8Array.of(2).buffer;}}];
+  input.fire('change');
+  const pending=build.fire('click');
+  assert.equal(reads,1);
+  lifecycle.fire('pagehide');
+  lifecycle.fire('pageshow',{persisted:true});
+  release();
+  await pending;
+  assert.equal(reads,1,'abandoned verification must not open the second file');
+  assert.equal(input.files.length,0);
+  assert.equal(input.disabled,false);
+  assert.equal(build.disabled,true);
+  assert.equal(download.hidden,true);
+  assert.equal(download.href,undefined);
+  assert.equal(created.size,0);
+  assert.match(status.textContent,/choose.*folder/i);
+  // Fresh explicit selection remains usable; pagehide revokes its actual blob.
+  input.files=[{async arrayBuffer(){return Uint8Array.of(3).buffer;}},
+    {async arrayBuffer(){return Uint8Array.of(4).buffer;}}];
+  input.fire('change');
+  await build.fire('click');
+  assert.equal(download.hidden,false);
+  assert.equal(created.size,1);
+  assert.deepEqual(new Uint8Array(await (await fetch(download.href)).arrayBuffer()),Uint8Array.of(3));
+  lifecycle.fire('pagehide');
+  assert.equal(download.hidden,true);
+  assert.equal(created.size,0);
+});
+
+test('draft superseded verification cannot overwrite active result or open more files',async t=>{
+  const {input,build,download,status,created}=await draftPickerFixture(t,true);
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  input.files=[{async arrayBuffer(){reads++;await gate;return Uint8Array.of(1).buffer;}},
+    {async arrayBuffer(){reads++;return Uint8Array.of(2).buffer;}}];
+  input.fire('change');
+  const pending=build.fire('click');
+  // A queued build click during verification must not launch another read.
+  const duplicate=build.fire('click');
+  assert.equal(reads,1,'in-flight verification must ignore another build');
+  // Simulate a queued selection change; the new selection must take ownership.
+  input.files=[{async arrayBuffer(){return Uint8Array.of(7).buffer;}},
+    {async arrayBuffer(){return Uint8Array.of(8).buffer;}}];
+  input.fire('change');
+  await build.fire('click');
+  const url=download.href;
+  release();
+  await Promise.all([pending,duplicate]);
+  assert.equal(reads,1);
+  assert.equal(download.href,url);
+  assert.equal(download.hidden,false);
+  assert.equal(created.size,1);
+  assert.equal(input.disabled,false);
+  assert.match(status.textContent,/Verified package ready/);
+  assert.deepEqual(new Uint8Array(await (await fetch(url)).arrayBuffer()),Uint8Array.of(7));
+});
+
+test('draft actual original-folder interruption stops after first read and fresh selection retains exact archive',{skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async t=>{
+  const {input,build,download,lifecycle,created}=await draftPickerFixture(t);
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  const data=await Promise.all(sourceFiles.map(spec=>readFile(join(root,spec.path))));
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const files=sourceFiles.map((spec,i)=>({webkitRelativePath:'original/'+spec.path,size:data[i].length,
+    async arrayBuffer(){reads++;if(i===0)await gate;const b=data[i];return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);}}));
+  input.files=files;
+  input.fire('change');
+  const pending=build.fire('click');
+  assert.equal(reads,1);
+  lifecycle.fire('pagehide');
+  lifecycle.fire('pageshow',{persisted:true});
+  release();
+  await pending;
+  assert.equal(reads,1);
+  assert.equal(created.size,0);
+  input.files=files;
+  input.fire('change');
+  await build.fire('click');
+  assert.equal(reads,49);
+  const bytes=new Uint8Array(await (await fetch(download.href)).arrayBuffer());
+  assert.equal(bytes.length,1707445);
+  assert.equal(await digest(bytes),'6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b');
 });
