@@ -538,9 +538,13 @@ function trainingAlchemyObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="alchemy-basics"||!player)return null;
   if(f.distilled)f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  if(f.earnEssence&&player.banishmentEssence<f.essenceCost){
-    const next=host.shrines.find(s=>s.active);
-    return "BANISHMENT ESSENCE "+player.banishmentEssence+"/"+f.essenceCost+" · "+(next?"Step on shrine "+[next.x>player.x?"east":next.x<player.x?"west":"",next.y>player.y?"south":next.y<player.y?"north":""].filter(Boolean).join(" "):"Filling the Vessel");
+  if(f.earnEssence){
+    const full=player.banishmentEssence>=f.essenceCost;
+    const next=full?host.shops.find(s=>s.id===f.shopId):host.shrines.find(s=>s.active);
+    const dx=next?next.x-player.x:0,dy=next?next.y-player.y:0;
+    const steps=[dx?Math.abs(dx)+(dx>0?" east":" west"):"",dy?Math.abs(dy)+(dy>0?" south":" north"):""].filter(Boolean).join(", ");
+    if(full)return "VESSEL FULL · Distil a charge at the Alchemist "+steps;
+    return "BANISHMENT ESSENCE "+player.banishmentEssence+"/"+f.essenceCost+" · "+(next?"Step on shrine "+steps:"Filling the Vessel");
   }
   return "ALCHEMY PRACTICE · Vessel "+Math.max(0,Number(player.banishmentEssence)||0)+"/"+f.essenceCost+" · Distil one Ward-Break Charge";
 }
@@ -2095,8 +2099,8 @@ function r505UpgradeButton(id,available){
   button.disabled=!count;
   button.textContent=count===1?"SPEND 1 UPGRADE POINT":"SPEND "+count+" UPGRADE POINTS";
 }
-function renderInventoryPanel(){if(!p1)return;
-  r505UpgradeButton("inventory-upgrades",true);PGR.compactInventory?.(p1);r492RenderQuestJournal();
+function renderInventoryPanel(){if(!p1)return;PGR.compactInventory?.(p1);r492RenderQuestJournal();
+  r505UpgradeButton("inventory-upgrades",true);
   const explore=Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100),weapon=p1.weapon||baseWeapon(),clue=run.torchClueSeen&&Array.isArray(run.torchSequence)?`<small class="clue-log">CLUE LOG • FADED BLOOD: ${run.torchSequence.join(" → ")}</small>`:"";
   if(UI.inventoryObjective)UI.inventoryObjective.innerHTML=`<b>CURRENT OBJECTIVE</b><span>${esc(SYS.objectiveText(host,run,explore))}</span><small>${esc(PGR.floorInfo(run).name)}${run.modifier?` • ${esc(run.modifier.name)}`:""}</small>${clue}`;
   const cap=PGR.floorLevelCap(run),atCap=p1.level>=cap,load=document.getElementById("inventory-loadout");if(load)load.innerHTML=`<b>PLAYER STATUS</b><span>LV ${p1.level}/${cap} FLOOR CAP • HP ${p1.health}/${p1.maxHealth} • ARM ${p1.armor} • AMMO ${p1.mana}/${p1.maxMana} • EARNED XP ${p1.totalXp||0} • ${atCap?"XP STOPPED AT CAP":`LEVEL XP ${p1.xp}/${PGR.xpNeed(p1.level)}`}</span><small>${esc(weapon.displayName||weapon.name)} • MAP ${explore}% • ${p1.torchMs>0?`TORCH ${Math.ceil(p1.torchMs/1000)}s`:"NO ACTIVE TORCH"}</small>`;
