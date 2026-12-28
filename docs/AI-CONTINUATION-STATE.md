@@ -1,3 +1,11 @@
+## 28 December 2026 · Landscape swipe follow-up after #3482
+
+#3482 merged 4e70a385442313e83e96f041766a4d2e713cf754, 22/22 workflows, 54/54 checks and three independent review results clear. Prior six real gestures passed in 161807913793. Job 161847543006 received the prior stylesheet before Pages verified this SHA at 15:54:21 GMT. Published 161849282870 and diagnostic retry 161852936695 verified all 448 files, desktop, portrait and the first three touch sizes, then timed out waiting for negative native scroll at 844×390. Do not retry unchanged. Post-deployment qualification remains blocked. No installed handset claim.
+
+Candidate to test the nested scrolling and resize handoff. During typing only, the bezel clips zoomed pixels without becoming a scroll container. Permit vertical native touch and pinch on the canvas. Confirm geometry and an actual stage hit after resetting the prompt position. Preserve the real touch input, existing 2500ms timeout, scroll threshold, fixed keyboard, geometry, RETURN and close checks. Print measured bounds and hit target on failure. Root cause not established yet. Cache v369 and keyboard CSS v2 must be reconciled against actual main before integration. No server, media, scoring, input binding or workflow changes.
+
+Node 24.24.0 with filesystem-only permissions, no fetch. 11/11 high-score-arena-owner-d64-boot checks passed. Service worker and browser script syntax passed. Hosted Chromium and independent code/security reviews, owner authority, current main, predecessor disposition and live qualification still required. No companion release or access grants. £0.
+
 ## 28 December 2026 · Wide landscape phones
 
 Job 161804619647 on 2c28732138 passed 568×320 including actual travel and matrix RETURN. The 844×390 keyboard measured only 120.44px. Above 760px the desktop READY/WARP hint also enters the grid. While the virtual keyboard is open, exclude that duplicate help block from the reading layout and assert it occupies no space. Check restoration on close. All prior checks remain required.
