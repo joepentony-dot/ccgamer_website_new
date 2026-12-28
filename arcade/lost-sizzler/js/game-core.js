@@ -230,7 +230,7 @@ function trainingChamberPlan(chamber){
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Step on each shrine to gather Banishment Essence. Defeating champions, destroying generators and clearing arenas can also fill your Vessel. Take it to the Alchemist and distil a Ward-Break Charge."};
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then fire your equipped Pulse Blaster. The charge alone does not kill."}}
-  if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
+  if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Follow the gold arrows to the Scout. Walk together into the lit Sanctuary. Take another step inside so the Scout can cross the threshold."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Cross three blade banks from left to right. The outer banks take turns with the middle one. Wait on bare stone between them, then reach the torch without taking a hit."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open Items and choose Equip Jacket. It raises your armour limit by 2."};
@@ -441,8 +441,11 @@ function trainingRescueObjective(run,host,player){
   if(r.rescued&&!r.following&&SYS.inSanctuary(world,r.x,r.y))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   if(r.r348WaitingAtDeath)return "SCOUT PRACTICE · Return to the death box and recover the scout";
-  if(r.following)return "SCOUT PRACTICE · Escort the scout into Sanctuary";
-  return "SCOUT PRACTICE · Approach the stranded scout";
+  if(r.following){
+    if(SYS.inSanctuary(world,player.x,player.y))return "SCOUT PRACTICE · Step further inside so the scout can follow";
+    return "SCOUT PRACTICE · Lead the scout to the lit Sanctuary";
+  }
+  return "SCOUT PRACTICE · Follow the gold arrows to the scout";
 }
 // R362: reuse the generated Wardens, rather than creating competing boss actors.
 function prepareTrainingWarden(world,host,run){

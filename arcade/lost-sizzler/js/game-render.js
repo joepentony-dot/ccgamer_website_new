@@ -5405,35 +5405,72 @@ function drawAmbientMotes(){
     }
   }finally{ctx.restore()}
 }
-// Follow walkable cells to the threshold, even after the player backtracks.
-// Recompute only on a tile change in a completed guided room.
+// These three lessons teach a route and an interaction. Keep timing,
+// memory and other puzzle solutions out of the guide.
+function r506PracticeTarget(f){
+  if(f.id==="rescue-basics"){
+    const scout=host.rescue;
+    if(!scout||scout.id!==f.scoutId||scout.rescued)return null;
+    if(!scout.following)return scout;
+    // The scout trails by one tile. Aim inside the room, not at its edge.
+    const refuge=world.rooms.find(r=>r.id===f.roomId&&r.sanctuary);
+    return refuge&&{x:refuge.x+2,y:f.target.y};
+  }
+  if(f.id==="alchemy-basics"&&f.earnEssence){
+    return p1.banishmentEssence>=f.essenceCost
+      ?host.shops.find(s=>s.id===f.shopId&&s.active)
+      :host.shrines.find(s=>s.active);
+  }
+  if(f.id==="secret-basics"&&f.bronzeId){
+    const door=host.doors.find(d=>d.id===f.doorId);
+    if(!door||door.opening)return null;
+    if(!door.open)return door;
+    if(!p1.bronzeKeys)return host.items.find(i=>i.id===f.bronzeId&&i.active);
+    return host.chests.find(c=>c.id===f.chestId&&!c.opened);
+  }
+  return null;
+}
+// Cache on the current training fixture or exit, never on campaign objects.
+// A change of objective may happen while the player stands still.
 function r505DrawCourseArrows(p){
-  const out=host?.r504CourseExit;
-  if(!out||!world?.r413Training||!host.trainingFixture?.complete||!p)return;
-  const key=(x,y)=>x+","+y,from=key(p.x,p.y);
-  if(out.r505From!==from){
+  if(!world?.r413Training||!run?.tutorialSandbox||!p||p!==p1)return;
+  const f=host?.trainingFixture;
+  if(!f||f.id!==run.trainingChamber)return;
+  const practice=!f.complete;
+  const target=practice?r506PracticeTarget(f):host.r504CourseExit;
+  if(!target)return;
+  const out=practice?f:target;
+  const key=(x,y)=>x+","+y,from=key(p.x,p.y),routeKey=from+">"+key(target.x,target.y);
+  if(out.r505From!==routeKey){
     const blocked=new Set();
     for(const h of host.hazardRooms||[])for(const q of h.cells||[])blocked.add(key(q.x,q.y));
     const queue=[{x:p.x,y:p.y}],seen=new Set([from]);
-    out.r505From=from;out.r505Path=[];
+    out.r505From=routeKey;out.r505Path=[];
     for(let i=0;i<queue.length;i++){
       const q=queue[i];
-      if(q.x===out.x&&q.y===out.y){
+      if(q.x===target.x&&q.y===target.y){
         for(let node=q;node;node=node.parent)out.r505Path.push({x:node.x,y:node.y});
         out.r505Path.reverse();break;
       }
       for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
         const x=q.x+dx,y=q.y+dy,k=key(x,y);
-        if(seen.has(k)||blocked.has(k)||!r417PlayerWalkable(world.map,x,y,host))continue;
+        // A solid interaction (e.g. bumping the Alchemist) can only
+        // terminate the route. Never continue through it or through walls.
+        const interaction=practice&&x===target.x&&y===target.y&&
+          (target===host.rescue||(target.id&&(target.id===f.doorId||target.id===f.shopId)));
+        if(seen.has(k)||blocked.has(k)||(!interaction&&!r417PlayerWalkable(world.map,x,y,host)))continue;
         seen.add(k);queue.push({x,y,parent:q});
       }
     }
   }
   const path=out.r505Path;
-  ctx.save();ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#102421";ctx.fillStyle="#72ffbd";
+  if(path.length<2)return;
+  ctx.save();ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#102421";ctx.fillStyle=practice?"#ffd064":"#72ffbd";
   for(let i=1;i<path.length;i++){
     const q=path[i],next=path[i+1]||q,prev=path[i+1]?q:path[i-1],s=ws(q.x,q.y);
     ctx.save();ctx.translate(s.x+C.tile/2,s.y+C.tile/2);ctx.rotate(Math.atan2(next.y-prev.y,next.x-prev.x));
+    // Keep the key, character and shrine visible under the last marker.
+    if(practice&&i===path.length-1){ctx.translate(-C.tile*.45,0);ctx.scale(.72,.72)}
     ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(3,-9);ctx.lineTo(12,0);ctx.lineTo(3,9);ctx.lineTo(-9,9);ctx.lineTo(0,0);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
   }
   ctx.restore();
