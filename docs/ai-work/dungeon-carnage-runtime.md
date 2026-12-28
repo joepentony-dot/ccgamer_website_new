@@ -8,6 +8,8 @@ A separate live-runtime sample on a local server found a loose rapid pickup in a
 
 Local Node passed R353 training, R415 repairs, R453 authored fixtures including ordered credit, R492 hazard and generator reservations including supply protections, R500 minibosses and the version contract. Chrome passed R495 at 390×844 and 320×568 with real movement, damage, retry and progression. R491 assisted course 21/21, R490 generated 30 worlds with 1,256 doors and 80 galleries, R490 assisted 15 floors with three keys and 55,170 points. The paired R502/R503 sample covered 16 seeds × 15 floors, 640 galleries. Zero final door, wind or gallery pickup overlaps. The only recorded difference was the one repaired overlap. It observed 13 gallery types, including 192 crossbow rooms, with the same type schedule on each seed. Assess meaningful campaign trap variation and room events next. Manual hardware and difficulty checks remain outstanding.
 
+Initial #3477 fast and full checks caught the stale R502 heading in both visible changelogs. Updated both headings and active labels, retained all earlier entries and added R503 notes. The unmodified public-route and version contracts passed locally. An additional 1280×720 touch-enabled Chromium run passed the real blade and boulder retry path.
+
 Owner approved R503 after R502 live verification, green checks and clean independent review. Verify exact release and closed gate. Keep itch publication deferred.
 
 ## 27 December 2026 · R502 optional side chambers
