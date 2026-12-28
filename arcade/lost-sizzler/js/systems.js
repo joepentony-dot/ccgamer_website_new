@@ -861,9 +861,16 @@ window.CCGSystems=(()=>{
     return (schedule[floor]||r485GalleryTypes(floor,count)).slice(0,count);
   }
   // R492 extends the late campaign without changing the existing gallery budget.
-  function r492GalleryTypes(floor,count){
-    const plan=r486GalleryTypes(floor,count);
-    return plan.map(type=>floor===12&&type==="gasVent"?"aegisLattice":floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
+  function r492GalleryTypes(floor,count,run=null){
+    const plan=r486GalleryTypes(floor,count).map(type=>floor===12&&type==="gasVent"?"aegisLattice":floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
+    // R505: new non-daily campaigns vary one repeat mechanism on the
+    // final four floors. Keep the crossbow and signature new gallery.
+    // Old checkpoints and daily challenges keep their established plan.
+    if(run?.r505GalleryMix!==1||run.daily||run.tutorialSandbox||typeof run.seed!=="string"||!run.seed||plan.length!==4)return plan;
+    const alternatives={12:["runeMine","counterweight","siphonGrate"],13:["counterweight","crusher","runeMine"],14:["siphonGrate","counterweight","echoSeal"],15:["runeMine","flameJet","aegisLattice"]}[floor];
+    if(!alternatives||plan[3]!==alternatives[0])return plan;
+    plan[3]=alternatives[W.hashString(run.seed+"-R505-GALLERY-F"+floor)%alternatives.length];
+    return plan;
   }
   // Keep two tiles of breathing room at every open room threshold.
   function r462SafeGallery(room,map,type,variant,blocked=null){
@@ -982,7 +989,7 @@ window.CCGSystems=(()=>{
     for(const d of host.doors||[])if(Number.isInteger(d?.x)&&Number.isInteger(d?.y)){
       for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy)<=2)blocked.add(cell(d.x+dx,d.y+dy));
     }
-    const intended=floor>=5?r492GalleryTypes(floor,count):null;
+    const intended=floor>=5?r492GalleryTypes(floor,count,run):null;
     const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
       const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"},echoSeal:{period:4200,warningMs:1150,activeMs:350,title:"ECHO SEAL CHAMBER"},flameJet:{period:3500,warningMs:1150,activeMs:1250,title:"DRAGON-FLAME CONDUITS"},gloomPrism:{period:3600,warningMs:1400,activeMs:850,title:"GLOOM PRISM GALLERY"},aegisLattice:{period:3400,warningMs:1250,activeMs:500,title:"AEGIS LATTICE GALLERY"}};
