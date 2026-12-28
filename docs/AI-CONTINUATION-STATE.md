@@ -1,3 +1,7 @@
+## 28 December 2026 · R504 movement-owned connected-room candidate
+
+Existing R504 branch only. Completed nonfinal course lessons unlock an actual forward threshold; a deliberate cardinal crossing queues the next lesson at the next simulation frame rather than using the old automatic menu cycle. The next authored room is streamed with an aligned doorway arrival, not its centre briefing spawn. Standalone and final course completion retain the existing menu owner. This is a development candidate: see Dungeon runtime record for source-executed tests and remaining visual/native acceptance. No release authority or version bump.
+
 ## 28 December 2026 · R504 connected doorway topology and practice Warp guard
 
 Existing successor only. A completed authored fixture can plan and open an isolated two-cell threshold from its hazard-free reachable component. The doorway helper is not yet connected to course advancement. Authored P1 Warp use is denied before consuming the spell. See runtime record for 21 actual-layout topology checks and remaining movement integration. No version bump or release authority.
