@@ -1,3 +1,17 @@
+## 28 December 2026 — Original Crossfire and consecutive Dropzone refresh checks passed
+
+Offline checkpoint bc2512b4907a9eda53a7cd20762cf509b8173826. `node --permission --allow-fs-read=. --import ./preflight/offline.mjs --test-isolation=none --test --test-name-pattern='actual (Sierra|Dropzone) CRT' tests/high-score-arena-sierra-heliohost-ui.test.mjs` passed both tests. Crossfire completed a positive run after one F1 press/release. Dropzone completed consecutive 280s from fresh zero with the early FIRE guard intact. In both cabinets the final automatic board was held back. The private best updated, a manual public read displayed the native score, and releasing the earlier snapshot caused no additional repaint or submission. The tests use original pinned CRTs and in-memory RPC only. Across the three commands, 546 checks passed. Compared 19 test files and 72 static JS dependencies to Git blobs at this checkpoint, all 91 matched. The optional live configuration module was not loaded.
+
+Local log SHA-256
+
+```
+cdc84881d4a882b3769d72c6117c38dc306decc0002dd12438dcbc0ed9755834  preflight/shared.log
+bfdb9f1f013a2c41475e262441ea697f01464a074d3d96c1b86f9e8960db4a3e  preflight/uiRegression.log
+8bbd2ba55ce460b9d5118b47934447b9396aba2a4220a0a79f8b1c262796c8d6  preflight/refresh-native.log
+```
+
+Next extend the mounted late-refresh cases to the Paradroid and Aztec CRT displays, especially disposal and pending reads when switching games. The shared code checks used test boundaries on those games this round. The original Aztec D64 stays local only. Genuine authenticated acceptance is still outstanding. No backend, registration, access, pilot, score storage, deployment or ref changes. Preserve newer main and recalculate the entire Arena cache chain before any future authorised production integration with independent review, CI and Master Control.
+
 ## 28 December 2026 — Mounted refresh proof and native preparation
 
 At c2f8fe649efdcbc55adef46e7a76459c83bb15f9 the following local commands passed with the global fetch guard. Counts include the new ordering tests.

@@ -1,3 +1,7 @@
+## 28 December 2026 — Offline Arena refresh ordering
+
+[Refresh evidence](ai-work/high-score-arena-crossfire.md) covers a fix for late board and personal best replies across all four game profiles. 444 shared checks, 100 cabinet and diagnostic checks and two original cartridge tests passed offline. No branch, access or deployment changes. The detached code needs fresh integration, review and protected release coordination. Real account acceptance remains open.
+
 ## 28 December 2026 — Offline Arena Paradroid consecutive games
 
 [Paradroid evidence](ai-work/high-score-arena-crossfire.md) from detached 04bda826 covers two original CRT runs per scenario with the mounted cabinet and in-memory RPC. Continuous participation refreshed all three boards and personal best from 50 to 75. Silent withdrawal cancelled the first receipt, then fresh participation recorded only 75. Live member acceptance remains open. No runtime, access, release or website branch changes in this step.
