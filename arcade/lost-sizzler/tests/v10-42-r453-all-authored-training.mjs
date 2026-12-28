@@ -45,6 +45,27 @@ for(const [id,fn] of Object.entries(ids)){
  assert.notEqual(w.startRoomId,h.trainingFixture.roomId,id+' independent briefing room');
  assert.equal(npc.roomId,w.startRoomId);
  assert.ok(w.edges.some(e=>e.a===w.startRoomId&&e.b===ctx.W.roomAt(w,spawn.x,spawn.y)),id+' connected ingress');
+ if(id==='trap-basics'){
+   const f=h.trainingFixture,bank=h.hazardRooms.find(q=>q.id===f.hazardId);
+   assert.equal(f.crossings.length,3);assert.equal(bank.cells.length,9);
+   const player={id:"P1",health:8,maxHealth:8,...spawn};
+   const visit=(q,t)=>{Object.assign(player,q);h.floorElapsed=t;return ctx.trainingTrapObjective(run,h,player)};
+   assert.match(visit(f.crossings[2],1600),/0\/4/,"out-of-order bank cannot advance");
+   assert.match(visit(f.crossings[0],800),/WAIT/);assert.equal(f.banksCleared,0);
+   for(const [i,q] of f.crossings.entries()){
+     const cells=bank.cells.filter(c=>c.x===q.x);
+     assert.equal(cells.length,3);
+     assert.ok(cells.every(c=>c.group===i%2));
+     assert.ok(!bank.cells.some(c=>c.x===q.x-1||c.x===q.x+1),"bare stone either side");
+     const side=cells.find(c=>c.y!==q.y);
+     visit(side,1600);visit(q,1600);
+     assert.equal(f.banksCleared,i+1,"outer blade counts once");
+     assert.equal(f.complete,false);
+   }
+   assert.match(visit(f.goal,1600),/Reach the torch/);
+   f.collectedIds.push(f.itemIds[0]);
+   assert.match(visit(f.goal,1600),/TRAINING COMPLETE/);
+ }
  if(id==='death-stalker'||id==='count-loadula'){
    const count=id==='count-loadula',target=count?h.stalker:h.enemies[0];assert.ok(target);
    assert.equal(h.enemies.length,count?0:1);assert.equal(Boolean(h.stalker),count);

@@ -1425,12 +1425,12 @@ window.CCGSystems=(()=>{
       for(const q of rows||[])if(Number.isInteger(q?.x)&&Number.isInteger(q?.y))occupied.add(cell(q.x,q.y));
     }
     const rooms=new Map((world.rooms||[]).map(r=>[r.id,r]));
-    const walk=(x,y)=>!closed.has(cell(x,y))&&world.map?.[y]?.[x]===0&&W.playerWalkable(world.map,x,y,view);
-    const flood=(starts,allow=()=>true)=>{
+    const walk=(x,y,state)=>!closed.has(cell(x,y))&&world.map?.[y]?.[x]===0&&W.playerWalkable(world.map,x,y,state);
+    const flood=(starts,allow=()=>true,state=view)=>{
       const seen=new Set(),queue=[];
       const add=(x,y,d)=>{
         const k=cell(x,y);
-        if(seen.has(k)||!walk(x,y)||!allow(x,y))return;
+        if(seen.has(k)||!walk(x,y,state)||!allow(x,y))return;
         seen.add(k);queue.push({x,y,d});
       };
       for(const p of starts)if(p)add(p.x,p.y,0);
@@ -1442,6 +1442,20 @@ window.CCGSystems=(()=>{
     const adjacent=d=>DIRS.map(([dx,dy])=>({x:d.x+dx,y:d.y+dy}));
     const protectedRoom=(x,y)=>{const r=rooms.get(W.roomAt(world,x,y));return Boolean(r?.optional||r?.sigilRoom||world.lockedRooms?.has(r?.id)||world.optionalCells?.has(cell(x,y)))};
     const usable=q=>!forbidden.has(cell(q.x,q.y))&&!occupied.has(cell(q.x,q.y));
+    // Only loose generated supplies on ordinary doors may need a second
+    // reachability proof. A breakable crate can block the entire public route.
+    // Simulate breaking crates in a copy, never a lock, gate or solid wall.
+    // The destination and its approach must still be clear in the real room.
+    let afterCrates=null;
+    const reachableAfterCrates=(x,y)=>{
+      if(!afterCrates){
+        const blockingDecor=(view.blockingDecor||[]).filter(q=>!(
+          q.type==="crate"&&q.structural===false&&q.hp>0&&!q.destroyed
+        ));
+        afterCrates=flood([world.start],(x,y)=>!protectedRoom(x,y),{...view,blockingDecor}).seen;
+      }
+      return afterCrates.has(cell(x,y));
+    };
     for(const item of moving){
       const k=cell(item.x,item.y),actualDoor=doors.get(k),inWind=wind.has(k);
       // A wind cell is not a door. Use its own room, if present, solely for
@@ -1470,6 +1484,10 @@ window.CCGSystems=(()=>{
         if(!region.queue.length){fail('gated-side-unproven');continue}
       }else{
         region=flood(neighbours,isPublic);
+        if(!region.queue.length&&actualDoor?.type==="room"&&!d.locked&&!d.hidden&&!d.sigilGate&&!d.secretPassage
+            &&!essential&&!jackpot&&ownerId==null&&/^p[0-9]+$/.test(item.id)&&reachableAfterCrates(d.x,d.y)){
+          region=flood(neighbours,reachableAfterCrates);
+        }
         if(!region.queue.length){fail('no-proven-public-approach');continue}
       }
       // Nearest by real cardinal route, then preferred room, then stable y/x.

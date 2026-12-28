@@ -224,14 +224,14 @@ function trainingChamberPlan(chamber){
   if(chamber==="quest-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"QUEST HALL TRAINING",copy:"Move towards Sister Rowan from beside her to open dialogue. Choose Accept Quest, activate the shrine, then return and choose Claim Reward."};
   if(chamber==="wind-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"WIND TUNNEL TRAINING",copy:"Your demonstration torch stays lit until the draught extinguishes it. Cross the wind first, then collect the fresh torch beyond it."};
   if(chamber==="crossbow-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"CROSSBOW GALLERY TRAINING",copy:"Watch the launchers, cross both directional firing lanes and reach the torch without damage."};
-  if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Move to trigger the boulder, step out of its route and survive until it crashes."};
+  if(chamber==="boulder-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BOULDER CORRIDOR TRAINING",copy:"Enter the corridor, step sideways out of the boulder’s path and wait for the crash. If you get hit, Continue restarts this lesson."};
   if(chamber==="bridge-basics")return {id:chamber,seed:"CCG-TRAINING-BRIDGE-01",title:"WEIGHT BRIDGE TRAINING",copy:"Keep the practice potion — do not drink it. Open Items and drop it, cross empty-handed, shoot the rebuild switch, then defeat the thief and recover your potion."};
   if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Walk onto the purple rune. Watch the pads flash, then walk onto them in that order. If you miss one, replay the pattern for hints."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
   if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
-  if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Watch the blade warning, cross when inactive and reach the torch without taking damage."};
+  if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Cross three blade banks from left to right. The outer banks take turns with the middle one. Wait on bare stone between them, then reach the torch without taking a hit."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open Items and choose Equip Jacket. It raises your armour limit by 2. The next lesson starts automatically."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"Combat and movement",copy:"You are safe here. Use the directional controls to walk into the arena. Attack with your sword, defeat the scout, then pick up the firearm cache, ammunition, health and torch. Fire again with your new weapon. Your normal run will not be affected."}:null;
@@ -346,15 +346,22 @@ function prepareTrainingTrap(world,host,run){
   for(const room of rooms){
     if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
     const safe=(x,y)=>W.roomAt(world,x,y)===room.id&&W.playerWalkable(world.map,x,y,host)&&!busy.has(x+","+y);
-    for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
-      const lane=Array.from({length:5},(_,i)=>({x:x+i,y}));if(!lane.every(p=>safe(p.x,p.y)))continue;
-      const crossing=lane[2],goal=lane[4],cells=[{...crossing,group:0}];
-      for(const dy of [-1,1])if(safe(crossing.x,crossing.y+dy))cells.push({x:crossing.x,y:crossing.y+dy,group:0});
+    // The authored chamber has room for three transverse banks. Two bare
+    // columns between them let a learner stop safely after a normal step or dash.
+    const course=world.r413Training===true,length=course?11:5;
+    const firstY=course?room.y+Math.floor(room.h/2):room.y+1;
+    for(let y=firstY;y<room.y+room.h;y++)for(let x=room.x+1;x+length-1<room.x+room.w;x++){
+      const lane=Array.from({length},(_,i)=>({x:x+i,y}));if(!lane.every(p=>safe(p.x,p.y)))continue;
+      const crossings=course?[lane[2],lane[5],lane[8]]:[lane[2]],goal=lane[length-1],cells=[];
+      for(const [index,q] of crossings.entries()){
+        for(const dy of [0,-1,1])if(safe(q.x,q.y+dy))cells.push({x:q.x,y:q.y+dy,group:index%2});
+      }
+      if(course&&cells.length!==9)continue;
       const hazard={id:"training-blade-bank",roomId:room.id,type:"blade",cells,groups:2,period:2300,warningMs:700,activeMs:560,phase:0,title:"TRAINING BLADE GALLERY"};
       host.hazardRooms=host.hazardRooms||[];host.hazardRooms.push(hazard);
       room.dedicatedHazard=true;room.hazardType="blade";room.dangerous=true;
       const item={id:"training-trap-torch",...goal,kind:"torch",active:true};host.items.push(item);
-      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn:lane[0],crossing,goal,hazardId:hazard.id,itemIds:[item.id],collectedIds:[],crossed:false,failed:false,complete:false};
+      host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn:lane[0],crossing:crossings[0],crossings,banksCleared:0,goal,hazardId:hazard.id,itemIds:[item.id],collectedIds:[],crossed:false,failed:false,complete:false};
       host.revision=(host.revision||0)+1;return lane[0];
     }
   }
@@ -363,19 +370,27 @@ function prepareTrainingTrap(world,host,run){
 function trainingTrapObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||f?.id!=="trap-basics"||!player)return null;
   if(!f.complete&&Number(player.health)<Number(player.maxHealth))f.failed=true;
-  if(f.failed)return "BLADE PRACTICE · Damage taken. Pause and restart to try again.";
+  if(f.failed)return "BLADE PRACTICE · Damage taken. Continue to retry.";
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
-  if(player.x===f.crossing.x&&player.y===f.crossing.y){
-    const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
-    if(hazard&&!SYS.hazardCellState(hazard,player.x,player.y,Number(host.floorElapsed||run.elapsed||0)).active)f.crossed=true;
-  }
-  if(f.crossed&&f.itemIds.every(id=>f.collectedIds.includes(id))){f.complete=true;return "TRAINING COMPLETE · Returning to menu"}
-  const collected=f.itemIds.every(id=>f.collectedIds.includes(id));
-  const progress=Number(f.crossed)+Number(collected),hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
+  const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
   if(!hazard)return "BLADE PRACTICE · Restart practice";
-  const state=SYS.hazardCellState(hazard,f.crossing.x,f.crossing.y,Number(host.floorElapsed||run.elapsed||0));
-  const guidance=f.crossed?"Reach the torch":state.active?"Cross: WAIT — blade active":state.warning?"Cross: WAIT — blade warning":"Cross: CLEAR — move when ready";
-  return "BLADE PRACTICE · "+progress+"/2 · "+guidance;
+  const elapsed=Number(host.floorElapsed??run.elapsed??0),banks=f.crossings;
+  const next=banks[f.banksCleared];
+  // Credit any actual blade tile in the next bank, once and in order.
+  // Walking around the ends or picking the torch up early cannot skip a bank.
+  if(next&&player.x===next.x&&hazard.cells.some(q=>q.x===player.x&&q.y===player.y)
+      &&!SYS.hazardCellState(hazard,player.x,player.y,elapsed).active){
+    f.banksCleared++;f.crossed=true;
+  }
+  const collected=f.itemIds.every(id=>f.collectedIds.includes(id));
+  const target=banks[f.banksCleared];
+  if(!target&&collected){f.complete=true;return "TRAINING COMPLETE · Returning to menu"}
+  const progress=f.banksCleared+Number(collected);
+  const prefix="BLADE PRACTICE · "+progress+"/"+(banks.length+1)+" · ";
+  if(!target)return prefix+"Reach the torch";
+  const state=SYS.hazardCellState(hazard,target.x,target.y,elapsed);
+  const cue=state.active?"WAIT — blade active":state.warning?"WAIT — blade warning":"CLEAR";
+  return prefix+"Cross: "+cue+" · Bank "+(f.banksCleared+1)+" of "+banks.length;
 }
 // R361: an actual stranded rescue NPC with a verified traversable path to Sanctuary.
 function prepareTrainingRescue(world,host,run){
@@ -569,7 +584,7 @@ function trainingHazardObjective(run,host,player){
   const f=host?.trainingFixture;if(!run?.tutorialSandbox||!f||!player)return null;
   const arrows=f.id==="crossbow-basics",label=arrows?"CROSSBOW PRACTICE":"BOULDER PRACTICE";
   if(!f.complete&&Number(player.health)<Number(player.maxHealth))f.failed=true;
-  if(f.failed)return label+" · Damage taken. Pause and restart.";
+  if(f.failed)return label+" · Damage taken. Continue to retry.";
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   if(arrows){
     const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);

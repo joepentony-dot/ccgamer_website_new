@@ -52,3 +52,26 @@ f.host.r349Questgiver.active=false;f.g.spawnCooldown=0;f.step(1);assert.deepEqua
 f=fixture();f.host.enemies=[{generatorId:"g",alive:true},{generatorId:"g",alive:true}];f.step(1);assert.equal(f.host.enemies.length,2);assert.equal(f.g.spawnTotal,undefined);
 f=fixture();f.host.r349Questgiver={...east,active:false};f.host.weightBridge={bridgeTiles:[east],rebuilt:true};f.step(1);assert.deepEqual({x:f.host.enemies[0].x,y:f.host.enemies[0].y},east);
 console.log("R492 generator spawn reservations PASS (21 exclusions, blocked retry, population cap, released space)");
+
+// A loose supply on an ordinary threshold behind a destructible crate was
+// stranded on floor five. Reaching a real lock must still stop the proof.
+{
+  const repair=new Function("W","lootForbiddenCells",'const DIRS=[[1,0],[-1,0],[0,1],[0,-1]],cell=(x,y)=>x+","+y;'+
+    cut(systems,"  function r490RepairDoorwayPickups(","\n  }\n")+"\n  }\nreturn r490RepairDoorwayPickups;")({
+      roomAt:()=>0,playerWalkable:(map,x,y,h)=>map[y]?.[x]===0&&!h.blockingDecor.some(q=>q.x===x&&q.y===y)&&!h.doors.some(q=>q.x===x&&q.y===y&&!q.open)
+    },footprint);
+  for(const scenario of ["loose","locked","secret","owner","wall","key","optional","gate"]){
+    const door={id:"room",type:"room",x:5,y:1,roomId:0,locked:scenario==="locked",hidden:scenario==="secret"};
+    const doors=[door];if(scenario==="gate")doors.push({x:3,y:1,type:"bronze",locked:true});
+    const item={id:"p25",x:5,y:1,kind:scenario==="key"?"key":"rapid",active:true};
+    if(scenario==="owner")item.roomId=0;
+    const h={items:[item],doors,blockingDecor:[{x:2,y:1,type:"crate",hp:2,structural:scenario==="wall"}]};
+    const w={map:[[],[1,0,0,0,0,0,0,1]],start:{x:1,y:1},rooms:[{id:0,optional:scenario==="optional"}]};
+    const initial=JSON.stringify([doors,h.blockingDecor]);
+    const result=repair(w,h);
+    assert.equal(result.moved,Number(scenario==="loose"),scenario);
+    assert.equal(item.x,scenario==="loose"?4:5,scenario);
+    assert.equal(JSON.stringify([doors,h.blockingDecor]),initial);
+  }
+  console.log("R503 ordinary supply repair, intact crate, ownership and lock boundaries PASS");
+}
