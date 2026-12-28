@@ -35,7 +35,14 @@ const start = {
   removeEventListener:(event,fn,capture)=>{assert.equal(event,'click');assert.equal(capture,true);listeners.delete(fn)}
 };
 let currentStart = start;
-const document = {getElementById:()=>currentStart};
+const window = new EventTarget(), document = new EventTarget();
+document.getElementById=()=>currentStart;
+let lifecycleListeners=0;
+for(const target of [window,document]){
+  const add=target.addEventListener.bind(target), remove=target.removeEventListener.bind(target);
+  target.addEventListener=(type,fn,...options)=>{lifecycleListeners++;add(type,fn,...options)};
+  target.removeEventListener=(type,fn,...options)=>{lifecycleListeners--;remove(type,fn,...options)};
+}
 let finishDigest;
 const digestGate = new Promise(resolve=>{finishDigest=resolve});
 const crypto={subtle:{digest:async (...params)=>{
@@ -68,9 +75,18 @@ if (scenario==='runtime-not-ready') awaitingStart=false;
 if (scenario==='replace-button') currentStart={...start};
 if (scenario==='root-changed') ROOT='/wrong';
 if (scenario==='new-slot') saved.set(path,existing);
+if (scenario==='pagehide') {
+  window.dispatchEvent(new Event('pagehide'));
+  window.dispatchEvent(new Event('pageshow')); // restored, flags still unchanged
+}
+if (scenario==='freeze') {
+  document.dispatchEvent(new Event('freeze'));
+  document.dispatchEvent(new Event('resume'));
+}
 finishDigest();
 const result=await settled;
 assert.equal(listeners.size,0,'temporary listener leaked');
+assert.equal(lifecycleListeners,0,'temporary lifecycle listener leaked');
 if (scenario==='valid') {
   assert.equal(result[0].status,'fulfilled');
   assert.deepEqual(result[0].value,{slot:'colditz_01.sav',size:100202,sha:args.sha});
@@ -86,7 +102,7 @@ if (scenario==='valid') {
 } else {
   assert.equal(result[0].status,'rejected');
   assert.match(result[0].reason.message,
-    ['existing','new-slot'].includes(scenario)?/overwrite/:/before Start|checksum/);
+    ['existing','new-slot'].includes(scenario)?/overwrite/:/before Start|checksum|lifecycle/);
   assert.equal(writes.length,0);
   if (['existing','new-slot'].includes(scenario)) assert.equal(saved.get(path),existing);
 }
@@ -105,7 +121,14 @@ let awaitingStart = scenario==='still-awaiting-start'||scenario==='disabled-befo
 const path=ROOT+'/home/username/.wine/drive_c/files/colditz_01.sav';
 const start={hidden:!['pre-start','disabled-before-start'].includes(scenario),disabled:scenario==='disabled-before-start',style:{},
   getClientRects:()=>['pre-start','disabled-before-start'].includes(scenario)?[{}]:[]};
-const document={getElementById:()=>start};
+const window=new EventTarget(), document=new EventTarget();
+document.getElementById=()=>start;
+let lifecycleListeners=0;
+for(const target of [window,document]){
+  const add=target.addEventListener.bind(target), remove=target.removeEventListener.bind(target);
+  target.addEventListener=(type,fn,...options)=>{lifecycleListeners++;add(type,fn,...options)};
+  target.removeEventListener=(type,fn,...options)=>{lifecycleListeners--;remove(type,fn,...options)};
+}
 let content=Uint8Array.from({length:100202},(_,i)=>i%256);content[100201]=117;
 let opened=0, closed=0;
 const FS={
@@ -126,12 +149,21 @@ const crypto={subtle:{digest:async (...params)=>{
   if(scenario==='root')ROOT='/wrong';
   if(scenario==='runtime-stopped')isRunning=false;
   if(scenario==='runtime-awaiting')awaitingStart=true;
+  if(scenario==='pagehide'){
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pageshow'));
+  }
+  if(scenario==='freeze'){
+    document.dispatchEvent(new Event('freeze'));
+    document.dispatchEvent(new Event('resume'));
+  }
   return result;
 }}};
 let result, failure;
 try { result=await eval('('+source+')')(); }
 catch(error) {failure=error;}
 assert.equal(opened,closed);
+assert.equal(lifecycleListeners,0,'temporary lifecycle listener leaked');
 if (scenario==='valid') {
  assert.equal(failure,undefined);
  assert.equal(opened,2);
@@ -140,7 +172,7 @@ if (scenario==='valid') {
  assert(failure, 'unexpected export success: '+scenario);
  if (['pre-start','disabled-before-start','hidden-before-start','running-unknown','still-awaiting-start'].includes(scenario))
    assert.equal(opened,0,'must reject before reading any bytes');
- if (['runtime-stopped','runtime-awaiting'].includes(scenario))
+ if (['runtime-stopped','runtime-awaiting','pagehide','freeze'].includes(scenario))
    assert.equal(opened,1,'must reject before second read');
  process.stdout.write(JSON.stringify({error:failure.message}));
 }
@@ -274,6 +306,11 @@ class SaveBoundary(unittest.TestCase):
             with self.subTest(scenario=scenario):
                 self.run_browser_case(scenario)
 
+    def test_browser_preload_rejects_interrupted_lifecycle_even_after_restore(self):
+        for scenario in ("pagehide", "freeze"):
+            with self.subTest(scenario=scenario):
+                self.run_browser_case(scenario)
+
     def test_browser_existing_and_concurrent_imports_never_overwrite(self):
         for scenario in ("existing", "new-slot", "concurrent"):
             with self.subTest(scenario=scenario):
@@ -301,6 +338,22 @@ class SaveBoundary(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         MOD.read_first_slot(SyntheticPage())
+
+    def test_browser_export_rejects_interrupted_lifecycle_even_after_restore(self):
+        owner = self
+        for scenario in ("pagehide", "freeze"):
+            class SyntheticPage:
+                def evaluate(self, source):
+                    result = subprocess.run(
+                        ["node", "--input-type=module", "-e", EXPORT_HARNESS],
+                        input=json.dumps({"source":source,"scenario":scenario}),
+                        text=True, capture_output=True, timeout=15)
+                    owner.assertEqual(result.returncode, 0, result.stderr)
+                    output = json.loads(result.stdout)
+                    owner.assertRegex(output["error"], "lifecycle")
+                    raise ValueError(output["error"])
+            with self.subTest(scenario=scenario), self.assertRaisesRegex(ValueError, "lifecycle"):
+                MOD.read_first_slot(SyntheticPage())
 
     def test_export_rejects_corruption_or_malformed_browser_payload(self):
         data = bytes(MOD.SIZE)

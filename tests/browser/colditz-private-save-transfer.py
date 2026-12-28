@@ -69,9 +69,11 @@ def preload_first_slot(page, data: bytes, expected_sha: str):
       const dir = ROOT + '/home/username/.wine/drive_c/files';
       const path = dir + '/colditz_01.sav';
       const start = document.getElementById('startbtn');
-      let started = false;
+      let started = false, interrupted = false;
       const markStarted = () => { started = true; };
+      const markInterrupted = () => { interrupted = true; };
       function assertSafeSlot() {
+        if (interrupted) throw Error('Save preload interrupted by page lifecycle; start a fresh private session');
         // The pinned shell sets awaitingStart only after filesystem setup,
         // and sets isRunning before hiding Start. An enabled/visible button
         // by itself is not a runtime readiness receipt. Missing or
@@ -99,6 +101,10 @@ def preload_first_slot(page, data: bytes, expected_sha: str):
       const bytes = Uint8Array.from(decoded, c => c.charCodeAt(0));
       const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
       start.addEventListener('click', markStarted, true);
+      // A suspended/BFCache document may keep the same Start flags and slot.
+      // Never commit an import whose verification crossed that lifecycle.
+      window.addEventListener('pagehide', markInterrupted);
+      document.addEventListener('freeze', markInterrupted);
       try {
         if (bytes.length !== 100202 || hex(await crypto.subtle.digest('SHA-256',bytes)) !== sha)
           throw Error('Save checksum mismatch');
@@ -115,6 +121,8 @@ def preload_first_slot(page, data: bytes, expected_sha: str):
           throw Error('Save readback mismatch');
         return {slot:'colditz_01.sav',size:readback.length,sha};
       } finally {
+        window.removeEventListener('pagehide', markInterrupted);
+        document.removeEventListener('freeze', markInterrupted);
         start.removeEventListener('click', markStarted, true);
       }
     }""", {"data":base64.b64encode(data).decode("ascii"), "sha":expected_sha})
@@ -129,7 +137,10 @@ def read_first_slot(page, imported_sha=None):
     snapshot = page.evaluate("""async () => {
       const root = '/root/app/ccg-colditz-private.zip';
       const path = root + '/home/username/.wine/drive_c/files/colditz_01.sav';
+      let interrupted = false;
+      const markInterrupted = () => { interrupted = true; };
       function readSlot() {
+        if (interrupted) throw Error('Save export interrupted by page lifecycle; reverify the private session and Save');
         if (typeof ROOT !== 'string' || ROOT !== root)
           throw Error('Unexpected private root');
         const start = document.getElementById('startbtn');
@@ -158,19 +169,29 @@ def read_first_slot(page, imported_sha=None):
           FS.close(stream);
         }
       }
-      const bytes = readSlot();
-      const digest = await crypto.subtle.digest('SHA-256', bytes);
-      const recheck = readSlot();
-      if (!bytes.every((value,i) => value === recheck[i]))
-        throw Error('Save changed during export; retry after Save finishes');
-      const sha = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
-      // Avoid spreading the complete save onto the JS call stack and avoid
-      // allocating a JSON number per byte in the driver. A short-lived
-      // binary string stays entirely in this private local browser session.
-      let binary = '';
-      for (let i = 0; i < bytes.length; i += 8192)
-        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      return {slot:'colditz_01.sav',data:btoa(binary),sha};
+      // Do not join two otherwise equal reads across an observed suspension
+      // or pagehide. The old document may restore with identical endpoint
+      // bytes/flags; a fresh explicit export is required instead.
+      window.addEventListener('pagehide', markInterrupted);
+      document.addEventListener('freeze', markInterrupted);
+      try {
+        const bytes = readSlot();
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        const recheck = readSlot();
+        if (!bytes.every((value,i) => value === recheck[i]))
+          throw Error('Save changed during export; retry after Save finishes');
+        const sha = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
+        // Avoid spreading the complete save onto the JS call stack and avoid
+        // allocating a JSON number per byte in the driver. A short-lived
+        // binary string stays entirely in this private local browser session.
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 8192)
+          binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        return {slot:'colditz_01.sav',data:btoa(binary),sha};
+      } finally {
+        window.removeEventListener('pagehide', markInterrupted);
+        document.removeEventListener('freeze', markInterrupted);
+      }
     }""")
     if not isinstance(snapshot, dict) or snapshot.get("slot") != SLOT:
         raise ValueError("Unexpected first-slot export")
