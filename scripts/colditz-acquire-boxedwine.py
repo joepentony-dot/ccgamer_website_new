@@ -6,6 +6,8 @@ uploads artifacts, or reads an original game directory. The resulting manifest
 is a byte-identity record, not an independent security/licence/gameplay review.
 Run outside the repository. A previously acquired Wine root, exact official
 archive or explicitly selected verified individual core files may be reused.
+A separate opt-in read-only archive locator checks the existing private
+resumption pins without acquiring, launching, or extracting anything.
 """
 import argparse
 import hashlib
@@ -14,11 +16,13 @@ import json
 import os
 import re
 import stat
+import struct
 import tempfile
 import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -383,9 +387,185 @@ def acquire(out, local_root, local_build=None, local_identity=None, local_fsfs=N
     print(json.dumps(manifest, indent=2))
 
 
+
+# A private backup/export may contain the missing exact files under arbitrary
+# member names. The normal named-folder verifier and the renamed loose-file
+# locator cannot discover such members. This is a read-only recovery receipt,
+# not an archive extraction service or a replacement runtime acquisition path.
+RESUMPTION_ARCHIVE_LIMIT = 384 * 1024 * 1024
+RESUMPTION_INSPECTION_BUDGET = 512 * 1024 * 1024
+RESUMPTION_DIRECTORY_LIMIT = 4 * 1024 * 1024
+RESUMPTION_MEMBER_LIMIT = 4096
+
+
+def bounded_resumption_directory(stream, size):
+    # Check an ordinary single-disk ZIP's EOCD before ZipFile reads the central
+    # directory into memory. Reject ZIP64, appended data and multi-disk input;
+    # the private recovery tool has no reason to accept huge exotic archives.
+    tail_size = min(size, 65535 + 22)
+    stream.seek(size - tail_size)
+    tail = stream.read(tail_size)
+    offset = tail.rfind(b"PK\x05\x06")
+    if offset < 0 or offset + 22 > len(tail):
+        raise ValueError("Not a complete ordinary ZIP")
+    disk, start, count_disk, count, length, directory, comment = struct.unpack_from(
+        "<4H2IH", tail, offset + 4)
+    end = size - tail_size + offset
+    if (offset + 22 + comment != len(tail) or disk or start
+            or count_disk != count or count > RESUMPTION_MEMBER_LIMIT
+            or length > RESUMPTION_DIRECTORY_LIMIT or directory + length != end):
+        raise ValueError("Archive directory exceeds recovery bounds")
+    if end >= 20:
+        stream.seek(end - 20)
+        if stream.read(4) == b"PK\x06\x07":
+            raise ValueError("ZIP64 is not supported by private recovery")
+    return count, directory
+
+
+class BoundedResumptionArchive:
+    """Keep ZIP parser requests bounded even if the opened file changes.
+
+    The EOCD is checked separately, but ZipFile reads it again. Never allow
+    a later declaration to grow a read/seek beyond the original byte bounds.
+    """
+    def __init__(self, stream, size):
+        self.stream = stream
+        self.size = size
+
+    def tell(self):
+        return self.stream.tell()
+
+    def seekable(self):
+        return True
+
+    def seek(self, offset, whence=os.SEEK_SET):
+        if whence == os.SEEK_CUR:
+            offset += self.tell()
+        elif whence == os.SEEK_END:
+            offset += self.size
+        elif whence != os.SEEK_SET:
+            raise ValueError("Invalid ZIP seek")
+        if not 0 <= offset <= self.size:
+            raise ValueError("ZIP seek outside opened bounds")
+        return self.stream.seek(offset)
+
+    def read(self, amount=-1):
+        remaining = self.size - self.tell()
+        if amount < 0:
+            amount = remaining
+        if amount > RESUMPTION_DIRECTORY_LIMIT or not 0 <= remaining:
+            raise ValueError("ZIP read exceeds recovery bound")
+        return self.stream.read(min(amount, remaining))
+
+
+def hash_resumption_member(archive, entry):
+    h = hashlib.sha256()
+    remaining = entry.file_size
+    with archive.open(entry, "r") as stream:
+        while remaining:
+            chunk = stream.read(min(1024 * 1024, remaining))
+            if not chunk:
+                raise ValueError("Incomplete ZIP member")
+            remaining -= len(chunk)
+            h.update(chunk)
+        # Reading through EOF verifies the member CRC as well as exact size.
+        if stream.read(1):
+            raise ValueError("Oversized ZIP member")
+    return h.hexdigest()
+
+
+def locate_resumption_archive(source, checkpoint_sha):
+    if not isinstance(checkpoint_sha, str) or not SHA.fullmatch(checkpoint_sha):
+        raise ValueError("An independently recorded checkpoint SHA-256 is required")
+    # Only the already reviewed seven-member 220ms manifest qualifies for
+    # resumption of this particular checkpoint. No caller-supplied runtime
+    # manifest and no automatic generation of pins from candidate bytes.
+    manifest_path = (Path(__file__).resolve().parents[1] / "docs/ai-work/"
+                     "colditz-boxedwine-164-keypad-audio220-candidate.json")
+    recorded = json.loads(manifest_path.read_text())
+    runtime = [{**item, "matches": []} for item in recorded["files"]]
+    checkpoint = {"size": 100202, "sha256": checkpoint_sha, "matches": []}
+    pins = runtime + [checkpoint]
+    sizes = {pin["size"] for pin in pins}
+    report = {"variant": recorded["variant"], "status": "unavailable",
+              "allPinsLocated": False, "runtime": runtime,
+              "checkpoint": checkpoint, "candidates": []}
+    # Compare opened descriptor and selected path before and after inspection.
+    # The report never contains filenames, paths, member data or exception text.
+    def identity(info):
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    try:
+        if ".." in Path(source).parts:
+            return report
+        path = Path(os.path.abspath(source))
+        initial = path.lstat()
+        if (not stat.S_ISREG(initial.st_mode) or path.resolve(strict=True) != path
+                or not 0 < initial.st_size <= RESUMPTION_ARCHIVE_LIMIT):
+            return report
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(opened.st_mode) or identity(opened) != identity(initial)
+                    or path.resolve(strict=True) != path or identity(path.lstat()) != identity(opened)):
+                return report
+            count, directory = bounded_resumption_directory(stream, opened.st_size)
+            attempted = 0
+            candidates = []
+            matches = [[] for _ in pins]
+            with zipfile.ZipFile(BoundedResumptionArchive(stream, opened.st_size)) as archive:
+                entries = archive.infolist()
+                if len(entries) != count:
+                    raise ValueError("ZIP count mismatch")
+                for index, entry in enumerate(entries, 1):
+                    if entry.file_size not in sizes:
+                        continue
+                    result = {"member": index, "status": "unverified"}
+                    candidates.append(result)
+                    mode = (entry.external_attr >> 16) if entry.create_system == 3 else 0
+                    if (entry.is_dir() or stat.S_IFMT(mode) not in (0, stat.S_IFREG)
+                            or entry.flag_bits & 1 or entry.compress_type not in
+                            (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                            or entry.header_offset < 0 or entry.header_offset + entry.compress_size > directory):
+                        result["status"] = "unsafe"
+                        continue
+                    # Bound compressed as well as expanded work. A failed
+                    # candidate spends its budget, and no partial digest counts.
+                    charge = max(entry.file_size, entry.compress_size)
+                    if attempted + charge > RESUMPTION_INSPECTION_BUDGET:
+                        result["status"] = "budget-limit"
+                        continue
+                    attempted += charge
+                    try:
+                        actual = hash_resumption_member(archive, entry)
+                    except (OSError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error):
+                        continue
+                    found = [i for i, pin in enumerate(pins)
+                             if pin["size"] == entry.file_size and pin["sha256"] == actual]
+                    for i in found:
+                        matches[i].append(index)
+                    result["status"] = "matched" if found else "digest-mismatch"
+            final = os.fstat(stream.fileno())
+            if (identity(final) != identity(opened) or path.resolve(strict=True) != path
+                    or identity(path.lstat()) != identity(opened)):
+                return report
+            # Publish observations only after the entire opened archive remained
+            # unchanged. The member numbers refer to central-directory order.
+            for pin, located in zip(pins, matches):
+                pin["matches"] = located
+            report.update(status="inspected", allPinsLocated=all(matches), candidates=candidates)
+    except (OSError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile, struct.error, zlib.error):
+        pass
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--output", type=Path)
+    mode.add_argument("--locate-recorded-resumption-archive", nargs=2,
+                      metavar=("ZIP", "CHECKPOINT_SHA256"),
+                      help="Private read-only exact member locator; no extraction or network")
     parser.add_argument("--local-root", type=Path)
     core_sources = parser.add_mutually_exclusive_group()
     core_sources.add_argument("--local-build", type=Path)
@@ -394,6 +574,16 @@ def main():
     parser.add_argument("--local-identity", type=Path)
     parser.add_argument("--local-fsfs", type=Path)
     args = parser.parse_args()
+    if args.locate_recorded_resumption_archive:
+        if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
+            parser.error("Archive location cannot be combined with acquisition options")
+        source, checkpoint_sha = args.locate_recorded_resumption_archive
+        try:
+            report = locate_resumption_archive(source, checkpoint_sha)
+        except (OSError, ValueError, KeyError, TypeError):
+            parser.error("Cannot inspect the recorded private resumption archive")
+        print(json.dumps(report, indent=2))
+        return 0 if report["allPinsLocated"] else 1
     # Never place binaries in the CCG Git working tree.
     repo = Path(__file__).resolve().parents[1]
     if args.output.resolve().is_relative_to(repo):
@@ -402,4 +592,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

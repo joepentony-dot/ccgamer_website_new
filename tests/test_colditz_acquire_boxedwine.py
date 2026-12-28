@@ -632,5 +632,127 @@ class PreflightBoundary(unittest.TestCase):
                     boot.assert_not_called()
 
 
+
+class PrivateResumptionArchive(unittest.TestCase):
+    """Synthetic ZIP members are not genuine Colditz saves or runtime bytes."""
+
+    def test_renamed_checkpoint_found_only_by_exact_member_digest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "private-backup.zip"
+            save = b"s" * 100202
+            pin = hashlib.sha256(save).hexdigest()
+            symlink = zipfile.ZipInfo("private-link")
+            symlink.create_system = 3
+            symlink.external_attr = 0o120777 << 16
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("old/folder/renamed", save)
+                archive.writestr("private-wrong-digest", b"x" * len(save))
+                archive.writestr("private-unrelated", b"unused")
+                archive.writestr(symlink, save)
+                archive.writestr("another-renamed", save)
+            before = path.read_bytes()
+            with patch.object(MOD, "receive", side_effect=AssertionError("No network")):
+                result = MOD.locate_resumption_archive(path, pin)
+            self.assertEqual(result["status"], "inspected")
+            self.assertFalse(result["allPinsLocated"])
+            self.assertEqual(result["checkpoint"]["matches"], [1, 5])
+            self.assertEqual(len(result["runtime"]), 7)
+            self.assertTrue(all(not item["matches"] for item in result["runtime"]))
+            self.assertEqual([x["status"] for x in result["candidates"]],
+                             ["matched", "digest-mismatch", "unsafe", "matched"])
+            self.assertEqual([x["member"] for x in result["candidates"]], [1, 2, 4, 5])
+            self.assertNotIn("private-", json.dumps(result).replace("private-legacy", ""))
+            self.assertNotIn(str(path), json.dumps(result))
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(list(Path(temp).iterdir()), [path])
+
+    def test_reject_link_corrupt_zip_and_oversized_directory_before_member_scan(self):
+        import struct
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "source.zip"
+            save = b"s" * 100202
+            pin = hashlib.sha256(save).hexdigest()
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("private-checkpoint", save)
+            alias = root / "alias.zip"
+            alias.symlink_to(path)
+            self.assertEqual(MOD.locate_resumption_archive(alias, pin)["status"], "unavailable")
+            raw = bytearray(path.read_bytes())
+            raw[raw.index(save)] ^= 1  # CRC is now wrong even when member size matches.
+            path.write_bytes(raw)
+            result = MOD.locate_resumption_archive(path, pin)
+            self.assertEqual(result["status"], "inspected")
+            self.assertEqual(result["candidates"], [{"member": 1, "status": "unverified"}])
+            self.assertEqual(result["checkpoint"]["matches"], [])
+            # Declared central directory exceeds explicit parser bound; ZIP parser
+            # must not be invoked with a user-controlled unbounded allocation.
+            struct.pack_into("<I", raw, len(raw) - 22 + 12, 5 * 1024 * 1024)
+            path.write_bytes(raw)
+            with patch.object(MOD.zipfile, "ZipFile", side_effect=AssertionError("unbounded parser")):
+                self.assertEqual(MOD.locate_resumption_archive(path, pin)["status"], "unavailable")
+            with self.assertRaises(ValueError):
+                MOD.locate_resumption_archive(path, "not-a-digest")
+
+    def test_archive_path_replacement_invalidates_matches_and_budget_is_bounded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "original.zip"
+            save = b"s" * 100202
+            pin = hashlib.sha256(save).hexdigest()
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("a", save)
+                archive.writestr("b", save)
+            with patch.object(MOD, "RESUMPTION_INSPECTION_BUDGET", len(save)):
+                receipt = MOD.locate_resumption_archive(path, pin)
+            self.assertEqual(receipt["checkpoint"]["matches"], [1])
+            self.assertEqual(receipt["candidates"][-1], {"member": 2, "status": "budget-limit"})
+            replacement = root / "replacement.zip"
+            replacement.write_bytes(path.read_bytes())
+            original_read = MOD.hash_resumption_member
+            def replaced(*args):
+                result = original_read(*args)
+                if replacement.exists():
+                    os.replace(replacement, path)
+                return result
+            with patch.object(MOD, "hash_resumption_member", side_effect=replaced):
+                receipt = MOD.locate_resumption_archive(path, pin)
+            self.assertEqual(receipt["status"], "unavailable")
+            self.assertEqual(receipt["checkpoint"]["matches"], [])
+            self.assertEqual(receipt["candidates"], [])
+
+    def test_parser_view_never_reads_beyond_snapshot_or_declared_cap(self):
+        source = io.BytesIO(b"abcdefghij")
+        view = MOD.BoundedResumptionArchive(source, 8)
+        self.assertEqual(view.seek(-2, os.SEEK_END), 6)
+        self.assertEqual(view.read(), b"gh")
+        self.assertEqual(view.read(1), b"")
+        with self.assertRaises(ValueError):
+            view.seek(9)
+        with self.assertRaises(ValueError):
+            view.seek(-1)
+        with self.assertRaises(ValueError):
+            view.read(MOD.RESUMPTION_DIRECTORY_LIMIT + 1)
+        self.assertEqual(view.seek(0), 0)
+        with patch.object(MOD, "RESUMPTION_DIRECTORY_LIMIT", 4):
+            with self.assertRaises(ValueError):
+                view.read()
+            self.assertEqual(view.read(4), b"abcd")
+
+    def test_cli_incomplete_is_nonzero_and_sanitized_without_acquisition(self):
+        import subprocess
+        import sys
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "private-archive.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("irrelevant", b"fixture")
+            result = subprocess.run([sys.executable, str(SCRIPT),
+                "--locate-recorded-resumption-archive", str(path), "0" * 64],
+                text=True, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout)["status"], "inspected")
+            self.assertEqual(result.stderr, "")
+            self.assertNotIn(str(path), result.stdout)
+
 if __name__ == "__main__":
     unittest.main()

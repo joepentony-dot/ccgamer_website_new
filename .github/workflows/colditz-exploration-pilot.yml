@@ -132,6 +132,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/colditz-acquire-boxedwine.py
+            /docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json
             /tests/test_colditz_acquire_boxedwine.py
             /tests/browser/colditz-runtime-preflight.py
       - name: Validate pinned identity rejection cases
