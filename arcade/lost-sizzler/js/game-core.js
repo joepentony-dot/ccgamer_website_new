@@ -229,11 +229,11 @@ function trainingChamberPlan(chamber){
   if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Walk onto the purple rune. Watch the pads flash, then walk onto them in that order. If you miss one, replay the pattern for hints."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Visit the Alchemist. Distil your Vessel Essence into one Ward-Break Charge; Gold and Score are not spent."};
-  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then defeat it with weapons. The charge alone does not kill."}}
+  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then fire your equipped Pulse Blaster. The charge alone does not kill."}}
   if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Cross three blade banks from left to right. The outer banks take turns with the middle one. Wait on bare stone between them, then reach the torch without taking a hit."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
-  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open Items and choose Equip Jacket. It raises your armour limit by 2. The next lesson starts automatically."};
+  if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open Items and choose Equip Jacket. It raises your armour limit by 2."};
   return chamber==="combat-basics"?{id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"Combat and movement",copy:"You are safe here. Use the directional controls to walk into the arena. Attack with your sword, defeat the scout, then pick up the firearm cache, ammunition, health and torch. Fire again with your new weapon. Your normal run will not be affected."}:null;
 }
 function prepareTrainingCombat(world,host,run){
@@ -357,6 +357,11 @@ function prepareTrainingTrap(world,host,run){
         for(const dy of [0,-1,1])if(safe(q.x,q.y+dy))cells.push({x:q.x,y:q.y+dy,group:index%2});
       }
       if(course&&cells.length!==9)continue;
+      // Extend the walls to the ends of the three blade strips. Leave
+      // every safe waiting column open and keep the approach accessible.
+      if(course)for(const q of crossings)for(let row=room.y;row<=room.y+room.h;row++){
+        if(Math.abs(row-q.y)>1)world.map[row][q.x]=1;
+      }
       const hazard={id:"training-blade-bank",roomId:room.id,type:"blade",cells,groups:2,period:2300,warningMs:700,activeMs:560,phase:0,title:"TRAINING BLADE GALLERY"};
       host.hazardRooms=host.hazardRooms||[];host.hazardRooms.push(hazard);
       room.dedicatedHazard=true;room.hazardType="blade";room.dangerous=true;
@@ -404,8 +409,9 @@ function prepareTrainingRescue(world,host,run){
   const directions=[[1,0],[-1,0],[0,1],[0,-1]];
   for(const id of world.sanctuaryRooms||[]){
     const room=world.rooms.find(r=>r.id===id);if(!room)continue;
-    // Search outward from Sanctuary through passable cells only. Retain a short
-    // authored approach route instead of placing the scout behind a locked door.
+    // Search from every refuge tile so the distance is the shortest actual
+    // escort, not the length of a winding approach to an adjacent doorway.
+    const minSteps=world.r413Training?12:4;
     const queue=[],seen=new Set();
     for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
       if(!safe(x,y)||!SYS.inSanctuary(world,x,y))continue;
@@ -413,7 +419,7 @@ function prepareTrainingRescue(world,host,run){
     }
     for(let i=0;i<queue.length;i++){
       const current=queue[i];
-      if(current.path.length>=5&&!SYS.inSanctuary(world,current.x,current.y)){
+      if(current.path.length>minSteps&&!SYS.inSanctuary(world,current.x,current.y)){
         const target=current.path[0],spawn=current.path[current.path.length-2],scout=current.path[current.path.length-1];
         if(SYS.inSanctuary(world,spawn.x,spawn.y)||!SYS.pathStep(world,host,scout,target,true))continue;
         const threatened=(host.enemies||[]).some(e=>e.alive&&current.path.some(p=>Math.abs(p.x-e.x)+Math.abs(p.y-e.y)<3));
@@ -422,7 +428,7 @@ function prepareTrainingRescue(world,host,run){
         host.trainingFixture={id:run.trainingChamber,roomId:id,spawn:{...spawn},target:{...target},route:current.path.map(p=>({...p})),scoutId:host.rescue.id,itemIds:[],collectedIds:[],complete:false};
         host.revision=(host.revision||0)+1;return spawn;
       }
-      if(current.path.length>=9)continue;
+      if(current.path.length>=minSteps+5)continue;
       for(const [dx,dy] of directions){const x=current.x+dx,y=current.y+dy,k=x+","+y;if(seen.has(k)||!safe(x,y))continue;seen.add(k);queue.push({x,y,path:[...current.path,{x,y}]})}
     }
   }
@@ -471,6 +477,7 @@ function prepareTrainingWarden(world,host,run){
 function seedTrainingWarden(player,run,host){
   if(!run?.tutorialSandbox||!["death-stalker","count-loadula"].includes(run.trainingChamber)||host?.trainingFixture?.id!==run.trainingChamber)return false;
   if(!PGR.inventoryAdd(player,{kind:"banishment",name:"Ward-Break Charge",short:"WARD BREAK",qty:1}))return false;
+  player.weapon=player.weapon||baseWeapon();player.firearmUnlocked=true;
   player.health=player.maxHealth;player.mana=player.maxMana;return true;
 }
 function trainingWardenObjective(run,host,player){
@@ -589,7 +596,9 @@ function trainingHazardObjective(run,host,player){
   if(arrows){
     const hazard=(host.hazardRooms||[]).find(h=>h.id===f.hazardId);
     if(!hazard)return label+" · Restart practice";
-    for(const [i,q] of f.crossings.entries())if(player.x===q.x&&player.y===q.y&&!SYS.hazardCellState(hazard,q.x,q.y,Number(host.floorElapsed||run.elapsed||0)).active&&!f.crossedRows.includes(i))f.crossedRows.push(i);
+    const i=f.crossedRows.length,lane=f.crossings[i];
+    if(lane&&player.y===lane.y&&hazard.cells.some(c=>c.x===player.x&&c.y===player.y)&&
+        !SYS.hazardCellState(hazard,player.x,player.y,Number(host.floorElapsed||run.elapsed||0)).active)f.crossedRows.push(i);
     if(f.crossedRows.length===f.crossings.length&&f.itemIds.every(id=>f.collectedIds.includes(id)))f.complete=true;
     if(f.complete)return "TRAINING COMPLETE · Returning to menu";
     const collected=f.itemIds.every(id=>f.collectedIds.includes(id)),progress=f.crossedRows.length+Number(collected),next=f.crossings.find((_,i)=>!f.crossedRows.includes(i));
@@ -938,6 +947,99 @@ function r413InstallInstructor(w,h,run,spawn){
   if(run.trainingChamber==="quest-basics"&&h.r349Questgiver)Object.assign(h.r349Questgiver,{x:6,y:15,roomId:id});
   return true;
 }
+// R504: plan an isolated physical successor threshold from the completed
+// lesson's safe reachable component. This is the topology owner for the
+// forthcoming connected-course handoff; it never opens an unfinished room.
+function r504PlanCourseDoorway(w,h,runState,player){
+  const f=h?.trainingFixture;
+  if(!w?.r413Training||!runState?.tutorialSandbox||!f?.complete||
+     f.id!==runState.trainingChamber||player?.id!=="P1")return null;
+  const map=w.map,key=(x,y)=>x+","+y,dirs=[[1,0],[0,-1],[0,1],[-1,0]];
+  const blocked=new Set();
+  for(const hazard of h.hazardRooms||[])for(const q of hazard.cells||[])blocked.add(key(q.x,q.y));
+  for(const q of [...(h.enemies||[]).filter(e=>e.alive),...(h.npcs||[]),
+      ...(h.shops?.length?h.shops:[h.trader].filter(Boolean)).filter(n=>n?.active),
+      ...(h.r414Residents||[h.r383Resident].filter(Boolean)).filter(n=>n?.active),
+      h.r413Instructor,h.r349Questgiver,h.rescue,h.stalker?.awake?h.stalker:null].filter(Boolean))
+    blocked.add(key(q.x,q.y));
+  const safe=(x,y)=>!blocked.has(key(x,y))&&W.playerWalkable(map,x,y,h);
+  if(map[player.y]?.[player.x]!==0)return null;
+  const queue=[{x:player.x,y:player.y,route:[]}],seen=new Set([key(player.x,player.y)]),choices=[];
+  const wall=(x,y)=>map[y]?.[x]===1;
+  for(let i=0;i<queue.length;i++){
+    const q=queue[i],{x,y}=q;
+    if(safe(x,y))for(const [rank,[dx,dy]] of dirs.entries()){
+      const cell=n=>({x:x+n*dx,y:y+n*dy}),a=cell(1),b=cell(2),c=cell(3);
+      // Two new cells, both flanks and the beyond-threshold cell must
+      // be solid wall. No connection to an unrelated passage is created.
+      if([a,b,c].every(p=>wall(p.x,p.y))&&[a,b].every(p=>wall(p.x-dy,p.y+dx)&&wall(p.x+dy,p.y-dx)))
+        choices.push({approach:{x,y},door:a,exit:b,route:q.route,direction:{x:dx,y:dy},rank});
+    }
+    for(const [dx,dy] of dirs){
+      const nx=x+dx,ny=y+dy,k=key(nx,ny);
+      if(seen.has(k)||!safe(nx,ny))continue;
+      seen.add(k);queue.push({x:nx,y:ny,route:[...q.route,{x:nx,y:ny}]});
+    }
+  }
+  choices.sort((a,b)=>a.rank-b.rank||a.route.length-b.route.length||a.approach.y-b.approach.y||a.approach.x-b.approach.x);
+  return choices[0]||null;
+}
+function r504OpenCourseDoorway(w,h,runState,player,next){
+  const f=h?.trainingFixture;
+  if(!w?.r413Training||!runState?.tutorialSandbox||!f?.complete||f.id!==runState.trainingChamber||player?.id!=="P1"||!Number.isInteger(next)||next<1||next>=21)return null;
+  if(h.r504CourseExit)return h.r504CourseExit.next===next?h.r504CourseExit:null;
+  const plan=r504PlanCourseDoorway(w,h,runState,player);
+  if(!plan)return null;
+  const d=plan.direction;
+  const door={id:"training-course-forward",...plan.door,roomId:W.roomAt(w,plan.approach.x,plan.approach.y),
+    type:"room",orientation:d.x?"vertical":"horizontal",side:d.x>0?"east":d.x<0?"west":d.y>0?"south":"north",locked:false,hidden:false,open:true,opening:false,openAt:0};
+  w.map[plan.door.y][plan.door.x]=0;w.map[plan.exit.y][plan.exit.x]=0;
+  h.doors.push(door);h.revision=(h.revision||0)+1;
+  h.r504CourseExit={...plan.exit,door:{...plan.door},approach:{...plan.approach},direction:{...d},next};
+  return h.r504CourseExit;
+}
+// R504: align each streamed practice room's physical arrival with the
+// preceding threshold. The authored room and mechanism coordinates stay
+// canonical, and independent practice keeps its original briefing spawn.
+function r504PlanCourseArrival(w,h,runState,direction){
+  if(!w?.r413Training||!runState?.tutorialSandbox||h?.trainingFixture?.id!==runState.trainingChamber)return null;
+  const dx=direction?.x,dy=direction?.y;
+  if(!Number.isInteger(dx)||!Number.isInteger(dy)||Math.abs(dx)+Math.abs(dy)!==1)return null;
+  const room=w.rooms.find(q=>q.id===w.r491BriefingRoomId&&q.trainingBriefing);
+  if(!room)return null;
+  const map=w.map,wall=(x,y)=>map[y]?.[x]===1;
+  const occupied=[...(h.enemies||[]),...(h.items||[]),...(h.npcs||[]),...(h.doors||[]),...(h.shops||[]),...(h.blockingDecor||[]),...(h.chests||[]),...(h.generators||[]),...(h.shrines||[]),...(h.switches||[]),...(h.hazardRooms||[]).flatMap(q=>q.cells||[]),...(h.shops?.length?[]:[h.trader].filter(Boolean)),...(h.r414Residents||[h.r383Resident].filter(Boolean)).filter(n=>n?.active),h.r413Instructor,h.r349Questgiver,h.rescue,h.stalker].filter(Boolean);
+  const safe=(x,y)=>map[y]?.[x]===0&&W.playerWalkable(map,x,y,h)&&!occupied.some(q=>q.x===x&&q.y===y)&&(!h.r413Instructor||Math.abs(x-h.r413Instructor.x)+Math.abs(y-h.r413Instructor.y)>1);
+  const candidates=[];
+  for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++){
+    if(dx>0&&x!==room.x||dx<0&&x!==room.x+room.w||dy>0&&y!==room.y||dy<0&&y!==room.y+room.h)continue;
+    if((dx&&(y===room.y||y===room.y+room.h))||(dy&&(x===room.x||x===room.x+room.w)))continue;
+    if(!safe(x,y)||!safe(x+dx,y+dy))continue;
+    const door={x:x-dx,y:y-dy},behind={x:x-2*dx,y:y-2*dy};
+    if(!wall(door.x,door.y)||!wall(behind.x,behind.y)||!wall(door.x-dy,door.y+dx)||!wall(door.x+dy,door.y-dx))continue;
+    if(occupied.some(q=>q.x===door.x&&q.y===door.y))continue;
+    candidates.push({entry:{x,y},door,roomId:room.id,direction:{x:dx,y:dy},distance:Math.abs(x-w.start.x)+Math.abs(y-w.start.y)});
+  }
+  candidates.sort((a,b)=>a.distance-b.distance||a.entry.y-b.entry.y||a.entry.x-b.entry.x);
+  return candidates[0]||null;
+}
+function r504InstallCourseArrival(w,h,runState,direction){
+  if(w?.r504CourseArrival)return null;
+  const plan=r504PlanCourseArrival(w,h,runState,direction);
+  if(!plan)return null;
+  const d=plan.direction;
+  w.map[plan.door.y][plan.door.x]=0;
+  h.doors.push({id:"training-course-arrival",...plan.door,roomId:plan.roomId,type:"room",orientation:d.x?"vertical":"horizontal",side:d.x>0?"west":d.x<0?"east":d.y>0?"north":"south",locked:false,hidden:false,open:true,opening:false,openAt:0});
+  h.revision=(h.revision||0)+1;
+  w.r504CourseArrival=plan;w.start={...plan.entry};w.startRoomId=plan.roomId;
+  return plan;
+}
+function r504CourseDoorCrossed(w,h,runState,player,previous,course){
+  const out=h?.r504CourseExit,f=h?.trainingFixture;
+  if(!w?.r413Training||!runState?.tutorialSandbox||!f?.complete||f.id!==runState.trainingChamber||player?.id!=="P1"||!(player.health>0)||!out||!course||h.r504CourseHandoff||!Number.isInteger(course.index)||course.index<0||out.next!==course.index+1||out.next>=R491_TRAINING_ORDER.length||R491_TRAINING_ORDER[course.index]!==f.id)return false;
+  if(previous?.x!==out.door.x||previous?.y!==out.door.y||player.x!==out.x||player.y!==out.y||player.x-previous.x!==out.direction.x||player.y-previous.y!==out.direction.y)return false;
+  return Boolean(h.doors?.some(d=>d.id==="training-course-forward"&&d.x===previous.x&&d.y===previous.y&&d.open&&!d.locked)&&W.playerWalkable(w.map,player.x,player.y,h));
+}
 function r413InstructorInteraction(p){
   const npc=host?.r413Instructor;if(!run?.tutorialSandbox||!world?.r413Training||!npc?.active||!p)return false;
   const near=Math.abs(p.x-npc.x)+Math.abs(p.y-npc.y)<=1;
@@ -952,7 +1054,7 @@ function r435RestorePendingLoot(runState,hostState,spawn){
   if(!Array.isArray(runState?.r435EntryLoot))return;
   hostState.r434PendingLoot=JSON.parse(JSON.stringify(runState.r435EntryLoot)).map(row=>({...row,origin:{x:spawn.x,y:spawn.y}}));
 }
-function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false){
+function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore=false,courseArrival=null){
   const old1=preserve?p1:null;if(run)run.playerLevelHint=Math.max(1,old1?.level||p1?.level||1);
   const authored=!preserve&&!checkpointRestore?r413TrainingLayout(seed,run):null;
   if(authored){world=authored.world;host=authored.host;run.modifier=null;}else{world=W.generate(seed);world.floor=run?.floor||1;host=W.createHostState(world);SYS.decorate(world,host,run||PGR.makeRun());}
@@ -1015,9 +1117,11 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
       host.trainingFixture.r491BriefingUnavailable=true;
     }else delete host.trainingFixture;
   }
+  if(courseArrival&&(!authored||!r504InstallCourseArrival(world,host,run,courseArrival)))return false;
   const spawn=authored?world.start:(practiceSpawn||world.start);
   if(preserve||checkpointRestore)r435RestorePendingLoot(run,host,spawn);
   p1=old1?preservePlayer(old1,world.start.x,world.start.y):makePlayer("P1",playerName(),spawn.x,spawn.y);p2=null;
+  if(courseArrival)p1.dir={...courseArrival};
   if(practiceSpawn){if(!["trap-basics","crossbow-basics","boulder-basics"].includes(run.trainingChamber))p1.health=Math.max(1,p1.maxHealth-2);p1.mana=Math.max(1,Math.floor(p1.maxMana/2));if(run.trainingChamber==="equipment-basics"&&!seedTrainingEquipment(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="merchant-basics"&&!seedTrainingMerchant(p1,run,host))delete host.trainingFixture;if(["death-stalker","count-loadula"].includes(run.trainingChamber)&&!seedTrainingWarden(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="alchemy-basics"&&!seedTrainingAlchemy(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="bridge-basics"&&!seedTrainingBridge(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="wind-basics")p1.torchMs=Math.max(1000,Number(C.player.torchMs)||56000);if(run.trainingChamber==="recovery-basics"){if(seedTrainingRecovery(p1,run,host))score=200;else delete host.trainingFixture;}if(["guardian-basics","exit-basics","sigil-basics"].includes(run.trainingChamber)&&!seedTrainingGuardian(p1,run,host))delete host.trainingFixture;if(run.trainingChamber==="sanctuary-basics"&&!seedTrainingSanctuary(p1,run,host))delete host.trainingFixture;}
   remote.clear();enemyVisuals.clear();bullets.length=enemyBullets.length=particles.length=rings.length=floaters.length=hazards.length=0;pendingItems.clear();cameras.clear();explored.clear();campStates.clear();roomVisits.clear();playerTrails.clear();questDone.clear();toastQueue.length=0;toastTimer=0;retainedToast=false;activeToastKey="";UI.toast?.classList.remove("show");stats.games=stats.elites=stats.doors=stats.weapons=stats.secrets=stats.generators=0;shake=damageFlash=0;move1=move2=fire1=fire2=fireBuffer1=fireBuffer2=0;specialCD=0;inventoryReminderMs=300000;
   host.worldRef=world;host.enteredRoomIds=[];if(["exit-basics","sigil-basics"].includes(host.trainingFixture?.id)&&!seedTrainingExitMap(world,host,run,p1,explored))delete host.trainingFixture;for(const p of localPlayers()){resetCamp(p);reveal(p);if(checkpointRestore){const rid=W.roomAt(world,p.x,p.y),set=new Set();if(rid>=0){set.add(rid);host.enteredRoomIds.push(rid)}roomVisits.set(p.id,set)}else markRoomVisit(p);rememberTrail(p);updateRoomMessage(p,true)}levelQueue.length=0;for(const p of localPlayers())rememberPendingLevelChoice(p);A.stageUnenteredEnemies?.(host,world);
@@ -1027,6 +1131,7 @@ function startWorld(seed,_modePlaceholder=false,preserve=false,checkpointRestore
 
   if(authored){
     const fields=["enemies","items","doors","chests","generators","npcs","shops","blockingDecor","hazardRooms","switches","shrines","traps","arenas","timedRooms"];
+    host.trainingEnemyIds=new Set(host.enemies.map(enemy=>enemy.id));
     host.r491AuthoredRoster=Object.fromEntries(fields.map(key=>[key,[...(host[key]||[])]]));
   }
   sync();
@@ -1042,10 +1147,10 @@ function offerFloorSave(restPrompt=false){if(!run||!UI.savePanel||run.floor<=1)r
 function closeSavePrompt(){UI.savePanel?.classList.add("hidden");if(mode==="saveprompt")mode="playing";savePromptReason=""}
 async function resumeSavedRun(){const saved=PGR.loadCheckpoint();if(!saved||Number(saved.floor||saved.run?.floor||1)<=1){updateSavedRunButton();return false}const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;run=saved.run;score=Math.max(0,Number(saved.score)||0);p1=saved.player;p2=null;playMode="solo";mode="playing";startWorld(PGR.floorSeed(run),false,true,true);floorEntryCheckpoint=saved;UI.menu.classList.add("hidden");setRunPresentation(true);S.startMusic();try{window.dispatchEvent(new CustomEvent("ccg:run-started",{detail:{run,playMode,restored:true}}))}catch(_){}showToast("CHECKPOINT RESTORED",`Floor ${run.floor}: ${PGR.floorInfo(run).name}. You are back at the floor entrance with the saved loadout.`,"green",9000);sync();return true}
 function refreshCollection(){if(UI.collection)UI.collection.textContent=`Unique C64 titles permanently saved on this device: ${PGR.persistentCollection().length}. Duplicates count once; clearing browser data resets this list.`;updateSavedRunButton()}
-function beginRun({seed=null,trainingChamber=null}={}){
+function beginRun({seed=null,trainingChamber=null,courseArrival=null}={}){
   const practice=trainingChamberPlan(trainingChamber);if(trainingChamber&&!practice)return false;
   const diff=UI.difficulty?.value||"ARCADE";
-  run=PGR.makeRun({difficulty:diff,seed:practice?.seed||seed});if(practice||window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested)run.tutorialSandbox=true;if(practice)run.trainingChamber=practice.id;run.modifier=PGR.chooseFloorModifier(run);score=0;won=false;playMode="solo";startWorld(PGR.floorSeed(run),false,false,false);mode="playing";UI.menu.classList.add("hidden");setRunPresentation(true);S.sfx("join");S.startMusic();floorEntryCheckpoint=null;
+  run=PGR.makeRun({difficulty:diff,seed:practice?.seed||seed});if(practice||window.CCGLostSizzlerOnboardingV120?.state?.tutorialRequested)run.tutorialSandbox=true;if(practice)run.trainingChamber=practice.id;run.modifier=PGR.chooseFloorModifier(run);score=0;won=false;playMode="solo";if(startWorld(PGR.floorSeed(run),false,false,false,courseArrival)===false)return false;mode="playing";UI.menu.classList.add("hidden");setRunPresentation(true);if(!courseArrival){S.sfx("join");S.startMusic()}floorEntryCheckpoint=null;
   try{window.dispatchEvent(new CustomEvent("ccg:run-started",{detail:{run,playMode,restored:false}}))}catch(_){}
   if(practice&&host.r491AuthoredRoster){
     for(const [key,rows] of Object.entries(host.r491AuthoredRoster))host[key]=rows;
@@ -1055,7 +1160,7 @@ function beginRun({seed=null,trainingChamber=null}={}){
     A.stageUnenteredEnemies?.(host,world);sync();
   }
   if(practice?.id==="sigil-basics"&&host.trainingFixture){SYS.updateObjective(host,run,Math.round(PGR.roomCompletion(explored.get(p1.id)||new Set(),world)*100));if(!world.r413Training)triggerSigilRoom(p1);sync()}
-  if(practice){if(host.trainingFixture&&host.r413Instructor&&typeof r491InstructorDialogue==="function")r491InstructorDialogue(host.r413Instructor);else showToast(practice.title,"Practice layout unavailable. Return to the menu to retry.","cyan",10000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
+  if(practice){if(host.trainingFixture&&host.r413Instructor&&typeof r491InstructorDialogue==="function"){if(!courseArrival||practice.id==="equipment-basics")r491InstructorDialogue(host.r413Instructor);else showToast(practice.title,practice.copy,"cyan",10000)}else showToast(practice.title,"Practice layout unavailable. Return to the menu to retry.","cyan",10000)}else say(`<strong>RUN STARTED.</strong> ${run.difficulty} difficulty. Floor one is comparatively polite.`,"cyan");return true
 }
 async function startSolo(){const audio=S.start(),fs=requestPlayFullscreen(),[,fullscreen]=await Promise.all([audio,fs]);if(!fullscreen)return false;return beginRun()}
 let trainingLaunchPending=false;
@@ -1106,36 +1211,59 @@ async function r491SkipCourse(){
   if(UI.note)UI.note.textContent="Tutorial skipped. Start a game or return to training whenever you wish.";
   return true;
 }
+// A committed cardinal movement queues a one-way threshold handoff.
+// Consume it at the next simulation frame, never mid-dash or mid-event.
+function r504QueueCourseHandoff(p,previous){
+  if(mode!=="playing"||p!==p1||!r491CourseOwnsRun()||!r504CourseDoorCrossed(world,host,run,p,previous,r491Course))return false;
+  const out=host.r504CourseExit;
+  host.r504CourseHandoff={next:out.next,direction:{...out.direction}};
+  return true;
+}
+function r504CommitCourseHandoff(){
+  const pending=host?.r504CourseHandoff,course=r491Course;
+  if(mode!=="playing"||!pending||!r491CourseOwnsRun()||pending.next!==course.index+1||R491_TRAINING_ORDER[pending.next]===undefined)return false;
+  const next=pending.next,onboarding=window.CCGLostSizzlerOnboardingV120?.state;
+  delete host.r504CourseHandoff;
+  const failed=()=>{
+    r491CourseRetryIndex=next;
+    void Promise.resolve(quitToMenu()).then(()=>{if(mode==="menu"){r491Course=null;r491CourseRetryIndex=next;if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+". Select Tutorial to resume here."}});
+  };
+  if(!onboarding){failed();return true}
+  const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
+  course.index=next;
+  try{
+    if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next],courseArrival:pending.direction})){failed();return true}
+    r491CourseRetryIndex=null;return true;
+  }catch(error){console.error("[Dungeon Carnage] connected training arrival failed",error);failed();return true}
+  finally{onboarding.choiceAccepted=old}
+}
+function r504CourseExitText(out,player,index){
+  const dx=out.x-player.x,dy=out.y-player.y;
+  const steps=[dx?Math.abs(dx)+(dx>0?" east":" west"):"",dy?Math.abs(dy)+(dy>0?" south":" north"):""].filter(Boolean).join(", ");
+  return "LESSON "+(index+1)+"/"+R491_TRAINING_ORDER.length+" COMPLETE · Walk through the new doorway"+(steps?" ("+steps+")":"");
+}
 function r491ScheduleTrainingCompletion(owner,fixtureHost){
   if(mode!=="playing"||owner!==run||fixtureHost!==host||!fixtureHost.trainingFixture?.complete||fixtureHost.r491CompletionPending)return;
-  fixtureHost.r491CompletionPending=true;
   const chapter=owner.trainingChamber,course=r491Course,courseMatch=course&&R491_TRAINING_ORDER[course.index]===chapter;
+  if(courseMatch&&course.index+1<R491_TRAINING_ORDER.length){
+    const out=r504OpenCourseDoorway(world,fixtureHost,owner,p1,course.index+1);
+    if(out){fixtureHost.r491CompletionPending=true;S.sfx("win");showToast("LESSON COMPLETE","Walk through the new doorway to "+trainingChamberPlan(R491_TRAINING_ORDER[out.next]).title+".","green",7500)}
+    return;
+  }
+  fixtureHost.r491CompletionPending=true;
   mode="trainingcomplete";input.clear();S.sfx("win");
   const panel=document.createElement("div");panel.id="r491-training-complete";panel.className="overlay";
   panel.setAttribute("role","status");panel.setAttribute("aria-live","polite");
   const card=document.createElement("div");card.className="panel";card.style.cssText="max-width:540px;text-align:center;padding:24px;background:#182320;border:2px solid #b8d69a;color:#f2ffe8";
   const title=document.createElement("h2");title.textContent=courseMatch?"Lesson "+(course.index+1)+" of "+R491_TRAINING_ORDER.length+" complete":"Lesson complete";const copy=document.createElement("p");
-  copy.textContent=trainingChamberPlan(chapter).title+". "+(courseMatch&&course.index+1<R491_TRAINING_ORDER.length?"Up next: "+trainingChamberPlan(R491_TRAINING_ORDER[course.index+1]).title+". Starting automatically.":courseMatch?"Course completed. Returning to the main menu.":"Returning to the main menu.");
+  copy.textContent=trainingChamberPlan(chapter).title+". "+(courseMatch?"Course completed. Returning to the main menu.":"Returning to the main menu.");
   copy.style.cssText="font:400 18px/1.5 system-ui,sans-serif";card.append(title,copy);panel.append(card);(UI.shop?.parentElement||document.body).append(panel);
   setTimeout(async()=>{
     panel.remove();if(run!==owner||host!==fixtureHost||mode!=="trainingcomplete")return;
     const next=courseMatch&&r491Course===course?course.index+1:-1;
     await quitToMenu();
     if(mode!=="menu"||run)return;
-    if(next>=0&&next<R491_TRAINING_ORDER.length){
-      course.index=next;r491Course=course;
-      const onboarding=window.CCGLostSizzlerOnboardingV120?.state;
-      const failed=()=>{
-        r491Course=null;r491CourseRetryIndex=next;
-        if(UI.note)UI.note.textContent="Training paused at lesson "+(next+1)+" of "+R491_TRAINING_ORDER.length+" — "+trainingChamberPlan(R491_TRAINING_ORDER[next]).title+". Select Tutorial to resume here.";
-      };
-      if(!onboarding){failed();return}
-      const old=onboarding.choiceAccepted;onboarding.choiceAccepted=true;
-      try{if(!beginRun({trainingChamber:R491_TRAINING_ORDER[next]}))failed();else r491CourseRetryIndex=null}
-      catch(error){console.error("[Dungeon Carnage] training transition failed",error);failed()}
-      finally{onboarding.choiceAccepted=old}
-      return;
-    }
+
     r491Course=null;
     if(next===R491_TRAINING_ORDER.length){
       r491CourseRetryIndex=null;
@@ -1315,8 +1443,9 @@ function sync(){
   const bs=typeof banishmentState==="function"?banishmentState(p1):{ready:false};document.querySelector(".ccg-game")?.classList.toggle("banish-ready",Boolean(bs.ready));if(UI.banishAlert){UI.banishAlert.classList.toggle("hidden",!bs.ready);if(bs.ready&&UI.banishAlertText){const threat=bs.nearest===host.stalker?C.stalker.name:"DEATH STALKER",dist=Math.max(0,Math.round(md(bs.nearest,p1)));UI.banishAlertText.textContent=`${threat.toUpperCase()} ${dist} TILE${dist===1?"":"S"} AWAY — PRESS B`}}
   r492WriteHudText(UI.net,"READY");UI.net.classList.remove("online");r492WriteHudText(UI.sound,S.isEnabled()?"SOUND ON":"SOUND OFF");
   const trainingMode=r492TrainingHudMode(run,world),trainingFixture=trainingMode&&host.trainingFixture?.id===run.trainingChamber?host.trainingFixture:null;
-  const trainingText=trainingMode?(trainingFixture?trainingObjective(run,host,p1):"TRAINING UNAVAILABLE · Return to menu to retry"):null;
+  let trainingText=trainingMode?(trainingFixture?trainingObjective(run,host,p1):"TRAINING UNAVAILABLE · Return to menu to retry"):null;
   if(trainingFixture?.complete&&typeof r491ScheduleTrainingCompletion==="function")r491ScheduleTrainingCompletion(run,host);
+  if(trainingFixture?.complete&&r491CourseOwnsRun()&&r491Course.index+1<R491_TRAINING_ORDER.length)trainingText=host.r504CourseExit?r504CourseExitText(host.r504CourseExit,p1,r491Course.index):"LESSON COMPLETE · Move onto clear ground to open the next doorway";
   r492WriteHudText(UI.mission,trainingText||`${PGR.floorInfo(run).name} — ${SYS.objectiveText(host,run,explore)}${run.modifier?` • ${run.modifier.name}`:""}`);
   if(typeof syncTrainingRestartButton==="function")syncTrainingRestartButton();
   if(trainingFixture?.failed&&typeof r495OfferHazardRetry==="function")r495OfferHazardRetry();

@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -64,7 +65,7 @@ try{
    await page.evaluate(()=>{const b=host.weightBridge,s=host.switches.find(s=>s.id===b.switchId);activateSwitch(s,p1,true);sync()});
    assert.match(await mission.innerText(),/3\/5.*Thief/i);
    await page.evaluate(()=>{const b=host.weightBridge,t=host.enemies.find(e=>e.id===b.thiefId);for(let i=0;i<8&&t.alive;i++)damageEnemy(t,Math.max(1,t.hp),"physical",p1);sync()});
-   await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="quest-basics"&&r491Course.index===10,null,{timeout:20000});
+   await crossDoor(page,"quest-basics",10);
    await page.evaluate(()=>quitToMenu());await tap(page.locator("#solo-btn"));await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
    await page.evaluate(()=>{PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",qty:1});p1.health=Math.max(1,p1.maxHealth-3)});
    const initial=await potion();await tap(quick);await page.waitForFunction(n=>PGR.inventoryKindCount(p1,"potion")===n-1,initial);

@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -27,7 +28,7 @@ try{
   await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
   await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
-  const press=async l=>{await l.scrollIntoViewIfNeeded();await(spec.touch?l.tap():l.click())};
+  const press=async l=>{await l.waitFor({state:"visible"});await(spec.touch?l.tap():l.click())};
   const coach=page.locator(".r493-equipment-coach"),lead=coach.locator(".r493-practice-next");
   const checkJacket=async()=>{
    await page.waitForFunction(()=>mode==="inventory"&&host.trainingFixture.gearStage===0);
@@ -40,12 +41,12 @@ try{
    assert.ok(geom.visible&&geom.left>=-1&&geom.right<=geom.width+1&&geom.scroll<=geom.client+1&&geom.bottom<=geom.loadoutTop+1,JSON.stringify(geom));
   };
   const carried=async id=>page.locator('#inventory-list [data-r80-equip="'+await page.evaluate(id=>p1.inventory.findIndex(i=>i.trainingGearId===id),id)+'"]');
-  const openInventory=async()=>{if(spec.touch)await press(page.locator('#v104-touch-controls [data-action="inventory"]'));else await page.keyboard.press("Tab");await page.waitForFunction(()=>mode==="inventory")};
+  const openInventory=async()=>{if(spec.touch)await press(page.locator('#v104-touch-controls.active [data-action="inventory"]'));else await page.keyboard.press("Tab");await page.waitForFunction(()=>mode==="inventory")};
   try{
    await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
    // Seed only the existing session retry pointer; use the actual visible
-   // Tutorial button and automatic guided-course transition.
+   // Tutorial button and connected guided-course transition.
    await page.evaluate(()=>{r491CourseRetryIndex=1});
    await press(page.locator("#tutorial-zone-btn"));await page.waitForSelector("#r491-training-dialogue");assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 2 of 21/);
    const intro=page.locator("#r491-training-dialogue");
@@ -69,10 +70,10 @@ try{
    }else if(spec.width===412)await press(await carried("rare-body"));
    else if(spec.width===360)await press(page.locator('#r80-wearable-strip [data-r80-equip-slot="body"]'));
    else await lead.tap();
-   await page.waitForSelector("#r491-training-complete",{timeout:10000});
+   await page.waitForFunction(()=>host.trainingFixture.complete&&host.r504CourseExit,null,{timeout:10000});
    assert.deepEqual(await page.evaluate(()=>[p1.wearables.body?.trainingGearId,host.trainingFixture.complete,PGR.inventoryKindCount(p1,"potion")]),["rare-body",true,before]);
-   await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="merchant-basics"&&r491Course.index===2,null,{timeout:20000});
-   console.log("EQUIPMENT LESSON one real equip, automatic next lesson PASS",spec);
+   await crossDoor(page,"merchant-basics",2,spec.touch?"touch":"gamepad");
+   console.log("EQUIPMENT LESSON one real equip, doorway to next lesson PASS",spec);
    await page.evaluate(()=>quitToMenu());await press(page.locator("#solo-btn"));await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
    await openInventory();assert.equal(await coach.count(),0);assert.equal(await page.locator(".r493-practice-action").count(),0);assert.equal(await page.locator("#r492-quest-journal-toggle").isVisible(),true);
    await press(page.locator("#inventory-close-top"));await page.waitForFunction(()=>mode==="playing");

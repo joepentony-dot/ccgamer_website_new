@@ -1,3 +1,4 @@
+import {crossDoor} from "./browser/helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -507,15 +508,17 @@ try{
     assert.match(combat.mission,/Firearm 0\/1/i);
     await state.page.waitForFunction(()=>mode==="playing"&&fire1<=0&&!(p1.hitStunMs>0));
     await state.page.keyboard.press("Space",{delay:45});
-    await state.page.waitForSelector("#r491-training-complete",{timeout:12000});
-    const completion=state.page.locator("#r491-training-complete");
-    assert.equal(await completion.locator("h2").innerText(),"Lesson 1 of 21 complete");
-    assert.equal(await completion.locator("p").innerText(),"Combat and movement. Up next: EQUIPMENT TRAINING. Starting automatically.");
+    await state.page.waitForFunction(()=>mode==="playing"&&r491Course.index===0&&host.trainingFixture.complete&&host.r504CourseExit,null,{timeout:12000});
+    assert.match(await state.page.evaluate(()=>UI.mission.textContent),/^LESSON 1\/21 COMPLETE · Walk through the new doorway/);
+    assert.equal(await state.page.locator("#r491-training-complete").count(),0);
     assert.equal(await state.page.evaluate(()=>host.trainingFixture.firearmFired),true);
     assert.equal(await state.page.evaluate(()=>p1.mana),combat.ammo-1);
+    await crossDoor(state.page,"equipment-basics",1);
     await state.page.waitForFunction(()=>r491CourseOwnsRun()&&r491Course.index===1&&run.trainingChamber==="equipment-basics"&&mode==="questdialogue",null,{timeout:20000});
     const equipmentBriefing=await state.page.locator("#r491-training-dialogue").innerText();
-    assert.match(equipmentBriefing,/Open Items.*Equip Jacket.*automatically/i);
+    assert.match(equipmentBriefing,/Lesson 2 of 21/i);
+    assert.match(equipmentBriefing,/Open Items.*Equip Jacket/i);
+    assert.doesNotMatch(equipmentBriefing,/automatically/i);
     assert.doesNotMatch(equipmentBriefing,/swap|unequip|potion|cuirass/i);
     assert.notEqual(await state.page.evaluate(()=>localStorage.getItem("ccg-lost-sizzler-tutorial-complete-v1")),"true");
     assert.deepEqual(await voice(),{active:false,queued:0});
