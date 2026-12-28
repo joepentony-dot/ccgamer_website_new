@@ -21,10 +21,15 @@ SHA = re.compile(r"[a-f0-9]{64}")
 class UnverifiedLinkedCheckpoint(ValueError):
     """Our exclusive link succeeded, but its final receipt did not complete."""
 
-    def __init__(self, path, directory, staged):
-        super().__init__("Final private checkpoint could not be verified; checkpoint may already exist. Locate and verify before retrying")
+    def __init__(self, path, directory, staged, pending_staging=None):
+        message = "Final private checkpoint could not be verified; checkpoint may already exist. Locate and verify before retrying"
+        if pending_staging is not None:
+            message += (f"; staging alias {pending_staging} could not be removed. "
+                        "Resolve that alias in the original private directory before confirmation; "
+                        "never remove the named checkpoint")
+        super().__init__(message)
         # Identity only: do not retain save bytes or an open descriptor here.
-        self.linked = (path, directory, staged)
+        self.linked = (path, directory, staged, pending_staging)
 
 
 def verify_generated_save(path: Path, expected_sha: str) -> bytes:
@@ -344,7 +349,23 @@ def preserve_checkpoint(path: Path, data: bytes, sha: str, repository: Path, *, 
             # The link succeeded; never erase the named checkpoint or issue
             # a success receipt for a changed/unverified final destination.
             # The caller retains the original verified snapshot in memory.
-            raise UnverifiedLinkedCheckpoint(path, preflight, staged) from exc
+            # Final cleanup must not mask the successful-link identity with
+            # an ordinary OSError: the caller would retry creation instead
+            # of confirming the already-linked checkpoint. If cleanup still
+            # fails, retain the exact staging name and require explicit
+            # resolution before issuing a receipt; do not delete the final name.
+            pending_staging = temp
+            temp = None
+            if pending_staging is not None:
+                try:
+                    os.unlink(pending_staging, dir_fd=directory_fd)
+                except FileNotFoundError:
+                    pending_staging = None
+                except OSError:
+                    pass
+                else:
+                    pending_staging = None
+            raise UnverifiedLinkedCheckpoint(path, preflight, staged, pending_staging) from exc
     finally:
         try:
             if temp is not None:
@@ -365,7 +386,7 @@ def confirm_linked_checkpoint(path: Path, data: bytes, sha: str, repository: Pat
     _require_verified_snapshot(data, sha)
     path, preflight = _validated_export_target(path, repository, require_new=False)
     intended_path, intended_directory = prepared
-    linked_path, linked_directory, staged = linked
+    linked_path, linked_directory, staged, pending_staging = linked
     if (path != intended_path or path != linked_path or
             not os.path.samestat(preflight, intended_directory) or
             not os.path.samestat(preflight, linked_directory)):
@@ -373,6 +394,16 @@ def confirm_linked_checkpoint(path: Path, data: bytes, sha: str, repository: Pat
     directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         _assert_export_directory(path, repository, directory_fd, preflight)
+        # Confirmation never removes even the original staging name. The
+        # operator must resolve failed cleanup in the private directory; if
+        # another file now occupies the name, do not treat that as resolved.
+        if pending_staging is not None:
+            try:
+                os.stat(pending_staging, dir_fd=directory_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                raise ValueError("Unresolved staging alias; resolve it in the private directory before confirming")
         # Retry synchronization only on the original directory and exact file.
         # The final readback checks inode, file type, mode, size and exact
         # immutable bytes; an observable different inode is rejected even

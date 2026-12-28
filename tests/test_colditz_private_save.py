@@ -532,6 +532,85 @@ class SaveBoundary(unittest.TestCase):
             self.assertEqual(list(private.iterdir()),[target])
 
     @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_post_link_cleanup_failure_retains_recoverable_receipt_and_requires_alias_resolution(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"; older=private/"older.sav"
+            older.write_bytes(b"previous checkpoint fixture")
+            prepared=MOD.prepare_export_target(target,repo)
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            real_unlink=MOD.os.unlink
+            def failing_unlink(name,*args,**kwargs):
+                if str(name).startswith(".colditz-checkpoint-") and target.exists():
+                    raise PermissionError("synthetic persistent post-link cleanup failure")
+                return real_unlink(name,*args,**kwargs)
+            with patch.object(MOD.os,"unlink",failing_unlink), self.assertRaises(MOD.UnverifiedLinkedCheckpoint) as failure:
+                MOD.preserve_checkpoint(target,data,sha,repo,prepared=prepared)
+            aliases=list(private.glob(".colditz-checkpoint-*"))
+            self.assertEqual(len(aliases),1)
+            self.assertEqual(aliases[0].stat().st_ino,target.stat().st_ino)
+            self.assertEqual(MOD.verify_generated_save(target,sha),data)
+            with self.assertRaisesRegex(ValueError,"staging alias"):
+                MOD.confirm_linked_checkpoint(target,data,sha,repo,prepared=prepared,linked=failure.exception.linked)
+            self.assertTrue(aliases[0].exists(),"receipt retry must not mutate the alias")
+            aliases[0].unlink()  # explicit operator resolution, not an automatic retry
+            # Even a dangling replacement must not be followed or deleted.
+            aliases[0].symlink_to(private/"missing.sav")
+            with self.assertRaisesRegex(ValueError,"staging alias"):
+                MOD.confirm_linked_checkpoint(target,data,sha,repo,prepared=prepared,linked=failure.exception.linked)
+            self.assertTrue(aliases[0].is_symlink())
+            aliases[0].unlink()
+            receipt=MOD.confirm_linked_checkpoint(target,data,sha,repo,prepared=prepared,linked=failure.exception.linked)
+            self.assertEqual(receipt,{"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha})
+            self.assertEqual(MOD.verify_generated_save(target,sha),data)
+            self.assertEqual(older.read_bytes(),b"previous checkpoint fixture")
+            self.assertEqual(set(private.iterdir()),{target,older})
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_manual_cleanup_failure_retry_never_recreates_the_link(self):
+        from unittest.mock import patch
+        for persistent in (False, True):
+            with self.subTest(persistent=persistent), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                target=private/"checkpoint.sav"
+                prepared=PROBE.save_transfer.prepare_export_target(target,repo)
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                real_unlink=MOD.os.unlink; real_link=MOD.os.link
+                links=[]; checks=[]; prompts=[]; failed=False
+                def problematic_unlink(name,*args,**kwargs):
+                    nonlocal failed
+                    if str(name).startswith(".colditz-checkpoint-") and target.exists() and (persistent or not failed):
+                        failed=True
+                        raise PermissionError("synthetic staging alias cleanup failure")
+                    return real_unlink(name,*args,**kwargs)
+                def count_link(*args,**kwargs):
+                    links.append(True)
+                    return real_link(*args,**kwargs)
+                def operator(prompt):
+                    prompts.append(prompt)
+                    self.assertIn("verify the already-linked checkpoint",prompt)
+                    self.assertEqual(target.read_bytes(),data)
+                    if persistent and len(prompts)==2:
+                        aliases=list(private.glob(".colditz-checkpoint-*"))
+                        self.assertEqual(len(aliases),1)
+                        self.assertEqual(aliases[0].stat().st_ino,target.stat().st_ino)
+                        real_unlink(aliases[0])
+                    if len(prompts)>2:
+                        self.fail("receipt retry cannot loop indefinitely after resolution")
+                    return ""
+                with patch.object(PROBE,"REPO",repo), patch.object(MOD.os,"unlink",problematic_unlink), patch.object(MOD.os,"link",count_link):
+                    result=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,lambda:checks.append(True))
+                self.assertEqual(result,{"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha})
+                self.assertEqual(len(prompts),2 if persistent else 1)
+                self.assertEqual(len(checks),len(prompts)+1)
+                self.assertEqual(links,[True])
+                self.assertEqual(list(private.iterdir()),[target])
+                self.assertEqual(MOD.verify_generated_save(target,sha),data)
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
     def test_manual_retry_confirms_our_already_linked_checkpoint_without_duplicate(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as folder:
