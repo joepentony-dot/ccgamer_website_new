@@ -189,6 +189,10 @@ def request_allowed(url, method, origin, browser_local_folder):
     return method in ("GET", "HEAD")
 
 
+class PendingPrivateTransport(RuntimeError):
+    """A response body has not completed; no terminal violation observed yet."""
+
+
 class SessionEvidence:
     """Bounded numeric evidence for an isolated private gameplay session.
 
@@ -265,7 +269,7 @@ class SessionEvidence:
             self.fail("cookie")
             raise RuntimeError("Private browser cookie response observation incomplete")
         if self._pending_http_requests:
-            raise RuntimeError("Private session HTTP requests still in flight; no completed boundary verified")
+            raise PendingPrivateTransport("Private session HTTP requests still in flight; no completed boundary verified")
 
     def wait_for_transport(self, page):
         # Give ordinary loopback asset/range requests a bounded chance to
@@ -547,6 +551,27 @@ def select_export_target(value, operator):
     return None
 
 
+def await_checkpoint_boundary(verify_boundary, operator):
+    """Allow a manual retry of an incomplete body, never a failed boundary.
+
+    In particular a slow same-origin runtime range/body must not force the
+    operator to discard the running guest or its already verified immutable
+    checkpoint. The existing operator wait pumps browser events and asserts
+    clean evidence; a late transport failure is still terminal. Each retry
+    reruns the *whole* boundary (not just the numeric pending-request check).
+    Nothing is read or preserved until that boundary completes.
+    """
+    while True:
+        try:
+            verify_boundary()
+            return True
+        except PendingPrivateTransport:
+            if operator("Private HTTP response still incomplete. Keep the guest open; "
+                        "Enter to recheck the full checkpoint boundary, or 'skip' to finish export "
+                        "without preserving this checkpoint: ").strip() == "skip":
+                return False
+
+
 def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
     """Retry the same verified immutable snapshot; never ask for another guest Save.
 
@@ -555,7 +580,8 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
     private destination. No retry can silently accept a replaced directory.
     """
     while prepared is not None:
-        verify_boundary()
+        if not await_checkpoint_boundary(verify_boundary, operator):
+            return None
         try:
             return save_transfer.preserve_checkpoint(
                 prepared[0], data, sha, REPO, prepared=prepared)
@@ -698,7 +724,8 @@ def run(args):
                         previous_sha = args.save_sha256
                         while target is not None:
                             operator("Use the original game to Save to slot 1 and finish saving, then press Enter here to preserve a NEW private checkpoint: ")
-                            evidence.verify_boundary(page)
+                            if not await_checkpoint_boundary(lambda: evidence.verify_boundary(page), operator):
+                                break
                             try:
                                 data, sha = save_transfer.read_first_slot(page, previous_sha)
                             except Exception as exc:

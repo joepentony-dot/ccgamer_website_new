@@ -557,6 +557,78 @@ class SaveBoundary(unittest.TestCase):
             self.assertEqual(list(repo.iterdir()),[])
             self.assertEqual(list(private.iterdir()),[target])
 
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_snapshot_pending_transport_can_recheck_without_losing_verified_bytes(self):
+        from unittest.mock import patch
+        for outcome in ("complete", "failed", "skip"):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                target=private/"new.sav"; existing=private/"existing.sav"
+                existing.write_bytes(b"previous checkpoint")
+                prepared=PROBE.save_transfer.prepare_export_target(target,repo)
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                evidence=PROBE.SessionEvidence()
+                evidence.request_started(object())
+                prompts=[]; checks=[]
+                def boundary():
+                    checks.append(True)
+                    evidence.assert_transport_complete()
+                def operator(prompt):
+                    prompts.append(prompt)
+                    self.assertFalse(target.exists(), "no write while response body pending")
+                    self.assertEqual(existing.read_bytes(), b"previous checkpoint")
+                    if outcome == "skip":
+                        return "skip"
+                    evidence.request_ended(object(), failed=outcome=="failed")
+                    return ""
+                with patch.object(PROBE,"REPO",repo):
+                    if outcome == "failed":
+                        with self.assertRaisesRegex(RuntimeError,"request-failed"):
+                            PROBE.preserve_verified_snapshot(prepared,data,sha,operator,boundary)
+                    else:
+                        receipt=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,boundary)
+                        if outcome=="complete":
+                            self.assertEqual(receipt["sha"],sha)
+                            self.assertEqual(PROBE.save_transfer.verify_generated_save(target,sha),data)
+                        else:
+                            self.assertIsNone(receipt)
+                self.assertEqual(len(prompts),1)
+                self.assertEqual(len(checks),1 if outcome=="skip" else 2)
+                self.assertEqual(existing.read_bytes(),b"previous checkpoint")
+                if outcome!="complete":
+                    self.assertEqual(list(private.iterdir()),[existing])
+
+    def test_manual_boundary_retry_never_treats_pending_cookie_or_terminal_failure_as_retryable(self):
+        for failure in ("cookie", "javascript", "request-failed"):
+            with self.subTest(failure=failure):
+                evidence=PROBE.SessionEvidence()
+                evidence.request_started(object())
+                if failure == "cookie":
+                    evidence._cookie_response_checks=1
+                else:
+                    evidence.fail(failure)
+                with self.assertRaisesRegex(RuntimeError,failure):
+                    PROBE.await_checkpoint_boundary(evidence.assert_transport_complete,
+                                                     lambda _: self.fail("terminal evidence must not prompt"))
+
+    def test_manual_boundary_full_recheck_after_new_request_during_storage(self):
+        evidence=PROBE.SessionEvidence()
+        observed=[]
+        clean=dict.fromkeys(PROBE.STORAGE_TYPES,0)
+        def storage(_):
+            observed.append(True)
+            if len(observed)==1:
+                evidence.request_started(object())
+            return clean
+        page=SimpleNamespace(evaluate=storage)
+        def operator(_):
+            self.assertEqual(len(observed),1)
+            evidence.request_ended(object())
+            return ""
+        self.assertTrue(PROBE.await_checkpoint_boundary(lambda:evidence.verify_boundary(page),operator))
+        self.assertEqual(len(observed),2)
+
     def test_local_folder_resume_uses_only_runtime_host_inputs(self):
         args = SimpleNamespace(
             original="/local/original", runtime="/local/runtime", manifest="/local/pins.json",
