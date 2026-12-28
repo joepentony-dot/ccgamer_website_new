@@ -2,6 +2,7 @@
 // downloaded. Cartridge and disk bytes stay on the runner, including on live.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {KEY_MAP,CHAR_MAP} from "../js/ccg-c64/core/cia.js";
 import {createHash} from "node:crypto";
 import {createRequire} from "node:module";
 import {setTimeout as sleep} from "node:timers/promises";
@@ -211,7 +212,98 @@ for(const {mobile,width,height,scale,zoom} of [
     assert.deepEqual(errors,[]);
   }
   console.log(zoom?"360x703 touch portrait 2.625x zoom on":mobile?"390x844 touch portrait":"1440x900 desktop",rows.length,"verified selections, artwork and geometry");
+  if(mobile){
+    await page.evaluate(maps=>{window.phoneKeyMaps=maps},{KEY_MAP,CHAR_MAP});
+    await checkKeyboardReading(page,zoom);
+    assert.deepEqual(errors,[]);
+  }
   await requireNoCspViolations(page);
   await page.close();
  }finally{await browser.close();}
+}
+
+// Run against the same page, real keyboard builder and FIT routine as the
+// cabinet checks. Record matrix transitions without booting or writing a game.
+async function checkKeyboardReading(page,zoom){
+  const app=files.get("/js/ccg-c64/app.js").toString();
+  function part(from,to){
+    const a=app.indexOf(from),b=app.indexOf(to,a);
+    assert.ok(a>=0&&b>a,from);
+    return app.slice(a,b);
+  }
+  await page.addScriptTag({content:`{
+    const {KEY_MAP,CHAR_MAP}=window.phoneKeyMaps, running=true,paused=false,setup=null;
+    const heldMatrixKeys=new Map(),touchFunctionKeyHolds=new Map(),pollGamepad=()=>{};
+    const shiftLeftPhysical=false,shiftRightPhysical=false;
+    window.phoneKeyEvents=[];
+    const machine={cia1:{setKey:(c,r,down)=>window.phoneKeyEvents.push([c,r,down])}};
+    ${part('const mobileKeyboardToggle =','const mobilePlayMedia =')}
+    ${part('const mobileVirtualHeld =','function syncMobileZoom()')}
+    ${part('mobileKeyboardToggle?.addEventListener','mobilePlayMedia?.addEventListener')}
+    ${part('if (mobileKeyboardKeys) {','// The same searchable game library')}
+    new ResizeObserver(fitScreenToStage).observe(screenStage);
+  }`});
+  const open=page.locator("[data-mobile-keyboard-toggle]");
+  const close=page.locator("[data-mobile-keyboard-close]");
+  const key=page.locator('[data-c64-vkey="Enter"]');
+  const measure=()=>page.evaluate(async()=>{
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    await Promise.all(screenBezel.getAnimations().map(a=>a.finished));
+    const rect=e=>e.getBoundingClientRect().toJSON();
+    const kb=document.querySelector(".ccg-c64-mobile-keyboard");
+    return {stage:rect(screenStage),screen:rect(screenBezel),keys:rect(kb),
+      help:rect(document.querySelector('[data-play-help]')),
+      pad:rect(document.querySelector(".ccg-c64-touch-controls")),
+      scroll:screenStage.scrollTop,range:screenStage.scrollHeight-screenStage.clientHeight,
+      clipped:[...kb.querySelectorAll("button")].filter(e=>{
+        const b=rect(e),k=rect(kb);
+        return b.width<1||b.height<23||b.bottom>k.bottom+1||b.left<k.left-1||b.right>k.right+1;
+      }).map(e=>e.textContent)};
+  });
+  const before=await measure();
+  await open.tap();
+  const session=await page.context().newCDPSession(page);
+  for(const [w,h] of (zoom?[[360,703],[703,360]]:[[390,844],[320,568],[568,320],[844,390]])){
+    await page.setViewportSize({width:w,height:h});
+    const a=await measure(),s=a.stage,k=a.keys;
+    assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
+      (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
+    assert.equal(a.help.height,0,'desktop hint reserved space while typing');
+    if(w>h&&h<=375){
+      const actions=await page.locator("[data-mobile-game-actions] button").evaluateAll(buttons=>
+        buttons.map(b=>b.getBoundingClientRect().toJSON()));
+      assert.equal(actions.length,4);
+      assert.ok(actions.every(b=>b.height>=31&&b.width>0&&b.right<=k.left+1&&b.bottom<=s.top+1),JSON.stringify(actions));
+    }
+    assert.deepEqual(a.clipped,[],JSON.stringify({w,h,keys:k,clipped:a.clipped}));
+    assert.ok(Math.abs(a.screen.width*272/384-a.screen.height)<2);
+    assert.ok(a.screen.bottom<=s.bottom+2||a.scroll<0,"prompt within reach on open");
+    if(a.range>24){
+      await page.evaluate(()=>{screenStage.scrollTop=0});
+      const x=s.x+s.width/2,y=s.y+s.height*.25;
+      const send=(type,dy)=>session.send("Input.dispatchTouchEvent",{type,
+        touchPoints:type==="touchEnd"?[]:[{x,y:y+dy,id:1}]});
+      await send("touchStart",0);
+      for(let n=1;n<=8;n++){await send("touchMove",n*s.height*.055);await sleep(20)}
+      await send("touchEnd",0);
+      await page.waitForFunction(()=>screenStage.scrollTop < -1,null,{timeout:2500});
+      const b=await measure();
+      assert.deepEqual(b.keys,k,"typing panel moved");
+      assert.ok(b.screen.top<=s.bottom&&b.screen.bottom>=s.top);
+      await page.evaluate(()=>{screenStage.scrollTop=0});
+    }
+    await page.evaluate(()=>{window.phoneKeyEvents=[]});
+    await key.tap();
+    await page.waitForFunction(()=>window.phoneKeyEvents.some(e=>!e[2]));
+    assert.deepEqual(await page.evaluate(()=>window.phoneKeyEvents),[[...KEY_MAP.Enter,true],[...KEY_MAP.Enter,false]]);
+    console.log("Keyboard reading, matrix RETURN and screen travel",w,h,a.range);
+  }
+  await page.setViewportSize({width:zoom?360:390,height:zoom?703:844});
+  await close.tap();
+  const after=await measure();
+  assert.deepEqual(after.screen,before.screen);
+  assert.deepEqual(after.pad,before.pad);
+  assert.deepEqual(after.help,before.help);
+  assert.equal(after.scroll,0);
+  await session.detach();
 }

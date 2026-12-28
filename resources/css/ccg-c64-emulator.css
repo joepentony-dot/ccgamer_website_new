@@ -3417,6 +3417,111 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
   }
 }
 
+/* Reading and typing on a phone. Only the keyboard view changes. Native
+   vertical scrolling belongs to the display, never to a held matrix key. */
+@media (pointer: coarse) {
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-c64-mobile-keyboard:not([hidden])) {
+    /* Wide touch phones also render the desktop READY/WARP hint.
+       Keep that duplicate panel out of the reading grid while typing. */
+    & > :is(.ccg-c64-touch-controls, .ccg-c64-touch-options, .ccg-c64-play-help),
+    & .ccg-c64-screen-stage > .ccg-c64-mobile-bezel-panel {
+      display: none !important;
+    }
+    & > .ccg-c64-mobile-keyboard {
+      position: relative;
+      inset: auto;
+      display: flex;
+      flex-direction: column;
+      order: 5;
+      box-sizing: border-box;
+      flex: 0 0 min(54dvh, 376px);
+      min-height: 0;
+      min-width: 0;
+      max-height: none;
+      padding: 4px;
+      box-shadow: none;
+    }
+    & .ccg-c64-mobile-keyboard-head {
+      flex: none;
+      gap: 4px;
+      margin-bottom: 3px;
+    }
+    & .ccg-c64-mobile-keyboard-head span {
+      text-align: center;
+      color: #ecebff;
+    }
+    & .ccg-c64-mobile-keyboard-keys {
+      display: grid;
+      grid-auto-rows: minmax(24px, 1fr);
+      flex: 1 0 auto;
+      gap: 2px;
+    }
+    & .ccg-c64-mobile-keyboard-row { margin: 0; }
+    & .ccg-c64-mobile-keyboard-row button { min-height: 0; overflow: hidden; }
+    & > .ccg-c64-screen-stage {
+      container-type: size;
+      display: flex;
+      flex: 1 1 0;
+      flex-direction: column-reverse;
+      justify-content: flex-start;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      touch-action: pan-y pinch-zoom;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    /* Keep all PAL pixels available. FIT still measures the normal view.
+       When clipped, start at the bottom command line. When there is spare
+       height, allow exactly that much travel without losing the picture. */
+    & > .ccg-c64-screen-stage > .ccg-c64-screen-bezel {
+      width: 100% !important;
+      max-height: none;
+      height: auto;
+      aspect-ratio: 384 / 272;
+      flex: none;
+      box-sizing: border-box;
+      border: 0;
+      transition: none;
+    }
+    & > .ccg-c64-screen-stage::before,
+    & > .ccg-c64-screen-stage::after {
+      content: "";
+      flex: 0 0 max(0px, calc(100cqh - 100cqw * 272 / 384));
+      pointer-events: none;
+    }
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .ccg-c64-console.is-mobile-playing:has(> .ccg-c64-mobile-keyboard:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "bar bar" "actions actions" "picture keys";
+    & > .ccg-c64-mobile-playbar { grid-area: bar; }
+    & > .ccg-c64-mobile-game-actions { grid-area: actions; }
+    & > .ccg-c64-screen-stage { grid-area: picture; align-self: stretch; }
+    & > .ccg-c64-mobile-keyboard { grid-area: keys; align-self: stretch; }
+    /* Measure rows from the available height, not the longest key label. */
+    & .ccg-c64-mobile-keyboard-keys { flex: 1 1 0; min-height: 0; }
+    @media (max-height: 375px) {
+      /* Let the keyboard span the action row as well as the picture.
+         Keep all four controls above the screen, clear of the keys. */
+      grid-template-areas: "bar bar" "actions keys" "picture keys";
+      & > .ccg-c64-mobile-game-actions {
+        gap: 2px;
+      }
+      & > .ccg-c64-mobile-game-actions > button {
+        font-size: 0.64rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      padding-block: max(2px, env(safe-area-inset-top)) max(2px, env(safe-area-inset-bottom));
+      & > .ccg-c64-mobile-keyboard { padding-block: 2px; }
+    }
+  }
+}
+
 /* Owner-approved FIND A GAME green beacon — 15 October 2026.
    Colour-only, scoped to the existing emulator library section.
    All layout, hidden states, touch targets and the LOAD mechanism remain owned
