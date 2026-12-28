@@ -39,9 +39,7 @@ assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.deepEqual(a.players.map
 a=scenario(.95,s=>s.players[0].torchMs=0);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].torchMs,0);
 for(const roll of [.72,.80,.88])for(const protect of [
  s=>s.run.floor=7,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
- s=>s.host.sigilLockdown=true,s=>s.host.memoryPuzzle={lockdownActive:true},
- s=>s.host.r114BossFight={triggered:true,cleared:false},
- s=>s.host.timedRooms=[{triggered:true,cleared:false}],s=>s.players[0].health=0]){
+ s=>s.players[0].health=0]){
  a=scenario(roll,s=>{s.host.generators=[gen("gen0",2000)];protect(s)});
  assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.host.generators[0].spawnCooldown,2000);assert.equal(a.players[0].torchMs,10000);
 }
@@ -64,12 +62,35 @@ for(const roll of [.96,.98,.989999]){
 }
 for(const protect of [
  s=>s.run.floor=9,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
- s=>s.host.sigilLockdown=true,s=>s.host.memoryPuzzle={lockdownActive:true},
- s=>s.host.r114BossFight={triggered:true,cleared:false},s=>s.host.timedRooms=[{triggered:true,cleared:false}],
  s=>s.players[0].health=0]){
  a=scenario(.97,s=>{s.players[0].armor=5;protect(s)});assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);
 }
 for(const roll of [.99,.999999]){a=scenario(roll,s=>s.players[0].armor=5);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);}
 for(const armor of [0,-2,12,14,NaN,2.5]){a=scenario(.97,s=>s.players[0].armor=armor);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.ok(Object.is(a.players[0].armor,armor));}
 a=scenario(.97,s=>{s.players[0].armor=20;s.players[0].wearables={head:{armourBonus:6},body:{armourBonus:9}}});assert.equal(a.players[0].armor,21);
+
+// R505: no random room event may interfere with a sealed campaign objective.
+// Cover all legacy and late event bands, not just the former late-event guard.
+const locks=[
+ s=>{s.host.sigilLockdown=true;return ()=>{s.host.sigilLockdown=false;}},
+ s=>{s.host.memoryPuzzle={lockdownActive:true};return ()=>{s.host.memoryPuzzle.lockdownActive=false;}},
+ s=>{s.host.r114BossFight={triggered:true,cleared:false};return ()=>{s.host.r114BossFight.cleared=true;}},
+ s=>{s.host.timedRooms=[{triggered:true,cleared:true},{triggered:true,cleared:false}];return ()=>{s.host.timedRooms[1].cleared=true;}}
+];
+for(const lock of locks)for(const roll of [.1,.3,.6,.72,.80,.88,.97,.999]){
+ const s={run:{floor:12,alert:40},host:{nextEvent:10,revision:7,alertLevel:40,enemies:[{alive:true,aiState:"idle"}],generators:[gen("gen0",4000)],items:[]},world:{rooms:[{x:0,y:0,w:4,h:4}]},players:[{id:"P1",health:5,armor:5,torchMs:10000,inventory:[{kind:"torch",qty:2}]}]};
+ const release=lock(s),messages=[],randoms=[0,roll,0];let draws=0;
+ const math=Object.create(Math);math.random=()=>{draws++;return randoms.shift()??0;};
+ const step=build(math,{}, {player:{torchMs:30000}}, {wearableTorchBonus:()=>0,armourCap},s,title=>messages.push(title),()=>({x:2,y:2}));
+ const frozen=JSON.stringify(s);
+ step(1000);step(60000);
+ assert.equal(JSON.stringify(s),frozen,"sealed objective must keep every room-event state unchanged");
+ assert.deepEqual(messages,[]);assert.equal(draws,0);
+ release();
+ step(9);assert.equal(s.host.nextEvent,1);assert.equal(draws,0);assert.deepEqual(messages,[]);
+ step(1);assert.equal(s.host.nextEvent,42000);assert.equal(s.host.revision,8);
+ assert.equal(messages.length,1);assert.ok(draws>=2);
+}
+console.log("R505 sealed room-event isolation and exact resume PASS (32 cases)");
+
 console.log("R492 late room events PASS");

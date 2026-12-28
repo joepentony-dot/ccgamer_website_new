@@ -1,3 +1,9 @@
+## 28 December 2026 · R505 campaign room-event isolation
+
+Base is merged cabinet #3481 `7d9fb99d02234a29755da31f1c2baa4d290803ab` (tree `de0bdd4da9ee139ad023337539f44fae37489158`) on complete R504 #3480. Interactive Master Control owns cabinet deployment/postpush and shared release slot through 14:00 GMT or handoff. Do not duplicate those checks or release work. New independent Dungeon candidate only; no release approval, version bump, access changes or new PR. R504 already includes the Sanctuary startup notification test correction, so do not repeat it.
+
+See [Dungeon runtime](ai-work/dungeon-carnage-runtime.md). Campaign event clock isolation implemented; 434 isolated assertions passed. No production action.
+
 ## 28 December 2026 · #3481 qualification
 
 #3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
