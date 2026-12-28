@@ -12,7 +12,7 @@ const cases={'quest-basics':'prepareTrainingQuest','wind-basics':'prepareTrainin
 for(const [id,helper] of Object.entries(cases)){
   const run={tutorialSandbox:true,trainingChamber:id};
   const {world:w,host:h}=ctx.r413TrainingLayout('seed',run);
-  assert.equal(w.rooms.length,1,id);assert.equal(w.map.flat().filter(c=>c===0).length,117,id);
+  assert.equal(w.rooms.length,1,id);assert.equal(w.map.flat().filter(c=>c===0).length,id==="crossbow-basics"?143:117,id);
   assert.equal(h.enemies.length,0,id);assert.equal(h.generators.length,0,id);assert.equal(h.shops.length,0,id);
   const spawn=ctx.SYS[helper](w,h,run);assert.ok(spawn,id+' fixture');assert.equal(h.trainingFixture.id,id);
   assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' instructor');
@@ -39,7 +39,11 @@ for(const [id,helper] of Object.entries(cases)){
   assert.ok(!ctx.SYS.lootForbiddenCells(h).has(k(npc)),id+' hazard collision');
   const reserved=[h.r349Questgiver,h.trainingFixture.escape,h.trainingFixture.goal,h.memoryPuzzle?.activator,...(h.memoryPuzzle?.tiles||[]),...(h.sequenceTorchPuzzle?.torches||[]),...(h.spiderNest?.corridorCells||[]),...h.chests,...h.shrines,...h.items].filter(Boolean);
   assert.ok(reserved.every(q=>k(q)!==k(npc)),id+' fixture collision');
-  if(id==='crossbow-basics')assert.equal(h.hazardRooms[0].cells.length,10);
+  if(id==='crossbow-basics'){
+    assert.equal(h.hazardRooms[0].cells.length,20);
+    assert.equal(h.trainingFixture.crossings.length,4);
+    assert.deepEqual(Array.from(h.trainingFixture.crossings,q=>h.hazardRooms[0].cells.find(c=>c.y===q.y).group),[0,2,1,3]);
+  }
   if(id==='boulder-basics')assert.ok(h.boulderTrap);
   if(id==='wind-basics')assert.equal(h.spiderNest.corridorCells.length,4);
   if(id==='memory-basics')assert.ok(h.memoryPuzzle.tiles.length>=3);

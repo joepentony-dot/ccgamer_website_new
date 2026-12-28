@@ -972,3 +972,15 @@
 #shop-panel .r494-merchant-coach button{min-height:44px;max-width:100%;font:700 14px/1.35 system-ui,sans-serif!important;white-space:normal}
 #shop-panel .r494-merchant-action{outline:2px solid #ffd779!important;outline-offset:2px;background:#5a4220!important;color:#fff5d4!important}
 @media(max-width:600px){#shop-panel .r494-merchant-coach ol{grid-template-columns:minmax(0,1fr)}#shop-panel .r494-merchant-coach button{width:100%}}
+
+/* Saved points stay in the sticky heading, outside the scrolling equipment grid. */
+#inventory-panel #inventory-upgrades:not(.hidden){
+  display:inline-flex!important;align-items:center;justify-content:center;
+  align-self:center;min-height:36px;min-width:0;width:auto!important;
+  padding:6px 10px!important;font-size:12px!important;line-height:1.2!important;
+  white-space:normal!important;color:#ffe4a2!important;border:1px solid #dfa854!important;
+  background:#3b2512!important;pointer-events:auto!important;
+}
+@media(max-width:720px){
+  #inventory-panel .mobile-panel-head:has(#inventory-upgrades:not(.hidden)) h2{display:none!important}
+}

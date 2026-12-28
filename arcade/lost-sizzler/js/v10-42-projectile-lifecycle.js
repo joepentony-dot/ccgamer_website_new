@@ -54,7 +54,9 @@
         if(sw){b.ttl=0;activateSwitch(sw,findLocal(b.owner)||p1,true);continue}
 
         const stalker=host.stalker;
-        const stalkerImpact=Boolean(stalker?.awake&&!(stalker.stunMs>0)&&Math.round(nx)===stalker.x&&Math.round(ny)===stalker.y);
+        // A broken ward stays vulnerable during movement stun, including after
+        // the previous pellet or a sword hit. Sealed wards retain their cooldown.
+        const stalkerImpact=Boolean(stalker?.awake&&(stalker.v142WardBroken||!(stalker.stunMs>0))&&Math.round(nx)===stalker.x&&Math.round(ny)===stalker.y);
         if(stalkerImpact){b.ttl=0;hitStalker(b);continue}
 
         const g=(host.generators||[]).find(g=>g.alive&&g.x===Math.round(nx)&&g.y===Math.round(ny));

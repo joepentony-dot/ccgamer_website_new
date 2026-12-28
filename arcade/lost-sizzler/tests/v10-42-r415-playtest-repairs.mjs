@@ -241,6 +241,7 @@ let mode="playing",run=null,host=null,world=null,p1=null,p2=null,score=0,won=fal
 let fireBuffer1=0,fireBuffer2=0,enemyCD=0,projectileCD=0,sendCD=0,worldCD=0,surroundCD=0,specialCD=0,move1=0,move2=0,fire1=0,fire2=0,toastTimer=0,lowHealthCD=0,inventoryReminderMs=0,lastAmbientMessage="",shake=0,damageFlash=0;
 const bullets=[],enemyBullets=[],particles=[],rings=[],floaters=[],hazards=[],levelQueue=[],toastQueue=[],pendingItems=new Map(),questDone=new Set(),remote=new Map(),enemyVisuals=new Map(),cameras=new Map(),explored=new Map(),campStates=new Map(),roomVisits=new Map(),playerTrails=new Map(),stats={},canvas={width:16,height:16},ctx={clearRect(){},fillRect(){}},P={black:"#000"};
 let r491Course=null,r491CourseRetryIndex=null;const R491_TRAINING_ORDER=["quest-basics"];
+const r505UpgradeButton=()=>{};
 let target=null,time=1,focusCalls=0,syncCalls=0,active=true,started=0,fullscreenAccepted=true;
 const input=new Set(),md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),W={roomAt:()=>1},S={sfx(){},setMusicLevel(){},setStalkerNear(){},setNamedEnemy(){},startMusic(){}},
 performance={now:()=>time},focusGameplayKeyboard=()=>{focusCalls++},sync=()=>{syncCalls++},updateQuests=()=>{},showToast=()=>{},gamepadDirection=()=>null;

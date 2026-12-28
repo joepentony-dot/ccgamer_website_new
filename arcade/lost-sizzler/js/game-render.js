@@ -5405,6 +5405,39 @@ function drawAmbientMotes(){
     }
   }finally{ctx.restore()}
 }
+// Follow walkable cells to the threshold, even after the player backtracks.
+// Recompute only on a tile change in a completed guided room.
+function r505DrawCourseArrows(p){
+  const out=host?.r504CourseExit;
+  if(!out||!world?.r413Training||!host.trainingFixture?.complete||!p)return;
+  const key=(x,y)=>x+","+y,from=key(p.x,p.y);
+  if(out.r505From!==from){
+    const blocked=new Set();
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])blocked.add(key(q.x,q.y));
+    const queue=[{x:p.x,y:p.y}],seen=new Set([from]);
+    out.r505From=from;out.r505Path=[];
+    for(let i=0;i<queue.length;i++){
+      const q=queue[i];
+      if(q.x===out.x&&q.y===out.y){
+        for(let node=q;node;node=node.parent)out.r505Path.push({x:node.x,y:node.y});
+        out.r505Path.reverse();break;
+      }
+      for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
+        const x=q.x+dx,y=q.y+dy,k=key(x,y);
+        if(seen.has(k)||blocked.has(k)||!r417PlayerWalkable(world.map,x,y,host))continue;
+        seen.add(k);queue.push({x,y,parent:q});
+      }
+    }
+  }
+  const path=out.r505Path;
+  ctx.save();ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#102421";ctx.fillStyle="#72ffbd";
+  for(let i=1;i<path.length;i++){
+    const q=path[i],next=path[i+1]||q,prev=path[i+1]?q:path[i-1],s=ws(q.x,q.y);
+    ctx.save();ctx.translate(s.x+C.tile/2,s.y+C.tile/2);ctx.rotate(Math.atan2(next.y-prev.y,next.x-prev.x));
+    ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(3,-9);ctx.lineTo(12,0);ctx.lineTo(3,9);ctx.lineTo(-9,9);ctx.lineTo(0,0);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+  }
+  ctx.restore();
+}
 function drawThreatEdgeIndicators(p){
   if(!p||!enemyBullets.length)return;
   const cx=view.x+view.w/2,cy=view.y+view.h/2,margin=15,candidates=[];
@@ -6445,7 +6478,7 @@ function renderView(p,v){
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p);r505DrawCourseArrows(p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
@@ -6462,6 +6495,7 @@ let pauseReturnMode="playing";
 function openPauseMenu(){
   if(!run||["menu","lobby","ended"].includes(mode))return false;
   if(mode!=="paused"){pauseReturnMode=mode||"playing";mode="paused";input.clear();S.setMusicLevel(.03)}
+  r505UpgradeButton("pause-upgrades",pauseReturnMode==="playing");
   UI.pause.classList.remove("hidden");return true
 }
 function closePauseMenu(){

@@ -1640,6 +1640,8 @@ function movePlayer(p,dx,dy,dash=false){
     if(dx&&dy&&!diagonalClear(dx,dy,p)){if(n===0)S.sfx("wall");break}
     const warp=(!dy)?W.tunnelDestination(world,p.x,p.y,dx,dy):null;if(warp){if(!r417PlayerWalkable(world.map,warp.x,warp.y,host)){if(n===0)S.sfx("wall");break}p.x=warp.x;p.y=warp.y;p.rx=warp.x;p.ry=warp.y;S.sfx("warp");burst(p.x,p.y,P.cyan,18,1.2);movementTriggers(p,true);continue}
     const nx=p.x+dx,ny=p.y+dy;
+    if(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&
+       host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)break;
     const npcTarget=r417NpcAt(host,nx,ny);
     if(npcTarget){r417BumpNpc(p,npcTarget,dash);break}
     const liveGenerator=W.generatorAt(host,nx,ny);
@@ -2278,7 +2280,7 @@ function updateStalker(dt){
   const s=host.stalker,practiceCount=Boolean(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&host.trainingFixture?.wardenId===s?.id);if(!s||s.permanentlyBanished||!C.stalker.enabled||(!practiceCount&&run.floor<C.stalker.startFloor)){S.setStalkerNear(Boolean(host.voidStalkerInSight));return}
   s.spawnTimer-=dt;if(!s.awake&&s.spawnTimer<=0){s.awake=true;s.seen=false;s.hp=s.maxHp;s.vulnerableMs=0;s._banishWarned=false;S.sfx("stalker");showToast("SOMETHING HAS ENTERED THE VAULT","COLLECT BANISHMENT ESSENCE, DISTIL A FLASK AT AN ALCHEMIST, THEN PRESS B IN RANGE.","red",9000);logEvent("The normal music seems suddenly less confident.","red",10000)}if(!s.awake)return;
   if(s.stunMs>0){s.stunMs-=dt;return}s.moveCooldown-=dt;const targets=localPlayers(),target=targets.sort((a,b)=>md(a,s)-md(b,s))[0];if(!target)return;if(SYS.inSanctuary(world,target.x,target.y)){s.near=false;s.seen=false;s.moveCooldown=Math.max(500,Number(s.moveCooldown)||0);S.setStalkerNear(Boolean(host.voidStalkerInSight));return}const sees=W.sameRoom(world,s,target)||A.lineOfSight(world.map,s,target,C.enemy.lineOfSightRange,host);if(sees)s.seen=true;
-  if(s.seen&&s.moveCooldown<=0){const next=SYS.pathStep(world,host,s,target,false);if(next){s.x=next.x;s.y=next.y}s.moveCooldown=C.stalker.moveMs/PGR.difficulty(run).stalker}if(md(s,target)<=1)hurtPlayer(target,C.stalker.hitDamage,false,C.stalker.name);
+  if(s.seen&&s.moveCooldown<=0&&(!practiceCount||md(s,target)>1)){const next=SYS.pathStep(world,host,s,target,false);if(next){s.x=next.x;s.y=next.y}s.moveCooldown=C.stalker.moveMs/PGR.difficulty(run).stalker}if(md(s,target)<=1)hurtPlayer(target,C.stalker.hitDamage,false,C.stalker.name);
   if(md(s,target)<=C.stalker.drainDistance){
     // Corrupt saved countdowns or long suspended-frame deltas must never
     // trap the main game update in an unbounded drain loop.
@@ -2360,7 +2362,8 @@ function r492LateRoomEvent(roll){
   if(Number(run?.floor||1)<8||run?.tutorialSandbox||host.trainingFixture||
     host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
     (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
-    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared))return false;
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+    (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return false;
   const living=localPlayers().filter(p=>p&&p.health>0);
   if(!living.length)return false;
   if(roll<.80){
@@ -2390,7 +2393,19 @@ function r492LateRoomEvent(roll){
       const add=Math.min(6000,Math.max(0,cap-p.torchMs));
       p.torchMs+=add;gained+=add;
     }
-    if(!gained)return false;
+    if(!gained){
+      // A late-floor recovery event is an alternative to unused ember relief,
+      // not a second reward. Never revive, over-heal or spend carried supplies.
+      if(Number(run.floor)<13)return false;
+      let restored=0;
+      for(const p of living){
+        if(!Number.isInteger(p.health)||!Number.isInteger(p.maxHealth)||p.health>=p.maxHealth)continue;
+        p.health+=1;p.hpBarMs=Math.max(Number(p.hpBarMs)||0,3000);restored++;
+      }
+      if(!restored)return false;
+      showToast("RESTORATIVE DRAFT","A brief healing current restores one health to each wounded survivor. Potions are unchanged.","green",6500);
+      return true;
+    }
     showToast("EMBER RESURGENCE","Active flames recover up to six seconds of light. Reserve torches are unchanged.","gold",6500);
     return true;
   }
@@ -2412,10 +2427,16 @@ function r492LateRoomEvent(roll){
 }
 function updateRoomEvents(dt){
   if(run?.tutorialSandbox&&world?.r413Training)return;
+  // R505: suspend the campaign room-event clock while an authored objective
+  // owns a sealed encounter. Resume the same remaining delay on release.
+  if(host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
+    (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+    (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return;
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
-  if(r<.25){const live=(host.generators||[]).filter(g=>g.alive);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
-  else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of host.enemies.filter(e=>e.alive&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
-  else if(r<.72){const room=world.rooms[Math.floor(Math.random()*world.rooms.length)];if(room&&!room.optional){const q=r423LocalLootCell({x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)});if(!q)return;host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared somewhere in the explored dungeon.","cyan",6500)}}
+  if(r<.25){const live=(host.generators||[]).filter(g=>g?.alive===true&&g.powered===true&&/^gen\d+$/.test(String(g.id))&&g.roomId!==host.sigilRoomId&&Number.isFinite(g.spawnCooldown)&&g.spawnCooldown>0);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
+  else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of (host.enemies||[]).filter(e=>e?.alive===true&&e.aiState==="idle"&&(/^e\d+$/.test(String(e.id))||(/^spawn-/.test(String(e.id))&&/^gen\d+$/.test(String(e.generatorId))))&&!e.sigilDefender&&!e.puzzleSpawn&&!e.arenaId&&!e.follower&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&!e.r500Miniboss).slice(0,4)){e.aiState="search";e.searchMs=3500}}
+  else if(r<.72){const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);const room=rooms.length?rooms[Math.floor(Math.random()*rooms.length)]:null;const living=localPlayers().filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));if(room&&living.length){const origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);if(q){host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500)}}}
   else if(r492LateRoomEvent(r)){/* handled by the bounded late-floor event owner */}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }

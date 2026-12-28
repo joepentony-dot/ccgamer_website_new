@@ -109,7 +109,10 @@
       damageGenerator(generator,meleeDamageFor(p),p);hit=true;
     }else if(typeof damageFurnitureAt==="function"&&damageFurnitureAt(tx,ty,meleeDamageFor(p),p))hit=true;
     else if(host?.stalker?.awake&&host.stalker.x===tx&&host.stalker.y===ty){
-      hit=true;try{S.sfx("stalker");showToast(`${String(C.stalker.name||"Count Loadula").toUpperCase()} RESISTS THE BLADE`,`Melee can push ordinary enemies into danger, but ${C.stalker.name||"Count Loadula"} still requires a Banishment Flask.`,"red",6200)}catch(_){}
+      hit=true;
+      if(host.stalker.v142WardBroken&&typeof hitStalker==="function"){
+        hitStalker({x:tx,y:ty,owner:p.id,power:meleeDamageFor(p)});
+      }else try{S.sfx("stalker");showToast(`${String(C.stalker.name||"Count Loadula").toUpperCase()} RESISTS THE BLADE`,`Melee can push ordinary enemies into danger, but ${C.stalker.name||"Count Loadula"} still requires a Banishment Flask.`,"red",6200)}catch(_){}
     }
     try{if(run)run.alert=Math.min(100,Number(run.alert||0)+(hit?.45:.2));if(hit)shake=Math.max(shake,1.6)}catch(_){}
     const ts=tutorialState();if(ts?.active&&Number(ts.step)===1)ts.fired=true;

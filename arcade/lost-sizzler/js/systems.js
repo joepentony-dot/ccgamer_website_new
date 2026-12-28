@@ -447,6 +447,11 @@ window.CCGSystems=(()=>{
       const route=Array.from({length:5},(_,i)=>({x:d.x+dx*(i+1),y:d.y+dy*(i+1)}));
       if(!route.every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!blocked.has(cell(q.x,q.y)))||route[4].x!==chest.x||route[4].y!==chest.y)continue;
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,doorId:d.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+      if(world.r413Training){
+        const id="training-bronze-key";
+        host.items.push({id,...route[1],kind:"bronze",active:true,title:"Bronze Key"});
+        host.trainingFixture.bronzeId=id;chest.locked=true;
+      }
       host.revision=(host.revision||0)+1;return spawn;
     }
     return null;
@@ -510,22 +515,23 @@ window.CCGSystems=(()=>{
       if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
       const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
       if(arrows){
-        // Two actual mechanical arrow rows in opposite directions, with an
-        // intermediate recovery row and an entry/exit outside the mechanism.
-        for(let y=room.y+1;y+4<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
-          const grid=Array.from({length:5},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
+        // Stagger both direction and phase. Keep safe stone between lanes.
+        const lanes=world.r413Training?[[1,1,0],[3,-1,2],[5,-1,1],[7,1,3]]:[[1,1,0],[3,-1,2]];
+        const depth=lanes.length*2;
+        for(let y=room.y+1;y+depth<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+          const grid=Array.from({length:depth+1},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
           if(!grid.every(safe))continue;
-          const cells=[];for(const [offset,direction,group] of [[1,1,0],[3,-1,2]])for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
+          const cells=[];for(const [offset,direction,group] of lanes)for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
           const hazard={id:"training-crossbow-gallery",roomId:room.id,type:"arrows",r298ArrowMechanism:true,cells,groups:4,period:2050,warningMs:780,activeMs:560,phase:0,title:"TRAINING CROSSBOW GALLERY"};
-          const spawn={x:x+2,y},goal={x:x+2,y:y+4};
+          const spawn={x:x+2,y},goal={x:x+2,y:y+depth};
           // Accept safe crossings anywhere along the complete firing
-          // lane for animation, but prevent going around either row's ends.
-          if(world.r413Training)for(const row of [y+1,y+3]){
+          // lane for animation, but prevent going around any row's ends.
+          if(world.r413Training)for(const row of lanes.map(([offset])=>y+offset)){
             for(let col=room.x;col<=room.x+room.w;col++)if(col<x||col>x+4)world.map[row][col]=1;
           }
           host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="arrows";room.dangerous=true;
           const item={id:"training-crossbow-torch",...goal,kind:"torch",active:true};host.items.push(item);
-          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:[{x:x+2,y:y+1},{x:x+2,y:y+3}],crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:lanes.map(([offset])=>({x:x+2,y:y+offset})),crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
           host.revision=(host.revision||0)+1;return spawn;
         }
       }else{
@@ -861,9 +867,16 @@ window.CCGSystems=(()=>{
     return (schedule[floor]||r485GalleryTypes(floor,count)).slice(0,count);
   }
   // R492 extends the late campaign without changing the existing gallery budget.
-  function r492GalleryTypes(floor,count){
-    const plan=r486GalleryTypes(floor,count);
-    return plan.map(type=>floor===12&&type==="gasVent"?"aegisLattice":floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
+  function r492GalleryTypes(floor,count,run=null){
+    const plan=r486GalleryTypes(floor,count).map(type=>floor===12&&type==="gasVent"?"aegisLattice":floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
+    // R505: new non-daily campaigns vary one repeat mechanism on the
+    // final four floors. Keep the crossbow and signature new gallery.
+    // Old checkpoints and daily challenges keep their established plan.
+    if(run?.r505GalleryMix!==1||run.daily||run.tutorialSandbox||typeof run.seed!=="string"||!run.seed||plan.length!==4)return plan;
+    const alternatives={12:["runeMine","counterweight","siphonGrate"],13:["counterweight","crusher","runeMine"],14:["siphonGrate","counterweight","echoSeal"],15:["runeMine","flameJet","aegisLattice"]}[floor];
+    if(!alternatives||plan[3]!==alternatives[0])return plan;
+    plan[3]=alternatives[W.hashString(run.seed+"-R505-GALLERY-F"+floor)%alternatives.length];
+    return plan;
   }
   // Keep two tiles of breathing room at every open room threshold.
   function r462SafeGallery(room,map,type,variant,blocked=null){
@@ -982,7 +995,7 @@ window.CCGSystems=(()=>{
     for(const d of host.doors||[])if(Number.isInteger(d?.x)&&Number.isInteger(d?.y)){
       for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy)<=2)blocked.add(cell(d.x+dx,d.y+dy));
     }
-    const intended=floor>=5?r492GalleryTypes(floor,count):null;
+    const intended=floor>=5?r492GalleryTypes(floor,count,run):null;
     const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
       const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"},echoSeal:{period:4200,warningMs:1150,activeMs:350,title:"ECHO SEAL CHAMBER"},flameJet:{period:3500,warningMs:1150,activeMs:1250,title:"DRAGON-FLAME CONDUITS"},gloomPrism:{period:3600,warningMs:1400,activeMs:850,title:"GLOOM PRISM GALLERY"},aegisLattice:{period:3400,warningMs:1250,activeMs:500,title:"AEGIS LATTICE GALLERY"}};
