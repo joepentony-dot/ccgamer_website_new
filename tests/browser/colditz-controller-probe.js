@@ -173,8 +173,10 @@
     dpadState.fill(0);
     transitionButton = null;
   }
-  function removedSurface(records) {
-    return records.some(record => Array.from(record.removedNodes).some(node => watchedSurfaceNodes.has(node)));
+  function interruptedSurface(records) {
+    return records.some(record => record.type === 'attributes'
+      ? record.attributeName === 'hidden' && watchedSurfaceNodes.has(record.target)
+      : Array.from(record.removedNodes).some(node => watchedSurfaceNodes.has(node)));
   }
   function surfaceChanged() {
     stop();
@@ -183,25 +185,33 @@
     return false;
   }
   function checkSurface() {
-    // A node may have been removed and restored during one synchronous
-    // guest key listener. Drain pending removal records before dispatching
-    // any further edges, not just after the MutationObserver microtask.
-    if (surfaceObserver && removedSurface(surfaceObserver.takeRecords()))
+    // A node may have been removed and restored, or its native hidden
+    // attribute toggled on and off, during one synchronous guest listener.
+    // Drain both handoff records before dispatching further edges, rather
+    // than trusting the now-visible endpoint or waiting for the microtask.
+    if (surfaceObserver && interruptedSurface(surfaceObserver.takeRecords()))
       return surfaceChanged();
     return surface && findSurface() === surface ? true : surfaceChanged();
   }
   function watchSurface(selectedSession) {
     if (typeof MutationObserver !== 'function') throw Error('Game surface observation unavailable');
     const observer = new MutationObserver(records => {
-      if (selectedSession === session && observer === surfaceObserver && removedSurface(records))
+      if (selectedSession === session && observer === surfaceObserver && interruptedSurface(records))
         surfaceChanged();
     });
     surfaceObserver = observer;
-    // Only direct child lists along this surface's ancestry. Unrelated
-    // changes elsewhere in the private runtime are not input handoffs.
-    for (let node = surface; node?.parentNode; node = node.parentNode) {
-      watchedSurfaceNodes.add(node);
-      observer.observe(node.parentNode, {childList:true});
+    // Observe only the bound surface and its ancestry. A native hidden
+    // attribute change is an explicit presentation interruption, even if
+    // reversed before the next poll. Do not disarm for routine class/style
+    // updates, unrelated host controls, or canvas drawing; current CSS
+    // visibility and viewport overlap remain checked separately per edge.
+    // Register each target once so attribute and child-list subscriptions
+    // cannot replace one another on the same ancestor.
+    for (let node = surface; node; node = node.parentNode) {
+      if (node.parentNode) watchedSurfaceNodes.add(node);
+      observer.observe(node, node.nodeType === 1
+        ? {childList:true, attributes:true, attributeFilter:['hidden']}
+        : {childList:true});
     }
   }
   // Fullscreen can change without window blur or a host-control click. A

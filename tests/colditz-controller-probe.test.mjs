@@ -11,8 +11,8 @@ function fixture({synced=true}={}) {
   const events = [], targets = [], callbacks = new Map(), documentCallbacks = new Map();
   let onEdge = () => {};
   const observers = [];
-  const wrapper = {parentNode:null};
-  const surface = name => ({parentNode:wrapper,isConnected:true,visible:true,x:0,y:0,width:300,height:150,
+  const wrapper = {parentNode:null,nodeType:1};
+  const surface = name => ({parentNode:wrapper,nodeType:1,isConnected:true,visible:true,x:0,y:0,width:300,height:150,
     checkVisibility(options){
       assert.equal(options.checkOpacity,true);
       assert.equal(options.checkVisibilityCSS,true);
@@ -25,6 +25,7 @@ function fixture({synced=true}={}) {
   let currentSurface = originalSurface;
   let focused = true, visible = true, activated = false, canceled = 0, poll, currentPad, clock = 0, fullscreen = null, accessError = null, additionalPad = undefined;
   const document = {
+    nodeType:9,
     get hidden(){return !visible;}, get fullscreenElement(){return fullscreen;}, hasFocus:()=>focused,
     addEventListener:(type,fn)=>documentCallbacks.set(type,fn),
     getElementById:id=>id==='controls' ? controls : null,
@@ -38,10 +39,17 @@ function fixture({synced=true}={}) {
     addEventListener:(type,fn)=>callbacks.set(type,fn),
     KeyboardEvent:class{constructor(type,options){Object.assign(this,{type},options);}},
     MutationObserver:class{
-      constructor(callback){this.callback=callback;this.records=[];this.parents=new Set();observers.push(this);}
-      observe(parent,options){assert.deepEqual({...options},{childList:true});this.parents.add(parent);}
+      constructor(callback){this.callback=callback;this.records=[];this.parents=new Set();this.options=new Map();observers.push(this);}
+      observe(parent,options){
+        assert.equal(options.childList,true);
+        if(options.attributes){
+          assert.equal(parent.nodeType,1);
+          assert.deepEqual(Array.from(options.attributeFilter),['hidden']);
+        }else assert.deepEqual({...options},{childList:true});
+        this.parents.add(parent);this.options.set(parent,options);
+      }
       takeRecords(){return this.records.splice(0);}
-      disconnect(){this.parents.clear();this.records=[];}
+      disconnect(){this.parents.clear();this.options.clear();this.records=[];}
     },
     performance:{now:()=>clock}, setInterval:fn=>{poll=fn;return 123;}, clearInterval:()=>canceled++
   });
@@ -57,7 +65,12 @@ function fixture({synced=true}={}) {
   return {bridge:window.ccgPrivateController,sync,controls,events,targets,callbacks,documentCallbacks,pad,trustedKey,
     originalSurface, wrapper, observers, viewport:window.visualViewport,
     removeRecord:(parent,node)=>{for(const observer of observers)
-      if(observer.parents.has(parent)) observer.records.push({removedNodes:[node]});},
+      if(observer.options.get(parent)?.childList) observer.records.push({type:'childList',removedNodes:[node]});},
+    attributeRecord:(target,attributeName)=>{for(const observer of observers){
+      const options=observer.options.get(target);
+      if(options?.attributes && (!options.attributeFilter || options.attributeFilter.includes(attributeName)))
+        observer.records.push({type:'attributes',target,attributeName,removedNodes:[]});
+    }},
     deliverRecords:()=>{for(const observer of observers)
       if(observer.records.length) observer.callback(observer.takeRecords());},
     surface, setSurface:s=>{currentSurface=s;}, setFullscreen:v=>{fullscreen=v;}, setOnEdge:fn=>{onEdge=fn;},
@@ -605,6 +618,46 @@ test('transient canvas or ancestor detachment stops held input even when endpoin
     f.bridge.start(0); f.poll(f.pad(0.8,0,[15])); assert.equal(f.events.length,4);
     f.poll(f.pad()); f.poll(f.pad(0.8)); assert.equal(f.events.at(-1).code,'Numpad6');
   }
+});
+test('transient hidden attribute on game canvas or ancestor releases controller even if visible again',()=>{
+  for(const useAncestor of [false,true]){
+    const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0);
+    f.poll(f.pad()); f.poll(f.pad(0.8,0,[15]));
+    // A native hidden toggled on then off before the next 25ms poll:
+    // the endpoint is still visible, so only delivery of mutation evidence
+    // can prevent a held movement or inventory action crossing the handoff.
+    const target=useAncestor?f.wrapper:f.originalSurface;
+    f.attributeRecord(target,'hidden'); f.attributeRecord(target,'hidden');
+    f.deliverRecords();
+    assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+      ['keydown','Numpad6'],['keydown','ArrowRight'],['keyup','Numpad6'],['keyup','ArrowRight']]);
+    assert.equal(f.canceled(),1);
+    assert.equal(f.sync.value,'');
+    assert.match(f.controls.children.at(-1).textContent,/surface changed/);
+    f.bridge.start(0); f.poll(f.pad(0.8,0,[15])); assert.equal(f.events.length,4);
+    f.poll(f.pad()); f.poll(f.pad(0.8)); assert.equal(f.events.at(-1).code,'Numpad6');
+  }
+});
+test('pending hidden attribute handoff within one keydown prevents remaining stale edges',()=>{
+  const f=fixture(); f.bridge.mount(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.setOnEdge(e=>{
+    if(e.type==='keydown'){
+      f.attributeRecord(f.wrapper,'hidden'); f.attributeRecord(f.wrapper,'hidden');
+    }
+  });
+  f.poll(f.pad(0.8,0,[5,15]));
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.canceled(),1); assert.equal(f.sync.value,'');
+});
+test('unrelated hidden changes and ordinary style/class changes do not disarm active input',()=>{
+  const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8));
+  f.attributeRecord({},'hidden');
+  f.attributeRecord(f.wrapper,'class'); f.attributeRecord(f.originalSurface,'style');
+  f.deliverRecords();
+  assert.equal(f.canceled(),0); assert.equal(f.events.length,1);
+  f.poll(f.pad()); assert.equal(f.events.at(-1).type,'keyup');
 });
 test('pending surface removal during dispatch prevents later inventory/prisoner keydowns',()=>{
   const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());

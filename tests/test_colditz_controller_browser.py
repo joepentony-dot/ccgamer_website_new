@@ -252,6 +252,79 @@ class ControllerBrowserFixture(unittest.TestCase):
                 browser.close()
 
 
+    def test_transient_native_hidden_handoff_releases_held_keys_before_next_poll(self):
+        # Native attribute mutations and timer/listener ordering. Synthetic
+        # standard-pad snapshots only: no guest, original assets or hardware.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div><div id="unrelated"></div>'
+                                 '<div class="emscripten_border" id="border"><canvas id="game"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                    window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                      axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                    Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                    window.edges=[];
+                    const game=document.querySelector('#game');
+                    for(const type of ['keydown','keyup'])
+                      game.addEventListener(type,e=>edges.push([e.type,e.code]));
+                    window.hideRestore=node=>{node.hidden=true;node.hidden=false;};
+                    ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                sync = page.get_by_label("Current prisoner (for shoulder cycling)")
+                sync.select_option("0")
+                enable.click()
+                expect(status).to_have_text("Controller active")
+                page.evaluate("testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===1")
+                # Unrelated host changes and ordinary visible style/class
+                # mutations must not disarm a valid held input.
+                page.evaluate("""() => {
+                  hideRestore(document.querySelector('#unrelated'));
+                  document.querySelector('#border').classList.add('cosmetic');
+                  document.querySelector('#game').style.backgroundColor='black';
+                }""")
+                page.wait_for_timeout(100)
+                expect(status).to_have_text("Controller active")
+                self.assertEqual(page.evaluate("edges.length"), 1)
+                # Mutation observation, not the next polling endpoint, must
+                # release movement even though the ancestor is already visible.
+                page.evaluate("hideRestore(document.querySelector('#border'))")
+                expect(status).to_contain_text("game surface changed")
+                expect(sync).to_have_value("")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6"],["keyup","Numpad6"]])
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"), 2)
+                page.evaluate("testPad.axes[0]=0")
+                expect(status).to_contain_text("Controller active")
+                # A synchronous gameplay listener temporarily hides its own
+                # canvas; the pending native record must suppress inventory
+                # and shoulder edges in the very same gamepad poll.
+                page.evaluate("""() => {
+                  const game=document.querySelector('#game');
+                  game.addEventListener('keydown',e=>{
+                    if(e.code==='Numpad6') hideRestore(game);
+                  },{once:true});
+                  testPad.axes[0]=0.8;testPad.buttons[15].pressed=true;
+                }""")
+                expect(status).to_contain_text("game surface changed")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6"],["keyup","Numpad6"],
+                    ["keydown","Numpad6"],["keyup","Numpad6"]])
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
     def test_offscreen_canvas_releases_and_requires_neutral_rearm(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:
