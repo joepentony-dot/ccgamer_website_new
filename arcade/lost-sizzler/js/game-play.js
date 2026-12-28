@@ -1640,6 +1640,8 @@ function movePlayer(p,dx,dy,dash=false){
     if(dx&&dy&&!diagonalClear(dx,dy,p)){if(n===0)S.sfx("wall");break}
     const warp=(!dy)?W.tunnelDestination(world,p.x,p.y,dx,dy):null;if(warp){if(!r417PlayerWalkable(world.map,warp.x,warp.y,host)){if(n===0)S.sfx("wall");break}p.x=warp.x;p.y=warp.y;p.rx=warp.x;p.ry=warp.y;S.sfx("warp");burst(p.x,p.y,P.cyan,18,1.2);movementTriggers(p,true);continue}
     const nx=p.x+dx,ny=p.y+dy;
+    if(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&
+       host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)break;
     const npcTarget=r417NpcAt(host,nx,ny);
     if(npcTarget){r417BumpNpc(p,npcTarget,dash);break}
     const liveGenerator=W.generatorAt(host,nx,ny);
@@ -2278,7 +2280,7 @@ function updateStalker(dt){
   const s=host.stalker,practiceCount=Boolean(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&host.trainingFixture?.wardenId===s?.id);if(!s||s.permanentlyBanished||!C.stalker.enabled||(!practiceCount&&run.floor<C.stalker.startFloor)){S.setStalkerNear(Boolean(host.voidStalkerInSight));return}
   s.spawnTimer-=dt;if(!s.awake&&s.spawnTimer<=0){s.awake=true;s.seen=false;s.hp=s.maxHp;s.vulnerableMs=0;s._banishWarned=false;S.sfx("stalker");showToast("SOMETHING HAS ENTERED THE VAULT","COLLECT BANISHMENT ESSENCE, DISTIL A FLASK AT AN ALCHEMIST, THEN PRESS B IN RANGE.","red",9000);logEvent("The normal music seems suddenly less confident.","red",10000)}if(!s.awake)return;
   if(s.stunMs>0){s.stunMs-=dt;return}s.moveCooldown-=dt;const targets=localPlayers(),target=targets.sort((a,b)=>md(a,s)-md(b,s))[0];if(!target)return;if(SYS.inSanctuary(world,target.x,target.y)){s.near=false;s.seen=false;s.moveCooldown=Math.max(500,Number(s.moveCooldown)||0);S.setStalkerNear(Boolean(host.voidStalkerInSight));return}const sees=W.sameRoom(world,s,target)||A.lineOfSight(world.map,s,target,C.enemy.lineOfSightRange,host);if(sees)s.seen=true;
-  if(s.seen&&s.moveCooldown<=0){const next=SYS.pathStep(world,host,s,target,false);if(next){s.x=next.x;s.y=next.y}s.moveCooldown=C.stalker.moveMs/PGR.difficulty(run).stalker}if(md(s,target)<=1)hurtPlayer(target,C.stalker.hitDamage,false,C.stalker.name);
+  if(s.seen&&s.moveCooldown<=0&&(!practiceCount||md(s,target)>1)){const next=SYS.pathStep(world,host,s,target,false);if(next){s.x=next.x;s.y=next.y}s.moveCooldown=C.stalker.moveMs/PGR.difficulty(run).stalker}if(md(s,target)<=1)hurtPlayer(target,C.stalker.hitDamage,false,C.stalker.name);
   if(md(s,target)<=C.stalker.drainDistance){
     // Corrupt saved countdowns or long suspended-frame deltas must never
     // trap the main game update in an unbounded drain loop.

@@ -447,6 +447,11 @@ window.CCGSystems=(()=>{
       const route=Array.from({length:5},(_,i)=>({x:d.x+dx*(i+1),y:d.y+dy*(i+1)}));
       if(!route.every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!blocked.has(cell(q.x,q.y)))||route[4].x!==chest.x||route[4].y!==chest.y)continue;
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,doorId:d.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+      if(world.r413Training){
+        const id="training-bronze-key";
+        host.items.push({id,...route[1],kind:"bronze",active:true,title:"Bronze Key"});
+        host.trainingFixture.bronzeId=id;chest.locked=true;
+      }
       host.revision=(host.revision||0)+1;return spawn;
     }
     return null;
@@ -510,22 +515,23 @@ window.CCGSystems=(()=>{
       if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
       const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
       if(arrows){
-        // Two actual mechanical arrow rows in opposite directions, with an
-        // intermediate recovery row and an entry/exit outside the mechanism.
-        for(let y=room.y+1;y+4<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
-          const grid=Array.from({length:5},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
+        // Stagger both direction and phase. Keep safe stone between lanes.
+        const lanes=world.r413Training?[[1,1,0],[3,-1,2],[5,-1,1],[7,1,3]]:[[1,1,0],[3,-1,2]];
+        const depth=lanes.length*2;
+        for(let y=room.y+1;y+depth<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+          const grid=Array.from({length:depth+1},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
           if(!grid.every(safe))continue;
-          const cells=[];for(const [offset,direction,group] of [[1,1,0],[3,-1,2]])for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
+          const cells=[];for(const [offset,direction,group] of lanes)for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
           const hazard={id:"training-crossbow-gallery",roomId:room.id,type:"arrows",r298ArrowMechanism:true,cells,groups:4,period:2050,warningMs:780,activeMs:560,phase:0,title:"TRAINING CROSSBOW GALLERY"};
-          const spawn={x:x+2,y},goal={x:x+2,y:y+4};
+          const spawn={x:x+2,y},goal={x:x+2,y:y+depth};
           // Accept safe crossings anywhere along the complete firing
-          // lane for animation, but prevent going around either row's ends.
-          if(world.r413Training)for(const row of [y+1,y+3]){
+          // lane for animation, but prevent going around any row's ends.
+          if(world.r413Training)for(const row of lanes.map(([offset])=>y+offset)){
             for(let col=room.x;col<=room.x+room.w;col++)if(col<x||col>x+4)world.map[row][col]=1;
           }
           host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="arrows";room.dangerous=true;
           const item={id:"training-crossbow-torch",...goal,kind:"torch",active:true};host.items.push(item);
-          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:[{x:x+2,y:y+1},{x:x+2,y:y+3}],crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:lanes.map(([offset])=>({x:x+2,y:y+offset})),crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
           host.revision=(host.revision||0)+1;return spawn;
         }
       }else{

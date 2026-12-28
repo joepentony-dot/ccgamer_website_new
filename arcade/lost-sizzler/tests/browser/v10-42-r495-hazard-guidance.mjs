@@ -91,7 +91,7 @@ try{
    await walk("goal");await crossDoor(page,"crossbow-basics",4);
    // Genuine next chapter: same progress semantics, first crossing not assumed.
    assert.equal(await page.locator("#r491-training-dialogue").count(),0);
-   assert.match(await mission.innerText(),/CROSSBOW PRACTICE.*0\/3.*Cross/i);
+   assert.match(await mission.innerText(),/CROSSBOW PRACTICE.*0\/5.*Cross/i);
    // Enter the boulder lesson through the actual tutorial menu and take a hit.
    await page.evaluate(async()=>{await quitToMenu();r491CourseRetryIndex=5});
    await tap(page.locator("#tutorial-zone-btn"));

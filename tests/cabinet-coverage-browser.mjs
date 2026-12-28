@@ -98,6 +98,19 @@ for(const {mobile,width,height,scale,zoom} of [
     return route.abort();
   });
   await page.goto("http://localhost/");
+  // The public shell is added at publication. Model its header on checkout
+  // only, keeping the actual served markup untouched for live qualification.
+  if(mobile&&!live)await page.evaluate(()=>{
+    if(!document.querySelector("body > header[data-ccg-header]")){
+      const header=document.createElement("header");
+      header.className="ccg-header";
+      header.setAttribute("data-ccg-header","");
+      document.body.prepend(header);
+    }
+  });
+  const header=page.locator("body > header.ccg-header[data-ccg-header]");
+  const headerDisplay=()=>header.evaluate(el=>getComputedStyle(el).display);
+  const initialDisplay=mobile?await headerDisplay():null;
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
   await page.evaluate(async ({mobile,zoom})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
@@ -215,6 +228,11 @@ for(const {mobile,width,height,scale,zoom} of [
   if(mobile){
     await page.evaluate(maps=>{window.phoneKeyMaps=maps},{KEY_MAP,CHAR_MAP});
     await checkKeyboardReading(page,zoom);
+    await page.evaluate(()=>{
+      document.body.classList.remove("is-mobile-playing");
+      screenStage.closest(".ccg-c64-console").classList.remove("is-mobile-playing");
+    });
+    assert.equal(await headerDisplay(),initialDisplay,"restore site header on exit");
     assert.deepEqual(errors,[]);
   }
   await requireNoCspViolations(page);
@@ -266,6 +284,7 @@ async function checkKeyboardReading(page,zoom){
   for(const [w,h] of (zoom?[[360,703],[703,360]]:[[390,844],[320,568],[568,320],[844,390]])){
     await page.setViewportSize({width:w,height:h});
     const a=await measure(),s=a.stage,k=a.keys;
+    assert.equal(await page.locator("body > header.ccg-header[data-ccg-header]").evaluate(el=>getComputedStyle(el).display),"none","site header above play area");
     assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
       (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
     assert.equal(a.help.height,0,'desktop hint reserved space while typing');

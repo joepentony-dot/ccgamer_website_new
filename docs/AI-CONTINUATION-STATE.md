@@ -1,3 +1,9 @@
+## 28 December 2026 · R505 training continuity on #3486
+
+#3486 merged at 7c8e790ffa. Pages 161948715832 served the repair and published rerun 161952113495 passed all 448 selections on three layouts and keyboard travel in both orientations. Reconciled #3487 at 94e5bf8681 with this base. Added four staggered crossbow lanes, a required Bronze Key and locked chest, and real shrine awards from an empty Vessel before distilling a Ward-Break Charge. Reduced practice Guardian HP to 8 and exit practice to 6. Marked safe routes to each next door, suppressed the practice greeting and provided Inventory and Pause access to deferred upgrade choices. Count Loadula now takes blade and projectile hits through the existing damage owner after ward break, including during movement stun. Practice actors cannot occupy the same tile.
+
+Local Chromium passed v10-42-r491-full-course.mjs (21 assisted objectives, 20 keyboard crossings, arrow paths, key spending, Essence, actual blade then point-blank fire, both Guardian HP checks and no page errors), R495 at 320 and 390 and R52 saved upgrades at 390 and desktop. R170 voice routing and the twelve PR site contracts passed. Require renewed hosted checks and independent reviews, accepted predecessor and fresh main before squash. Keep public access closed. No external distribution or expenditure.
+
 ## 28 December 2026 · R505 gallery regression coverage
 
 Local full contracts on #3487 at 9686e03df9 exposed two old assumptions. R485 and its R353 importer expected the legacy fourth gallery even for new campaigns. R53 required a call without run state. Preserve the exact legacy roster and independently pin all twelve seed/floor expectations for new games. Reject an omitted run, stale planner or discarded obstacle set. Local R485 passed 43 generated worlds, 120 layout cases, 560 state cases and 24 frames. R53 passed. No game or workflow changes in this correction. Local Chromium assisted campaign completed 15/15 with all three keys. Desktop and compact census passed 30 worlds, 1,837 items, 1,256 doors and 80 galleries. Mobile control remap, disconnect, puzzle retries and Sanctuary recovery passed. Full requalification and refreshed independent reviews required, with #3486 verified live first. £0.
@@ -29,6 +35,10 @@ Extend sealed event suspension to active two-wave arenas; cleared and untriggere
 Base is merged cabinet #3481 `7d9fb99d02234a29755da31f1c2baa4d290803ab` (tree `de0bdd4da9ee139ad023337539f44fae37489158`) on complete R504 #3480. Interactive Master Control owns cabinet deployment/postpush and shared release slot through 14:00 GMT or handoff. Do not duplicate those checks or release work. New independent Dungeon candidate only; no release approval, version bump, access changes or new PR. R504 already includes the Sanctuary startup notification test correction, so do not repeat it.
 
 See [Dungeon runtime](ai-work/dungeon-carnage-runtime.md). Campaign event clock isolation implemented; 434 isolated assertions passed. No production action.
+
+## 28 December 2026 · Isolate the published header during mobile play
+
+Pages 161907785531 verified #3485 at 9695a36759. Published job 161909589680 verified 448 files, desktop and portrait, then failed at 844×390. Reproduced locally in Chromium with published HTML and pinned styles. The injected .ccg-header-actions sat over the canvas. Hide its header only while coarse-pointer mobile play owns the screen. Check header suppression at all six sizes, restore on exit and preserve the actual swipe threshold, timeout and matrix RETURN. Model the missing header in the checkout fixture only. CSS v3 / public cache v370. Local focused Chromium against the published shell with the proposed stylesheet passed all six sizes, and node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11. Full CI, independent reviews, current main and published qualification required before clearing the release queue. Keep R505 separate, gates closed and £0.
 
 ## 28 December 2026 · Landscape swipe follow-up after #3482
 

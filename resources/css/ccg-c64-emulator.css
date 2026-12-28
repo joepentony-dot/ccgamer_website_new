@@ -2144,6 +2144,11 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
 
 @media (pointer: coarse) {
   body.ccg-c64-lab-body.is-mobile-playing { overflow: hidden; }
+  /* Pages injects the site header above the fixed console in landscape.
+     Give touches back to the game until the player exits mobile play. */
+  body.ccg-c64-lab-body.is-mobile-playing > header.ccg-header[data-ccg-header] {
+    display: none !important;
+  }
   .ccg-c64-console.is-mobile-playing,
   .ccg-c64-console.is-mobile-playing:fullscreen {
     position: fixed !important;
