@@ -96,6 +96,51 @@ export function readQbertDisplay(machine){
   return {score,high:null};
 }
 
+// Omega Race's exact original 8K cartridge. Both center HUD lines use
+// glyphs 1..10 for decimal digits. Confirm the current score against the
+// game's packed-decimal mirror, and match the spare-ship icons. The demo
+// uses the same panel with zero current points and no spare ships.
+export function readOmegaRaceDisplay(machine){
+  const ram=machine?.mem?.ram,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||machine.cia2?.vicBank!==0||
+     regs?.[17]!==27||regs[22]!==11||regs[24]!==30)return null;
+  const cell=(row,col)=>ram[0x400+row*40+col];
+  const label=(row,col,bytes)=>bytes.every((v,i)=>cell(row,col+i)===v);
+  if(!label(10,11,[0x3b,0,0,0,0x1d,0x0d,0x19,0x1c,0x0f,0])||
+     !label(12,11,[0x3b,0x12,0x13,0x27,0x1d,0x0d,0x19,0x1c,0x0f,0])||
+     !label(14,11,[0x3b,0x1d,0x12,0x13,0x1a,0,0])||
+     [10,12,14].some(row=>cell(row,27)!==0x3a)||
+     cell(9,11)!==0x41||cell(9,27)!==0x40||
+     cell(15,11)!==0x3f||cell(15,27)!==0x3e)return null;
+  const digits=row=>{
+    let value=0;
+    for(let col=21;col<=26;col++){
+      const glyph=cell(row,col);
+      if(glyph<1||glyph>10)return null;
+      value=value*10+glyph-1;
+    }
+    return value;
+  };
+  const score=digits(10),high=digits(12);
+  if(score===null||high===null)return null;
+  let mirror=0;
+  for(let i=0x1c;i>=0x1a;i--){
+    const byte=ram[i],tens=byte>>4,units=byte&15;
+    if(tens>9||units>9)return null;
+    mirror=mirror*100+tens*10+units;
+  }
+  const lifeState=ram[0x24];
+  // 0xff is the observed completed-game state, not 255 spare ships.
+  if(lifeState>2&&lifeState!==0xff)return null;
+  const spares=lifeState===0xff?0:lifeState;
+  if(mirror!==score||cell(14,18)!==(spares>=1?0x42:0)||
+     cell(14,20)!==(spares===2?0x42:0)||cell(14,22)!==0)return null;
+  // A score of zero with no spare ships is indistinguishable from the
+  // attract panel in the tested states, so leave both values unavailable.
+  if(!spares&&!score)return null;
+  return {score,high};
+}
+
 // Exact-media registrations only; there is no title-only fallback.
 const localReaders=new Map([
   ["uridium",{id:uridium,sha256:cartridge,bytes:82144,read:readUridiumDisplay,label:"PLAYER 1",highLabel:"GAME HIGH"}],
@@ -103,6 +148,8 @@ const localReaders=new Map([
     bytes:16464,read:readDefenderDisplay,label:"GAME SCORE",highLabel:null}],
   ["pitfall",{id:"owner-crt-pitfall",sha256:"c1e7b85ae1079acaaa572e7f16a2d5ac33ded6c8761cd4532bf310b8cb378ed5",
     bytes:8272,read:readPitfallDisplay,label:"GAME SCORE",highLabel:null}],
+  ["omega-race",{id:"owner-crt-omega-race",sha256:"4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a",
+    bytes:8272,read:readOmegaRaceDisplay,label:"GAME SCORE",highLabel:"GAME HIGH"}],
   ["q-bert",{id:"owner-crt-q-bert",sha256:"aeec62ef660e783252a9ef86b232f15d5019f6196c6d5efb506888f74fad5cf7",
     bytes:16464,read:readQbertDisplay,label:"PLAYER 1",highLabel:null}],
 ]);

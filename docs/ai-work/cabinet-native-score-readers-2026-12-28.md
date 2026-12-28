@@ -151,3 +151,83 @@ deployment, public ranking, score writes, account requests, new PR or
 review request. FaceOff hold preserved. Reconcile on actual #3481/R504
 release in coordination with Master Control and retain primary Arena
 priority. No additional expenditure.
+
+## 12:52 GMT continuation — Omega Race and current #3481 reconciliation
+
+Previous development tip: `52435c0dc3a6fba178ff84ecf74363bf71fcae66`.
+Current checkout base for this work: #3481 draft
+`04cabb2e495f6b608b10740d190e1a22f54a4d0d` on actual R504 main
+`9a76236ac5073853df96d133fc08e3bcdce3ab67`. The separate development
+branch preserves the previous two checkpoints and integrates the latest
+cabinet changes, including Master Control's temporary-portrait-hide
+restoration fix and its existing qualification assertion. No writes to
+#3481, its reviews, main, public access, Arena or backend; no cache
+slot allocation and no new branch/PR.
+
+### Omega Race — local GAME SCORE and GAME HIGH
+
+- Slug `omega-race`, selected catalogue ID `owner-crt-omega-race`,
+  approved original 8K CRT, 8,272 bytes, native cartridge hardware 0.
+  Exact media SHA-256:
+  `4affc7f58df912e7294b53a37c20ea46c4730e5a581cd3c38cb3b1241d67602a`.
+- Existing artwork independently verified, 43,276 bytes, SHA-256
+  `f27cfffdfda4ca2a6e88a2abe4ecc63fd700a3bda51e732059a9a0a5f6ae1f78`.
+  All 44 copied native core source blobs matched the exact current
+  #3481 head; the selected manifest and original firmware hashes
+  matched as well. No copyrighted media, ROM, art, memory dump or
+  screenshot is added; only source and tests.
+- Native screen glyphs at the two distinct center HUD rows are decoded
+  as decimal numbers, after checking the proper video state, surrounding
+  labels and borders, current-score packed-decimal mirror and spare-ship
+  glyphs. The observed native 0xff game-over state still permits valid
+  final scores. The demo can draw the same score/high panel: a 0-current,
+  no-spares state is withheld rather than presenting an attract score.
+  Accordingly a real last-life or finished game with zero points is
+  conservatively unavailable; other reserve counts above the two
+  observed spare icons are also withheld pending native verification.
+  No claim of rank, personal best or server validation.
+
+Qualification with Node v24.24.0:
+
+- `node tests/omega-race-native-display.mjs play` — PASS, 6,500 actual
+  native frames. C64 keyboard matrix and port 1 joystick only. Intro
+  withheld; live 0, 350, 1,350, 2,350, 3,850, 4,850; the actual
+  game-over high changes to 4,850, score disappears on return to
+  attract even while the high remains visible in-game, and a fresh
+  F1 start returns score 0 / native high 4,850. Cold reset clears.
+  Score and high HUD visually inspected in the native framebuffer
+  during exploratory play; no points injected. The first qualification
+  exposed the native game-over life sentinel; corrected and reran both
+  tests, rather than waiving the failed assertion.
+- `node tests/omega-race-native-display.mjs idle` — PASS, 6,500
+  unattended native frames, including more than 1,000 real attract
+  score-board frames, all withheld; reset clear.
+- `node --test tests/cabinet-scores.test.mjs` — 10/10 PASS, both panel
+  arrangements, each of the five registered readers isolated from
+  every other approved artwork selection, malformed glyphs and mirror,
+  missing HUD, bad media identity, invalid lifecycle and cleanup.
+- `node --check tests/cabinet-coverage-browser.mjs` and new reader /
+  native replay syntax — PASS. Checkout-only
+  `--omega-race-native` focus mode prepares the same actual native
+  replay, exact media/artwork/firmware checks, score 350/high 0, CSP,
+  desktop and both portrait geometry, control bounds, temporary hidden
+  bands and disposal. Preserved existing #3481 Uridium portrait
+  restoration check and extended it to focused native candidates.
+  Chromium remains unavailable locally (system wrapper's executable
+  target absent; Playwright bundled binary absent). No browser or
+  physical device acceptance, no repeated 448-image census; run
+  the focused modes on an available existing zero-cost runner before
+  proposing integrated qualification. Existing public full gate intact.
+
+**Cumulative:** 5/448 artwork selections now have candidate native
+readers (Uridium, Defender, Pitfall, Q-Bert, Omega Race), 443 remain
+explicitly untracked, independent of the four primary Arena cabinets.
+Additional native exploration: Radar Rat Race produced a visible 100
+and later 0 after new play on the exact approved cartridge; investigate
+its title/attract vs actual play guard next. Wizard of Wor showed separate
+yellow/blue HUD scores, not yet attributed to player/mode. H.E.R.O.,
+Jungle Hunt and Congo Bongo did not yield a verified score transition
+under these inputs; none of these five is registered. Continue only
+verified isolated development, preserve FaceOff hold, £0, and primary
+Arena priority. Independent qualification and Master Control release
+remain required. No public deployment, score write or access change.

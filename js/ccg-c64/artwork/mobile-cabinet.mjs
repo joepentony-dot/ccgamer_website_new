@@ -97,7 +97,9 @@ export function mountMobileCabinet({stage,screen,controls,current}){
         if(!active()){result?.dispose();return;}
         if(result){
           art=result;paint("library",art.url,art.light);
-          const live=()=>!disposed && visible && selection===owner && art===result &&
+          // Rotation hides the slots without retiring their verified media.
+          // Keep the same score owner until the artwork itself is cleared.
+          const live=()=>!disposed && selection===owner && art===result &&
             current(owner) && !stage.hasAttribute("data-ccg-arena-frame");
           if(owner.machine)void import("./cabinet-scores.mjs").then(({mountCabinetScores})=>{
             if(live())libraryScores=mountCabinetScores({entry:owner.entry,slug:art.slug,machine:owner.machine,panels,isCurrent:live});

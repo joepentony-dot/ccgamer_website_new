@@ -1,6 +1,66 @@
+## 28 December 2026 · #3481 qualification
+
+#3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
+
+## 28 December 2026 · #3481 qualification
+
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
+Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
+
 ## 28 December 2026 · Cabinet score and launch candidate
 
 Launch routing and local, unranked Uridium display in arena/cabinet-scores-uridium-direct-launch off #3478. See emulator checkpoint. Keep #3480 first and rebase safely after deployment. No approval to publish or activate this successor.
+
+## 28 December 2026 · R504 connected course 21/21 browser pass
+
+#3480 c31442c7a8 passed the assisted native 21-room course including 20 keyboard crossings. An older broad startup test waited for the retired auto-transition popup. Replace that expectation with real doorway movement. Full fresh checks and reviews remain required, access closed.
+
+The 320-wide equipment check crossed by touch then could not see campaign Items. Use the existing session's real tap and require visible activated controls. Fresh browser validation pending.
+
+## 28 December 2026 · R504 HUD regression harness
+
+#3480 at 900517ccc5 cleared R415, 21 authored starts and R504 doorway checks. Full qualification stopped in R93 at a missing course helper. Import the real course HUD functions in the extracted test and check the directions in addition to existing standalone and campaign assertions. Native Node R93 passed locally. Hosted checks and reviews must follow this new head.
+
+## 28 December 2026 · R504 memory replay framing
+
+Owner reported pad 1 disappeared on reset. Reproduced the training camera pan at 640 and 720. Keep all five pads and replay rune framed. Pending fresh exact-head reviews and hosted course checks on #3480. Closed access retained.
+
+## 28 December 2026 · R504 connected tutorial candidate #3480
+
+Both checks on 6de6b4ab failed at the same R415 open-floor expectation. Reproduced and corrected the blade-only contract, verified both release routes locally and updated the guided browser regressions for physical crossings. Owner authorised reviews and conditional merge after full clearance. Hosted qualification, current reviews and closed-gate production proof pending. See runtime checkpoint.
+
+## 28 December 2026 · R504 Warden qualification dependency
+
+Draft #3480 at 7a0e229649c809a33f672a89addb1e191713a65a passed the earlier R133 gate but both native Node workflows stopped at the R362 Warden fixture: its extracted harness omitted the canonical baseWeapon constructor now used by the R504 loadout. Import the real constructor into that harness and add explicit equipped Pulse Blaster, unlocked firearm and full usable ammo assertions. Eight Warden/difficulty cases and 181 assertions passed in isolated V8 after reproducing the exact ReferenceError. Existing combat assertions retained. No runtime, Sanctuary test, predecessor, public access or release change. Hosted native course remains pending.
+
+## 28 December 2026 · R504 qualification correction
+
+Both R504 draft #3480 Node gates failed at the existing R133 extracted movement owner (missing new training-only helper). Scope the three new dash, enemy-roster and Warp dispatches to authored tutorial worlds, keeping normal campaign callers outside the training-only helpers. Actual-source isolated reproduction corrected, 18 dash cases and 813 doorway/Warp assertions passed; native CI and Chromium remain outstanding. No predecessor check, access, version or release change. See runtime record.
+
+## 28 December 2026 · R504 hosted qualification integration
+
+Existing R504 branch reconciled with Arena #3478 main 7c957bc554169001402106f0edbeded323cffb76; both continuation histories retained. Prepare a single draft PR for native Chromium qualification, not a release. No release approval, access change, production merge or repeated predecessor checks. R504 build markers remain unchanged until release preparation.
+
+## 28 December 2026 · R504 course runtime validation preparation
+
+On existing branch only: doorway planning excludes solid merchants and residents; focused actual-source red/green checks passed. Updated the existing assisted course browser regression for real forward keyboard doorway crossings rather than timed automatic transitions. Native browser execution remains outstanding; see [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release authority or version bump.
+
+## 28 December 2026 · R504 movement-owned connected-room candidate
+
+Existing R504 branch only. Completed nonfinal course lessons unlock an actual forward threshold; a deliberate cardinal crossing queues the next lesson at the next simulation frame rather than using the old automatic menu cycle. The next authored room is streamed with an aligned doorway arrival, not its centre briefing spawn. Standalone and final course completion retain the existing menu owner. This is a development candidate: see Dungeon runtime record for source-executed tests and remaining visual/native acceptance. No release authority or version bump.
+
+## 28 December 2026 · R504 connected doorway topology and practice Warp guard
+
+Existing successor only. A completed authored fixture can plan and open an isolated two-cell threshold from its hazard-free reachable component. The doorway helper is not yet connected to course advancement. Authored P1 Warp use is denied before consuming the spell. See runtime record for 21 actual-layout topology checks and remaining movement integration. No version bump or release authority.
+
+## 28 December 2026 · R504 training work in progress
+
+Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
+
+R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
 
 ## 28 December 2026 — Arena cabinet refresh integration
 

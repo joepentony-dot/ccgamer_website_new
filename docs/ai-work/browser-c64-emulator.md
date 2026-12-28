@@ -1,3 +1,11 @@
+## 28 December 2026 · #3481 qualification
+
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
+Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
+
 ## 28 December 2026 · Cabinet score and launch candidate
 
 User found no Uridium scores. Its approved cartridge route was correct but its adapter only painted artwork. Crossfire page and /play now target the verified Sierra CRT directly instead of relying on the PRG alias. Five game pages pin the approved editions. No change to legacy bookmarks. Local score panels attach only after artwork and media verification and retire with the current machine, mobile slot or desktop cabinet. Uridium reads the two-row 1UP HUD and native high-score field locally. All other 447 artwork selections have status only until their own validated reader exists. No PB storage, impersonation, RPC or public intake. Package v367 on v366, reconcile cache version on integration. Node checks: five route cases, selected generator --check and shortcut regeneration, exact PAL joystick play (0, 10, 110 and native game high 12000), two presentation/isolation cases covering 448 desktop and mobile selections, 45 existing artwork/mobile tests across targeted runs, syntax and diff checks. Browser geometry/coverage and installed-device acceptance remain outstanding. No deployment or review authority inferred.

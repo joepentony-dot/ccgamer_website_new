@@ -10,7 +10,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["defender","pitfall","q-bert"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["defender","pitfall","q-bert","omega-race"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -21,11 +21,18 @@ const allRows=JSON.parse(read(manifest)).entries;
 const rows=focus?allRows.filter(row=>row.slug===focus):allRows;
 const verifiedSelections=focus?new Map(rows.map(row=>{
   const entry=JSON.parse(read("/emulator/c64/library.json")).entries.find(e=>e.id===row.entryId);
-  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(focus==="pitfall"?8272:16464));
+  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(["pitfall","omega-race"].includes(focus)?8272:16464));
   return [row.slug,entry];
 })):(await import("./desktop-immersive-serving-release.mjs")).verifiedSelections;
 assert.equal(rows.length,focus?1:448);
 assert.equal(verifiedSelections.size,focus?1:448);
+if(focus){
+  for(const [name,digest] of Object.entries({
+    "kernal-901227-03.bin":"83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721",
+    "basic-901226-01.bin":"89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d",
+    "chargen-901225-01.bin":"fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420"
+  }))assert.equal(sha(read("/emulator/c64/firmware/"+name)),digest,name);
+}
 
 async function publicFile(path,expected,attempts=3,delay=3000){
   if(!live)return read(path.endsWith("/")?path+"index.html":path);
@@ -171,8 +178,18 @@ for(const {mobile,width,height,scale,zoom} of [
           machine.joyPort2=0xff;frames(1);
         }
       };
-      const nativeFrames=focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:defenderFrames;
-      const menuFrame=focus==="q-bert"?399:400;
+      const omegaFrames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          for(const [key,from,to] of [["F1",350,365],["Digit1",530,545],["Space",650,665],["Enter",810,825]])
+            machine.cia1.setKey(...KEY_MAP[key],i>=from&&i<to);
+          machine.joyPort1=i>=750&&i<790||i>=920&&i<960?0xef:i>=1000?
+            (i%16<8?0xef:0xff)&(i%600<150?0xf7:i%600<300?0xfb:i%600<450?0xfe:0xfd):0xff;
+          machine.joyPort2=0xff;frames(1);
+        }
+      };
+      const nativeFrames=focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="omega-race"?omegaFrames:defenderFrames;
+      const menuFrame=focus==="q-bert"?399:focus==="omega-race"?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
@@ -199,16 +216,18 @@ for(const {mobile,width,height,scale,zoom} of [
         await new Promise(r=>requestAnimationFrame(r));
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
-      const uridium=slug==="uridium",localScore=["defender","pitfall"].includes(slug);
-      if(status().length!==(uridium?2:1)||!status().at(-1).textContent.includes(uridium?"GAME HIGH":localScore?"GAME SCORE":slug==="q-bert"?"PLAYER 1":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall"].includes(slug);
+      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":slug==="q-bert"?"PLAYER 1":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       if(focus){
         if(!status()[0].textContent.includes("—"))throw Error(focus+" menu score leaked");
-        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:1500);
+        await nativeFrames(menuFrame+1,focus==="pitfall"?1200:omega?1400:1500);
         const deadline=performance.now()+3000;
-        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":"175")){
+        while(status()[0]?.querySelector("strong")?.textContent!==(focus==="pitfall"?"1,900":omega?"350":"175")){
           if(performance.now()>deadline)throw Error(focus+" actual score not rendered");
           await new Promise(r=>setTimeout(r,30));
         }
+        if(omega&&status()[1]?.querySelector("strong")?.textContent!=="0")throw Error("Omega Race native high not rendered");
       }
       for(const node of status()){
         const r=node.getBoundingClientRect();
@@ -228,6 +247,27 @@ for(const {mobile,width,height,scale,zoom} of [
               ["::before","::after"].every(side=>getComputedStyle(panel,side).backgroundImage.includes("blob:"))&&
               (panel.dataset.mobileBezelPosition!=="upper"||
                 getComputedStyle(panel.querySelector(".ccg-bezel-centre")).backgroundImage.includes("blob:"))))throw Error("Portrait layout "+slug);
+        }
+        if(uridium||focus){
+          const nodes=status(),rotationLimit=performance.now()+12000;
+          cabinet.classList.remove("is-mobile-playing");
+          window.dispatchEvent(new Event("resize"));
+          if(!panels().every(p=>p.hidden))throw Error("Expected hidden native score panels");
+          // Hold the same selection past two score ticks, then restore portrait.
+          await new Promise(r=>setTimeout(r,325));
+          cabinet.classList.add("is-mobile-playing");
+          fitScreenToStage();
+          window.dispatchEvent(new Event("resize"));
+          while(panels().some(p=>p.hidden)){
+            if(performance.now()>rotationLimit)throw Error("Missing restored native score slots");
+            await new Promise(r=>requestAnimationFrame(r));
+          }
+          if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
+            throw Error("Native cabinet lost verified scores while temporarily hidden");
+          if(focus){
+            const expected=focus==="pitfall"?"1,900":omega?"350":"175";
+            if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
+          }
         }
         handle.select(null);
       }else{

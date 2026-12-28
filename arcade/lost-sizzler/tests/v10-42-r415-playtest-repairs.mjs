@@ -43,7 +43,20 @@ for(const [id,fn,counts] of [
  const run={tutorialSandbox:true,trainingChamber:id,floor:1};
  const a=training.r413TrainingLayout("R413-"+id,run),spawn=(training[fn]||SYS[fn])(a.world,a.host,run);
  assert.ok(spawn&&training.r413InstallInstructor(a.world,a.host,run,spawn));
- assert.equal(a.world.rooms.length,2);assert.equal(a.world.map.flat().filter(x=>x===0).length,161);assert.notEqual(a.world.startRoomId,a.host.trainingFixture.roomId);
+ assert.equal(a.world.rooms.length,2);
+ const blade=id==="trap-basics";
+ assert.equal(a.world.map.flat().filter(x=>x===0).length,blade?143:161,id);
+ if(blade){
+   // Three banks seal six bypass tiles each. Keep all nine crossings and both waiting strips open.
+   const cells=a.host.hazardRooms[0].cells;
+   assert.equal(cells.length,9);
+   for(let y=10;y<=18;y++)for(let x=10;x<=22;x++){
+     const bank=[13,16,19].includes(x),lane=y>=13&&y<=15;
+     assert.equal(a.world.map[y][x],bank&&!lane?1:0,`blade layout ${x},${y}`);
+     assert.equal(cells.some(q=>q.x===x&&q.y===y),bank&&lane,`blade coverage ${x},${y}`);
+   }
+ }
+ assert.notEqual(a.world.startRoomId,a.host.trainingFixture.roomId);
  assert.equal(JSON.stringify([a.host.enemies.length,a.host.items.length,a.host.shops.length,a.host.hazardRooms.length]),JSON.stringify(counts));
  assert.equal(a.host.floorElapsed,0);assert.ok(W.playerWalkable(a.world.map,spawn.x,spawn.y,a.host));
  const npc=a.host.r413Instructor,start=a.world.start;
