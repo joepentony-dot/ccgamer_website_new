@@ -1,3 +1,7 @@
+## 29 December 2026 · R509 #3492 training event regression
+
+On 50871662e3 the code, security and ready reviews cleared. Both Node jobs stopped at R415 line 141, which required the retired two-flag AND expression. Reproduced locally, then tested the actual room-event countdown under all eight combinations of run, world and host markers. R415 passed including 180 generated-floor contracts, resident, inventory and dialogue checks. R492 late events passed all event bands. No runtime changes. Fresh reviews and hosted qualification required before the approved protected release.
+
 ## 29 December 2026 · R509 campaign integration after #3491
 
 R508 #3491 squash e35077c928 on f55acfc58a, 9/9 workflows, 21/21 checks, both independent reviews and renewed ready review clean. Exact reviewed tree a6281fbd63de9e917fefde1570dbc3b083243144. Pages 162373555765 and production smoke 162373556445 verified V10.42 r508 / 20261229r508 and closed access at 09:01 GMT. Hosted browser job 162365291426 confirmed scrolling, paging, practice trades and Alchemist at five phone sizes. Full postpush qualification still running at integration.
