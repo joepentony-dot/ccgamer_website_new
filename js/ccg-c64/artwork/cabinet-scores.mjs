@@ -480,7 +480,37 @@ export function readBCQuestDisplay(machine){
   return {score,high:null};
 }
 
+// Arkanoid's exact selected banked CRT. Single-player round-one HUD only;
+// the game retains points during its terminal transition before returning
+// to the input menu. The native active byte distinguishes these states.
+export function readArkanoidDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0xc000||regs?.[17]!==27||regs[22]!==24||
+     regs[24]!==2||![252,255].includes(regs[21])||regs[32]!==0||regs[33]!==0||
+     ram[9]!==255||![0xd8,0xd9,0xda].includes(ram[0x10]))return null;
+  const base=0xc000;
+  for(const [offset,glyphs] of [
+    [149,[8,9,7,8,28,28,19,3,15,18,5]],
+    [352,[19,3,15,18,5]], [431,[12,9,22,5,19]], [471,[18,15,21,14,4]],
+    [712,[19,3,15,18,5]], [791,[12,9,22,5,19]], [831,[18,15,21,14,4]]
+  ])for(let i=0;i<glyphs.length;i++)if(ram[base+offset+i]!==glyphs[i])return null;
+  if(ram[base+438]<48||ram[base+438]>52||ram[base+798]!==28||
+     ram[base+477]!==48||ram[base+478]!==49||
+     ram[base+837]!==48||ram[base+838]!==49)return null;
+  let score=0;
+  for(let i=0;i<7;i++){
+    const digit=ram[base+391+i]-48;
+    if(digit<0||digit>9||(colors[391+i]&15)!==1||ram[base+751+i]!==48)return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["arkanoid",{id:"owner-crt-more-arkanoid",sha256:"9a4a94db737546c13473dbe7d772aa8fb85b878b534e9397e4fa60db336a5040",
+    bytes:90352,read:readArkanoidDisplay,label:"PLAYER 1",highLabel:null}],
   ["bcs-quest-for-tires",{id:"owner-crt-bcs-quest-for-tires",sha256:"c3e16e34157e2f3cf5e8eedf86e98a118aae272385ca84fc986c1c666c8ea40e",
     bytes:16464,read:readBCQuestDisplay,label:"PLAYER 1",highLabel:null}],
   ["congo-bongo",{id:"owner-crt-congo-bongo",sha256:"69ebaf90fbb5b19d55602fb5470eeb21058f4f8ec4099c138fdfd35a82083b80",

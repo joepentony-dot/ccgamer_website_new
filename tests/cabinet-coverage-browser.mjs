@@ -11,7 +11,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires","arkanoid"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -22,7 +22,7 @@ const allRows=JSON.parse(read(manifest)).entries;
 const rows=focus?allRows.filter(row=>row.slug===focus):allRows;
 const verifiedSelections=focus?new Map(rows.map(row=>{
   const entry=JSON.parse(read("/emulator/c64/library.json")).entries.find(e=>e.id===row.entryId);
-  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(focus==="uridium"?82144:["pitfall","omega-race","le-mans","attack-of-the-mutant-camels"].includes(focus)?8272:16464));
+  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(focus==="uridium"?82144:focus==="arkanoid"?90352:["pitfall","omega-race","le-mans","attack-of-the-mutant-camels"].includes(focus)?8272:16464));
   return [row.slug,entry];
 })):(await import("./desktop-immersive-serving-release.mjs")).verifiedSelections;
 assert.equal(rows.length,focus?1:448);
@@ -259,8 +259,18 @@ for(const {mobile,width,height,scale,zoom} of [
           frames(1);
         }
       };
-      const nativeFrames=focus==="bcs-quest-for-tires"?bcFrames:focus==="congo-bongo"?congoFrames:focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
-      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires"].includes(focus)?250:400;
+      const arkanoidFrames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          for(const [key,from,to] of [["F1",350,365],["Digit1",530,545],["Space",650,665],["Enter",810,825]])
+            machine.cia1.setKey(...KEY_MAP[key],i>=from&&i<to);
+          machine.joyPort1=i>=750&&i<790||i>=920&&i<960?0xef:i>=1000?
+            (i%24<18?0xef:0xff)&(i%600<150?0xf7:i%600<300?0xfb:i%600<450?0xfe:0xfd):0xff;
+          machine.joyPort2=0xff;frames(1);
+        }
+      };
+      const nativeFrames=focus==="arkanoid"?arkanoidFrames:focus==="bcs-quest-for-tires"?bcFrames:focus==="congo-bongo"?congoFrames:focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
+      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires","arkanoid"].includes(focus)?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
@@ -288,7 +298,7 @@ for(const {mobile,width,height,scale,zoom} of [
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
       const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","pole-position","congo-bongo"].includes(slug);
-      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong","bcs-quest-for-tires"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong","bcs-quest-for-tires","arkanoid"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       if(focus==="uridium"){
         // The real native score owner must not confirm twice from a held PAL frame.
@@ -320,6 +330,19 @@ for(const {mobile,width,height,scale,zoom} of [
           const limit=performance.now()+3000;
           while(points()!==expected){
             if(performance.now()>limit)throw Error("Le Mans native score did not render: "+expected);
+            await new Promise(r=>setTimeout(r,30));
+          }
+          start=end+1;
+        }
+      }else if(focus==="arkanoid"){
+        const points=()=>status()[0]?.querySelector("strong")?.textContent;
+        if(points()!=="—")throw Error("Arkanoid title score leaked");
+        let start=menuFrame+1;
+        for(const [end,expected] of [[1000,"—"],[1400,"0"],[1600,"110"],[2000,"310"],[2400,"580"],[2800,"780"],[3200,"1,000"]]){
+          await nativeFrames(start,end);
+          const limit=performance.now()+3000;
+          while(points()!==expected){
+            if(performance.now()>limit)throw Error("Arkanoid native display did not render "+expected+" at "+end);
             await new Promise(r=>setTimeout(r,30));
           }
           start=end+1;
@@ -401,6 +424,19 @@ for(const {mobile,width,height,scale,zoom} of [
         }
         if(omega&&status()[1]?.querySelector("strong")?.textContent!=="0")throw Error("Omega Race native high not rendered");
       }
+      const verifyArkanoidTerminal=async()=>{
+        if(focus!=="arkanoid")return;
+        let start=3201;
+        for(const end of [3400,3600]){
+          await nativeFrames(start,end);
+          const limit=performance.now()+3000;
+          while(status()[0]?.querySelector("strong")?.textContent!=="—"){
+            if(performance.now()>limit)throw Error("Arkanoid retained score or menu leaked at "+end);
+            await new Promise(r=>setTimeout(r,30));
+          }
+          start=end+1;
+        }
+      };
       const verifyBCTerminal=async()=>{
         if(focus!=="bcs-quest-for-tires")return;
         let start=3201;
@@ -477,7 +513,7 @@ for(const {mobile,width,height,scale,zoom} of [
           if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
             throw Error("Native cabinet lost verified scores while temporarily hidden");
           if(focus){
-            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":focus==="pole-position"?"1,000":focus==="congo-bongo"?"60":focus==="bcs-quest-for-tires"?"30":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
+            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":focus==="pole-position"?"1,000":focus==="congo-bongo"?"60":focus==="bcs-quest-for-tires"?"30":focus==="arkanoid"?"1,000":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
             if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
             if(focus==="uridium"&&status()[1]?.querySelector("strong")?.textContent!=="12,000")throw Error("Uridium high changed on portrait restore");
           }
@@ -486,6 +522,7 @@ for(const {mobile,width,height,scale,zoom} of [
         await verifyPoleTerminal();
         await verifyCongoTerminal();
         await verifyBCTerminal();
+        await verifyArkanoidTerminal();
         handle.select(null);
       }else{
         if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
@@ -495,6 +532,7 @@ for(const {mobile,width,height,scale,zoom} of [
         await verifyPoleTerminal();
         await verifyCongoTerminal();
         await verifyBCTerminal();
+        await verifyArkanoidTerminal();
         handle.dispose();
       }
       if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);

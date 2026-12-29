@@ -1410,3 +1410,100 @@ only original Uridium live. No PR, ref, cache, production,
 permission, score, rank or media changes, £0. Master Control
 remains sole release owner; four Arena boards priority. FaceOff
 remains excluded pending authorised reference 1541 DOS firmware.
+
+## Seventeenth reader — Arkanoid (29 December 2026 00:46 GMT)
+
+Detached continuation from e10ae9c7f41b54fe9e29dd49fa94d769a7f96bf6,
+tree 2f0e047d67a0f186db97b81f81507a091762412d, on accepted actual R505
+main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77, zero behind.
+Preserve all sixteen previous readers and their replays.
+
+- Exact existing authorised selected owner-crt-more-arkanoid,
+  90,352-byte hardware-type-19 banked CRT, SHA-256
+  9a4a94db737546c13473dbe7d772aa8fb85b878b534e9397e4fa60db336a5040,
+  Git blob 8cc4b52972fffb1cbb6586661d17e3164e735716.
+  Approved overlay 19,316 bytes, SHA-256
+  94c9dc1900ead4bb0dd9baa18cd14e764abe1bdec4e4aca2d49f8b4f5fb77306,
+  Git blob 61e0d4e8c4e5a26dfaa79eec02aa0ade9afe526d.
+- Genuine native round-one single-player SCORE, seven visible decimal
+  glyphs at $c187..$c18d, native white color RAM, exact bank/video,
+  active byte $09=ff, observed $10=d8/d9/da, two distinct SCORE,
+  LIVES and ROUND panels, player-two zero and blank lives. Zero
+  spare lives may still be valid. Terminal state $09 changes away
+  from ff while positive HUD still retained. No independent score
+  mirror, high/PB, rank or score submission. Alternate rounds,
+  multiplayer, higher values, restart and physical handset not
+  qualified (cold reset checked). Conservative withholding during
+  intermediate native states. No assumption that either joystick is a
+  negative control: both input traces genuinely score on this HUD.
+- Exploratory port-one, port-two and idle 5,000 frames each: normal
+  F1 350–364, Digit1 530–544, Space 650–664, Enter 810–824,
+  fire 750–789 and 920–959, then from 1000 fire i%24<18 and
+  direction i%600<150 right, <300 left, <450 up, else down.
+  No native RAM gameplay writes. Port one reaches 1,000, returns
+  to input menu; port two reaches 2,880 by 5000; unattended
+  remains title. Real rendered framebuffer inspected, no material
+  from it committed.
+
+Final exact native replay `node tests/arkanoid-native-display.mjs port1|port2|idle`
+passed **16,000 PAL frames**:
+- Port one 5,000/1,970 valid/1,761 positive, peak 1,000; first zero
+  1328, first positive 1537 (110), 310 at 1910, 580 at 2391,
+  780 at 2772, 1,000 at 3164. 161 inactive HUD frames withheld
+  incl 155 positive retained. All ten actual decimal digits observed.
+- Port two 6,500/3,183 valid/2,847 positive, peak 2,880 at 4898;
+  first positive 1664 (110), 1,220 at 1898, 1,330 at 1995,
+  2,160 at 3950, 2,790 at 4786. 676 inactive HUD frames withheld
+  incl 670 positive retained; all ten native digits observed.
+- Idle 4,500 all withheld. No pretend score; cold reset in all three
+  processes withheld. Actual 1600 positive frame malformed read-only
+  state/HUD/color/round/other-player copies rejected, original intact.
+- Final 36/36 units including both layouts for 448 selectors, exact
+  media identity, format/approval, active/terminal/other-round/other-player
+  guard and stale lifecycle. Reader, native replay and browser syntax
+  passed. Original focused harness `--arkanoid-native` exact Git blob
+  3cb8b69e1c747cb09e2caf24c1ee2a904de5fa3a prepared;
+  9/9 expected native point/withheld boundaries matched final port-one
+  replay independently (1000 withheld, 1400 zero, 1600 110, 2000 310,
+  2400 580, 2800 780, 3200 1,000, 3400 retained points withheld,
+  3600 menu withheld). Portrait restore at 1,000. All prior focus
+  and six-size actual keyboard CDP assertions, geometry, CSS/CSP and
+  cleanup preserved. Chromium executable still absent; actual original
+  focused Arkanoid, BC, Congo Bongo and Pole Position browser runs remain
+  mandatory, not claimed. No new full 448 or physical/live qualification.
+
+### Concrete exploratory evidence for next two selections (not tracked)
+
+All traces use the above exact normal keyboard and joystick pattern,
+5,000 PAL frames each, hardware type 19, actual firmware hashes checked.
+No commits of media, images or firmware.
+
+- Commando exact selected 90,352-byte owner-crt-more-commando,
+  SHA-256 7a63ec284863e5201f1843c88d85f27311c4623cdb21af2f87148b77be90d7df,
+  Git blob da9854f421771178efb6292679ba8c4b8d927138. Port-two native
+  visual SCORE 0 at 800/1600, 600 at 2600, 1,200 at 4000/5000
+  (MEN 03 then 01); idle and port-one title by 5000, no positive
+  player HUD. Current sampled VIC screen $e000 is gameplay map,
+  not score HUD; raster-split HUD independent address/state evidence
+  is needed, along with actual retained terminal after frame 5000.
+  Next probe should extend/change inputs and sample both screen
+  regions, not merely repeat these identical three 5,000-frame runs.
+- Crazy Comets exact selected 65,728-byte owner-crt-more-crazy-comets,
+  SHA-256 3191baa254b69515889a768d02476d7811adcfb7e16bcc6df87f6840ebd79f8c,
+  Git blob 828ffed6185aa6c6b59990dd9a35e2e4ff4c375a. One
+  5,000-frame port-two trace. Actual left score in $6800 screen
+  offsets 43..47: 33 at 1000, 63 at 1200, 66 at 1800,
+  266 at 2600, 466 at 2800; right also reached 200 later,
+  retained on GALACTIC HALL OF FAME at 4000. Native active IRQ
+  $9036, title $61f5, hall-of-fame $87e3, but active IRQ alone is
+  insufficient (retained terminal while IRQ $9036). Native middle
+  high 466 at fresh left-score zero (4200); left 100 and right 9
+  at 5000. Actual port-one/idle and independent left/right ownership,
+  active/death/terminal guards mandatory. No guessed rank/score
+  registration.
+
+Cumulative SEVENTEEN native-tested candidate readers, 431 other selections
+still untracked, only original Uridium live. £0, no PR/ref/production/
+permissions/cache/score/media changes. Master Control sole integration
+and release owner. Four Arena boards retain priority; FaceOff excluded
+without authorised reference 1541 DOS firmware.
