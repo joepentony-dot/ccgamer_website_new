@@ -55,7 +55,8 @@ test('alternate paths cannot load a second revision of an Arena result module',(
 test('Arena upgrade discards cabinet-era code before the first replay',async()=>{
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
- const previous='2026-12-29-public-code-v373';
+ const cabinetRelease='2026-12-29-public-code-v373';
+ const previous='2026-12-29-public-code-v374';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -63,7 +64,8 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const revision=v=>Number(/-public-code-v(\d+)$/.exec(v)?.[1]);
  assert.ok(revision(current)>revision(previous),'Arena must advance past '+previous);
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
- const old=cacheNames(previous),keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
+ const old=[...cacheNames(cabinetRelease),...cacheNames(previous)],
+  keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();
  for(const path of targets){
@@ -103,7 +105,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  assert(claimed);
  for(const name of old)assert(!stores.has(name),'stale cache survived activation: '+name);
  for(const name of keep)assert(stores.has(name),name);
- // An open v373 tab can still request the old revision after clients.claim().
+ // An open v373 or v374 tab can still request the old revision after clients.claim().
  // A new tab must never read those responses under the replay URLs.
  const mixed=new Map();
  for(const url of modules.keys()){

@@ -1,3 +1,25 @@
+## 29 December 2026 · #3497 delivery and owner test
+
+The proposed ratings release uses code cache v374. The earlier guard only checked for movement past v373, so it could accept a repeat of v374. The upgrade test now seeds both v373 and v374 and requires a newer version. The focused test passed on provisional v375. A scratch copy pointing at the actual #3490 v374 worker failed the version assertion as expected. No runtime changes.
+
+Using Node v24.24.0 offline, compared 17 Git blobs per side on #3490 276bd490f66501e5091c9ff051fd64f65e65de29 and #3497 b64aef87a05db5c82f08abc76807117e1521a160. The worker bodies differ only by version. The runner traced revisioned URLs from each HTML entry. In each direction, v374 to v375 and back, both manual game routes returned the expected entry and 15 modules matched on first fetch and offline replay. The 15 obsolete URLs returned 504 offline. Activation dropped the three old caches and kept assets, public data and an unrelated marker. This is a simulated worker and network, with no browser installation, live grant or submission. Compare all pins with the accepted predecessor and final PR before relying on these results. The two proposals are separate and no unmerged parent was used.
+
+Reproduction uses detached Git blobs. Save db235927342e1cf79291f3a7d9e1b5d516f0eef2 as delivery3497.mjs, c8b616fd84e2edab579087323dc222a3f2a62317 as arena-prev/pins.json and 6287d9cd294bde0d5a8374f5bff537217901c459 as arena-stage/pins.json. Under each directory populate the listed paths from their pinned blobs. The preload throws on any real fetch.
+
+```sh
+printf "globalThis.fetch=()=>{throw Error('Network disabled')};\n" > offline.mjs
+node --permission --allow-fs-read=. --import ./offline.mjs delivery3497.mjs
+# From the candidate checkout with the same preload
+node --permission --allow-fs-read=. --import ./offline.mjs --test --test-isolation=none --test-name-pattern='Arena upgrade discards' tests/arena-supabase-result-cache.test.mjs
+```
+
+### After deployment
+
+- [Dropzone](https://www.cheekycommodoregamer.co.uk/emulator/c64/?game=owner-crt-more-dropzone) — choose LOAD, use joystick port 2 and press FIRE at the title.
+- [Paradroid](https://www.cheekycommodoregamer.co.uk/emulator/c64/?game=owner-crt-more-paradroid) — choose LOAD and press FIRE at the mission briefing.
+
+Each link selects the original hosted cartridge without autoplay. Finish a local round and start another without reloading. Check the local score against the game, the new attempt and the correct artwork after switching games. Scoring should stay closed. A normal signed-in session cannot exercise private submissions. Ranked receipts, Top 10 and account best updates require a separately authorised test. Preserve the existing Crossfire access and keep both new boards and the pilot off.
+
 ## 29 December 2026 · #3497 Dropzone test isolation
 
 Job 162492255243 on 7778e581cf failed cases 147 and 149 in high-score-arena-sierra-heliohost-ui.test.mjs. Both missed the first busy retry. The exact four refusal and transient tests reproduced 2 failures on Node 24.24.0. The delayed case passed in isolation. A diagnostic trace showed the previous attempt's asynchronous cancellation clearing a timer after the next mocked clock started. With the original teardown, the next retry was scheduled but did not fire during either clock advance.
