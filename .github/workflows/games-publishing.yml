@@ -161,7 +161,8 @@ concurrency:
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # The pinned Playwright release supports this runner; ubuntu-latest moved to 26.04.
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Check out main
@@ -336,14 +337,31 @@ jobs:
           if ! git diff --quiet "$CCG_PUBLISH_BASE" -- play-links.json; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+          if ! git diff --quiet "$CCG_PUBLISH_BASE" -- .github/workflows/games-publishing.yml; then
+            echo "workflow_changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python for the real emulator launch gate
+        if: steps.play_diff.outputs.changed == 'true' || steps.play_diff.outputs.workflow_changed == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Verify real emulator launch for new or changed direct-play targets
-        if: steps.play_diff.outputs.changed == 'true'
+        if: steps.play_diff.outputs.changed == 'true' || steps.play_diff.outputs.workflow_changed == 'true'
+        env:
+          DIRECT_PLAY_CHANGED: ${{ steps.play_diff.outputs.changed }}
+          PUBLISH_WORKFLOW_CHANGED: ${{ steps.play_diff.outputs.workflow_changed }}
         run: |
           python3 -m venv "$RUNNER_TEMP/publishing-browser"
           "$RUNNER_TEMP/publishing-browser/bin/python" -m pip install playwright==1.56.0
           "$RUNNER_TEMP/publishing-browser/bin/python" -m playwright install --with-deps chromium
-          "$RUNNER_TEMP/publishing-browser/bin/python" scripts/c64-play-links/verify-browser-launch.py --base "$CCG_PUBLISH_BASE"
+          if [ "$DIRECT_PLAY_CHANGED" = true ]; then
+            "$RUNNER_TEMP/publishing-browser/bin/python" scripts/c64-play-links/verify-browser-launch.py --base "$CCG_PUBLISH_BASE"
+          fi
+          if [ "$PUBLISH_WORKFLOW_CHANGED" = true ]; then
+            "$RUNNER_TEMP/publishing-browser/bin/python" scripts/c64-play-links/verify-browser-launch.py --slug crossfire
+          fi
 
       - name: Enforce Lighthouse contract for newly published games
         run: node scripts/validate-game-performance-contract.mjs --base "$CCG_PUBLISH_BASE" --require-generated

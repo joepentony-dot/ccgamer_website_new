@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -91,7 +92,7 @@ try{
     assert.equal(await buy("magicSack").evaluate(e=>e.classList.contains("r494-merchant-action")),true);
     await tap(coach.locator(".r494-merchant-next"));await stage(3,/Return to game/i);state=await snapshot();
     assert.equal(state.sacks,initial.sacks+1);assert.equal(state.score,initial.score);assert.ok(state.gold>=0);
-    await tap(coach.locator(".r494-merchant-next"));await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="trap-basics"&&r491Course.index===3,null,{timeout:20000});
+    await tap(coach.locator(".r494-merchant-next"));await crossDoor(page,"trap-basics",3);
     // Start a new real campaign; use its authentic ordinary merchant handler
     // with a supply-desk fixture (floor 1 normally has an alchemist).
     await page.reload({waitUntil:"domcontentloaded"});
@@ -113,7 +114,45 @@ try{
     await tap(buy("magicSack"));
     const ordinary=await page.evaluate(()=>({gold:run.gold,score,sacks:PGR.magicSackTier(p1)}));
     assert.deepEqual(ordinary,{gold:90,score:1234,sacks:1});
-    assert.deepEqual(errors,[]);console.log("MERCHANT lesson legitimate path and actions, progression 0–3/3, automatic Lesson 4 PASS",viewport,state);
+    // R507 coverage with the R508 stock scroller. Rotate after a real purchase.
+    const wallet=()=>page.evaluate(()=>({gold:run.gold,score,sacks:PGR.magicSackTier(p1)}));
+    const rotated={width:viewport.height,height:viewport.width};
+    async function checkStock(size){
+      await page.setViewportSize(size);
+      await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height&&
+        getComputedStyle(document.querySelector("#shop-panel .shop-panel-card")).transform==="none",size);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const geometry=await shop.evaluate(panel=>{
+        const card=panel.querySelector(".shop-panel-card"),view=panel.querySelector("#shop-scroll");
+        const grid=panel.querySelector("#shop-items"),r=card.getBoundingClientRect();
+        return {inside:r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1,
+          oneList:card.scrollHeight<=card.clientHeight+1&&grid.scrollHeight<=grid.clientHeight+2&&
+            view.scrollWidth<=view.clientWidth+1&&getComputedStyle(view).overflowY==="auto",
+          height:view.clientHeight,viewport:[innerWidth,innerHeight],
+          bounds:[r.left,r.top,r.right,r.bottom],panelScroll:[panel.scrollLeft,panel.scrollTop]};
+      });
+      assert.ok(geometry.inside&&geometry.oneList&&geometry.height>size.height*.5,JSON.stringify({size,geometry}));
+      await shop.locator("#shop-close").tap({trial:true});
+      assert.deepEqual(await wallet(),ordinary);
+    }
+    await tap(tab("buy"));
+    await checkStock(rotated);
+    await shop.getByRole("button",{name:"Scroll shop down"}).tap();
+    await page.waitForFunction(()=>document.querySelector("#shop-scroll").scrollTop>0);
+    await checkStock(viewport);
+    await shop.locator("#shop-close").tap();
+    await page.waitForFunction(()=>mode==="playing");
+    await page.evaluate(()=>{
+      const alchemist=host.shops.find(s=>s.v142Alchemist||s.title?.includes("ALCHEMIST"));
+      if(!alchemist)throw Error("Expected floor one Alchemist");
+      openShop(alchemist,p1);
+    });
+    await checkStock(viewport);
+    await checkStock(rotated);
+    await shop.locator("#shop-close").tap();
+    await page.waitForFunction(()=>mode==="playing");
+    assert.deepEqual(await wallet(),ordinary);
+    assert.deepEqual(errors,[]);console.log("MERCHANT lesson legitimate path and actions, progression 0–3/3, doorway to Lesson 4 PASS",viewport,state);
   }finally{await context.close()}
  }
 }finally{await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

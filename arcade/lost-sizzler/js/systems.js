@@ -447,6 +447,11 @@ window.CCGSystems=(()=>{
       const route=Array.from({length:5},(_,i)=>({x:d.x+dx*(i+1),y:d.y+dy*(i+1)}));
       if(!route.every(q=>W.playerWalkable(world.map,q.x,q.y,host)&&!blocked.has(cell(q.x,q.y)))||route[4].x!==chest.x||route[4].y!==chest.y)continue;
       host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,doorId:d.id,chestId:chest.id,itemIds:[],collectedIds:[],complete:false};
+      if(world.r413Training){
+        const id="training-bronze-key";
+        host.items.push({id,...route[1],kind:"bronze",active:true,title:"Bronze Key"});
+        host.trainingFixture.bronzeId=id;chest.locked=true;
+      }
       host.revision=(host.revision||0)+1;return spawn;
     }
     return null;
@@ -510,17 +515,23 @@ window.CCGSystems=(()=>{
       if((host.enemies||[]).some(e=>e.alive&&W.roomAt(world,e.x,e.y)===room.id))continue;
       const safe=q=>W.roomAt(world,q.x,q.y)===room.id&&W.playerWalkable(world.map,q.x,q.y,host)&&!used.has(cell(q.x,q.y));
       if(arrows){
-        // Two actual mechanical arrow rows in opposite directions, with an
-        // intermediate recovery row and an entry/exit outside the mechanism.
-        for(let y=room.y+1;y+4<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
-          const grid=Array.from({length:5},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
+        // Stagger both direction and phase. Keep safe stone between lanes.
+        const lanes=world.r413Training?[[1,1,0],[3,-1,2],[5,-1,1],[7,1,3]]:[[1,1,0],[3,-1,2]];
+        const depth=lanes.length*2;
+        for(let y=room.y+1;y+depth<room.y+room.h;y++)for(let x=room.x+1;x+4<room.x+room.w;x++){
+          const grid=Array.from({length:depth+1},(_,dy)=>Array.from({length:5},(_,dx)=>({x:x+dx,y:y+dy}))).flat();
           if(!grid.every(safe))continue;
-          const cells=[];for(const [offset,direction,group] of [[1,1,0],[3,-1,2]])for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
+          const cells=[];for(const [offset,direction,group] of lanes)for(let dx=0;dx<5;dx++)cells.push({x:x+dx,y:y+offset,group,laneStart:x,laneEnd:x+4,direction});
           const hazard={id:"training-crossbow-gallery",roomId:room.id,type:"arrows",r298ArrowMechanism:true,cells,groups:4,period:2050,warningMs:780,activeMs:560,phase:0,title:"TRAINING CROSSBOW GALLERY"};
-          const spawn={x:x+2,y},goal={x:x+2,y:y+4};
+          const spawn={x:x+2,y},goal={x:x+2,y:y+depth};
+          // Accept safe crossings anywhere along the complete firing
+          // lane for animation, but prevent going around any row's ends.
+          if(world.r413Training)for(const row of lanes.map(([offset])=>y+offset)){
+            for(let col=room.x;col<=room.x+room.w;col++)if(col<x||col>x+4)world.map[row][col]=1;
+          }
           host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType="arrows";room.dangerous=true;
           const item={id:"training-crossbow-torch",...goal,kind:"torch",active:true};host.items.push(item);
-          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:[{x:x+2,y:y+1},{x:x+2,y:y+3}],crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
+          host.trainingFixture={id:run.trainingChamber,roomId:room.id,spawn,goal,hazardId:hazard.id,crossings:lanes.map(([offset])=>({x:x+2,y:y+offset})),crossedRows:[],itemIds:[item.id],collectedIds:[],failed:false,complete:false};
           host.revision=(host.revision||0)+1;return spawn;
         }
       }else{
@@ -651,7 +662,7 @@ window.CCGSystems=(()=>{
   // fresh step; rune mines consume their charge after one visible countdown.
   // The renderer reads this same state without mutating the simulation.
   function r486TriggeredCell(hazard,q){
-    const length=hazard.type==="counterweight"?3:hazard.type==="runeMine"?4:0;
+    const length=hazard.type==="counterweight"||hazard.type==="ironMaw"?3:hazard.type==="runeMine"?4:0;
     return Boolean(length&&q&&Number.isInteger(q.r485Unit)&&q.r485Unit>=0&&q.r485Unit<3&&q.group===q.r485Unit&&q.r485Length===length&&Number.isInteger(q.r485Segment)&&q.r485Segment>=0&&q.r485Segment<length);
   }
   function r486ActivationState(hazard,q,elapsed){
@@ -664,6 +675,15 @@ window.CCGSystems=(()=>{
     if(mine&&row.spent===true)return {...base,stage:"spent"};
     if(!Number.isFinite(row.startedAt)||elapsed<row.startedAt)return base;
     const age=elapsed-row.startedAt,plate=!mine&&q.r485Segment===0;
+    // The outer jaws release before the centre bites. Each strike has
+    // its own full warning, including if a second player enters mid-cycle.
+    if(hazard.type==="ironMaw"){
+      const middle=q.r485Segment===1,local=age-(middle?1800:0);
+      if(local<0)return {...base,stage:"armed"};
+      if(local<1250)return {...base,warning:true,stage:"warning",progress:local/1250};
+      if(local<1800)return {...base,active:true,stage:"active",progress:(local-1250)/550};
+      return {...base,stage:age<5000?"recover":"idle"};
+    }
     if(age<warning)return {...base,warning:true,stage:"warning",progress:age/warning};
     if(age<warning+duration)return {...base,active:!plate,stage:plate?"pressed":"active",progress:(age-warning)/duration};
     if(mine)return {...base,stage:"spent"};
@@ -673,13 +693,13 @@ window.CCGSystems=(()=>{
     if(!Number.isFinite(elapsed)||elapsed<0)return;
     const people=(players||[]).filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));
     for(const hazard of host.hazardRooms||[]){
-      if(!["counterweight","runeMine"].includes(hazard.type))continue;
+      if(!["counterweight","runeMine","ironMaw"].includes(hazard.type))continue;
       const mine=hazard.type==="runeMine",cells=(hazard.cells||[]).filter(q=>r486TriggeredCell(hazard,q)),
         units=[...new Set(cells.map(q=>q.r485Unit))],local=people.filter(p=>W.roomAt(world,p.x,p.y)===hazard.roomId&&!inSanctuary(world,p.x,p.y));
       for(const unit of units){
         const tileSet=cells.filter(q=>q.r485Unit===unit),length=mine?4:3;
         if(tileSet.length!==length||new Set(tileSet.map(q=>q.r485Segment)).size!==length)continue;
-        const occupied=local.some(p=>tileSet.some(q=>(mine||q.r485Segment===0)&&p.x===q.x&&p.y===q.y));
+        const occupied=local.some(p=>tileSet.some(q=>(mine||hazard.type==="ironMaw"||q.r485Segment===0)&&p.x===q.x&&p.y===q.y));
         let row=(Array.isArray(hazard.r486Activations)?hazard.r486Activations:[]).find(r=>r?.unit===unit);
         if(!row){
           if(!occupied)continue;
@@ -695,7 +715,7 @@ window.CCGSystems=(()=>{
         if(Number.isFinite(row.startedAt)){
           const age=elapsed-row.startedAt;
           if(mine&&age>=1850){row.spent=true;row.startedAt=null;continue}
-          if(!mine&&age>=3500)row.startedAt=null;
+          if(!mine&&age>=(hazard.type==="ironMaw"?5000:3500))row.startedAt=null;
         }
         if(occupied&&row.held!==true&&!Number.isFinite(row.startedAt)){
           row.startedAt=elapsed;row.serial=(Number.isSafeInteger(row.serial)&&row.serial>=0?row.serial:0)+1;
@@ -744,6 +764,10 @@ window.CCGSystems=(()=>{
     }else if(hazard.type==="gloomPrism"){
       if(q.r485Length!==2||q.r485Segment<0||q.r485Segment>1)return off;
       // Both linked lenses drain active light during the same charge.
+    }else if(hazard.type==="alarmConduit"){
+      if(q.r485Length!==3||q.r485Segment<0||q.r485Segment>2)return off;
+      // Three linked resonators ring in order; a shared charge raises alert only once.
+      delay=(reverse?2-q.r485Segment:q.r485Segment)*350;
     }else if(hazard.type==="siphonGrate"){if(q.r485Length!==3||q.r485Segment<0||q.r485Segment>2)return off}
     else return off;
     const start=warning+delay,end=start+hold;if(end>=period)return off;
@@ -752,8 +776,8 @@ window.CCGSystems=(()=>{
       progress:active?(within-start)/hold:prep?within/start:0};
   }
   function hazardCellState(hazard,x,y,elapsed=0){
-    if(["counterweight","runeMine"].includes(hazard?.type))return r486ActivationState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),Number(elapsed));
-    if(["crusher","gasVent","arcRune","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice"].includes(hazard?.type)){
+    if(["counterweight","runeMine","ironMaw"].includes(hazard?.type))return r486ActivationState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),Number(elapsed));
+    if(["crusher","gasVent","arcRune","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard?.type)){
       return r485HazardState(hazard,(hazard.cells||[]).find(q=>q.x===x&&q.y===y),elapsed);
     }
     if(hazard?.type==="arrows"&&hazard.r298ArrowMechanism&&hazard.r341Disabled)return {active:false,warning:false,firing:false,group:-1,progress:0};
@@ -798,7 +822,7 @@ window.CCGSystems=(()=>{
   // conductors) are either placed intact or rejected. Sparse islands preserve
   // a permanently safe cardinal network connecting every open threshold.
   function r485GalleryLayout(room,map,type,variant,entrances,blocked){
-    if(!["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice"].includes(type))return [];
+    if(!["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit","ironMaw"].includes(type))return [];
     const key=(x,y)=>x+","+y,inside=(x,y)=>x>=room.x&&x<=room.x+room.w&&y>=room.y&&y<=room.y+room.h;
     const dirs=[[1,0],[-1,0],[0,1],[0,-1]],open=(x,y)=>inside(x,y)&&map?.[y]?.[x]===0;
     const legal=(x,y)=>open(x,y)&&x>=room.x+2&&x<=room.x+room.w-2&&y>=room.y+2&&y<=room.y+room.h-2&&
@@ -856,9 +880,29 @@ window.CCGSystems=(()=>{
     return (schedule[floor]||r485GalleryTypes(floor,count)).slice(0,count);
   }
   // R492 extends the late campaign without changing the existing gallery budget.
-  function r492GalleryTypes(floor,count){
-    const plan=r486GalleryTypes(floor,count);
-    return plan.map(type=>floor===12&&type==="gasVent"?"aegisLattice":floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
+  function r492GalleryTypes(floor,count,run=null){
+    const plan=r486GalleryTypes(floor,count).map(type=>floor===12&&type==="gasVent"?"aegisLattice":floor===13&&type==="blade"?"echoSeal":floor===14&&type==="embers"?"flameJet":floor===15&&type==="crusher"?"gloomPrism":type);
+    // R505: new non-daily campaigns vary one repeat mechanism on the
+    // final four floors. Keep the crossbow and signature new gallery.
+    // Old checkpoints and daily challenges keep their established plan.
+    if(run?.r505GalleryMix!==1||run.daily||run.tutorialSandbox||typeof run.seed!=="string"||!run.seed||plan.length!==4)return plan;
+    // New non-daily runs alone receive the alarm gallery; existing seeds and daily plans retain their original schedule.
+    // Reserve one in four seed buckets. The other three retain the R505 roll.
+    if(floor===14&&run.r507AlarmMix===1&&W.hashString(run.seed+"-R507-ALARM-F14")%4===0){
+      plan[3]="alarmConduit";
+      return plan;
+    }
+    // Only new campaigns can roll this fourth slot. Use upper hash bits
+    // so it does not follow the floor 14 alarm's low-bit pattern.
+    if(floor===15&&run.r511MawMix===1&&!run.specialMode&&!run.tutorial&&
+       (W.hashString(run.seed+"-R511-MAW-F15")>>>16)%4===0){
+      plan[3]="ironMaw";
+      return plan;
+    }
+    const alternatives={12:["runeMine","counterweight","siphonGrate"],13:["counterweight","crusher","runeMine"],14:["siphonGrate","counterweight","echoSeal"],15:["runeMine","flameJet","aegisLattice"]}[floor];
+    if(!alternatives||plan[3]!==alternatives[0])return plan;
+    plan[3]=alternatives[W.hashString(run.seed+"-R505-GALLERY-F"+floor)%alternatives.length];
+    return plan;
   }
   // Keep two tiles of breathing room at every open room threshold.
   function r462SafeGallery(room,map,type,variant,blocked=null){
@@ -868,7 +912,7 @@ window.CCGSystems=(()=>{
       if((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0))entrances.push({x,y});
     }
     const safe=c=>map?.[c.y]?.[c.x]===0&&!blocked?.has(`${c.x},${c.y}`)&&!entrances.some(e=>Math.abs(e.x-c.x)+Math.abs(e.y-c.y)<=2);
-    if(["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
+    if(["crusher","gasVent","arcRune","counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit","ironMaw"].includes(type))return r485GalleryLayout(room,map,type,variant,entrances,blocked);
     const cells=r461GalleryCells(room,map,type,variant);
     if(type!=="arrows")return cells.filter(safe);
     // Reject whole lanes, never leave a projectile crossing a protected gap.
@@ -977,10 +1021,10 @@ window.CCGSystems=(()=>{
     for(const d of host.doors||[])if(Number.isInteger(d?.x)&&Number.isInteger(d?.y)){
       for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(Math.abs(dx)+Math.abs(dy)<=2)blocked.add(cell(d.x+dx,d.y+dy));
     }
-    const intended=floor>=5?r492GalleryTypes(floor,count):null;
+    const intended=floor>=5?r492GalleryTypes(floor,count,run):null;
     const placements=r478PlanHazardRooms(world,floor,count,choices,emergency,intended,blocked);
     for(const {room,type,cells,i,primary} of placements){
-      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"},echoSeal:{period:4200,warningMs:1150,activeMs:350,title:"ECHO SEAL CHAMBER"},flameJet:{period:3500,warningMs:1150,activeMs:1250,title:"DRAGON-FLAME CONDUITS"},gloomPrism:{period:3600,warningMs:1400,activeMs:850,title:"GLOOM PRISM GALLERY"},aegisLattice:{period:3400,warningMs:1250,activeMs:500,title:"AEGIS LATTICE GALLERY"}};
+      const profiles={crusher:{period:2950,warningMs:1100,activeMs:610,title:"CEILING PRESS GALLERY"},gasVent:{period:3150,warningMs:1050,activeMs:630,title:"POISON VENT CHAMBER"},arcRune:{period:3000,warningMs:1000,activeMs:390,title:"ARC RUNE CONDUITS"},counterweight:{period:3500,warningMs:1100,activeMs:600,title:"COUNTERWEIGHT HAMMER GALLERY"},runeMine:{period:1850,warningMs:1200,activeMs:650,title:"RUNE MINE CHAMBER"},siphonGrate:{period:2950,warningMs:1250,activeMs:700,title:"SIPHON GRATE VAULT"},echoSeal:{period:4200,warningMs:1150,activeMs:350,title:"ECHO SEAL CHAMBER"},flameJet:{period:3500,warningMs:1150,activeMs:1250,title:"DRAGON-FLAME CONDUITS"},gloomPrism:{period:3600,warningMs:1400,activeMs:850,title:"GLOOM PRISM GALLERY"},aegisLattice:{period:3400,warningMs:1250,activeMs:500,title:"AEGIS LATTICE GALLERY"},alarmConduit:{period:3700,warningMs:1500,activeMs:600,title:"ALARM CONDUIT GALLERY"},ironMaw:{period:5000,warningMs:1250,activeMs:550,title:"IRON MAW GALLERY"}};
       const profile=profiles[type],groups=profile?Math.max(...cells.map(q=>q.group))+1:type==="embers"?2:type==="blade"?3:4,mechanism=type==="arrows"?cells:[];
       const hazard={r298ArrowMechanism:mechanism.length>0,id:primary?`hazard-${floor}-${i}`:`hazard-${floor}-emergency-${i}`,roomId:room.id,type,cells,groups,period:type==="arrows"?2050:type==="blade"?2300:2550,warningMs:type==="arrows"?780:700,activeMs:type==="embers"?760:560,phase:Math.floor(world.random()*1200),title:type==="blade"?"PENDULUM BLADE GALLERY":type==="embers"?"EMBER-TILE VAULT":"ARROW-SLIT CROSSING",...(profile||{}),r489CanonicalGallery:true};
       host.hazardRooms.push(hazard);room.dedicatedHazard=true;room.hazardType=type;room.dangerous=true;
@@ -1283,7 +1327,7 @@ window.CCGSystems=(()=>{
     installDedicatedHazardRooms(world,host,run,rooms,used);
     installSkeletonHorde(world,host,run,rooms,used);
 
-    // Count Loadula remains separate from ordinary enemies. A Banishment Flask can make him vulnerable briefly.
+    // Count Veyr remains separate from ordinary enemies. A Banishment Flask can make him vulnerable briefly.
     const {countRoom:stalkRoom,deathRoom:deathStalkerRoom}=selectWardenSpawnRooms(world,host,rooms,run),sq=freeInRoom(world,stalkRoom,used);
     host.stalker={id:"count-loadula",name:C.stalker.name,...sq,x0:sq.x,y0:sq.y,active:false,seen:false,awake:false,moveCooldown:C.stalker.moveMs,stunMs:0,vulnerableMs:0,hp:C.stalker.banishHpBase+(run.floor||1)*2,maxHp:C.stalker.banishHpBase+(run.floor||1)*2,spawnTimer:(run.modifier?.id==="STALKER_ACTIVE"?9000:C.stalker.spawnDelayMs),near:false};
 
@@ -1552,7 +1596,7 @@ window.CCGSystems=(()=>{
     const defeatedIds=new Set((host.defeatedDeathStalkers||[]).map(id=>String(id)));
     // The independently serialized run can retain an exact floor Warden
     // clearance even when a legacy restore loses every host-level tombstone.
-    // Never apply a different floor or Count Loadula's clearance to this ID.
+    // Never apply a different floor or Count Veyr's clearance to this ID.
     const runFloor=Math.floor(Number(runState?.floor)||0);
     const hostFloor=Math.floor(Number(host.v142CampaignFloor??runFloor)||0);
     const record=runFloor>0&&runFloor===hostFloor?runState?.v142WardenFloors?.[String(runFloor)]:null;

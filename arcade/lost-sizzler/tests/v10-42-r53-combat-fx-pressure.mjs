@@ -13,7 +13,7 @@ assert.match(
 );
 assert.match(
   play,
-  /if\(projectileImpactFxAllowed\(\)\)\{burst\(e\.x,e\.y,impactCol,20,1\.35\);ring\(e\.x,e\.y,impactCol,28\)\}const owner=findLocal\(b\.owner\)\|\|p1;if\(owner\)r302PlayerImpact\(e,b\.power,b\.element,owner,\{x:-b\.dx,y:-b\.dy\}\)/,
+  /if\(projectileImpactFxAllowed\(\)\)\{burst\(e\.x,e\.y,impactCol,20,1\.35\);ring\(e\.x,e\.y,impactCol,28\)\}const owner=findLocal\(b\.owner\)\|\|p1;if\(owner\)r302PlayerImpact\(e,b\.power,b\.element,owner,\{x:-b\.dx,y:-b\.dy,weapon:"gun"\}\)/,
   "FX pressure must not skip projectile damage ownership"
 );
 assert.match(
@@ -74,7 +74,7 @@ const collision=new Function(local.slice(ownerStart,ownerEnd)+`
 `)();
 for(const allowed of [true,false])for(const knownOwner of [true,false])for(const pierce of [0,1]){
   const result=collision(allowed,knownOwner,pierce);
-  assert.deepEqual(result.calls,[["e1",4,"shock",knownOwner?"shooter":"fallback",{x:-1,y:-0}]],"FX pressure must preserve the actual directional damage owner and payload");
+  assert.deepEqual(result.calls,[["e1",4,"shock",knownOwner?"shooter":"fallback",{x:-1,y:-0,weapon:"gun"}]],"FX pressure must preserve the actual directional damage owner and payload");
   assert.equal(result.fx,allowed?2:0);
   assert.equal(result.pierce,0);
   assert.equal(result.ttl,pierce?10:0);

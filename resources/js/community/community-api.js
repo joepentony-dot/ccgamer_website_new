@@ -48,17 +48,23 @@ export async function listComments(gameSlug, limit = 50) {
   return { data: data ?? [], error };
 }
 
+// Use the same public, non-deleted game reviews as the home page.
 export async function listLatestComments(limit = 25) {
   const safeLimit = Math.max(1, Math.min(Number(limit) || 25, 100));
-
-  const { data, error } = await supabase
-    .from('latest_comments_public')
-    .select('id, profile_id, game_slug, content, created_at, display_name')
-    .order('created_at', { ascending: false })
-    .limit(safeLimit);
-
-  if (error) cLog('listLatestComments error', error);
-  return { data: data ?? [], error };
+  try {
+    const client = await window.ccgSupabase.getClient();
+    const { data, error } = await client.from('comments')
+      .select('game_key,body,created_at')
+      .eq('deleted', false)
+      .not('game_key', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(safeLimit);
+    if (error) throw error;
+    return { data: data ?? [], error: null };
+  } catch (error) {
+    cLog('listLatestComments error', error);
+    return { data: [], error };
+  }
 }
 
 export async function refreshMemberBadges(profileId) {
@@ -186,7 +192,7 @@ function aggregatePublicRatings(rows, limit) {
     .slice(0, limit);
 }
 
-export async function listTopRated(limit = 25) {
+export async function listTopRated(limit = 25, minimumVotes = 1) {
   const safeLimit = Math.max(1, Math.min(Math.floor(Number(limit) || 25), 100));
   const pageSize = 500;
   const maxRows = 5000;
@@ -206,7 +212,16 @@ export async function listTopRated(limit = 25) {
       if (expected === null) expected = count;
       if (expected !== count) throw Error('Community rankings changed during read; reload');
       rows.push(...data);
-      if (rows.length === expected) return {data: aggregatePublicRatings(rows, safeLimit), error:null};
+      if (rows.length === expected) {
+        // Split before truncation so a run of single 10s cannot displace the chart.
+        const all = aggregatePublicRatings(rows, expected);
+        return {
+          data: all.filter(game => game.rating_count >= minimumVotes).slice(0, safeLimit),
+          early: all.filter(game => game.rating_count < minimumVotes)
+            .sort((a, b) => b.rating_count - a.rating_count),
+          error: null
+        };
+      }
       if (data.length !== pageSize || rows.length > expected) throw Error('Incomplete community ratings');
     }
     throw Error('Incomplete community ratings');

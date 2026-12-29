@@ -21,7 +21,7 @@ try{
   const page=await browser.newPage();
   await page.setContent('<div class="system-buttons"></div>');
   await page.addScriptTag({content:[
-    'window.S={isEnabled:()=>true};',
+    'window.__sfx=[];window.S={isEnabled:()=>true,sfx:key=>window.__sfx.push(key)};',
     'window.CCG_ASSET_OVERRIDES={audio:{voice:{}}};',
     'window.run={floor:1};window.mode="playing";',
     'window.p1={id:"P1",health:8,maxHealth:8};window.p2=null;',
@@ -60,12 +60,23 @@ try{
       if(!cue)throw new Error("recorded voice cue must exist for "+key);
       api.stop("test-reset");
       const before=window.__voiceInstances.length;
+      const beforeSfx=window.__sfx.length;
       const started=api.lines[key]
         ? api.say(key,{cooldown:0,priority:100,interrupt:true})
         : api.sayDialogue(key,"Recorded cue "+key,{cooldown:0,priority:100,interrupt:true});
       await new Promise(resolve=>setTimeout(resolve,0));
       const created=window.__voiceInstances.slice(before).filter(audio=>audio.url===pack.src&&!audio.muted);
       const audio=created.length?created[created.length-1]:null;
+      // R506 keeps the saved encounter key. Both owner takes speak the old
+      // name, so the director must provide one alert without playing either.
+      if(key==="loadula"){
+        const repeated=api.say(key);
+        rows.push({key,selected:"alert",started:Boolean(started),repeated,
+          ownerId,takes:owner.alternates[key],created:window.__voiceInstances.length-before,
+          sounds:window.__sfx.slice(beforeSfx),active:api.state.active?.key||null});
+        api.stop("test-reset");
+        continue;
+      }
       rows.push({key,selected:ownerCue?"R169":"R69",started:Boolean(started),created:created.length,currentTime:audio?Number(audio.currentTime):null,expected:Number(cue.start)});
       api.stop("test-reset");
     }
@@ -88,10 +99,20 @@ try{
 
   for(const row of results.rows){
     assert.equal(row.started,true,row.key+" must start through the real voice director");
+    if(row.key==="loadula"){
+      assert.equal(row.ownerId,"vc028");
+      assert.deepEqual(row.takes,["vc028","vc141"],"both old owner takes remain catalogued");
+      assert.deepEqual(row.sounds,["alert"],"Count Veyr must play exactly one warning");
+      assert.equal(row.repeated,false,"repeat encounter must respect cooldown");
+      assert.equal(row.created,0,"no legacy or alternate speech may start");
+      assert.equal(row.active,null,"no stale voice may remain active");
+      continue;
+    }
     assert.ok(row.created>=1,row.key+" must create the selected "+row.selected+" sprite audio");
     assert.ok(Math.abs(row.currentTime-row.expected)<0.001,row.key+" must seek to its recorded cue start");
   }
-  assert.equal(results.rows.filter(row=>row.selected==="R169").length,124,"all 124 newly recorded keys must select R169");
+  assert.equal(results.rows.filter(row=>row.selected==="R169").length,123,"every other owner key must select R169");
+  assert.deepEqual(results.rows.filter(row=>row.selected==="alert").map(row=>row.key),["loadula"]);
   assert.equal(results.rows.filter(row=>row.selected==="R69").length,3,"three uncovered merchant dialogue keys must retain R69 fallback");
   assert.equal(results.levelUp.created,true,"authoritative ccg:level-up must start the R169 Level Up clip");
   assert.ok(results.levelUp.expectedStarts.some(start=>Math.abs(results.levelUp.currentTime-start)<0.001),
@@ -151,7 +172,7 @@ try{
   assert.equal(death.spoken,true,"death event must start recorded speech, not merely show the overlay");
 
   console.log("R176 voice event routing passed: opening welcome, bronze key pickup and death recording.");
-  console.log("R169 recorded voice browser catalogue passed: 124 owner keys + 3 R69 fallback keys + authoritative Level Up event.");
+  console.log("R169 recorded voice browser catalogue passed: 123 owner recordings + Count Veyr alert + 3 R69 fallback keys + authoritative Level Up event.");
 }finally{
   await browser.close();
 }

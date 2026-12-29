@@ -5,7 +5,7 @@ const BUCKET='ccg-arcade-assets';
 const MAX_FILE_BYTES=25*1024*1024;
 const CUE_GROUPS=[
   ['Core Gameplay',[
-    ['welcome','Welcome','Welcome to The Lost Sizzler. Good luck down there.'],
+    ['welcome','Welcome','Welcome to Dungeon Carnage. Good luck down there.'],
     ['hurt','Player Hurt','Ow!'],
     ['lowHealth','Low Health','Low health.'],
     ['noAmmo','Low Ammo','Ammo low.'],
@@ -25,7 +25,7 @@ const CUE_GROUPS=[
   ]],
   ['Enemies & Special Encounters',[
     ['deathStalker','Death Stalker','Death Stalker nearby. Keep moving.'],
-    ['loadula','Count Loadula','Count Loadula!'],
+    ['loadula','Count Veyr','Count Veyr!'],
     ['namedEnemy','Named Enemy','Named enemy ahead.'],
     ['gildedElf','Gilded Elf Appears','Gilded Elf! Catch him!'],
     ['gildedFive','Gilded Elf — Five Seconds','Five seconds!'],
@@ -158,7 +158,7 @@ async function upload(event){
       if(result.error){await supabase.storage.from(BUCKET).remove([path]);throw result.error}
       completed++;
     }
-    status(`${completed} recording${completed===1?'':'s'} added to ${info.label}. Reload The Lost Sizzler to use the updated voice pack.`,'success');
+    status(`${completed} recording${completed===1?'':'s'} added to ${info.label}. Reload Dungeon Carnage to use the updated voice pack.`,'success');
     event.target.reset();$('#voice-enabled').checked=true;populateCueSelect();$('#voice-cue').value=cue;previewFiles();await loadRows();
   }catch(error){console.error('[lost-sizzler-voices]',error);status(`${completed?`${completed} recording${completed===1?' was':'s were'} uploaded before the error. `:''}${error?.message||'Voice upload failed.'}`,'error');await loadRows()}
   finally{button.disabled=false}
@@ -194,7 +194,7 @@ async function actions(event){
 
 async function init(){
   if(!await ensureRole(['admin','superadmin']))return;
-  await initAdminNav({pageLabel:'Lost Sizzler Voice Overrides',active:'voices'});
+  await initAdminNav({pageLabel:'Dungeon Carnage Voice Overrides',active:'voices'});
   await startAccessMonitor();supabase=await getClient();populateCueSelect();
   $('#voice-files').addEventListener('change',previewFiles);
   $('#voice-upload-form').addEventListener('submit',upload);

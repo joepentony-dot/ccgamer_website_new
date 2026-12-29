@@ -94,3 +94,29 @@
     box-shadow:0 0 0 2px #050710,0 0 0 3px var(--cabinet-light),0 0 9px 3px var(--spill),0 0 20px var(--spill);
   }
 }
+
+/* Keep the local HUD in the right wing, clear of the 24–76% PAL aperture. */
+.ccg-library-score { display:none; }
+@media (min-width:960px) and (hover:hover) and (pointer:fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) > .ccg-library-score {
+    display:block;
+    position:absolute;
+    z-index:2;
+    right:2%;
+    width:20%;
+    top:39%;
+    padding:0.45em 0.2em;
+    box-sizing:border-box;
+    pointer-events:none;
+    color:#edf8ff;
+    background:#050b18f5;
+    border:1px solid var(--cabinet-light,#60deff);
+    box-shadow:inset 0 0 10px #1686d536,0 0 7px #020510;
+    text-align:center;
+    font:700 clamp(10px,1vw,15px)/1.25 monospace;
+    letter-spacing:.06em;
+    border-radius:5px;
+  }
+  .ccg-c64-screen-stage > .ccg-library-score + .ccg-library-score { top:56% !important; }
+  .ccg-library-score strong { display:block; color:#ffda75; font-size:1.16em; }
+}

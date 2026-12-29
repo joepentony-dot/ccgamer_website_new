@@ -59,3 +59,29 @@ test('partial terminal streak remains diagnosable without cancelling until manag
  x.h.dispose();assert.equal(reports.length,1);assert.equal(reports[0].reason,'terminal-match-not-confirmed-on-exit');assert.equal(reports[0].maxTerminalFrames,12);
  assert(x.calls.includes('cancel'));assert(!x.calls.some(c=>Array.isArray(c)&&c[0]==='finish'));
 });
+
+for(const when of ['before receipt','after board dispatch','before recovered receipt']){
+ test('Dropzone leaves cabinet / '+when,async t=>{
+  let active=true;
+  const calls=[],reply=Promise.withResolvers();
+  const x=setup({host:{isCurrent:()=>active},transport:{
+   async finish(){calls.push('finish');return when==='before recovered receipt'?null:reply.promise;},
+   async status(){calls.push('status');return reply.promise;},
+   async board(limit){calls.push('board-'+limit);active=false;return [];},
+   async personalBest(){calls.push('best');return null;}
+  }});
+  t.after(()=>x.h.dispose());
+  await arm(x);
+  let pending=finish(x);
+  if(when==='before recovered receipt'){
+   await pending;assert.equal(x.h.phase,'submission-unknown');
+   pending=x.h.checkStatus();
+  }
+  if(when!=='after board dispatch')active=false;
+  reply.resolve(receipt('recorded',when!=='before recovered receipt'));
+  assert.equal((await pending).status,'recorded');
+  assert.deepEqual(calls,when==='before recovered receipt'?['finish','status']:
+   when==='after board dispatch'?['finish','board-10']:['finish']);
+  assert.equal(x.events.some(Array.isArray),false);
+ });
+}

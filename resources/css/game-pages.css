@@ -2821,3 +2821,8 @@
     font-variant-numeric: tabular-nums;
     font-weight: 700;
 }
+
+/* Wide media in a sibling must not stretch the single mobile grid track. */
+@media (max-width: 900px) {
+    .ccg-page--single-game .game-shell { grid-template-columns: minmax(0, 1fr); }
+}

@@ -131,7 +131,7 @@ for(const kind of ["blade","crusher","counterweight","arrows","embers","gasVent"
   const player={id:"P1",x:3,y:4,health:10,mana:10},trap={id:"test",type:kind,roomId:2,period:2300,title:"test"};
   const state={warning:true,active:false,group:0,cycle:0},sounds=[],voices=[],damage=[],impacts=[],labels=[];
   const contactHost={floorElapsed:100,hazardRooms:[trap]};
-  const contactScope={host:contactHost,run:{elapsed:0},world:{},localPlayers:()=>[player],W:{roomAt:()=>2},SYS:{hazardCellState:()=>state,inSanctuary:()=>false},S:{sfx:(name)=>sounds.push(name)},window:{CCGLostSizzlerVoice:{say:(name)=>voices.push(name)}},P:{red:"red",orange:"orange",green:"green",cyan:"cyan"},C:{player:{ammoFlashMs:250}},burst:(...args)=>impacts.push(args),floatText:(...args)=>labels.push(args),sync(){},authoritativeDamagePlayer:(...args)=>{damage.push(args);if(allowDamage)args[0].health-=args[1]}};
+  const contactScope={mode:"playing",r491InBriefing:()=>false,host:contactHost,run:{elapsed:0},world:{},localPlayers:()=>[player],W:{roomAt:()=>2},SYS:{hazardCellState:()=>state,inSanctuary:()=>false},S:{sfx:(name)=>sounds.push(name)},window:{CCGLostSizzlerVoice:{say:(name)=>voices.push(name)}},P:{red:"red",orange:"orange",green:"green",cyan:"cyan"},C:{player:{ammoFlashMs:250}},burst:(...args)=>impacts.push(args),floatText:(...args)=>labels.push(args),sync(){},authoritativeDamagePlayer:(...args)=>{damage.push(args);if(allowDamage)args[0].health-=args[1]}};
   const update=new Function(...Object.keys(contactScope),play.slice(contactStart,contactEnd)+"\nreturn updateDedicatedHazards;")(...Object.values(contactScope));
   update(16);update(16);
   assert.deepEqual(sounds,["hazardwarn"]);assert.deepEqual(voices,["hazardWarning"]);assert.equal(damage.length,0);

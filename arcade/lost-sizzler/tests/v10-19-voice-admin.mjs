@@ -28,7 +28,7 @@ assert.match(director,/Array\.isArray\(value\)/,"voice director accepts multiple
 assert.match(director,/list\.length>1\?list\.filter\(src=>src!==last\)/,"voice director avoids immediate repeats when variants exist");
 assert.doesNotMatch(director,/speakText\(|SpeechSynthesisUtterance|speechSynthesis\.speak/,"failed custom audio must never fall back to browser speech");
 assert.match(voicePage,/id="voice-upload-form"/,"dedicated voice upload page is present");
-assert.match(voicePage,/Lost Sizzler Voice Pack/,"voice library UI is present");
+assert.match(voicePage,/Dungeon Carnage Voice Pack/,"voice library UI is present");
 assert.match(voiceAdmin,/\['gildedElf','Gilded Elf Appears'/,"Gilded Elf voice cue is administered");
 assert.match(voiceAdmin,/\['bountyStart','Dungeon Bounty'/,"rare-event bounty start cue matches the live voice system");
 assert.match(voiceAdmin,/data-action="default"/,"admin can return a cue to the approved game recording/silence policy");
@@ -36,4 +36,4 @@ assert.match(voiceAdmin,/data-action="test"/,"admin can test individual cues");
 assert.match(adminNav,/lost-sizzler-voices\.html/,"voice overrides are linked from the main admin navigation");
 assert.match(migration,/'voice'/,"database asset-group constraint permits voice assets");
 
-console.log("V10.19 Lost Sizzler voice admin regression checks passed");
+console.log("V10.19 Dungeon Carnage voice admin regression checks passed");

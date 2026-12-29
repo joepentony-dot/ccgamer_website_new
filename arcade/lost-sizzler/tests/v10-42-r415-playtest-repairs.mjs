@@ -43,7 +43,20 @@ for(const [id,fn,counts] of [
  const run={tutorialSandbox:true,trainingChamber:id,floor:1};
  const a=training.r413TrainingLayout("R413-"+id,run),spawn=(training[fn]||SYS[fn])(a.world,a.host,run);
  assert.ok(spawn&&training.r413InstallInstructor(a.world,a.host,run,spawn));
- assert.equal(a.world.rooms.length,2);assert.equal(a.world.map.flat().filter(x=>x===0).length,161);assert.notEqual(a.world.startRoomId,a.host.trainingFixture.roomId);
+ assert.equal(a.world.rooms.length,2);
+ const blade=id==="trap-basics";
+ assert.equal(a.world.map.flat().filter(x=>x===0).length,blade?143:161,id);
+ if(blade){
+   // Three banks seal six bypass tiles each. Keep all nine crossings and both waiting strips open.
+   const cells=a.host.hazardRooms[0].cells;
+   assert.equal(cells.length,9);
+   for(let y=10;y<=18;y++)for(let x=10;x<=22;x++){
+     const bank=[13,16,19].includes(x),lane=y>=13&&y<=15;
+     assert.equal(a.world.map[y][x],bank&&!lane?1:0,`blade layout ${x},${y}`);
+     assert.equal(cells.some(q=>q.x===x&&q.y===y),bank&&lane,`blade coverage ${x},${y}`);
+   }
+ }
+ assert.notEqual(a.world.startRoomId,a.host.trainingFixture.roomId);
  assert.equal(JSON.stringify([a.host.enemies.length,a.host.items.length,a.host.shops.length,a.host.hazardRooms.length]),JSON.stringify(counts));
  assert.equal(a.host.floorElapsed,0);assert.ok(W.playerWalkable(a.world.map,spawn.x,spawn.y,a.host));
  const npc=a.host.r413Instructor,start=a.world.start;
@@ -125,7 +138,20 @@ contract.p.x=10;assert.equal(contract.preview(),null);
 console.log("R418 explicit contract acceptance and idempotent reward checks PASS");
 assert.match(render,/for\(const resident of host\.r414Residents/);
 assert.match(play,/r413InstructorInteraction\(p\);r418RecordQuestDeparture\(p\)/);
-assert.match(play,/if\(run\?\.tutorialSandbox&&world\?\.r413Training\)return;/);
+// A room transition can publish the run, world and host flags in any order.
+// Exercise the installed function's guard and the normal campaign countdown.
+{
+ const from=play.indexOf("function updateRoomEvents(dt)"),to=play.indexOf("function processAchievements()",from);
+ assert.ok(from>=0&&to>from);
+ const step=new Function("run","world","host","dt",play.slice(from,to)+"\nupdateRoomEvents(dt);");
+ for(let mask=0;mask<8;mask++){
+  const sampleRun=mask&1?{tutorialSandbox:true}:{};
+  const sampleWorld=mask&2?{r413Training:true}:{};
+  const sampleHost={nextEvent:500,...(mask&4?{trainingFixture:{id:"trap-basics"}}:{})};
+  step(sampleRun,sampleWorld,sampleHost,16);
+  assert.equal(sampleHost.nextEvent,mask?500:484,"training event clock, flag mask "+mask);
+ }
+}
 const lo=core.indexOf("function r415LevelCard("),hi=core.indexOf("function showNextLevelChoice(",lo);
 const ui=new Function(core.slice(lo,hi)+"return {card:r415LevelCard,art:r415LevelArt}")();
 for(const id of ["might","vitality","agility","endurance","luck","arcana"])for(const value of [5,6,9,10,15]){
@@ -140,21 +166,39 @@ console.log("R412–R415 authored practice, fantasy scenery, Sanctuary resident 
 // R416: NPC markers must not enter the large label renderer.
 const markerStart=render.indexOf("function merchantInteractionLabel("),markerEnd=render.indexOf("// R286:",markerStart);
 assert.ok(markerStart>=0&&markerEnd>markerStart);
-const markerCalls=[],markerCtx={save(){markerCalls.push("save")},restore(){markerCalls.push("restore")},beginPath(){},arc(...args){markerCalls.push(["arc",...args])},fill(){},stroke(){},fillText(...args){markerCalls.push(["text",...args])}};
-const marker=new Function("C","ctx",render.slice(markerStart,markerEnd)+"return {merchantInteractionLabel,r416NpcMarker}")({tile:40},markerCtx);
-assert.equal(marker.merchantInteractionLabel({}),"$");
-assert.equal(marker.merchantInteractionLabel({v142Alchemist:true}),"A");
-for(const glyph of ["!","?","…","i","$","A"])marker.r416NpcMarker({x:0,y:30},"#fff",glyph);
-assert.equal(markerCalls.filter(x=>x==="save").length,6);
-assert.equal(markerCalls.filter(x=>x==="restore").length,6);
-assert.equal(markerCalls.filter(x=>Array.isArray(x)&&x[0]==="arc"&&x[3]<=8&&x[3]>=5).length,6);
-assert.equal(markerCalls.filter(x=>Array.isArray(x)&&x[0]==="text").map(x=>x[1]).join(""),"!?…i$A");
+// R510: exercise real paint commands. No arc/text method is supplied to
+// the in-world renderer, even when the active speaker is directly above us.
+const markerCalls=[],markerCtx={save(){markerCalls.push("save")},restore(){markerCalls.push("restore")},fillRect(...args){markerCalls.push(args)}};
+const camera={x:0,y:0,w:640,h:360},hero={x:3,y:5},distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const markerFactory=new Function("C","ctx","mode","md","focus","view",render.slice(markerStart,markerEnd)+"return {merchantInteractionLabel,r416NpcMarker,r510DrawDirections}");
+for(const tile of [28,42,64]){
+ const marker=markerFactory({tile},markerCtx,"playing",distance,hero,camera);
+ assert.equal(marker.merchantInteractionLabel({}),"$");
+ assert.equal(marker.merchantInteractionLabel({v142Alchemist:true}),"A");
+ for(const [glyph,verb] of [["!","Quest"],["?","Reward"],["…","Progress"],["i","Talk"],["$","Trade"],["A","Brew"]]){
+   const hints=[];
+   markerCalls.length=0;
+   marker.r416NpcMarker({x:10,y:30},"#fff",glyph,{x:3,y:4},hints);
+   assert.equal(markerCalls.shift(),"save");assert.equal(markerCalls.pop(),"restore");assert.ok(markerCalls.length>=8);
+   for(const [x,y,w,h] of markerCalls){
+     assert.ok(y>=30+tile*.6&&y+h<=30+tile&&x>=10&&x+w<=10+tile);
+     assert.ok(x+w<=10+tile*.4||x>=10+tile*.6);
+   }
+   assert.deepEqual(hints.map(h=>h.arrow+h.verb),["↑"+verb]);
+ }
+ const hints=[];
+ for(const [x,y] of [[3,6],[4,5],[2,5],[3,7],[4,4]])marker.r416NpcMarker({x:10,y:30},"#fff","i",{x,y},hints);
+ assert.deepEqual(hints.map(h=>h.arrow),["↓","→","←"]);
+ markerFactory({tile},markerCtx,"questdialogue",distance,hero,camera).r416NpcMarker({x:10,y:30},"#fff","i",{x:3,y:4},hints);
+ marker.r416NpcMarker({x:641,y:30},"#fff","i",{x:3,y:4},hints);
+ assert.equal(hints.length,3);
+}
 assert.ok(!render.includes("CONTRACT ACTIVE")&&!render.includes("ALCHEMIST — STEP ON"));
 assert.ok(!render.includes('label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT"'));
 assert.match(render,/md\(questNpc,focus\)<=2[^\n]*r416NpcMarker/);
 assert.match(render,/md\(resident,focus\)<=2[^\n]*r416NpcMarker/);
 assert.match(render,/md\(t,focus\)<=2\)r416NpcMarker/);
-console.log("R416 compact NPC marker checks PASS");
+console.log("R416/R510 boot-level NPC cues and adjacent directions PASS");
 // R417: solid stationary NPCs, adjacent shop entry and movement guard.
 const npcStart=play.indexOf("function r417NpcAt("),npcEnd=play.indexOf("\nfunction ",play.indexOf("function diagonalClear(",npcStart)+10);
 const moveStart=play.indexOf("function movePlayer("),moveEnd=play.indexOf("function dashPlayer(",moveStart);
@@ -228,6 +272,7 @@ let mode="playing",run=null,host=null,world=null,p1=null,p2=null,score=0,won=fal
 let fireBuffer1=0,fireBuffer2=0,enemyCD=0,projectileCD=0,sendCD=0,worldCD=0,surroundCD=0,specialCD=0,move1=0,move2=0,fire1=0,fire2=0,toastTimer=0,lowHealthCD=0,inventoryReminderMs=0,lastAmbientMessage="",shake=0,damageFlash=0;
 const bullets=[],enemyBullets=[],particles=[],rings=[],floaters=[],hazards=[],levelQueue=[],toastQueue=[],pendingItems=new Map(),questDone=new Set(),remote=new Map(),enemyVisuals=new Map(),cameras=new Map(),explored=new Map(),campStates=new Map(),roomVisits=new Map(),playerTrails=new Map(),stats={},canvas={width:16,height:16},ctx={clearRect(){},fillRect(){}},P={black:"#000"};
 let r491Course=null,r491CourseRetryIndex=null;const R491_TRAINING_ORDER=["quest-basics"];
+const r505UpgradeButton=()=>{};
 let target=null,time=1,focusCalls=0,syncCalls=0,active=true,started=0,fullscreenAccepted=true;
 const input=new Set(),md=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),W={roomAt:()=>1},S={sfx(){},setMusicLevel(){},setStalkerNear(){},setNamedEnemy(){},startMusic(){}},
 performance={now:()=>time},focusGameplayKeyboard=()=>{focusCalls++},sync=()=>{syncCalls++},updateQuests=()=>{},showToast=()=>{},gamepadDirection=()=>null;

@@ -1,4 +1,4 @@
-/* The Lost Sizzler V10.41 — landing-page hierarchy and major notification priority. */
+/* Dungeon Carnage V10.41 — landing-page hierarchy and major notification priority. */
 (()=>{
   "use strict";
   if(window.__CCG_LOST_SIZZLER_V141_LANDING_NOTIFICATION_POLISH__)return;
@@ -41,7 +41,7 @@
     if(retireVersionObserver())return false;
     if(window.CCGLostSizzlerVersion?.state?.outdated===true)return false;
     const subtitle=document.querySelector(".brand p");
-    if(subtitle&&subtitle.textContent!==`THE LOST SIZZLER — ${RELEASE}`)subtitle.textContent=`THE LOST SIZZLER — ${RELEASE}`;
+    if(subtitle&&subtitle.textContent!==`DUNGEON CARNAGE — ${RELEASE}`)subtitle.textContent=`DUNGEON CARNAGE — ${RELEASE}`;
     const badge=document.querySelector(".build-badge");
     if(badge&&!/UPDATE AVAILABLE/i.test(badge.textContent||"")&&badge.textContent!==`BUILD ${RELEASE}`)badge.textContent=`BUILD ${RELEASE}`;
     return true;
@@ -59,7 +59,7 @@
   function majorPriority(title){
     const text=String(title||"").toUpperCase();
     if(/NEW DUNGEON BOUNTY|DUNGEON BOUNTY|BOUNTY START/.test(text))return 110;
-    if(/GAME OVER|RUN OVER|WEEKLY.*OVER|FINAL XP WARNING|PERMA|DEATH STALKER|COUNT LOADULA|HORDE WARDEN|WARDEN|BOSS|SIGIL LOCKDOWN|ARENA LOCKDOWN|TIMED CHAMBER|FLOOR MUTATION|NEW FLOOR MUTATION|BANISHMENT READY/.test(text))return 100;
+    if(/GAME OVER|RUN OVER|WEEKLY.*OVER|FINAL XP WARNING|PERMA|DEATH STALKER|COUNT VEYR|HORDE WARDEN|WARDEN|BOSS|SIGIL LOCKDOWN|ARENA LOCKDOWN|TIMED CHAMBER|FLOOR MUTATION|NEW FLOOR MUTATION|BANISHMENT READY/.test(text))return 100;
     if(/OBJECTIVE|MAIN KEY|EXIT SIGIL|BRONZE KEY|GENERATOR|SCOUT FOUND|RESCUE|LEVEL UP|GILDED ELF|GOLDEN ROOM|MIMIC|TRAP WARNING|GAMBLER|SECRET.*REVEALED|SECRET DOOR/.test(text))return 70;
     return 10;
   }
@@ -68,7 +68,7 @@
     const text=String(title||"").toUpperCase();
     if(/BOUNTY/.test(text))return"★";
     if(/KEY|SIGIL/.test(text))return"◆";
-    if(/DEATH|GAME OVER|STALKER|LOADULA|TRAP|BOSS|WARDEN/.test(text))return"!";
+    if(/DEATH|GAME OVER|STALKER|VEYR|TRAP|BOSS|WARDEN/.test(text))return"!";
     if(/OBJECTIVE|GENERATOR|RESCUE/.test(text))return"◎";
     if(/LEVEL/.test(text))return"↑";
     return tone==="red"?"!":"✦";
@@ -97,6 +97,7 @@
     panel.querySelector(".major-copy span").textContent=String(text||"");
     panel.dataset.visible="true";document.body.dataset.ccgMajorNotification="true";state.majorUntil=performance.now()+ms;
     clearTimeout(state.majorTimer);state.majorTimer=setTimeout(closeMajor,ms);
+    if(typeof r506ImportantReport==="function")r506ImportantReport(title,text,panel.dataset.tone,ms);
     return true;
   }
 
@@ -106,7 +107,7 @@
     const original=window.showToast;state.originalToast=original;
     const wrapped=function showToastV141Priority(title,text,tone,duration){
       const priority=majorPriority(title),now=performance.now(),retain=Boolean(arguments[4]?.retain);
-      if(priority>=100){
+      if(priority>=100||(/ RESPAWNS — SCORE HALVED$/i.test(title)&&typeof r506MobileReports==="function"&&r506MobileReports())){
         // Major events bypass the ordinary pickup queue and immediately own the top notification area.
         return showMajor(title,text,tone,duration||8000);
       }

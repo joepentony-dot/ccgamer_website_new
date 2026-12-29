@@ -21,7 +21,7 @@ const roomAt=(w,x)=>Number(x)<12?1:Number(x)>=20?2:-1;
 const context={
   console,
   window:{
-    CCG_CONFIG:{stalker:{name:"Count Loadula",banishPromptDistance:8}},
+    CCG_CONFIG:{stalker:{name:"Count Veyr",banishPromptDistance:8}},
     CCGProgression:{
       armourCap,
       firstInventory:()=>-1,
@@ -192,8 +192,8 @@ assert.equal(countOnly.ctx.permanentlyBanish(countOnly.count,countOnly.ctx.p1),t
 assert.equal(countOnly.ctx.hitStalker({x:countOnly.count.x,y:countOnly.count.y,power:999,owner:"p1"}),true);
 assert.equal(countOnly.count.v142WardenDefeated,true);
 assert.deepEqual(Array.from(countOnly.ctx.run.v142DefeatedWardenIds?.["4"]||[]),["count-loadula"],
-  "The real Count Loadula kill must persist an independent exact-floor tombstone");
-assert.deepEqual(countBadges,[],"Count Loadula must not grant the Death Stalker achievement");
+  "The real Count Veyr kill must persist an independent exact-floor tombstone");
+assert.deepEqual(countBadges,[],"Count Veyr must not grant the Death Stalker achievement");
 
 function killAtOccupiedCell(kind){
   const fixture=soloEncounter(),{ctx,death}=fixture;
@@ -478,7 +478,7 @@ for(const asCount of [false,true]){
   assert.equal(ctx.activateBanishment(ctx.p1),false);
   assert.match(notices.at(-1).title,/WARD-BREAK SIGHT BLOCKED/,"B explains the actual blocked target");
   assert.match(notices.at(-1).message,/No charge spent/,"Blocked feedback confirms no payment");
-  assert.match(notices.at(-1).message,asCount?/Count Loadula/:/Death Stalker/);
+  assert.match(notices.at(-1).message,asCount?/Count Veyr/:/Death Stalker/);
   assert.equal(JSON.stringify(ctx.p1.inventory),initial,"Closed gate must preserve exact Flask");
   assert.equal(ctx.run.stats.wardsBroken||0,0);
   ctx.host=JSON.parse(JSON.stringify(ctx.host));
@@ -534,7 +534,7 @@ const wardRender={
   window:{CCGDungeonEnemyIdentity:{label(){return null}}},
   host:{stalker:null},run:{floor:5},focus:{x:4,y:4},
   performance:{now(){return 10000}},
-  C:{tile:40,stalker:{name:"Count Loadula"},enemy:{followerLightRadius:5}},
+  C:{tile:40,stalker:{name:"Count Veyr"},enemy:{followerLightRadius:5}},
   P:{red:"red",purple:"purple",white:"white",gold:"gold",cyan:"cyan"},
   ctx:wardCanvas,tileInRenderView(){return true},visibleTo(){return true},
   enemyScreen:e=>({x:e.x*40,y:e.y*40}),ws:(x,y)=>({x:x*40,y:y*40}),
@@ -573,7 +573,7 @@ const brokenDeath={...sealedDeath,v142WardBroken:true,v142WardState:"broken",hp:
 checkWardenRender(()=>wardRender.renderEnemy(brokenDeath),"VULNERABLE",1);
 checkWardenRender(()=>wardRender.renderEnemy({...brokenDeath,v142WardState:"defeated"}),"INDESTRUCTIBLE",0);
 wardRender.host.stalker={id:"count-loadula",x:4,y:4,awake:true,vulnerableMs:0,hp:31,maxHp:47,hpBarMs:5000};
-checkWardenRender(()=>wardRender.renderCount(),"COUNT LOADULA",0);
+checkWardenRender(()=>wardRender.renderCount(),"COUNT VEYR",0);
 wardRender.host.stalker.v142WardBroken=true;wardRender.host.stalker.v142WardState="broken";
 checkWardenRender(()=>wardRender.renderCount(),"VULNERABLE",1);
 wardRender.host.stalker.v142WardBroken=false;wardRender.host.stalker.vulnerableMs=200;
@@ -640,7 +640,7 @@ assert.equal(r171Guard(r173FreshHost,r173Saved).alive,false,
 const r173WrongSource={floor:4,v142WardenFloors:{"4":{resolved:true,resolvedSourceId:"count-loadula"}}};
 const r173WrongFloor={floor:5,v142WardenFloors:{"4":{resolved:true,resolvedSourceId:r171Id}}};
 assert.equal(r171Guard(r171Missing(),r173WrongSource).id,r171Id,
-  "Count Loadula's clearance must not remove the unbeaten Death Stalker");
+  "Count Veyr's clearance must not remove the unbeaten Death Stalker");
 assert.equal(r171Guard(r171Missing(),r173WrongFloor).id,r171Id,
   "A prior floor's clearance must not suppress a new floor Warden");
 console.log("PASS R173 serialised exact-source defeat survives lost host tombstones");
@@ -657,7 +657,7 @@ assert.equal(r171Guard(r174Host,r174Ledger),null,
 assert.deepEqual(Array.from(r174Host.defeatedDeathStalkers),[r171Id],
   "A missing Death Stalker host ledger must be repaired from the run record");
 assert.equal(r174Host.stalker.permanentlyBanished,true,
-  "Previously defeated Count Loadula must remain banished after host recreation");
+  "Previously defeated Count Veyr must remain banished after host recreation");
 assert.equal(r174Host.stalker.awake,false);
 assert.equal(r174Host.stalker.hp,0);
 assert.equal(r174Host.stalker.v142WardenDefeated,true);
@@ -672,7 +672,7 @@ const r174NewRun={floor:4,v142DefeatedWardenIds:{}};
 assert.equal(r171Guard(r174Unbeaten,r174NewRun)?.id,r171Id,
   "A fresh run may still reconstruct an actually unbeaten Death Stalker");
 assert.equal(r174Unbeaten.stalker.permanentlyBanished,false,
-  "A fresh run must not inherit an old Count Loadula defeat");
+  "A fresh run must not inherit an old Count Veyr defeat");
 const r174NextFloor=r171Missing({
   v142CampaignFloor:5,deathStalkerId:"death-stalker-floor-5",
   stalker:{id:"count-loadula",awake:false,permanentlyBanished:false,spawnTimer:100}

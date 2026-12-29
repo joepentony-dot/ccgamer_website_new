@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read=n=>fs.readFileSync(new URL('../js/'+n,import.meta.url),'utf8');
 const core=read('game-core.js'),systems=read('systems.js'),play=read('game-play.js');
-const C={worldHeight:64,worldWidth:64,enemy:{lineOfSightRange:10},stalker:{name:'Count Loadula',banishHpBase:8,banishPromptDistance:8,startFloor:2,enabled:true,moveMs:850,spawnDelayMs:90000,drainDistance:6,nearDistance:18,drainPerSecond:10,hitDamage:3}};
+const C={tile:42,worldHeight:64,worldWidth:64,enemy:{lineOfSightRange:10},stalker:{name:'Count Loadula',banishHpBase:8,banishPromptDistance:8,startFloor:2,enabled:true,moveMs:850,spawnDelayMs:90000,drainDistance:6,nearDistance:18,drainPerSecond:10,hitDamage:3}};
 const walk=(map,x,y,h)=>map[y]?.[x]===0&&!(h?.doors||[]).some(d=>d.x===x&&d.y===y&&(d.locked||!d.open));
 const W={hashString:()=>12134,roomAt:(w,x,y)=>w.rooms.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.id??-1,playerWalkable:walk,walkable:walk,sameRoom:(w,a,b)=>a.x===b.x};
 const PGR={roomCompletion:(seen,w)=>w.rooms.filter(r=>!r.optional&&seen.has(Math.floor(r.x+r.w/2)+','+Math.floor(r.y+r.h/2))).length/Math.max(1,w.rooms.filter(r=>!r.optional).length),difficulty:()=>({stalker:1})};
@@ -17,6 +17,7 @@ const slice=(src,a,b)=>src.slice(src.indexOf('function '+a+'('),src.indexOf('fun
 vm.runInContext(slice(core,'trainingChamberPlan','r413InstructorInteraction'),ctx);
 vm.runInContext(slice(play,'triggerSigilRoom','puzzleFloorCells')+slice(play,'reconcileClearedSigilLockdown','updateFloorObjective'),ctx);
 Object.assign(ctx,{S:{sfx(){}},showToast(){},r423LocalLootCell:q=>q,beginDoorOpening:d=>{d.opening=true},});
+vm.runInContext(slice(core,'baseWeapon','makePlayer')+slice(play,'restrictTrainingEnemies','update')+slice(play,'triggerBoulder','updateBoulder'),ctx);
 const ids={
  'combat-basics':'prepareTrainingCombat','equipment-basics':'prepareTrainingEquipment','merchant-basics':'prepareTrainingMerchant','trap-basics':'prepareTrainingTrap','rescue-basics':'prepareTrainingRescue','death-stalker':'prepareTrainingWarden','count-loadula':'prepareTrainingWarden','alchemy-basics':'prepareTrainingAlchemy','memory-basics':'prepareTrainingPuzzle','torch-basics':'prepareTrainingPuzzle','bridge-basics':'prepareTrainingBridge','crossbow-basics':'prepareTrainingHazard','boulder-basics':'prepareTrainingHazard','wind-basics':'prepareTrainingWind','quest-basics':'prepareTrainingQuest','secret-basics':'prepareTrainingSecret','recovery-basics':'prepareTrainingRecovery','guardian-basics':'prepareTrainingGuardian','sanctuary-basics':'prepareTrainingSanctuary','exit-basics':'prepareTrainingExit','sigil-basics':'prepareTrainingSigil'};
 const k=q=>q.x+','+q.y;
@@ -27,6 +28,29 @@ for(const [id,fn] of Object.entries(ids)){
  assert.ok(w.rooms.length<=2,id+' room bound');assert.equal(h.generators.length,0);
  const spawn=(ctx[fn]||ctx.SYS[fn])(w,h,run);
  assert.ok(spawn,id+' fixture');assert.equal(h.trainingFixture.id,id);
+ if(id==="memory-basics"){
+  vm.runInContext(slice(read("game-render.js"),"cameraClampFor","camFor"),ctx);
+  const mem=h.memoryPuzzle,size=ctx.C.tile,points=[...mem.tiles,mem.activator];
+  assert.equal(mem.sequence[0],0);
+  for(const [width,height] of [[640,360],[720,405],[768,432],[1280,720]]){
+   const v={w:width,h:height};
+   for(const phase of ["idle","show","input"]){
+    const sample={...mem,phase};
+    for(const q of [...points,{x:mem.activator.x+1,y:mem.activator.y}]){
+     const target=ctx.memoryPuzzleOverviewTarget(sample,{rx:q.x,ry:q.y},v);
+     assert.equal(target.followPlayer,false,"training board must stay framed through reset");
+     const cam=ctx.cameraClampFor(target.x,target.y,v);
+     for(const t of points){
+      const x=t.x*size-cam.x,y=t.y*size-cam.y;
+      assert.ok(x>=0&&x+size<=width&&y>=0&&y+size<=height,"complete memory pad or rune visible");
+     }
+    }
+   }
+  }
+  const player={rx:mem.activator.x,ry:mem.activator.y};
+  assert.equal(ctx.memoryPuzzleOverviewTarget({...mem,id:"campaign"},player,{w:640,h:360}).followPlayer,true);
+  assert.equal(ctx.memoryPuzzleOverviewTarget(mem,{rx:mem.activator.x,ry:mem.activator.y+6},{w:640,h:360}).followPlayer,true);
+ }
  assert.ok(ctx.r413InstallInstructor(w,h,run,spawn),id+' trainer');
  const npc=h.r413Instructor;
  // The automatic introduction needs no physical bump, but every instructor
@@ -66,7 +90,54 @@ for(const [id,fn] of Object.entries(ids)){
    f.collectedIds.push(f.itemIds[0]);
    assert.match(visit(f.goal,1600),/TRAINING COMPLETE/);
  }
+ if(id==='rescue-basics'){
+   const route=h.trainingFixture.route;
+   assert.ok(route.length>=13,'Scout must travel at least twelve cells');
+   assert.ok(ctx.SYS.inSanctuary(w,route[0].x,route[0].y));
+   assert.ok(route.slice(1).every((q,i)=>walk(w.map,q.x,q.y,h)&&Math.abs(q.x-route[i].x)+Math.abs(q.y-route[i].y)===1&&!ctx.SYS.inSanctuary(w,q.x,q.y)));
+ }
+ if(id==='trap-basics'||id==='crossbow-basics'){
+   const f=h.trainingFixture,hazard=h.hazardRooms.find(o=>o.id===f.hazardId);
+   // Even if the player ignores every instruction there is no walking path
+   // around any single strip. Keep a valid ordinary path when it is safe.
+   const reaches=blocked=>{
+     const seen=new Set(blocked.map(k)),queue=[w.start];
+     for(const q of queue){
+       if(k(q)===k(f.goal))return true;
+       for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+         const pos={x:q.x+dx,y:q.y+dy};
+         if(!seen.has(k(pos))&&walk(w.map,pos.x,pos.y,h)){seen.add(k(pos));queue.push(pos)}
+       }
+     }
+     return false;
+   };
+   assert.ok(reaches([]));
+   for(const q of f.crossings)assert.equal(reaches(hazard.cells.filter(c=>id==='trap-basics'?c.x===q.x:c.y===q.y)),false,id+' bypass');
+ }
+ if(id==='boulder-basics'){
+   Object.assign(ctx,{world:w,host:h,run,md:(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y)});
+   ctx.triggerBoulder({x:spawn.x-1,y:spawn.y});assert.equal(h.boulderTrap.triggered,false);
+   ctx.triggerBoulder(spawn);assert.equal(h.boulderTrap.triggered,true);
+ }
+ {
+   const intruder={id:'unrelated',alive:true},roster=h.enemies.slice(),testHost={...h,enemies:[...roster,intruder],trainingEnemyIds:new Set(roster.map(e=>e.id))};
+   ctx.restrictTrainingEnemies({...run,tutorialSandbox:false},w,testHost);
+   assert.equal(testHost.enemies.at(-1),intruder);
+   if(id==='bridge-basics'){
+     const thief={id:'training-thief',bridgeThief:true};testHost.weightBridge={thiefId:thief.id};testHost.enemies.push(thief);roster.push(thief);
+   }
+   ctx.restrictTrainingEnemies(run,w,testHost);
+   assert.deepEqual(testHost.enemies,[...roster]);
+ }
  if(id==='death-stalker'||id==='count-loadula'){
+   const learner={maxMana:120,maxHealth:8,inventory:[]};
+   const original=ctx.PGR.inventoryAdd;
+   ctx.PGR.inventoryAdd=(p,it)=>Boolean(p.inventory.push(it));
+   try{
+     assert.equal(ctx.seedTrainingWarden(learner,run,h),true);
+     assert.equal(learner.weapon.id,'pulse');assert.equal(learner.firearmUnlocked,true);
+     assert.equal(learner.mana,120);assert.equal(learner.inventory[0].kind,'banishment');
+   }finally{ctx.PGR.inventoryAdd=original}
    const count=id==='count-loadula',target=count?h.stalker:h.enemies[0];assert.ok(target);
    assert.equal(h.enemies.length,count?0:1);assert.equal(Boolean(h.stalker),count);
    assert.equal(target.v142WardState,'sealed');assert.equal(target.v142WardBroken,false);

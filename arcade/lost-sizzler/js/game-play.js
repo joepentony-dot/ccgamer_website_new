@@ -1076,12 +1076,14 @@ function r418OpenDialogue(p,target){
   const card=document.createElement("div");card.className="panel v10-info-panel shop-panel-card";panel.append(card);
   const add=(tag,txt,cls,parent=card)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=txt;parent.append(el);return el};
   const header=add("div","","shop-panel-head"),identity=add("div","","",header);
+  if(typeof r510Portrait==="function")r510Portrait(header,preview.name);
   add("span","DUNGEON CONTRACT","shop-kicker",identity);add("h2",preview.name,"",identity).id="r418-quest-name";
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
-  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:run.tutorialSandbox||run.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
+  const speech={accept:run.tutorialSandbox&&q?.stat==="shrines"?"The shrine has fallen silent. Will you light it for me?":"Can I count on your help?",claim:"You kept your word. Take this, with my thanks.",progress:"There’s still work to do. Here’s where we stand.",done:"I won’t forget what you did for us.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:run.tutorialSandbox||run.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
   const rewardHint=preview.action==="claim"?r492RewardClaimHint(p,q):"";
   const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action]+(rewardHint?" "+rewardHint:""),"shop-note");
+  message.id="r510-speech";panel.setAttribute("aria-describedby",message.id);
   if(q){
     const display=r459QuestDisplay(preview);
     add("span",display.status,"shop-kicker");
@@ -1099,9 +1101,12 @@ function r418OpenDialogue(p,target){
     const wallet=add("div","","shop-wallet");add("span","REWARD · "+q.gold+" Gold","",wallet);
     if(q.reward){
       const item=r419RewardItem(q),owner=window.CCGLostSizzlerV142R80WearableEquipment;
-      add("span",q.reward.name,"",wallet);
-      add("span",`${q.reward.rarity} · ${q.reward.slot.toUpperCase()}`,"shop-kicker",wallet);
-      if(item&&owner?.effectText)add("p",owner.effectText(item),"shop-note");
+      // The save rarity is a legacy key. Show the same tier as equipped gear.
+      const tier=item?.gearTier||q.reward.rarity;
+      add("span",q.reward.name+" · "+tier+" · "+q.reward.slot.toUpperCase(),"shop-kicker",wallet);
+      const effects=item&&owner?.effectText?owner.effectText(item).split(" · "):[];
+      if(effects[0]===tier)effects.shift();
+      if(effects.length)add("p",effects.join(" · "),"shop-note");
     }
 
   }
@@ -1117,7 +1122,7 @@ function r418OpenDialogue(p,target){
     buttons.push(withdraw);
   }
   const cancel=add("button",preview.action==="accept"?"DECLINE":"RETURN TO GAME","primary",actions);cancel.type="button";cancel.onclick=r418CloseDialogue;buttons.push(cancel,leave);
-  add("p","Keyboard: arrows / Tab, Enter, Esc · Controller: D-pad, A, B","shop-note");
+  add("p","Arrows or D-pad to choose · Enter or A to confirm · Esc or B to leave","shop-note r510-keys");
   (UI.shop?.parentElement||document.body).append(panel);
   r418Dialogue={panel,buttons,p,target,padArmed:false,padPrevious:{},index:buttons.indexOf(cancel)};
   mode="questdialogue";input.clear();fireBuffer1=fireBuffer2=0;
@@ -1133,6 +1138,7 @@ function r491InstructorDialogue(npc){
   const card=document.createElement("div");card.className="panel shop-panel-card";card.style.cssText="width:min(720px,100%);max-height:75vh;overflow:auto;text-align:left;background:#171b25;border:2px solid #d3ae70;border-radius:12px;padding:clamp(14px,3vw,26px);box-shadow:0 8px 40px #000b;color:#f7f0df";
   const add=(tag,copy)=>{const el=document.createElement(tag);el.textContent=copy;card.append(el);return el};
   const course=typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun();
+  if(typeof r510Portrait==="function")r510Portrait(card,"Master Garrick");
   const name=add("div",course?"Master Garrick · Lesson "+(r491Course.index+1)+" of "+R491_TRAINING_ORDER.length:"Master Garrick · Lesson replay");name.style.cssText="color:#e6c88c;font:600 16px/1.4 system-ui,sans-serif";
   const title=add("h2",npc.title);title.id="r491-training-title";title.style.cssText="font:700 clamp(19px,3vw,27px)/1.25 system-ui,sans-serif;margin:8px 0";
   const speech=add("p",npc.copy);speech.style.cssText="font:400 clamp(16px,2.5vw,20px)/1.55 system-ui,sans-serif;letter-spacing:normal;margin:12px 0;color:#faf7ee";
@@ -1563,7 +1569,13 @@ function updateBossFight(dt){
     fight.attackMs=phase===3?1850:phase===2?2450:3100;
   }
 }
-function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
+function triggerBoulder(p){const b=host.boulderTrap;if(!b||b.cleared||b.triggered||W.roomAt(world,p.x,p.y)!==b.roomId)return;
+  // The briefing doorway is outside the rolling lane. Start the warning
+  // only when the learner steps into the path that must be dodged.
+  if(world.r413Training&&run?.tutorialSandbox&&host.trainingFixture?.boulderId===b.id&&
+     (p.x<Math.min(b.start.x,b.end.x)||p.x>Math.max(b.start.x,b.end.x)||
+      p.y<Math.min(b.start.y,b.end.y)||p.y>Math.max(b.start.y,b.end.y)))return;
+  const da=md(p,b.start),db=md(p,b.end),from=da>=db?b.start:b.end,to=da>=db?b.end:b.start;b.x=from.x;b.y=from.y;b.target={...to};b.dx=Math.sign(to.x-from.x);b.dy=Math.sign(to.y-from.y);b.warningMs=1000;b.moveMs=0;b.active=true;b.triggered=true;S.sfx("trap");showToast("BOULDER CORRIDOR — RUN!","A stone boulder has broken loose at the far end of the hall. Keep moving and get out of its lane before it reaches you.","red",7600);host.revision++;}
 // R340: preserve warning time and roll cadence across slow frames. Every
 // crossed cell is checked, with a bounded catch-up window and no off-lane roll.
 function updateBoulder(dt){
@@ -1594,7 +1606,7 @@ function updateBoulder(dt){
     }
     if(b.x===tx&&b.y===ty){
       b.active=false;b.cleared=true;
-      if(mode==="playing"){score+=250;S.sfx("door");showToast("BOULDER CORRIDOR SURVIVED","The boulder crashes into the far wall. +250 score.","green",7000)}
+      if(mode==="playing"){score+=250;S.sfx("door");globalThis.CCGLostSizzlerAchievementsV129?.award?.("LS_BOULDER_SURVIVOR");showToast("BOULDER CORRIDOR SURVIVED","The boulder crashes into the far wall. +250 score.","green",7000)}
     }
     host.revision++;
   }
@@ -1616,13 +1628,26 @@ function movementTriggers(p,deliberate=false){
   r413InstructorInteraction(p);r418RecordQuestDeparture(p);triggerRescue(p);triggerArena(p);triggerTimed(p);triggerBossFight(p);triggerBoulder(p);triggerHauntedCorridor(p);triggerSigilRoom(p);markRoomVisit(p);rememberTrail(p);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onMovementBoundary?.(p)}catch(_){}
 }
+// R504: a two-cell dash must not skip the dedicated gallery's simulation
+// sample or its ordered safe-crossing credit. Stop on the first actual
+// lesson hazard tile; normal walking and campaign dash remain unchanged.
+function r504TrainingDashBoundary(runState,worldState,hostState,player,x,y){
+  const f=hostState?.trainingFixture;
+  if(!runState?.tutorialSandbox||!worldState?.r413Training||player?.id!=="P1"||
+     !["trap-basics","crossbow-basics"].includes(runState.trainingChamber)||
+     f?.id!==runState.trainingChamber)return false;
+  const h=(hostState.hazardRooms||[]).find(row=>row.id===f.hazardId);
+  return Boolean(h?.cells?.some(q=>q.x===x&&q.y===y));
+}
 function movePlayer(p,dx,dy,dash=false){
-  if(mode!=="playing"||!p||(p.hitStunMs||0)>0)return;
+  if(mode!=="playing"||!p||(p.hitStunMs||0)>0||host?.r504CourseHandoff)return;
   const direction=W.movementDirection?.(dx,dy,p.dir)||{x:dx,y:dy};dx=direction.x;dy=direction.y;if(!dx&&!dy)return;p.dir={x:dx,y:dy};const ox=p.x,oy=p.y;
   for(let n=0;n<(dash?2:1);n++){
     if(dx&&dy&&!diagonalClear(dx,dy,p)){if(n===0)S.sfx("wall");break}
     const warp=(!dy)?W.tunnelDestination(world,p.x,p.y,dx,dy):null;if(warp){if(!r417PlayerWalkable(world.map,warp.x,warp.y,host)){if(n===0)S.sfx("wall");break}p.x=warp.x;p.y=warp.y;p.rx=warp.x;p.ry=warp.y;S.sfx("warp");burst(p.x,p.y,P.cyan,18,1.2);movementTriggers(p,true);continue}
     const nx=p.x+dx,ny=p.y+dy;
+    if(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&
+       host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)break;
     const npcTarget=r417NpcAt(host,nx,ny);
     if(npcTarget){r417BumpNpc(p,npcTarget,dash);break}
     const liveGenerator=W.generatorAt(host,nx,ny);
@@ -1643,7 +1668,9 @@ function movePlayer(p,dx,dy,dash=false){
       if(result==="solved"){showToast("STONEWORK VAULT OPEN","The pressure plate releases the supply chest.","gold",6000);updateQuests()}
     }
     if(!r417PlayerWalkable(world.map,nx,ny,host)){if(n===0)S.sfx("wall");break}
-    p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
+    p.x=nx;p.y=ny;p.sanctuaryHealMs=0;p.sanctuaryHealPad=null;
+    if(typeof r504QueueCourseHandoff==="function"&&r504QueueCourseHandoff(p,{x:nx-dx,y:ny-dy}))return;
+    for(const i of host.items)if(i.active&&i.x===nx&&i.y===ny)requestCollect(i,p);
     const collision=host.enemies.find(e=>e.alive&&e.x===nx&&e.y===ny);if(collision){if(dash&&p.dashDamage>0)r302PlayerImpact(collision,p.dashDamage,"physical",p,{x:-dx,y:-dy});collideWithEnemy(p,collision,ox,oy);break}
     if(host.stalker?.awake&&host.stalker.x===nx&&host.stalker.y===ny)hurtPlayer(p,C.stalker.hitDamage,false,C.stalker.name);
     if((!world.r413Training||world.exitRoomId>=0)&&nx===world.exit.x&&ny===world.exit.y){
@@ -1655,7 +1682,8 @@ function movePlayer(p,dx,dy,dash=false){
       r492QuestAfterCommit("prism survey",()=>floatText(p.x,p.y,"PRISM SURVEYED",P.cyan));
       r492RefreshCommittedQuest();
     }
-    updateRoomMessage(p,false);reveal(p);movementTriggers(p,true)
+    updateRoomMessage(p,false);reveal(p);movementTriggers(p,true);
+    if(dash&&world?.r413Training&&run?.tutorialSandbox&&r504TrainingDashBoundary(run,world,host,p,nx,ny))break;
   }
   if(dash){S.sfx("dash");trailBetween(ox,oy,p.x,p.y,p===p2?P.green:P.cyan)}
 }
@@ -1808,6 +1836,7 @@ function furnitureAmbushCell(blocker,attacker){
   return open[0];
 }
 function furnitureAmbush(blocker,attacker){
+  if(run?.tutorialSandbox&&world?.r413Training)return false;
   if(!["barrel","bookcase"].includes(blocker?.type)||host.v131FurnitureEnemyReleased||Math.random()>=FURNITURE_ENEMY_CHANCE)return false;
   const spawn=furnitureAmbushCell(blocker,attacker);if(!spawn)return false;
   const kind=blocker.type==="bookcase"?"ambusher":"scout",floor=Math.max(1,Number(run?.floor||1)),hp=2+floor;
@@ -1891,7 +1920,7 @@ function stepProjectiles(){
     if(hitStalker(b)){b.ttl=0;continue}
     const g=(host.generators||[]).find(g=>g.alive&&g.x===Math.round(nx)&&g.y===Math.round(ny));if(g){damageGenerator(g,b.power,findLocal(b.owner)||p1);if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     // Projectile collision is authoritative and never checks visibleTo: blind fire can hit an enemy in darkness.
-    const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)r302PlayerImpact(e,b.power,b.element,owner,{x:-b.dx,y:-b.dy});if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
+    const e=host.enemies.find(e=>e.alive&&e.x===Math.round(nx)&&e.y===Math.round(ny));if(e){const impactCol=e.deathStalker&&e.voidStalker?P.purple:b.element==="shock"?P.cyan:b.element==="fire"?P.orange:P.gold;if(projectileImpactFxAllowed()){burst(e.x,e.y,impactCol,20,1.35);ring(e.x,e.y,impactCol,28)}const owner=findLocal(b.owner)||p1;if(owner)r302PlayerImpact(e,b.power,b.element,owner,{x:-b.dx,y:-b.dy,weapon:"gun"});if(b.pierce>0)b.pierce--;else b.ttl=0;continue}
     for(const lp of localPlayers())if(lp.id!==b.owner&&Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,1,true,b.ownerName||"your co-op partner",b.owner);break}
   }
   for(const b of enemyBullets){if(Number.isFinite(Number(b?.__v142BornAt))&&projectileNow-Number(b.__v142BornAt)>MAX_PROJECTILE_WALL_MS)b.ttl=0;if(b.ttl<=0)continue;const nx=b.x+b.dx,ny=b.y+b.dy;if(!projectilePathClear(b,nx,ny)){b.ttl=0;continue}b.x=nx;b.y=ny;b.ttl--;if(b.style==="fire")burst(nx,ny,Math.random()<.5?P.orange:P.gold,3,.6);let deflected=false;for(const lp of localPlayers()){if(deflectEnemyProjectile(lp,b,nx,ny,projectileNow)){deflected=true;break}if(Math.round(nx)===lp.x&&Math.round(ny)===lp.y){b.ttl=0;hurtPlayer(lp,Number(b.power||1),false,b.source||"enemy");const push=W.movementDirection?.(b.dx,b.dy,lp.dir)||{x:b.dx,y:b.dy},px=lp.x+push.x,py=lp.y+push.y;if(r417PlayerWalkable(world.map,px,py,host)){lp.x=px;lp.y=py}break}}if(deflected)continue}
@@ -2019,7 +2048,7 @@ function updateRoomMessage(p,force){
   else if(room?.sequenceTorchRoom&&!host.sequenceTorchPuzzle?.solved){showToast("TORCH SEQUENCE PUZZLE","Walk across the four N/E/S/W torch tiles in the correct order. Only your footsteps count — bullets and enemies cannot activate a torch. The faded blood clue from Floor 2 contains the sequence. A wrong step resets the flames; at most one punishment guardian can be active at a time.","gold",12000)}
   else if(room?.weightBridgeRoom&&host.weightBridge&&!host.weightBridge.crossed){host.weightBridge.discovered=true;updateQuests();showToast("ROTTEN BRIDGE — SOMETHING VALUABLE IS OVER THERE","A rare Trickster Cache is visible on the far side. The bridge will not carry inventory weight: use TAB to DROP your carried items on this side, cross empty-handed, then expect the dungeon to play dirty. A wall switch is mounted beyond the bridge; if the crossing fails, SHOOT that switch to deploy a replacement.","gold",12500)}
   else if(room?.skeletonHorde){host.skeletonHorde.revealed=true;showToast("THE BONE HORDE RISES",`${host.enemies.filter(e=>e.alive&&e.skeletonHordeId===host.skeletonHorde.id).length} low-HP skeletons have animated in this floor's single horde room.`,"red",9000)}
-  else if(room?.dedicatedHazard){const hazard=(host.hazardRooms||[]).find(h=>h.roomId===r);showToast(hazard?.title||"HAZARD CHAMBER",({crusher:"Paired overhead presses lower together. Step off the marked plates before they fall.",gasVent:"Gas erupts at each nozzle then spreads to its four adjacent marked tiles. Use the clear stone paths.",arcRune:"Current travels along short rune conduits, reversing on each bank's next cycle. Follow the amber arrows.",counterweight:"Stepping onto a bronze plate arms its two linked hammers. Amber is your warning; the plate itself is safe.",runeMine:"Entering an engraved rune square arms a one-use mine. Leave the four marked tiles before the countdown finishes.",siphonGrate:"Charged violet grates steal up to 3 ammunition, never health. They leave at least 4 shots if you have them.",echoSeal:"Echo seals strike twice. The quiet interval is brief; a second amber countdown warns of the returning strike.",flameJet:"Flame travels from the nozzle and holds the entire marked conduit hot. Wait for it to extinguish, then cross.",aegisLattice:"Shield-draining emitters fire in turn; their order reverses on each bank’s next turn. Each bank drains up to two armour protection points once per charge, leaving at least one if you have it. Worn gear is unaffected.",gloomPrism:"Paired prisms draw up to eight seconds from a lit torch once per charge. They leave at least five seconds of light, never consume spare torches or hurt you. Avoid the violet flash."})[hazard?.type]||"Amber floor signals warn which lane is about to activate; red means move now. Each hit costs 1 HP.","red",9500);try{window.CCGLostSizzlerVoice?.say?.("trapsNearby")}catch(_){}if(p===p1){const activeRun=run,hazardRoom=r;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&W.roomAt(world,p1.x,p1.y)===hazardRoom)window.CCGLostSizzlerVoice?.say?.("watchStep",{cooldown:0})}catch(_){}},2400)}}
+  else if(room?.dedicatedHazard){const hazard=(host.hazardRooms||[]).find(h=>h.roomId===r);showToast(hazard?.title||"HAZARD CHAMBER",({crusher:"Paired overhead presses lower together. Step off the marked plates before they fall.",gasVent:"Gas erupts at each nozzle then spreads to its four adjacent marked tiles. Use the clear stone paths.",arcRune:"Current travels along short rune conduits, reversing on each bank's next cycle. Follow the amber arrows.",counterweight:"Stepping onto a bronze plate arms its two linked hammers. Amber is your warning; the plate itself is safe.",runeMine:"Entering an engraved rune square arms a one-use mine. Leave the four marked tiles before the countdown finishes.",siphonGrate:"Charged violet grates steal up to 3 ammunition, never health. They leave at least 4 shots if you have them.",echoSeal:"Echo seals strike twice. The quiet interval is brief; a second amber countdown warns of the returning strike.",flameJet:"Flame travels from the nozzle and holds the entire marked conduit hot. Wait for it to extinguish, then cross.",aegisLattice:"Shield-draining emitters fire in turn; their order reverses on each bank’s next turn. Each bank drains up to two armour protection points once per charge, leaving at least one if you have it. Worn gear is unaffected.",ironMaw:"Step on any of the three plates and the outer jaws snap first. The centre bites next. Move sideways onto clear stone when you see amber.",alarmConduit:"Three linked brass resonators ring in sequence. An active contact raises dungeon alert by up to 12 once per bank charge, shared by all players. No health or supplies are lost. Wait for the amber warning to clear or take the safe path.",gloomPrism:"Paired prisms draw up to eight seconds from a lit torch once per charge. They leave at least five seconds of light, never consume spare torches or hurt you. Avoid the violet flash."})[hazard?.type]||"Amber floor signals warn which lane is about to activate; red means move now. Each hit costs 1 HP.","red",9500);try{window.CCGLostSizzlerVoice?.say?.("trapsNearby")}catch(_){}if(p===p1){const activeRun=run,hazardRoom=r;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&W.roomAt(world,p1.x,p1.y)===hazardRoom)window.CCGLostSizzlerVoice?.say?.("watchStep",{cooldown:0})}catch(_){}},2400)}}
   else if(room?.dangerous)showToast(`DANGER — ${th.name}`,"This room contains an active hazard, challenge or major threat. Watch the floor before charging in.","red",8500);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onRoomEntered?.(p,r,room,{force:false})}catch(_){}
 }
@@ -2054,6 +2083,22 @@ function updateDedicatedHazards(dt){
       if(state.warning&&p._ccgHazardWarningKey!==warningKey){p._ccgHazardWarningKey=warningKey;try{S.sfx("hazardwarn")}catch(_){}try{window.CCGLostSizzlerVoice?.say?.("hazardWarning")}catch(_){}}
       const sweptCycle=!state.active&&prior?.host===host&&prior.x===p.x&&prior.y===p.y?r298SweptArrowCycle(hazard,p.x,p.y,prior.elapsed,elapsed):null;
       if(!state.active&&sweptCycle===null)continue;
+      if(hazard.type==="alarmConduit"){
+        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p)||
+          run?.tutorialSandbox||world?.r413Training===true||host.trainingFixture||!Number.isFinite(run.alert))continue;
+        // Alert is floor-wide, not a per-player resource: one charge, one ring.
+        // A saved or rewound contact must not replay an already delivered alarm.
+        if(Number.isInteger(hazard.r507AlarmCycle)&&hazard.r507AlarmCycle>=cycle)break;
+        hazard.r507AlarmCycle=cycle;
+        const rise=Math.max(0,Math.min(12,100-run.alert));
+        if(rise>0){
+          run.alert+=rise;host.alertLevel=run.alert;
+          try{S.sfx("hazardwarn")}catch(_){}
+          try{burst(p.x,p.y,"#e7b46b",12,1);floatText(p.x,p.y,`ALERT +${rise}`,"#e7b46b")}catch(_){}
+          sync();
+        }
+        break;
+      }
       if(hazard.type==="aegisLattice"){
         if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p))continue;
         const playerId=String(p.id||p.name||"P1");
@@ -2073,7 +2118,7 @@ function updateDedicatedHazards(dt){
         break;
       }
       if(hazard.type==="gloomPrism"){
-        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y))continue;
+        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p))continue;
         const playerId=String(p.id||p.name||"P1");
         if(!Array.isArray(hazard.r492GloomContacts))hazard.r492GloomContacts=[];
         let memo=hazard.r492GloomContacts.find(q=>q?.playerId===playerId);
@@ -2090,7 +2135,7 @@ function updateDedicatedHazards(dt){
         break;
       }
       if(hazard.type==="siphonGrate"){
-        if(p.health<=0||SYS.inSanctuary(world,p.x,p.y))continue;
+        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p))continue;
         // An activation can drain each player once, even if they leave and
         // step onto a neighbouring cell while the same unit is charged.
         // Persist the contact in the floor state, so reloading during the
@@ -2257,7 +2302,7 @@ function updateStalker(dt){
   const s=host.stalker,practiceCount=Boolean(run?.tutorialSandbox&&world?.r413Training&&run.trainingChamber==="count-loadula"&&host.trainingFixture?.wardenId===s?.id);if(!s||s.permanentlyBanished||!C.stalker.enabled||(!practiceCount&&run.floor<C.stalker.startFloor)){S.setStalkerNear(Boolean(host.voidStalkerInSight));return}
   s.spawnTimer-=dt;if(!s.awake&&s.spawnTimer<=0){s.awake=true;s.seen=false;s.hp=s.maxHp;s.vulnerableMs=0;s._banishWarned=false;S.sfx("stalker");showToast("SOMETHING HAS ENTERED THE VAULT","COLLECT BANISHMENT ESSENCE, DISTIL A FLASK AT AN ALCHEMIST, THEN PRESS B IN RANGE.","red",9000);logEvent("The normal music seems suddenly less confident.","red",10000)}if(!s.awake)return;
   if(s.stunMs>0){s.stunMs-=dt;return}s.moveCooldown-=dt;const targets=localPlayers(),target=targets.sort((a,b)=>md(a,s)-md(b,s))[0];if(!target)return;if(SYS.inSanctuary(world,target.x,target.y)){s.near=false;s.seen=false;s.moveCooldown=Math.max(500,Number(s.moveCooldown)||0);S.setStalkerNear(Boolean(host.voidStalkerInSight));return}const sees=W.sameRoom(world,s,target)||A.lineOfSight(world.map,s,target,C.enemy.lineOfSightRange,host);if(sees)s.seen=true;
-  if(s.seen&&s.moveCooldown<=0){const next=SYS.pathStep(world,host,s,target,false);if(next){s.x=next.x;s.y=next.y}s.moveCooldown=C.stalker.moveMs/PGR.difficulty(run).stalker}if(md(s,target)<=1)hurtPlayer(target,C.stalker.hitDamage,false,C.stalker.name);
+  if(s.seen&&s.moveCooldown<=0&&(!practiceCount||md(s,target)>1)){const next=SYS.pathStep(world,host,s,target,false);if(next){s.x=next.x;s.y=next.y}s.moveCooldown=C.stalker.moveMs/PGR.difficulty(run).stalker}if(md(s,target)<=1)hurtPlayer(target,C.stalker.hitDamage,false,C.stalker.name);
   if(md(s,target)<=C.stalker.drainDistance){
     // Corrupt saved countdowns or long suspended-frame deltas must never
     // trap the main game update in an unbounded drain loop.
@@ -2339,11 +2384,12 @@ function r492LateRoomEvent(roll){
   if(Number(run?.floor||1)<8||run?.tutorialSandbox||host.trainingFixture||
     host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
     (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
-    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared))return false;
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+    (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return false;
   const living=localPlayers().filter(p=>p&&p.health>0);
   if(!living.length)return false;
   if(roll<.80){
-    if(!Number.isFinite(run.alert)||run.alert<=0)return false;
+    if(!Number.isFinite(run.alert)||run.alert<=0)return r507DisperseSearch(living);
     const reduction=Math.min(14,run.alert);
     run.alert-=reduction;host.alertLevel=run.alert;
     showToast("PATROL LULL","The patrols have fallen quiet. Dungeon alert has eased.","cyan",6500);
@@ -2369,7 +2415,19 @@ function r492LateRoomEvent(roll){
       const add=Math.min(6000,Math.max(0,cap-p.torchMs));
       p.torchMs+=add;gained+=add;
     }
-    if(!gained)return false;
+    if(!gained){
+      // A late-floor recovery event is an alternative to unused ember relief,
+      // not a second reward. Never revive, over-heal or spend carried supplies.
+      if(Number(run.floor)<13)return false;
+      let restored=0;
+      for(const p of living){
+        if(!Number.isInteger(p.health)||!Number.isInteger(p.maxHealth)||p.health>=p.maxHealth)continue;
+        p.health+=1;p.hpBarMs=Math.max(Number(p.hpBarMs)||0,3000);restored++;
+      }
+      if(!restored)return false;
+      showToast("RESTORATIVE DRAFT","A brief healing current restores one health to each wounded survivor. Potions are unchanged.","green",6500);
+      return true;
+    }
     showToast("EMBER RESURGENCE","Active flames recover up to six seconds of light. Reserve torches are unchanged.","gold",6500);
     return true;
   }
@@ -2387,15 +2445,79 @@ function r492LateRoomEvent(roll){
     showToast("ARMOURER'S ECHO","Ancient forge magic restores up to two points of existing armour protection. Equipped gear is unchanged.","gold",6500);
     return true;
   }
-  return false;
+  return r507DisperseSearch(living);
+}
+// An unused late event can reveal one recovery cache for a wounded
+// survivor without a potion. Collection remains with the ordinary pickup owner.
+function r507RestorationCache(living){
+  if(Number(run.floor)<13||Number(run.floor)>15||host.r507RestorationCacheIssued||
+    (host.items||[]).some(i=>i?.id===`r507-restoration-cache-${run.floor}`))return false;
+  const needy=living.filter(p=>Number.isInteger(p.health)&&Number.isInteger(p.maxHealth)&&
+    p.health>0&&p.maxHealth>0&&p.health<=Math.floor(p.maxHealth/2)&&
+    Number.isInteger(p.x)&&Number.isInteger(p.y)&&Array.isArray(p.inventory)&&
+    !p.inventory.some(i=>i?.kind==="potion"));
+  if(!needy.length||!Array.isArray(host.items))return false;
+  const q=r507SupplySpot(needy);
+  if(!q)return false;
+  host.items.push({id:`r507-restoration-cache-${run.floor}`,...q,kind:"potion",active:true,title:"Lost Apothecary's Potion"});
+  host.r507RestorationCacheIssued=true;
+  showToast("LOST APOTHECARY'S CACHE","A restoration potion has been uncovered in a previously visited, reachable room. Collect it before using it.","green",6500);
+  return true;
+}
+// Both supply events use the same bounded, reachable ordinary-room owner.
+function r507SupplySpot(living){
+  const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);
+  if(!rooms.length||!living.length)return null;
+  const first=Math.floor(Math.random()*rooms.length);
+  for(let i=0;i<Math.min(3,rooms.length);i++){
+    const room=rooms[(first+i)%rooms.length],origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
+    const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);
+    if(q)return q;
+  }
+  return null;
+}
+// Late-floor patrols can lose a distant trail. Let the canonical AI own the
+// actual search-to-idle transition and immediate reacquisition on sight.
+function r507OrdinaryPatrol(e){
+  return e?.alive===true&&
+    (/^e\d+$/.test(String(e.id))||(/^spawn-/.test(String(e.id))&&/^gen\d+$/.test(String(e.generatorId))))&&
+    !e.sigilDefender&&!e.puzzleSpawn&&e.arenaId==null&&!e.follower&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&
+    !e.r500Miniboss&&!e.deathStalker&&!e.championName&&!e.passiveNpc&&
+    !(Array.isArray(host.sigilDefenderIds)&&host.sigilDefenderIds.includes(e.id));
+}
+function r507DisperseSearch(living){
+  if(Number(run.floor)<13||!living.length||living.some(p=>!Number.isInteger(p.x)||!Number.isInteger(p.y)))return false;
+  const distance=Math.max(24,(Number(C.enemy?.torchSightRange)||20)+4);
+  const eligible=(host.enemies||[]).filter(e=>r507OrdinaryPatrol(e)&&e.aiState==="search"&&
+    Number.isFinite(e.searchMs)&&e.searchMs>500&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&
+    living.every(p=>Math.hypot(p.x-e.x,p.y-e.y)>distance)).slice(0,3);
+  if(!eligible.length)return false;
+  for(const e of eligible)e.searchMs=500;
+  showToast("PATROLS LOSE THE TRAIL","Distant ordinary patrols are abandoning their search. They can still spot you again.","cyan",6500);
+  return true;
 }
 function updateRoomEvents(dt){
-  if(run?.tutorialSandbox&&world?.r413Training)return;
+  // R507: each practice marker is independently authoritative during room
+  // transitions and retries. Never advance a campaign event in training.
+  if(run?.tutorialSandbox||world?.r413Training===true||host?.trainingFixture)return;
+  // R505: suspend the campaign room-event clock while an authored objective
+  // owns a sealed encounter. Resume the same remaining delay on release.
+  if(host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
+    (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
+    (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+    (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return;
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
-  if(r<.25){const live=(host.generators||[]).filter(g=>g.alive);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
-  else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of host.enemies.filter(e=>e.alive&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
-  else if(r<.72){const room=world.rooms[Math.floor(Math.random()*world.rooms.length)];if(room&&!room.optional){const q=r423LocalLootCell({x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)});if(!q)return;host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared somewhere in the explored dungeon.","cyan",6500)}}
-  else if(r492LateRoomEvent(r)){/* handled by the bounded late-floor event owner */}
+  if(r<.25){const live=(host.generators||[]).filter(g=>g?.alive===true&&g.powered===true&&/^gen\d+$/.test(String(g.id))&&g.roomId!==host.sigilRoomId&&Number.isFinite(g.spawnCooldown)&&g.spawnCooldown>0);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
+  else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of (host.enemies||[]).filter(e=>r507OrdinaryPatrol(e)&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
+  else if(r<.72){
+    const living=localPlayers().filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));
+    const q=r507SupplySpot(living);
+    if(q){
+      host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});
+      showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500);
+    }
+  }
+  else if(r492LateRoomEvent(r)||r507RestorationCache(localPlayers().filter(p=>p&&p.health>0))){/* handled by the bounded late-floor event owner */}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }
 function processAchievements(){if(!run)return;PGR.checkAchievements(run,p1);const a=run.achievementQueue.shift();if(a)showToast("ACHIEVEMENT UNLOCKED",a.title,"gold",7600)}
@@ -2495,11 +2617,23 @@ function updateSanctuaryRecovery(p,dt){
   return true;
 }
 function updateLastResortHealth(p,dt){const healthRemains=(host.items||[]).some(i=>i.active&&i.kind==="health");if(healthRemains||p.health>=p.maxHealth){p.healthRegenMs=0;return}p.healthRegenMs=(p.healthRegenMs||0)+dt;if(p.healthRegenMs<120000)return;p.healthRegenMs-=120000;p.health=Math.min(p.maxHealth,p.health+1);p.hpBarMs=3000;S.sfx("heal");floatText(p.x,p.y,"+1 HP",P.green);showToast("LAST-RESORT RECOVERY","No health pickups remain on this floor. Two minutes survived: +1 health.","green",7000)}
+function restrictTrainingEnemies(runState,worldState,h){
+  if(!runState?.tutorialSandbox||!worldState?.r413Training||!h?.trainingEnemyIds||
+     h.trainingFixture?.id!==runState.trainingChamber)return;
+  for(let i=h.enemies.length-1;i>=0;i--){
+    const e=h.enemies[i];
+    if(h.trainingEnemyIds.has(e.id))continue;
+    if(runState.trainingChamber==="bridge-basics"&&e.bridgeThief&&e.id===h.weightBridge?.thiefId)continue;
+    h.enemies.splice(i,1);h.revision++;
+  }
+}
 function update(dt){
   if(mode==="questdialogue"){fireBuffer1=fireBuffer2=0;r418DialoguePad();return}
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
+  if(host?.r504CourseHandoff&&typeof r504CommitCourseHandoff==="function"&&r504CommitCourseHandoff())return;
   for(const p of localPlayers())if(p&&Number(p.health)<=0)enforceCanonicalDeathState(p);
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
+  if(world?.r413Training&&run?.tutorialSandbox)restrictTrainingEnemies(run,world,host);
   // Pick up teleport/knockback changes made outside a deliberate movement.
   reconcileSequenceTorchOccupants();
   if(host.r434PendingLoot?.length){host.r434LootRetryMs=(host.r434LootRetryMs||0)-dt;if(host.r434LootRetryMs<=0){host.r434LootRetryMs=1000;r434RetryGuaranteedLoot(localPlayers().find(p=>p.health>0));}}
@@ -2514,6 +2648,7 @@ function update(dt){
   }else projectileCD=Math.max(0,projectileCD-dt);
   const p1BufferedAtFrameStart=fireBuffer1>0,p2BufferedAtFrameStart=fireBuffer2>0;
   sendCD-=dt;worldCD-=dt;surroundCD-=dt;specialCD-=dt;move1-=dt;move2-=dt;fire1=Math.max(0,fire1-dt);fire2=Math.max(0,fire2-dt);fireBuffer1=Math.max(0,fireBuffer1-dt);fireBuffer2=Math.max(0,fireBuffer2-dt);lowHealthCD-=dt;updateToast(dt);updateDoors();updateGamepad();
+  if(host?.r504CourseHandoff)return;
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   for(const p of localPlayers()){
     if(p.invuln>0)p.invuln-=dt;if(p.hitStunMs>0)p.hitStunMs=Math.max(0,p.hitStunMs-dt);if(p.hpBarMs>0)p.hpBarMs=Math.max(0,p.hpBarMs-dt);if(p.torchMs>0&&!(typeof r496WindPracticePending==="function"&&r496WindPracticePending(run,world,host,p)))p.torchMs=Math.max(0,p.torchMs-dt);if(p.rapidMs>0)p.rapidMs=Math.max(0,p.rapidMs-dt);if(p.ammoFlashMs>0)p.ammoFlashMs=Math.max(0,p.ammoFlashMs-dt);
@@ -2524,6 +2659,7 @@ function update(dt){
   // Movement is the first keyboard gameplay action in the frame. A busy or faulting
   // combat path must never stop an already-held movement command being serviced.
   if(move1<=0){const d=d1();if(d){movePlayer(p1,d.x,d.y);move1=C.player.moveDelay*(p1.moveMultiplier||1)}}if(p2&&move2<=0){const d=d2();if(d){movePlayer(p2,d.x,d.y);move2=C.player.moveDelay*(p2.moveMultiplier||1)}}
+  if(host?.r504CourseHandoff)return;
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
   const p1HeldAttack=isAttackHeldInput(p1)&&(input.has("Space")||input.has("Numpad0")),p2HeldAttack=Boolean(p2&&isAttackHeldInput(p2)&&input.has("Enter"));
   if((p1HeldAttack||p1BufferedAtFrameStart||fireBuffer1>0)&&fire1<=0){const fired=executeAuthoritativeFire(p1,d1(),"buffered");if(fired)fireBuffer1=0;else fire1=0}if(p2&&(p2HeldAttack||p2BufferedAtFrameStart||fireBuffer2>0)&&fire2<=0){const fired=executeAuthoritativeFire(p2,d2(),"buffered");if(fired)fireBuffer2=0;else fire2=0}

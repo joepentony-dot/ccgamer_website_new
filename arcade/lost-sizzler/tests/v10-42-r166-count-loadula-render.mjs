@@ -29,7 +29,7 @@ function renderer(){
   const sandbox=vm.createContext({
     window,document:{querySelector:()=>null,getElementById:()=>null},ctx,host,focus:{},
     visibleTo:()=>visible,view:{x:0,y:0},cam:{x:0,y:0},renderShake:{x:0,y:0},
-    C:{tile:42,stalker:{name:"Count Loadula"}},
+    C:{tile:42,stalker:{name:"Count Veyr"}},
     P:{purple:"#b978ff",gold:"#ffd85a",red:"#ff6868",green:"#72ff9b"},
     performance:{now:()=>now}
   });
@@ -48,7 +48,7 @@ function renderer(){
   };
 }
 
-test("normal Count Loadula keeps bobbing, rotating and glowing",()=>{
+test("normal Count Veyr keeps bobbing, rotating and glowing",()=>{
   const r=renderer();
   const first=r.frame(0);
   const next=r.frame(520);
@@ -84,7 +84,7 @@ test("severe quality removes decorative operations and keeps the vulnerable heal
   assert.ok(!severe.some(([op,value])=>op==="arc"||(op==="shadowBlur"&&value>0)));
   for(const expected of [
     ["ellipse",0,15,25,8,0,0,Math.PI*2],
-    ["fillText","COUNT LOADULA — VULNERABLE",105,194],
+    ["fillText","COUNT VEYR — VULNERABLE",105,194],
     ["fillText","75/100 HP",105,69]
   ]){
     assert.ok(severe.some(call=>JSON.stringify(call)===JSON.stringify(expected)));
@@ -109,8 +109,8 @@ test("visibility, ward state and health-bar timing remain authoritative in every
     assert.deepEqual(r.frame(520,r.stalker,false),[]);
     assert.deepEqual(r.frame(520,{...r.stalker,awake:false}),[]);
     const text=actor=>r.frame(520,Object.freeze(actor)).filter(([op])=>op==="fillText").map(([,value])=>value);
-    assert.deepEqual(text({...r.stalker,vulnerableMs:0}),["COUNT LOADULA"]);
-    assert.deepEqual(text({...r.stalker,vulnerableMs:0,v142WardBroken:true,hpBarMs:0}),["COUNT LOADULA — VULNERABLE"]);
-    assert.deepEqual(text({...r.stalker,vulnerableMs:0,v142WardBroken:true,v142WardState:"defeated"}),["COUNT LOADULA"]);
+    assert.deepEqual(text({...r.stalker,vulnerableMs:0}),["COUNT VEYR"]);
+    assert.deepEqual(text({...r.stalker,vulnerableMs:0,v142WardBroken:true,hpBarMs:0}),["COUNT VEYR — VULNERABLE"]);
+    assert.deepEqual(text({...r.stalker,vulnerableMs:0,v142WardBroken:true,v142WardState:"defeated"}),["COUNT VEYR"]);
   }
 });
