@@ -6,13 +6,34 @@ window.CCGAI=(()=>{
   const kind=e=>e.follower?.kind||e.kind;
   const memory=e=>C.enemy.alertMemory[kind(e)]||C.enemy.alertMemory.scout;
 
-  function lineOfSight(map,a,b,maxRange=C.enemy.lineOfSightRange,host=null){
+  // A lit torch can cast over 1,600 exploration rays per update. Index only
+  // this batch, so a door opening or a broken crate is visible on the next call.
+  function explorationBlockers(host){
+    const rows=[];
+    for(const d of host?.doors||[]){
+      if(!Number.isInteger(d?.x)||!Number.isInteger(d.y))continue;
+      const row=rows[d.y]??=[];
+      // Match doorAt, which uses the first door at each coordinate.
+      if(row[d.x]===undefined)row[d.x]=!d.open||Boolean(d.locked);
+    }
+    for(const q of host?.blockingDecor||[]){
+      if(Number.isInteger(q?.x)&&Number.isInteger(q.y))(rows[q.y]??=[])[q.x]=true;
+    }
+    return rows
+  }
+  function lineOfSight(map,a,b,maxRange=C.enemy.lineOfSightRange,host=null,blockers=null){
     if(!a||!b||dist(a,b)>maxRange)return false;
     let x0=Math.round(a.x),y0=Math.round(a.y),x1=Math.round(b.x),y1=Math.round(b.y);
     let dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
     while(true){
       if(!(x0===Math.round(a.x)&&y0===Math.round(a.y))&&!(x0===x1&&y0===y1)){
-        {const door=W.doorAt(host,x0,y0),furniture=host?.blockingDecor?.some(q=>q.x===x0&&q.y===y0);if(map[y0]?.[x0]!==0||furniture||(door&&(!door.open||door.locked)))return false;}
+        if(map[y0]?.[x0]!==0)return false;
+        if(blockers){
+          if(blockers[y0]?.[x0])return false;
+        }else{
+          const door=W.doorAt(host,x0,y0);
+          if((door&&(!door.open||door.locked))||host?.blockingDecor?.some(q=>q.x===x0&&q.y===y0))return false;
+        }
       }
       if(x0===x1&&y0===y1)break;
       const e2=2*err;if(e2>=dy){err+=dy;x0+=sx}if(e2<=dx){err+=dx;y0+=sy}
@@ -1319,5 +1340,5 @@ window.CCGAI=(()=>{
     if(changed)host.revision++;
   }
   function alertEnemy(e,x,y){if(!e?.alive)return;e.aiState="chase";e.lastSeen={x,y};e.memoryMs=memory(e);e.searchMs=0;e.moveCooldown=Math.min(e.moveCooldown,180)}
-  return{lineOfSight,visibleTarget,nextStepAStar:nextStep,tacticalCoverForTest:coverPoint,tacticalSkillForTest:tacticalSkill,stepEnemies,stageUnenteredEnemies,roomEnteredForTest:roomEntered,stalkerDoorForTest:stalkerDoor,occupiedByPlayerForTest:occupiedByPlayer,simulationEligibleForTest:simulationEligible,simulationRoomsForPlayersForTest:simulationRoomsForPlayers,getSimulationDiagnostics:()=>({...lastSimulationDiagnostics,activeRooms:[...lastSimulationDiagnostics.activeRooms]}),alertEnemy,kindOf:kind};
+  return{lineOfSight,explorationBlockers,visibleTarget,nextStepAStar:nextStep,tacticalCoverForTest:coverPoint,tacticalSkillForTest:tacticalSkill,stepEnemies,stageUnenteredEnemies,roomEnteredForTest:roomEntered,stalkerDoorForTest:stalkerDoor,occupiedByPlayerForTest:occupiedByPlayer,simulationEligibleForTest:simulationEligible,simulationRoomsForPlayersForTest:simulationRoomsForPlayers,getSimulationDiagnostics:()=>({...lastSimulationDiagnostics,activeRooms:[...lastSimulationDiagnostics.activeRooms]}),alertEnemy,kindOf:kind};
 })();

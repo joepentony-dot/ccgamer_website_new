@@ -66,6 +66,114 @@ async function checkTouchPause(screen){
  }finally{await lesson.dispose()}
 }
 
+async function checkLandscapeHud(screen){
+ await screen.waitForFunction(()=>window.__ccgDungeonCamera?.zoom===1.44,null,{timeout:5000});
+ const result=await screen.evaluate(()=>{
+   const before={score,gold:run.gold};
+   try{
+     score=1234567;run.gold=321;sync();
+     const ids=["health","p2","mana","weapon","score","gold"];
+     const cells=ids.map(id=>document.getElementById("hud-"+id).parentElement);
+     const visible=cells.every((cell,i)=>{
+       const r=cell.getBoundingClientRect(),label=cell.querySelector("span"),value=cell.querySelector("b");
+       const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+       return cell.contains(top)&&r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+         r.top>=document.getElementById("game").getBoundingClientRect().bottom-1&&
+         (!i||r.left>=cells[i-1].getBoundingClientRect().right-1)&&
+         [label,value].every(n=>n.offsetHeight>0&&n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().bottom<=r.bottom+1);
+     });
+     return {visible,score:UI.score.innerText,gold:document.getElementById("hud-gold").innerText};
+   }finally{score=before.score;run.gold=before.gold;sync()}
+ });
+ assert.deepEqual(result,{visible:true,score:"1234567",gold:"321"});
+ console.log("Landscape camera and six live HUD cells PASS",screen.viewportSize());
+}
+
+// Compare the batched exploration rays to ordinary sight on the same tiles.
+async function checkTorchSight(screen){
+ const result=await screen.evaluate(()=>{
+   const map=Array.from({length:49},()=>Array(49).fill(0)),eye={x:24,y:24};
+   const door={x:26,y:24,open:false,locked:false},crate={x:28,y:24};
+   const h={doors:[door],blockingDecor:[crate]},corridor=[];
+   map[22][24]=1;
+   let checked=0;
+   for(const change of [()=>{},()=>{door.open=true},()=>{h.blockingDecor=[]},()=>{door.locked=true}]){
+     change();
+     const batch=A.explorationBlockers(h);
+     for(let x=0;x<49;x++)for(let y=0;y<49;y++){
+       const expected=A.lineOfSight(map,eye,{x,y},22.5,h);
+       if(A.lineOfSight(map,eye,{x,y},22.5,h,batch)!==expected)throw Error("Torch sight mismatch "+[x,y]);
+       checked++;
+     }
+     corridor.push(A.lineOfSight(map,eye,{x:31,y:24},22.5,h,batch));
+   }
+   return {checked,corridor};
+ });
+ assert.deepEqual(result,{checked:9604,corridor:[false,false,true,false]});
+ console.log("Torch rays, door changes and destroyed crate PASS",result.checked);
+}
+
+// Use an assisted campaign fixture. The real objective, exit, banking, Stay
+// and Descend owners must carry this player from the Threshold to floor two.
+async function checkCampaignPortal(screen,underfoot){
+ const direction=await screen.evaluate(()=>{
+   quitToMenu();
+   localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
+   if(!beginRun({seed:"R514-Threshold-portal"}))throw Error("Campaign did not start");
+   const {x,y}=world.exit,seen=explored.get(p1.id);
+   for(const r of world.rooms)seen.add(Math.floor(r.x+r.w/2)+","+Math.floor(r.y+r.h/2));
+   // Keep the guardian alive for the locked gate test. Remove distractions.
+   for(const e of host.enemies){e.dossierSeen=true;if(e!==host.guardian)e.alive=false}
+   host.guardian.moveCooldown=30000;host.guardian.dossierSeen=true;
+   const [dx,dy,dir]=[[0,1,"down"],[1,0,"right"],[-1,0,"left"],[0,-1,"up"]].find(([a,b])=>r417PlayerWalkable(world.map,x-a,y-b,host));
+   p1.x=p1.rx=x-dx;p1.y=p1.ry=y-dy;p1.invuln=10000;
+   updateFloorObjective();sync();
+   if(host.exitOpen||!host.guardian?.alive)throw Error("Expected a sealed exit");
+   return dir;
+ });
+ // A first encounter queued during generation can pause the campaign.
+ await screen.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+ for(let i=0;i<5&&await screen.evaluate(()=>mode==="dossier");i++){
+   await screen.locator("#named-dossier-close-top").tap({timeout:3000});
+   await screen.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+ }
+ const step=()=>screen.locator('#v104-touch-controls [data-dir="'+direction+'"]').tap({timeout:5000});
+ if(underfoot){
+   await step();
+   await screen.waitForFunction(()=>p1.x===world.exit.x&&p1.y===world.exit.y);
+   assert.equal(await screen.evaluate(()=>mode==="playing"&&!host.exitOpen&&!run.floorComplete),true);
+ }
+ await screen.evaluate(()=>{host.guardian.hp=0;host.guardian.alive=false});
+ await screen.waitForFunction(()=>host.exitOpen||mode==="dossier",null,{timeout:5000});
+ if(await screen.evaluate(()=>mode==="dossier"))await screen.locator("#named-dossier-close-top").tap();
+ await screen.waitForFunction(()=>host.exitOpen,null,{timeout:5000});
+ if(!underfoot)await step();
+ const choice=screen.locator("#descend-btn");
+ await choice.waitFor({state:"visible",timeout:5000});
+ const reachable=()=>screen.evaluate(()=>[UI.descend,UI.stay].every(button=>{
+   const r=button.getBoundingClientRect();
+   return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44&&
+     button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ }));
+ await screen.waitForFunction(()=>mode==="floorcomplete"&&run.floorComplete);
+ await screen.evaluate(()=>Promise.all(UI.floorComplete.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+ assert.ok(await reachable(),"Both portal choices must be reachable without scrolling");
+ const bank=await screen.evaluate(()=>[run.stats.floors,run.bankedXP]);
+ assert.equal(bank[0],1);
+ await screen.locator("#stay-floor-btn").tap();
+ const exit=screen.locator('#v104-touch-controls [data-action="door"][data-exit]');
+ await exit.waitFor({state:"visible",timeout:4000});
+ await screen.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+ assert.equal(await screen.evaluate(()=>mode==="playing"&&run.floor===1),true);
+ await exit.tap();
+ await choice.waitFor({state:"visible",timeout:4000});
+ assert.deepEqual(await screen.evaluate(()=>[run.stats.floors,run.bankedXP]),bank,"Reopening must not bank twice");
+ await choice.tap();
+ await screen.waitForFunction(()=>run.floor===2&&!run.floorComplete&&UI.floorComplete.classList.contains("hidden"),null,{timeout:6000});
+ assert.match(await screen.evaluate(()=>PGR.floorInfo(run).name),/ironforge depths/i);
+ console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot});
+}
+
 async function checkTouchWardBreak(screen){
  await screen.evaluate(()=>quitToMenu());
  const toggle=screen.locator("#training-grounds-toggle");
@@ -74,7 +182,11 @@ async function checkTouchWardBreak(screen){
  await screen.locator("#training-death-stalker-btn").tap();
  await screen.getByRole("button",{name:"Begin practice",exact:true}).tap();
  await screen.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="death-stalker");
- if(screen.viewportSize().width===320)await checkTouchPause(screen);
+ if(screen.viewportSize().width===320){
+   await screen.waitForFunction(()=>window.__ccgDungeonCamera?.zoom===1.6);
+   await checkTouchPause(screen);
+ }
+ await checkLandscapeHud(screen);
  // Independent lessons open in the briefing annex. Move to the authored practice
  // spawn. The real line of sight, charge, Warden and touch input own the result.
  await screen.evaluate(()=>{
@@ -689,7 +801,11 @@ try{
        await assertBriefingTypography(screen,true);
        await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
        await screen.waitForFunction(()=>mode==="playing");
-       if(viewport.width>viewport.height||viewport.width===320)await checkTouchWardBreak(screen);
+       if(viewport.width>viewport.height||viewport.width===320){
+         await checkTouchWardBreak(screen);
+         if(viewport.width===844)await checkTorchSight(screen);
+         await checkCampaignPortal(screen,viewport.width===320);
+       }
        assert.deepEqual(deviceErrors,[]);
      }finally{await device.close()}
    }

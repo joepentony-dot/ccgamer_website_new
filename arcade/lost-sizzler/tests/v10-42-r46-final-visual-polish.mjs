@@ -39,6 +39,12 @@ assert.equal(desktop.w,371.2);assert.equal(mobile.w,256);assert.equal(mobile.h,5
 assert.equal(api.entryNoticeBounds(player,box,1),null);assert.equal(entered,0);
 const reserved=api.entryNoticeBounds(player,box,1.6);
 assert.deepEqual(reserved,{x:27.5,y:37.5,w:160,h:36.25});assert.equal(entered,1);
+// Landscape still uses the compact notice and reserves it in world coordinates.
+assert.deepEqual(api.entryNoticeRect(box,profile,1.44),mobile);
+assert.deepEqual(api.entryNoticeBounds(player,box,1.44),{
+  x:box.x+12/1.44,y:box.y+12/1.44,w:256/1.44,h:58/1.44
+});
+assert.equal(api.entryNoticeBounds(player,box,1.2),null);
 now=4100;assert.equal(api.entryNoticeBounds(player,box,1.6),null);now=1000;entries.get("p").first=false;assert.equal(api.entryNoticeBounds(player,box,1.6),null);entries.get("p").first=true;enabled=false;assert.equal(api.entryNoticeBounds(player,box,1.6),null);enabled=true;
 assert.equal(api.entryNoticeRect({x:0,y:0,w:100,h:80},profile,1.6),null);
 const labelStart=renderer.indexOf("function r286MobileLabelRect("),labelEnd=renderer.indexOf("function r286ReserveMobileLabel(",labelStart);

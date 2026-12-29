@@ -1,3 +1,7 @@
+## 29 December 2026 · Coordinate #3504 with Dungeon R514
+
+R514 #3503 merged at cab4bfeeb1 on top of Ko-fi. Preserve both workstreams below. Integration changes only this shared checkpoint relative to the independent feature deltas. Await fresh release checks, reviews and deployment verification. Database access is unchanged.
+
 ## 29 December 2026 · Unified Arena result imports
 
 Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.
@@ -17,6 +21,10 @@ Integrated the side-panel palette and two-axis sizing from cdd58b26f5, keeping e
 This candidate follows Ko-fi #3422. It enables the two exact website switches, updates the release allow-list test, separates closed and unavailable play, and keeps member consent ahead of the scrolling phone Top 10. The public observer now uses the pinned manual LOAD URLs without a pilot. The original pilot diagnostics remain separately tested. No database change is made by this website release.
 
 See docs/ai-work/high-score-arena-crossfire.md for qualification and release boundaries. No public database activation or authenticated acceptance is implied.
+
+## 29 December 2026 · R514 landscape candidate
+
+R513 #3501 merged at 6a59f3fbf9 with nine green PR workflows and independent code and security reviews. Pages and production smoke verified V10.42 r513 and closed access at 19:55 GMT. All five push workflows passed. R514 #3503 on dungeon/r514-landscape-hud widens the phone view, restores both totals, shades terrain, fixes portal access and reduces torch map work. Joe authorised release after tests and both reviews pass. Requalify the revised commit. See docs/ai-work/dungeon-carnage-runtime.md for local evidence and remaining checks.
 
 ## 29 December 2026 · Uridium optional desktop Community Top 10
 
