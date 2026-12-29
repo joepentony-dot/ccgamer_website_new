@@ -1,3 +1,7 @@
+## 29 December 2026 · R510 #3494 merchant presentation
+
+Both CI suites on 14f851a9de stopped in R195. Its old assertion required the dollar sign, information glyph and other badges at face height. Replaced that assertion with checks for both boot marks, clear central and upper sprite regions, no arc or text, the adjacent hint owner and existing proximity restriction. R195 passed locally with unchanged gear, quality, motion, shadow, context and large-label checks. Renew reviews and CI before release.
+
 ## 29 December 2026 · R510 #3494 split-screen check
 
 Both hosted Node jobs at 100b116a8a stopped at the same R29 renderer guard. Keep the existing standalone priorMobileLabels declaration and allocate NPC prompts separately per viewport. No guard or runtime behaviour changes. R29, R189 label isolation, R286 render order and R295 scout motion passed locally. Renew both reviews, full qualification and release checks.
