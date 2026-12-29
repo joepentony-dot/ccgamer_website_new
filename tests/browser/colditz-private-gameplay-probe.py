@@ -196,6 +196,34 @@ def private_runtime_host(command, *, startup_timeout=120, shutdown_timeout=10):
         host.stdout.close()
 
 
+@contextmanager
+def private_browser_host_session(playwright, args, command):
+    """Establish the selected browser before reading saves or starting a host.
+
+    A launcher can exist but fail because its actual browser executable is
+    absent. In that case no original-folder preparation or save read should
+    occur. Keep the browser owned even if save validation, local host startup
+    or context construction then fails.
+    """
+    try:
+        browser = playwright.chromium.launch(
+            headless=not args.manual, executable_path=str(args.chromium))
+    except Exception:
+        print("Selected Chromium could not launch; private runtime host was not "
+              "started and no generated-save bytes were read. Restore a usable "
+              "local Chromium executable before retrying.", flush=True)
+        raise
+    try:
+        prepared_export = (save_transfer.prepare_export_target(args.export_generated_save, REPO)
+                           if args.export_generated_save else None)
+        save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
+                      if args.preload_generated_save else None)
+        with private_runtime_host(command) as url:
+            yield browser, url, prepared_export, save_bytes
+    finally:
+        browser.close()
+
+
 def request_allowed(url, method, origin, browser_local_folder):
     # For the browser-local route, not even a same-origin application ZIP
     # fetch is permitted. The only app bytes come from the folder picker.
@@ -829,13 +857,8 @@ def run(args):
     perf_spec.loader.exec_module(perf_probe)
     command = private_host_command(args)
     backup = load_resumption_backup() if getattr(args, "offer_resumption_backup", False) else None
-    prepared_export = (save_transfer.prepare_export_target(args.export_generated_save, REPO)
-                       if args.export_generated_save else None)
-    save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
-                  if args.preload_generated_save else None)
-    with private_runtime_host(command) as url:
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=not args.manual, executable_path=str(args.chromium))
+    with sync_playwright() as p:
+        with private_browser_host_session(p, args, command) as (browser, url, prepared_export, save_bytes):
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
             try:
                 ctx.add_init_script(START_INTERLOCK_JS)
@@ -1019,7 +1042,6 @@ def run(args):
                 return 3
             finally:
                 ctx.close()
-                browser.close()
 
 
 if __name__ == "__main__":

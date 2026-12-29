@@ -1040,6 +1040,79 @@ class SaveBoundary(unittest.TestCase):
         self.assertTrue(PROBE.await_checkpoint_boundary(lambda:evidence.verify_boundary(page),operator))
         self.assertEqual(len(observed),2)
 
+    def test_browser_launch_failure_precedes_private_save_read_and_runtime_host(self):
+        from unittest.mock import patch, Mock, MagicMock
+        from contextlib import redirect_stdout
+        import io
+        import sys
+        args=SimpleNamespace(chromium=pathlib.Path("/unavailable/chromium"),
+            manual=True, preload_generated_save=pathlib.Path("/private/slot.sav"),
+            save_sha256="a"*64, export_generated_save=pathlib.Path("/private/new.sav"))
+        launch=Mock(side_effect=RuntimeError("synthetic missing browser executable"))
+        session=MagicMock()
+        session.__enter__.return_value=SimpleNamespace(chromium=SimpleNamespace(launch=launch))
+        # The workflow intentionally runs these synthetic tests before
+        # installing Playwright; no real browser or Pillow is required.
+        imports = {"PIL":SimpleNamespace(Image=None), "playwright":SimpleNamespace(),
+                   "playwright.sync_api":SimpleNamespace(sync_playwright=lambda:session, expect=None)}
+        with patch.dict(sys.modules,imports), \
+             patch.object(PROBE,"private_host_command",return_value=["synthetic-host"]), \
+             patch.object(PROBE,"private_runtime_host") as host, \
+             patch.object(PROBE.save_transfer,"prepare_export_target") as prepare, \
+             patch.object(PROBE.save_transfer,"verify_generated_save") as read, \
+             redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError,"missing browser executable"):
+                PROBE.run(args)
+        launch.assert_called_once_with(headless=False,executable_path=str(args.chromium))
+        host.assert_not_called()
+        prepare.assert_not_called()
+        read.assert_not_called()
+
+    def test_launched_browser_closes_on_preparation_host_and_context_failures(self):
+        from unittest.mock import patch, Mock, MagicMock
+        from contextlib import contextmanager
+        import sys
+        args=SimpleNamespace(chromium=pathlib.Path("/synthetic/chromium"),
+            manual=False, preload_generated_save=pathlib.Path("/private/slot.sav"),
+            save_sha256="a"*64, export_generated_save=pathlib.Path("/private/new.sav"))
+        for failure in ("prepare","save","host","context"):
+            with self.subTest(failure=failure):
+                order=[]
+                def stage(name, result=None):
+                    order.append(name)
+                    if name==failure:
+                        raise RuntimeError("synthetic "+name+" failure")
+                    return result
+                browser=SimpleNamespace(new_context=lambda **kw:stage("context"),
+                    close=lambda:stage("close"))
+                launch=Mock(side_effect=lambda **kw:stage("launch",browser))
+                session=MagicMock()
+                session.__enter__.return_value=SimpleNamespace(chromium=SimpleNamespace(launch=launch))
+                @contextmanager
+                def host(command):
+                    stage("host")
+                    try:
+                        yield "http://127.0.0.1:9876/synthetic"
+                    finally:
+                        order.append("host-close")
+                imports = {"PIL":SimpleNamespace(Image=None), "playwright":SimpleNamespace(),
+                           "playwright.sync_api":SimpleNamespace(sync_playwright=lambda:session, expect=None)}
+                with patch.dict(sys.modules,imports), \
+                     patch.object(PROBE,"private_host_command",return_value=["synthetic-host"]), \
+                     patch.object(PROBE,"private_runtime_host",side_effect=host), \
+                     patch.object(PROBE.save_transfer,"prepare_export_target",
+                                  side_effect=lambda *a:stage("prepare")), \
+                     patch.object(PROBE.save_transfer,"verify_generated_save",
+                                  side_effect=lambda *a:stage("save")):
+                    with self.assertRaisesRegex(RuntimeError,"synthetic "+failure+" failure"):
+                        PROBE.run(args)
+                expected=["launch","prepare","save","host","context"]
+                expected=expected[:expected.index(failure)+1]
+                if failure=="context":
+                    expected.append("host-close")
+                expected.append("close")
+                self.assertEqual(order,expected)
+
     def test_local_folder_resume_uses_only_runtime_host_inputs(self):
         args = SimpleNamespace(
             original="/local/original", runtime="/local/runtime", manifest="/local/pins.json",
