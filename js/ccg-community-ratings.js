@@ -114,7 +114,20 @@
   }
 
   function renderUnavailable(mount) {
-    mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p>Community rating is currently unavailable.</p></div>';
+    const meta = document.getElementById('ccg-rating-summary-meta');
+    if (meta) {
+      meta.hidden = false;
+      meta.textContent = 'Unavailable';
+      meta.removeAttribute('title');
+    }
+    mount.innerHTML = '<div class="ccg-community-card"><p role="status">Couldn’t load the community rating.</p>' +
+      '<button type="button" id="ccg-rating-retry" class="ccg-community-btn">Try again</button></div>';
+    const retry = mount.querySelector('#ccg-rating-retry');
+    retry.addEventListener('click', function () {
+      retry.disabled = true;
+      retry.textContent = 'Loading…';
+      render();
+    }, { once: true });
   }
 
   function meterMarkup(averageValue, count) {
@@ -221,61 +234,36 @@
     if (!mount) return;
 
     const slug = getGameSlug();
-    const readiness = await window.ccgSupabase.checkCommunityReadiness();
-    if (!readiness.ready) {
-      renderUnavailable(mount);
-      return;
-    }
-
+    let context;
+    let supabase;
+    let summary;
+    let yourRating = '';
     try {
+      const readiness = await window.ccgSupabase.checkCommunityReadiness();
+      if (!readiness.ready || !slug) throw Error('Rating unavailable');
       await window.ccgSupabase.waitForAuth();
-    } catch (_error) {
-      mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p class="ccg-community-muted">Network issue</p></div>';
-      return;
-    }
-
-    if (!slug) {
-      mount.innerHTML = '<div class="ccg-community-card"><p>Community rating is unavailable for this page.</p></div>';
-      return;
-    }
-
-    let context = null;
-    let supabase = null;
-    try {
       context = await window.ccgSupabase.getCurrentUserContext();
       supabase = await window.ccgSupabase.getClient();
+      summary = await runQueryWithAuthRetry(function () {
+        return fetchRatingSummary(supabase, slug);
+      }, supabase);
+      if (current !== generation) return;
+      if (summary.error) throw summary.error;
+      if (context.user) {
+        const yourRes = await runQueryWithAuthRetry(function () {
+          return supabase.from('ratings').select('rating').eq('game_key', slug).eq('user_id', context.user.id).maybeSingle();
+        }, supabase);
+        if (current !== generation) return;
+        if (yourRes.error) throw yourRes.error;
+        if (yourRes.data && yourRes.data.rating) yourRating = String(yourRes.data.rating);
+      }
     } catch (_error) {
-      mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p class="ccg-community-muted">Network issue</p></div>';
+      if (current === generation) renderUnavailable(mount);
       return;
     }
 
     const user = context.user;
-    const summary = await runQueryWithAuthRetry(function () {
-      return fetchRatingSummary(supabase, slug);
-    }, supabase);
-
-    if (current !== generation) return;
-    if (summary.error && isNotConfiguredError(summary.error)) {
-      renderUnavailable(mount);
-      return;
-    }
-
-    if (summary.error) {
-      renderUnavailable(mount);
-      return;
-    }
-
     updateRatingMeta(summary.averageValue, summary.count);
-
-    let yourRating = '';
-    if (user) {
-      const yourRes = await runQueryWithAuthRetry(function () {
-        return supabase.from('ratings').select('rating').eq('game_key', slug).eq('user_id', user.id).maybeSingle();
-      }, supabase);
-      if (current !== generation) return;
-      if (yourRes.data && yourRes.data.rating) yourRating = String(yourRes.data.rating);
-    }
-
     mount.innerHTML = '' +
       '<div class="ccg-community-card ccg-community-rating-card">' +
       '  <div class="ccg-community-card__heading">' +

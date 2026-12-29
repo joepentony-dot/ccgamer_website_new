@@ -49,6 +49,7 @@ await page.addInitScript(() => {
     rpc(name,params) {
       if (name === 'ccg_game_rating_summary') {
         probe.reads++;
+        if (location.search.includes('retry') && probe.reads===1) return {error:{status:503}};
         return {data:[{rating_count:1, average_rating:probe.score || 9}]};
       }
       if (name !== 'ccg_game_reviews') throw Error(name);
@@ -83,6 +84,11 @@ try {
   await page.goto(origin+'/games/agony/');
   await page.waitForFunction(()=>window.CCG_SINGLE_GAME_READY);
   assert.equal(await page.locator('#ccg-community-compact-panel').evaluate(panel=>panel.open),false);
+  await page.goto(origin+'/games/agony/?retry#ccg-community-rating-panel');
+  await page.waitForSelector('#ccg-rating-retry',{timeout:1900});
+  await page.click('#ccg-rating-retry');
+  await page.waitForSelector('#ccg-login-to-rate');
+  assert.equal(await page.evaluate(()=>probe.reads),2);
   await page.goto(origin+'/community/top-rated.html?mixed');
   await page.waitForSelector('.verdict-rank');
   assert.deepEqual(await page.locator('.verdict-rank').allTextContents(),['#1','#2']);
