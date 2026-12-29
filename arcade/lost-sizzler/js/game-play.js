@@ -2367,7 +2367,7 @@ function r492LateRoomEvent(roll){
   const living=localPlayers().filter(p=>p&&p.health>0);
   if(!living.length)return false;
   if(roll<.80){
-    if(!Number.isFinite(run.alert)||run.alert<=0)return false;
+    if(!Number.isFinite(run.alert)||run.alert<=0)return r507DisperseSearch(living);
     const reduction=Math.min(14,run.alert);
     run.alert-=reduction;host.alertLevel=run.alert;
     showToast("PATROL LULL","The patrols have fallen quiet. Dungeon alert has eased.","cyan",6500);
@@ -2423,7 +2423,24 @@ function r492LateRoomEvent(roll){
     showToast("ARMOURER'S ECHO","Ancient forge magic restores up to two points of existing armour protection. Equipped gear is unchanged.","gold",6500);
     return true;
   }
-  return false;
+  return r507DisperseSearch(living);
+}
+// Late-floor patrols can lose a distant trail. Let the canonical AI own the
+// actual search-to-idle transition and immediate reacquisition on sight.
+function r507DisperseSearch(living){
+  if(Number(run.floor)<13||!living.length||living.some(p=>!Number.isInteger(p.x)||!Number.isInteger(p.y)))return false;
+  const distance=Math.max(24,(Number(C.enemy?.torchSightRange)||20)+4);
+  const eligible=(host.enemies||[]).filter(e=>e?.alive===true&&e.aiState==="search"&&
+    Number.isFinite(e.searchMs)&&e.searchMs>500&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&
+    (/^e\d+$/.test(String(e.id))||(/^spawn-/.test(String(e.id))&&/^gen\d+$/.test(String(e.generatorId))))&&
+    !e.sigilDefender&&!e.puzzleSpawn&&e.arenaId==null&&!e.follower&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&
+    !e.r500Miniboss&&!e.deathStalker&&!e.championName&&!e.passiveNpc&&
+    !(Array.isArray(host.sigilDefenderIds)&&host.sigilDefenderIds.includes(e.id))&&
+    living.every(p=>Math.hypot(p.x-e.x,p.y-e.y)>distance)).slice(0,3);
+  if(!eligible.length)return false;
+  for(const e of eligible)e.searchMs=500;
+  showToast("PATROLS LOSE THE TRAIL","Distant ordinary patrols are abandoning their search. They can still spot you again.","cyan",6500);
+  return true;
 }
 function updateRoomEvents(dt){
   if(run?.tutorialSandbox&&world?.r413Training)return;
@@ -2436,7 +2453,23 @@ function updateRoomEvents(dt){
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
   if(r<.25){const live=(host.generators||[]).filter(g=>g?.alive===true&&g.powered===true&&/^gen\d+$/.test(String(g.id))&&g.roomId!==host.sigilRoomId&&Number.isFinite(g.spawnCooldown)&&g.spawnCooldown>0);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
   else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of (host.enemies||[]).filter(e=>e?.alive===true&&e.aiState==="idle"&&(/^e\d+$/.test(String(e.id))||(/^spawn-/.test(String(e.id))&&/^gen\d+$/.test(String(e.generatorId))))&&!e.sigilDefender&&!e.puzzleSpawn&&!e.arenaId&&!e.follower&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&!e.r500Miniboss).slice(0,4)){e.aiState="search";e.searchMs=3500}}
-  else if(r<.72){const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);const room=rooms.length?rooms[Math.floor(Math.random()*rooms.length)]:null;const living=localPlayers().filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));if(room&&living.length){const origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);if(q){host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500)}}}
+  else if(r<.72){
+    const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);
+    const living=localPlayers().filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));
+    if(rooms.length&&living.length){
+      const first=Math.floor(Math.random()*rooms.length);
+      // A blocked random first room must not waste a supply event when a
+      // nearby candidate is reachable. Bound the full path-search budget.
+      for(let i=0;i<Math.min(3,rooms.length);i++){
+        const room=rooms[(first+i)%rooms.length],origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
+        const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);
+        if(!q)continue;
+        host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});
+        showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500);
+        break;
+      }
+    }
+  }
   else if(r492LateRoomEvent(r)){/* handled by the bounded late-floor event owner */}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }

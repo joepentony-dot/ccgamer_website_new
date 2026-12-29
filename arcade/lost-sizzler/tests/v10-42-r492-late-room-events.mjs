@@ -149,3 +149,27 @@ for(const change of [s=>s.host.enteredRoomIds=[],s=>s.world.rooms[0].sanctuary=t
 }
 a=scenario(.6,s=>s.world.rooms.push({id:1,x:8,y:8,w:4,h:4}));assert.deepEqual(a.messages,["SUPPLY SIGNAL DETECTED"]);assert.equal(a.host.items.length,1);assert.equal(a.host.items[0].x,2);
 console.log("R505 patrol and visited reachable supply isolation PASS");
+
+// R507: only distant ordinary searchers can lose a trail. Preserve actual
+// chase, nearby threats, scripted rosters, resource state and search ownership.
+const distant=(id,extra={})=>({id,x:50,y:50,alive:true,aiState:"search",searchMs:3500,...extra});
+const disperse=s=>{s.run.floor=13;s.host.sigilDefenderIds=["e9"];s.host.enemies=[
+ distant("e0"),distant("spawn-1",{generatorId:"gen2"}),distant("e2"),distant("e3"),
+ distant("e4",{x:3,y:3}),distant("e5",{aiState:"chase"}),distant("e6",{searchMs:200}),
+ distant("e7",{r500Miniboss:true}),distant("e8",{arenaId:0}),distant("e9"),
+ distant("e10",{deathStalker:true}),distant("e11",{alive:false}),distant("spawn-2",{generatorId:"warden-gen"}),
+ distant("e12",{championName:"Named enemy"})];};
+for(const roll of [.99,.99999,.72]){
+ a=scenario(roll,s=>{disperse(s);if(roll===.72)s.run.alert=0;});
+ assert.deepEqual(a.messages,["PATROLS LOSE THE TRAIL"]);
+ assert.deepEqual(a.host.enemies.map(e=>e.searchMs),[500,500,500,3500,3500,3500,200,3500,3500,3500,3500,3500,3500,3500]);
+ assert.ok(a.host.enemies.slice(0,3).every(e=>e.aiState==="search"));
+ assert.equal(a.run.alert,roll===.72?0:40);assert.equal(a.players[0].torchMs,10000);assert.equal(a.host.revision,1);
+}
+for(const protect of [s=>s.run.floor=12,s=>s.players.push({id:"P2",health:4,x:49,y:49}),s=>s.players[0].health=0,s=>s.players[0].x=NaN,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={}]) {
+ a=scenario(.99,s=>{disperse(s);protect(s);});
+ assert.ok(!a.messages.includes("PATROLS LOSE THE TRAIL"));assert.equal(a.host.enemies[0].searchMs,3500);
+}
+for(const lock of locks){a=scenario(.99,s=>{disperse(s);lock(s);});assert.deepEqual(a.messages,[]);assert.equal(a.host.enemies[0].searchMs,3500);assert.equal(a.host.nextEvent,1);}
+a=scenario(.72,s=>disperse(s));assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.host.enemies[0].searchMs,3500);
+console.log("R507 bounded distant patrol dispersal PASS");
