@@ -11,6 +11,12 @@
     F1: ['F1',112,0], F2: ['F2',113,0], F3: ['F3',114,0], F4: ['F4',115,0], F5: ['F5',116,0],
     Escape: ['Escape',27,0]
   });
+  // The verified Web keypad patch maps KP_2/4/5/6/8 onto their original
+  // top-row SDL digit scancodes. Native top-row keys are therefore also
+  // competing owners of these guest actions, even though the bridge emits
+  // only Numpad codes. Track each physical code separately so releasing
+  // one spelling cannot clear a still-held key of the other spelling.
+  const nativeDigitAliases = new Set(['Digit2','Digit4','Digit5','Digit6','Digit8']);
   const active = new Set();
   const bridgeEvents = new WeakSet();
   // Keyboard and the controller ultimately share one guest keyboard. They
@@ -451,7 +457,7 @@
     // Browser-generated keyboard events (including real Playwright input)
     // are trusted; our own dispatched controller events are not. Observe only
     // mapped gameplay keys, not arbitrary text typed into the page.
-    if (!e.isTrusted || !Object.hasOwn(keys, e.code)) return;
+    if (!e.isTrusted || (!Object.hasOwn(keys, e.code) && !nativeDigitAliases.has(e.code))) return;
     if (e.type === 'keydown') keyboardHeld.add(e.code);
     else keyboardHeld.delete(e.code);
     // The capture listener releases synthetic keys BEFORE this native edge

@@ -24,6 +24,64 @@ class NativeBrowserLaunchBoundary(unittest.TestCase):
 @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_CONTROLLER_FIXTURE"),
                      "optional synthetic Chromium qualification")
 class ControllerBrowserFixture(unittest.TestCase):
+    def test_native_top_row_digit_handoff_and_neutral_rearm(self):
+        # Real DOM keyboard edges and timer, synthetic standard pad only.
+        # The pinned Web guest maps keypad and top-row digits to the same
+        # SDL scancodes; never let both sources own those actions.
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as pw:
+            browser = launch_native_chromium(pw)
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.set_content('<div id="controls"></div>'
+                                 '<div class="emscripten_border"><canvas tabindex="0"></canvas></div>')
+                page.add_script_tag(path=Path(__file__).parent / "browser/colditz-controller-probe.js")
+                page.evaluate("""() => {
+                  window.testPad={index:0,id:'synthetic fixture',connected:true,mapping:'standard',
+                    axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};
+                  Object.defineProperty(navigator,'getGamepads',{value:()=>[testPad]});
+                  window.edges=[];
+                  for(const type of ['keydown','keyup'])
+                    addEventListener(type,e=>{if(['Numpad6','Digit6','Digit5'].includes(e.code))
+                      edges.push([e.type,e.code,e.isTrusted,e.defaultPrevented]);});
+                  ccgPrivateController.mount();
+                }""")
+                enable = page.get_by_role("button", name="Enable controller")
+                status = page.get_by_role("status")
+                enable.click()
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===1")
+                page.keyboard.down("6")
+                expect(status).to_have_text("Controller off; keyboard in use — enable again")
+                self.assertEqual(page.evaluate("edges"), [
+                    ["keydown","Numpad6",False,False], ["keyup","Numpad6",False,False],
+                    ["keydown","Digit6",True,False]])
+                page.keyboard.down("5")
+                page.keyboard.up("6")
+                enable.click()
+                expect(status).to_have_text("Release gameplay keyboard keys, then enable controller again")
+                page.keyboard.up("5")
+                enable.click()
+                expect(status).to_have_text("Release controller buttons to start")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("edges.length"),6)
+                page.evaluate("() => testPad.axes[0]=0")
+                expect(status).to_have_text("Controller active; select current prisoner")
+                page.evaluate("() => testPad.axes[0]=0.8")
+                page.wait_for_function("edges.length===7")
+                page.evaluate("() => testPad.axes[0]=0")
+                page.wait_for_function("edges.length===8")
+                self.assertEqual(page.evaluate("edges.slice(3)"), [
+                    ["keydown","Digit5",True,False], ["keyup","Digit6",True,False],
+                    ["keyup","Digit5",True,False], ["keydown","Numpad6",False,False],
+                    ["keyup","Numpad6",False,False]])
+                self.assertEqual(errors,[])
+            finally:
+                browser.close()
+
     def test_trusted_keyboard_handoff_and_neutral_rearm(self):
         from playwright.sync_api import sync_playwright, expect
         with sync_playwright() as pw:

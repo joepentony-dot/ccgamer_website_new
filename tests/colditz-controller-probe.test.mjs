@@ -1098,3 +1098,49 @@ test('document focus lost during release cancels the rest of an analog reversal 
   assert.equal(f.canceled(),1);
   assert.match(f.controls.children.at(-1).textContent,/focus or visibility lost/);
 });
+
+test('original top-row movement and action keys relinquish controller ownership before native input',()=>{
+  // The exact Web runtime maps KP_2/4/5/6/8 onto SDL digit scancodes.
+  // Both physical keyboard spellings therefore reach the same guest keys.
+  for (const [digit,padState] of [
+    [2,f=>f.pad(0,0.8)],[4,f=>f.pad(-0.8)],[5,f=>f.pad(0,0,[0])],
+    [6,f=>f.pad(0.8)],[8,f=>f.pad(0,-0.8)]
+  ]) {
+    const f=fixture(); f.userActivation(true); f.bridge.start(0); f.poll(f.pad());
+    f.poll(padState(f)); const stale=f.callback(), code='Digit'+digit;
+    assert.deepEqual(f.events.map(e=>[e.type,e.code]),[['keydown','Numpad'+digit]]);
+    // An untrusted alias does not acquire keyboard ownership.
+    f.callbacks.get('keydown')({type:'keydown',code,isTrusted:false});
+    assert.equal(f.canceled(),0);
+    f.callbacks.get('keydown')({type:'keydown',code,isTrusted:true});
+    assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+      ['keydown','Numpad'+digit],['keyup','Numpad'+digit]]);
+    assert.equal(f.canceled(),1);
+    assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+    stale(); assert.equal(f.events.length,2);
+    f.callbacks.get('keyup')({type:'keyup',code,isTrusted:false});
+    assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+    f.callbacks.get('keyup')({type:'keyup',code,isTrusted:true});
+    f.bridge.start(0);
+    f.poll(padState(f)); assert.equal(f.events.length,2);
+    f.poll(f.pad()); f.poll(padState(f));
+    assert.deepEqual(f.events.at(-1).code,'Numpad'+digit);
+    assert.equal(f.events.at(-1).type,'keydown');
+  }
+});
+
+test('top-row and keypad holds are tracked separately and orphan native digit release disarms',()=>{
+  const f=fixture(); f.userActivation(true);
+  const native=(type,code)=>f.callbacks.get(type)({type,code,isTrusted:true});
+  native('keydown','Digit6'); native('keydown','Numpad6');
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  native('keyup','Numpad6');
+  assert.throws(()=>f.bridge.start(0),/Release gameplay keyboard keys/);
+  native('keyup','Digit6'); f.bridge.start(0); f.poll(f.pad());
+  f.poll(f.pad(0.8));
+  native('keyup','Digit1'); assert.equal(f.events.length,1); // not a bound digit
+  native('keyup','Digit6'); // orphan release after an unobserved physical hold
+  assert.deepEqual(f.events.map(e=>[e.type,e.code]),[
+    ['keydown','Numpad6'],['keyup','Numpad6']]);
+  assert.equal(f.canceled(),1);
+});
