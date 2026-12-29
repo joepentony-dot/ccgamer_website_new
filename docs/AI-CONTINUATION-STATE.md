@@ -1,3 +1,7 @@
+## 29 December 2026 · Uridium optional desktop Community Top 10
+
+Development on development/uridium-optional-community-top10-20261229 from 697a0eb232. Joe chose a closed community board. Preserve the #3497 Dropzone and Paradroid owner-test priority and all scoring gates. Uridium stays local-only with an optional closed panel. No pilot, backend, mobile layout or artwork changes. See docs/ai-work/browser-c64-emulator.md for scope and release dependencies.
+
 ## 29 December 2026 · Dungeon Carnage R512 mobile controls and stability
 
 Joe authorised development, independent reviews, qualification, merge and deployment after clearance. Based on 4b8ec35545 after #3495, #3490 and #3497. The #3497 push failed Dungeon browser checks for Quest Basics, merchant rotation and firing after pause. Branch dungeon/r512-mobile-ward addresses those paths and the obstructed phone BANISH control. See docs/ai-work/dungeon-carnage-runtime.md. Require current-head code and security reviews, green checks and an uncontested main before release. Preserve the closed member gate.
