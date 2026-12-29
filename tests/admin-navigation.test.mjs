@@ -13,7 +13,7 @@ test('shared admin navigation keeps Content Publisher prominent and groups all t
   assert.match(nav, /href:\s*"\/admin\/content-publisher\.html"[\s\S]*label:\s*"Content Publisher"/);
   assert.match(nav, /adminGroup\("Core",\s*"core"/);
   assert.match(nav, /adminGroup\("Members",\s*"members"/);
-  assert.match(nav, /adminGroup\("Lost Sizzler",\s*"lost-sizzler"/);
+  assert.match(nav, /adminGroup\("Dungeon Carnage",\s*"lost-sizzler"/);
   assert.match(nav, /adminGroup\("Site & Growth",\s*"site-growth"/);
   assert.match(nav, /adminGroup\("Maintenance",\s*"maintenance"/);
   assert.match(nav, /href:\s*"\/admin\/arcade-assets\.html"[\s\S]*label:\s*"Arcade Asset Manager"/);
