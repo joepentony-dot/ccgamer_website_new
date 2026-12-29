@@ -6113,6 +6113,25 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
       rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
       rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
       if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="ironMaw"){
+      // Paired riveted jaws. One notch on each end, two on the late plate.
+      // Keep the open and closed silhouettes distinct with motion disabled.
+      const vertical=cell.r485Axis==="v",middle=cell.r485Segment===1;
+      const steel=active?"#ffcf9e":warning?"#ffdc85":"#a5b2bf";
+      const gap=active ? .015 : warning&&!reduced ? .23-.11*progress : .23;
+      rect("#191821",.10,.10,.80,.80);
+      if(vertical)rect("#9c643e",.45,0,.10,1);
+      else rect("#9c643e",0,.45,1,.10);
+      rect("#281e22",.19,.19,.62,.62);
+      for(const d of [-1,1]){
+        const point=(x,y)=>vertical?[.5+d*y,x]:[x,.5+d*y];
+        path("#736052",.11,[point(.18,gap+.09),point(.82,gap+.09)]);
+        for(const x of [.30,.50,.70]){
+          path(steel,.03,[point(x-.085,gap+.09),point(x,gap),point(x+.085,gap+.09)],true);
+        }
+        for(const x of [.20,.80])circle("#352f37",...point(x,gap+.09),.035);
+      }
+      for(const x of middle?[.39,.54]:[.465])rect(lamp,x,.79,.07,.07);
     }else if(hazard.type==="alarmConduit"){
       // Brass bell inset, clapper silhouette and directional wire; no rapid flash.
       const horizontal=cell.r485Axis!=="v";
@@ -6188,7 +6207,7 @@ function drawDedicatedHazards(){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["ironMaw","crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 
