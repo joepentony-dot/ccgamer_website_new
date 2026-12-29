@@ -1,4 +1,4 @@
-import {arenaIdentity,sameArenaSignIn,createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
+import {arenaIdentity,sameArenaSignIn,createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
 /** Browser-local, per-account Arena participation preference. Server authorization remains authoritative. */
 export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{}}){
  let identity=null,state=Object.freeze({mode:"checking"}),generation=0,disposed=false;

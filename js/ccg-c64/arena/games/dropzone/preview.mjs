@@ -8,7 +8,7 @@ import {createArenaCabinetScore} from "../../view/arena-cabinet-score.mjs?ccg_re
  */
 import {renderArenaBoard,normaliseArenaBoard} from "../../view/arena-board.mjs?ccg_rev=20261220_rate_limit_v4";
 import {DropzoneLocalRunObserver} from "./run-observer.mjs?ccg_rev=20261216_zero_replay_v1";
-import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261228_arena_replay_v1";
+import {createDropzoneTop5Host,COMMUNITY_BOARD_LABEL} from "../../client/arena-top5-dropzone-host.mjs?ccg_rev=20261229_community_arena_v1";
 import {createArenaAutomaticEntryPanel} from "../../view/arena-entry-panel.mjs?ccg_rev=20261229_community_arena_v1";
 import {createArenaNativeStartGate} from "../../client/arena-native-start-gate.mjs";
 import {createArenaNativeFireGate} from "../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_rate_limit_v4";
@@ -47,7 +47,7 @@ export async function verifyDropzoneMedia(entry, bytes, subtle=globalThis.crypto
 export async function mountDropzoneArenaPreview({
   entry,bytes,stage,doc=globalThis.document,subtle,
   getMachine=()=>null,isCurrent=()=>true,websiteOrigin="",scoreQuery="",scoreFetchImpl=globalThis.fetch,
-  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1")
+  loadPilot=()=>import("../../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1")
 }={}) {
   if (!stage || !doc?.createElement || !doc.head ||
       !(await verifyDropzoneMedia(entry,bytes,subtle??globalThis.crypto?.subtle)) ||

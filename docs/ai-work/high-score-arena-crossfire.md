@@ -1,3 +1,7 @@
+## 29 December 2026 · Unified Arena result imports
+
+Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.
+
 ## 29 December 2026 · #3504 desktop fixture correction
 
 Workflow 52617380061 found a stale desktop cabinet import in the runtime test. Match the new pinned URL and check stylesheet removal with or without a version query. All six lifecycle tests passed locally. No product change. Ko-fi served release d07f8f7a98 verified. Backend #57 merged after four checks and independent reviews. Its release operation has not opened scoring.

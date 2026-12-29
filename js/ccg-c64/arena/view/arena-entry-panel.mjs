@@ -1,5 +1,5 @@
 import {arenaRateLimitMessage} from '../client/arena-rate-limit.mjs';
-import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
 import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
 const GUEST_MEMBERSHIP_MESSAGE='To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.';
 const REGISTRATION_LINK_TEXT='REGISTER / CHECK AVAILABILITY';

@@ -2,11 +2,11 @@
  * Must be explicitly admitted with exact verified media and a fresh machine.
  * Never attach a receipt to a later local continuation.
  */
-import {createAztecNativeControllerCandidate} from './native-ranked-controller.mjs?ccg_rev=20261228_arena_replay_v1';
-import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261228_arena_replay_v1';
-import {createArenaSupabaseTransport} from '../../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createAztecNativeControllerCandidate} from './native-ranked-controller.mjs?ccg_rev=20261229_community_arena_v1';
+import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261229_community_arena_v1';
+import {createArenaSupabaseTransport} from '../../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
 import {arenaRateLimitMessage} from '../../client/arena-rate-limit.mjs';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261229_community_arena_v1';
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs';
 import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs';
 
