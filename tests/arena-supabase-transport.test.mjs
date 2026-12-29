@@ -1,3 +1,4 @@
+import {arenaScoreProfile} from '../js/ccg-c64/arena/client/arena-score-profiles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createArenaSupabaseTransport,openArenaHostedPilot} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
@@ -211,19 +212,19 @@ test('ten ordered scores, including ranks six through ten, are retained',async()
 });
 
 // Actual transport + scoped pilot (only the server replies are mocked).
-async function actualPilot(){
+async function actualPilot(profile=drop){
  let authListener=null,selected=true;
- const x=setup({profile:drop});
+ const x=setup({profile});
  const win={...x.args.win,location:{origin:SITE,pathname:'/emulator/c64/',search:'?arena-pilot=1'},
-  CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_DROPZONE_ENABLED:false,
+  CCG_ARENA_TOP5_ENABLED:true,CCG_ARENA_TOP5_DROPZONE_ENABLED:false,CCG_ARENA_TOP5_PARADROID_ENABLED:false,
   ccgSupabase:{getClient:async()=>x.args.client},
   addEventListener(n,fn){if(n==='ccg:auth-changed')authListener=fn;},
   removeEventListener(n,fn){if(n==='ccg:auth-changed'&&authListener===fn)authListener=null;},
   setInterval(){return 1;},clearInterval(){}};
  x.replies.push(true);
- const gate=await openArenaHostedPilot({win,gameKey:drop.gameKey,fetchImpl:x.args.fetchImpl,isCurrent:()=>selected});
+ const gate=await openArenaHostedPilot({win,gameKey:profile.gameKey,fetchImpl:x.args.fetchImpl,isCurrent:()=>selected});
  assert(gate?.active);
- return {...x,gate,t:gate.makeTransport(),depart(){selected=false;gate.dispose({cancelUnfinished:true});},logout(){x.set(null);authListener?.({detail:{event:'SIGNED_OUT'}});},actions:()=>x.calls.map(c=>c.body.p_request?.action??'admission'),listening:()=>Boolean(authListener)};
+ return {...x,gate,t:gate.makeTransport(),change(event,next){x.set(next);authListener?.({detail:{event,session:next}});},depart(){selected=false;gate.dispose({cancelUnfinished:true});},logout(){x.set(null);authListener?.({detail:{event:'SIGNED_OUT'}});},actions:()=>x.calls.map(c=>c.body.p_request?.action??'admission'),listening:()=>Boolean(authListener)};
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 test('orderly private cabinet switch cancels a known unfinished start exactly once',async()=>{
@@ -268,3 +269,354 @@ test('bounded rate-limit reply is a definitive start refusal with no receipt or 
   const y=setup();y.replies.push(reply,started());assert.equal(await y.t.start(consent),null);assert.equal(y.calls.length,1);
  }
 });
+
+for(const outcome of ['recorded','not-ranked']){
+ for(const first of ['board','personalBest']){
+  for(const close of [false,true]){
+   test(outcome+' concurrent reads, '+first+' first, '+(close?'teardown':'success'),async()=>{
+    const x=setup();
+    await start(x);
+    await finish(x,outcome);
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    const best={score:930,achievedAt:'2026-12-26T10:00:00Z'};
+    const second=first==='board'?'personalBest':'board';
+    for(const key of [first,second])x.replies.push(async()=>{await gate;return json(key==='board'?[]:best);});
+    const a=x.t[first]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const b=x.t[second]();
+    await new Promise(resolve=>setImmediate(resolve));
+    const reads=x.calls.slice(2);
+    try{
+     assert.equal(reads.length,2);
+     assert.notEqual(reads[0].init.signal,reads[1].init.signal);
+     assert.equal(reads.find(c=>c.url.endsWith('_board')).init.headers.Authorization,'Bearer '+x.args.win.CCG_SUPABASE_ANON_KEY);
+     assert.equal(reads.find(c=>c.url.endsWith('_personal_best')).init.headers.Authorization,'Bearer '+(await x.args.client.auth.getSession()).data.session.access_token);
+     assert.equal(await x.t.board(),null);
+     assert.equal(await x.t.personalBest(),null);
+     assert.equal(await x.t.finish(final()),null);
+     assert.equal(x.calls.length,4);
+     if(close)x.t.close();
+     assert(reads.every(c=>c.init.signal.aborted===close));
+    }finally{release();}
+    assert.deepEqual(await Promise.all([a,b]),[first,second].map(key=>close?null:key==='board'?[]:best));
+    x.t.close();
+   });
+  }
+ }
+}
+
+// Injected responses deliberately ignore abort so a late completion really reaches the transport.
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ const profile=arenaScoreProfile(gameKey);
+ const secondId='44444444-4444-4444-8444-444444444444';
+ const nextReceipt={attemptId:secondId,nonce:'b'.repeat(64)};
+ const best=score=>({score,achievedAt:'2026-12-26T10:00:00Z'});
+ const row=score=>[{displayName:'Pilot',...best(score)}];
+ async function settle(x,score,outcome,receipt){
+  x.replies.push({...started(),...receipt},{...result(outcome),attemptId:receipt.attemptId});
+  assert.equal((await x.t.start(consent)).status,'started');
+  const candidate={...final(profile),score};
+  assert.equal((await x.t.finish(candidate)).status,outcome);
+  assert.equal(await x.t.finish(candidate),null);
+  const request=x.calls.at(-1).body.p_request;
+  assert.equal(request.attemptId,receipt.attemptId);
+  assert.equal(request.nonce,receipt.nonce);
+  assert.equal(request.diagnostic.kind,profile.finalKind);
+  assert.equal(request.score,score);
+ }
+ async function holdReads(x,first){
+  let release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  const keys=first==='board'?['board','personalBest']:['personalBest','board'];
+  const values=keys.map(key=>key==='board'?row(175):best(175));
+  const pending=[];
+  for(const [index,key] of keys.entries()){
+   x.replies.push(async()=>{await wait;return json(values[index]);});
+   pending.push(x.t[key]());
+   await flush();
+  }
+  const reads=x.calls.slice(3);
+  assert.equal(reads.length,2);
+  assert.notEqual(reads[0].init.signal,reads[1].init.signal);
+  const token=(await x.args.client.auth.getSession()).data.session.access_token;
+  for(const read of reads){
+   assert.equal(read.init.headers.Authorization,'Bearer '+token);
+   assert.equal(read.body.p_game_key,gameKey);
+  }
+  assert.equal(await x.t.board(),null);
+  assert.equal(await x.t.personalBest(),null);
+  assert.equal(x.calls.length,5);
+  return {release,values,reads,pending:Promise.all(pending)};
+ }
+ for(const outcome of ['recorded','not-ranked'])for(const first of ['board','personalBest']){
+  for(const event of ['SIGNED_IN','TOKEN_REFRESHED']){
+   for(const [label,next,keep] of [['same session',session(),true],['new session',session(aid),false],['different account',session(sid,aid),false],['missing session',null,false]]){
+    test([gameKey,'pending refresh',outcome,first,event,label].join(' '),async t=>{
+     const x=await actualPilot(profile);
+     t.after(()=>x.depart());
+     await settle(x,175,outcome,{attemptId:aid,nonce});
+     const pair=await holdReads(x,first);
+     try{
+      x.change(event,next);
+      assert.equal(x.gate.active,keep);
+      assert(pair.reads.every(r=>r.init.signal.aborted===!keep));
+     }finally{pair.release();}
+     assert.deepEqual(await pair.pending,keep?pair.values:[null,null]);
+     assert.equal(x.calls.length,5);
+    });
+   }
+  }
+  for(const timing of ['before','after']){
+   test([gameKey,'old replies settle',timing,'replacement refresh',first,outcome].join(' '),async t=>{
+    const x=await actualPilot(profile);
+    t.after(()=>x.depart());
+    await settle(x,175,outcome,{attemptId:aid,nonce});
+    const pair=await holdReads(x,first);
+    t.after(pair.release);
+    x.t.close();
+    assert(pair.reads.every(r=>r.init.signal.aborted));
+    x.t=x.gate.makeTransport();
+    await settle(x,420,'recorded',nextReceipt);
+    const drain=async()=>{pair.release();assert.deepEqual(await pair.pending,[null,null]);};
+    if(timing==='before')await drain();
+    x.replies.push(row(420),best(420));
+    assert.deepEqual(await x.t.board(),row(420));
+    assert.deepEqual(await x.t.personalBest({expectedMemberId:id}),best(420));
+    if(timing==='after')await drain();
+    assert.equal(x.calls.length,9);
+    assert.equal(x.actions().filter(a=>a==='finish').length,2);
+   });
+  }
+ }
+ test(gameKey+' prior finish cannot settle a new receipt or cause resubmission',async t=>{
+  const x=await actualPilot(profile);
+  t.after(()=>x.depart());
+  await settle(x,175,'recorded',{attemptId:aid,nonce});
+  x.t.close();
+  x.t=x.gate.makeTransport();
+  x.replies.push({...started(),...nextReceipt},result('recorded'));
+  assert.equal((await x.t.start(consent)).status,'started');
+  assert.equal(await x.t.finish(final(profile)),null);
+  assert.equal(x.t.phase,'unknown');
+  assert.equal(await x.t.finish(final(profile)),null);
+  assert.equal(await x.t.cancel(),false);
+  x.replies.push({...result('recorded',false),attemptId:secondId});
+  assert.equal((await x.t.status()).status,'recorded');
+  assert.deepEqual(x.calls.at(-1).body.p_request,{action:'status',...nextReceipt});
+  assert.deepEqual(x.actions(),['admission','start','finish','start','finish','status']);
+ });
+}
+
+function stallRead(x){
+ return ()=>new Promise((_,reject)=>{
+  const {signal}=x.calls.at(-1).init;
+  signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+ });
+}
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ const profile=arenaScoreProfile(gameKey);
+ const best={score:930,achievedAt:'2026-12-28T12:00:00Z'};
+ const rows=[{displayName:'Pilot',...best}];
+ const options={profile,paradroidAdmission:gameKey==='c64-paradroid'};
+ async function accepted(x,outcome='recorded'){
+  await start(x);x.replies.push(result(outcome));
+  assert.equal((await x.t.finish(final(profile))).status,outcome);
+ }
+ for(const kind of ['board','personalBest','both']){
+  test(gameKey+' settled timeout / '+kind,async t=>{
+   t.mock.timers.enable({apis:['setTimeout']});
+   const x=setup(options);t.after(()=>x.t.close());
+   await accepted(x,kind==='personalBest'?'not-ranked':'recorded');
+   x.replies.push(kind==='personalBest'?rows:stallRead(x),kind==='board'?best:stallRead(x));
+   const board=x.t.board(),personal=x.t.personalBest();await flush();
+   assert.equal(x.calls.length,4);
+   if(kind!=='personalBest')x.replies.push(rows);
+   if(kind!=='board')x.replies.push(best);
+   t.mock.timers.tick(9999);await flush();assert.equal(x.calls.length,4);
+   t.mock.timers.tick(1);await flush();
+   assert.deepEqual(await Promise.all([board,personal]),[rows,best]);
+   assert.equal(x.calls.length,kind==='both'?6:5);
+   assert.deepEqual(x.calls.map(c=>c.body.p_request?.action).filter(Boolean),['start','finish']);
+   for(const r of x.calls.slice(4)){
+    const original=x.calls.slice(2,4).find(c=>c.url===r.url);
+    assert.deepEqual(r.body,original.body);
+    assert.equal(r.init.headers.Authorization,original.init.headers.Authorization);
+    assert(original.init.signal.aborted);assert(!r.init.signal.aborted);
+   }
+  });
+ }
+ for(const reason of ['teardown','another session','consent withdrawn','second timeout','malformed','network error']){
+  test(gameKey+' settled timeout guard / '+reason,async t=>{
+   t.mock.timers.enable({apis:['setTimeout']});
+   let consent=true;
+   const x=setup({...options,consentCurrent:()=>consent});t.after(()=>x.t.close());
+   await accepted(x);
+   const failure=reason==='malformed'?{score:930}:reason==='network error'?()=>Promise.reject(Error('offline')):stallRead(x);
+   x.replies.push(failure,reason==='second timeout'?stallRead(x):best);
+   const read=x.t.personalBest();await flush();
+   if(reason==='teardown')x.t.close();
+   if(reason==='another session')x.set(session(aid));
+   if(reason==='consent withdrawn')consent=false;
+   t.mock.timers.tick(10000);await flush();
+   t.mock.timers.tick(10000);await flush();
+   assert.equal(await read,null);
+   assert.equal(x.calls.length,reason==='second timeout'?4:3);
+  });
+ }
+ test(gameKey+' settled timeout guard / ambiguous finish',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const x=setup(options);t.after(()=>x.t.close());
+  await start(x);x.replies.push(stallRead(x),result());
+  const pending=x.t.finish(final(profile));await flush();t.mock.timers.tick(10000);
+  assert.equal(await pending,null);assert.equal(x.t.phase,'unknown');
+  assert.deepEqual(x.calls.map(c=>c.body.p_request.action),['start','finish']);
+ });
+}
+
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ const profile=arenaScoreProfile(gameKey);
+ for(const guard of ['session','view','consent during auth','lost view after dispatch']){
+  test(gameKey+' settled timeout / board recovery checks '+guard,async t=>{
+   t.mock.timers.enable({apis:['setTimeout']});
+   let active=true,enabled=true;
+   const x=setup({profile,paradroidAdmission:true,refreshCurrent:()=>active,consentCurrent:()=>enabled});
+   t.after(()=>x.t.close());
+   await start(x);x.replies.push(result());
+   assert.equal((await x.t.finish(final(profile))).status,'recorded');
+   const wait=Promise.withResolvers();
+   x.replies.push(stallRead(x),()=>wait.promise);
+   const pending=x.t.board();await flush();
+   if(guard==='session')x.set(session(aid));
+   if(guard==='view')active=false;
+   if(guard==='consent during auth')x.args.client.auth.getSession=async()=>{
+    enabled=false;return {data:{session:session()}};
+   };
+   t.mock.timers.tick(10000);await flush();
+   active=false;wait.resolve(json([]));
+   assert.equal(await pending,null);
+   assert.equal(x.calls.length,guard==='lost view after dispatch'?4:3);
+  });
+ }
+ test(gameKey+' settled timeout / scoped read remains bound to original session',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const x=await actualPilot(profile);t.after(()=>x.depart());
+  await start(x);x.replies.push(result());
+  assert.equal((await x.t.finish(final(profile))).status,'recorded');
+  x.replies.push(stallRead(x),[]);
+  const pending=x.t.board();await flush();
+  t.mock.timers.tick(10000);
+  assert.deepEqual(await pending,[]);
+  assert.equal(x.calls.length,5);
+  const token=(await x.args.client.auth.getSession()).data.session.access_token;
+  assert(x.calls.slice(3).every(c=>c.init.headers.Authorization==='Bearer '+token));
+ });
+}
+for(const mode of ['guest board','opening best','Crossfire settlement']){
+ test('settled timeout excludes '+mode,async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const x=setup({profile:mode==='Crossfire settlement'?cross:drop});t.after(()=>x.t.close());
+  if(mode==='Crossfire settlement'){await start(x);await finish(x);}
+  if(mode==='guest board')x.set(null);
+  const before=x.calls.length;
+  x.replies.push(stallRead(x),[]);
+  const pending=mode==='opening best'?x.t.personalBest():x.t.board();
+  await flush();t.mock.timers.tick(10000);
+  assert.equal(await pending,null);assert.equal(x.calls.length,before+1);
+ });
+}
+
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ test(gameKey+' switch during private result authentication stops dispatch',async t=>{
+  const profile=arenaScoreProfile(gameKey);
+  let current=true;
+  const x=setup({profile,paradroidAdmission:true,refreshCurrent:()=>current});
+  t.after(()=>x.t.close());
+  await start(x);x.replies.push(result());
+  assert.equal((await x.t.finish(final(profile))).status,'recorded');
+  const getSession=x.args.client.auth.getSession;
+  x.args.client.auth.getSession=async()=>{
+   const answer=await getSession();current=false;return answer;
+  };
+  x.replies.push({score:260,achievedAt:'2026-12-28T00:00:00Z'});
+  assert.equal(await x.t.personalBest(),null);
+  assert.equal(current,false);
+  assert.deepEqual(x.calls.map(c=>c.body.p_request?.action),['start','finish']);
+  assert.equal(x.t.phase,'recorded');
+ });
+}
+
+for(const gameKey of ['c64-dropzone','c64-paradroid','c64-crossfire-sierra-online']){
+ const profile=arenaScoreProfile(gameKey);
+ for(const mode of ['client','session','closed','just in time']){
+  test(gameKey+' auth deadline / start / '+mode,async t=>{
+   t.mock.timers.enable({apis:['setTimeout']});
+   const client=Promise.withResolvers(),lookup=Promise.withResolvers();
+   let lookups=0,settled=false;
+   const shared={auth:{getSession(){lookups++;return lookup.promise;}}};
+   const x=setup({profile,paradroidAdmission:true,client:null});
+   x.args.win.ccgSupabase={getClient:()=>client.promise};
+   t.after(()=>x.t.close());
+   x.replies.push(started());
+   const pending=x.t.start(consent).then(value=>{settled=true;return value;});
+   t.mock.timers.tick(9000);
+   if(mode!=='client')client.resolve(shared);
+   await flush();
+   assert.equal(lookups,mode==='client'?0:1);
+   t.mock.timers.tick(999);await flush();
+   assert.equal(settled,false);assert.equal(x.calls.length,0);
+   if(mode==='just in time'){
+    lookup.resolve({data:{session:session()}});
+    assert.equal((await pending).status,'started');
+    assert.equal(x.calls.length,1);return;
+   }
+   if(mode==='closed')x.t.close();else t.mock.timers.tick(1);
+   await flush();
+   const finishedBeforeLateReply=settled;
+   client.resolve(shared);
+   if(mode==='closed')lookup.reject(Error('late session failure'));
+   else lookup.resolve({data:{session:session()}});
+   await flush();
+   assert.equal(finishedBeforeLateReply,true,'must finish without the auth reply');
+   assert.equal(await pending,null);
+   assert.equal(lookups,mode==='client'?0:1);
+   assert.equal(x.t.phase,mode==='closed'?'closed':'unavailable');
+   assert.equal(x.calls.length,0);
+  });
+ }
+ if(gameKey===cross.gameKey)continue;
+ for(const mode of ['finish','personal best']){
+  test(gameKey+' auth deadline / '+mode+' cannot dispatch late or replay',async t=>{
+   t.mock.timers.enable({apis:['setTimeout']});
+   const x=setup({profile,paradroidAdmission:true});
+   t.after(()=>x.t.close());
+   await start(x);
+   if(mode==='personal best'){
+    x.replies.push(result());
+    assert.equal((await x.t.finish(final(profile))).status,'recorded');
+   }
+   const read=x.args.client.auth.getSession,gate=Promise.withResolvers();
+   let lookups=0;
+   x.args.client.auth.getSession=()=>{lookups++;return gate.promise;};
+   const pending=mode==='finish'?x.t.finish(final(profile)):x.t.personalBest();
+   t.mock.timers.tick(10000);await flush();
+   assert.equal(await Promise.race([pending,'pending']),null);
+   gate.resolve(await read());await flush();
+   assert.equal(lookups,1);
+   x.args.client.auth.getSession=read;
+   if(mode==='finish'){
+    assert.equal(x.t.phase,'unknown');
+    assert.equal(await x.t.finish(final(profile)),null);
+    assert.equal(await x.t.cancel(),false);
+    x.replies.push(result('started',false));
+    await x.t.status();
+    assert.deepEqual(x.calls.map(c=>c.body.p_request.action),['start','status']);
+   }else{
+    assert.equal(x.t.phase,'recorded');
+    assert.equal(x.calls.length,2);
+    x.replies.push({score:260,achievedAt:'2026-12-28T00:00:00Z'});
+    assert.equal((await x.t.personalBest()).score,260);
+   }
+  });
+ }
+}

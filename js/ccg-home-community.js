@@ -134,7 +134,7 @@
       const key = safeGameKey(row.game_key);
       const title = titles.get(key) || key.replace(/-/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
       const game = element("a", "home-community-latest__game", title);
-      game.href = gameUrl(key) + "#ccg-community-game-title";
+      game.href = gameUrl(key) + "#ccg-community-comments-panel";
       const body = text(row.body).trim();
       recent.append(game, element("p", "home-community-latest__review", body ? "“" + (body.length > 140 ? body.slice(0, 137) + "…" : body) + "”" : "Read the latest member review."));
     } else {

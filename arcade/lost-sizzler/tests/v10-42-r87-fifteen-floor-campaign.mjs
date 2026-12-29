@@ -662,23 +662,25 @@ assert.ok(bridgeSupplyStart>=0&&bridgeSupplyEnd>bridgeSupplyStart&&bridgeCellsSt
   "Canonical bridge emergency and accessible recovered-item owners must exist");
 const bridgeSupplyCode=gameplaySource.slice(bridgeSupplyStart,bridgeSupplyEnd);
 const bridgeReachCode=localRuntimeSource.slice(bridgeCellsStart,bridgeCellsEnd);
-function emergencySupplyCase({blockLeft=true,blockNorth=true,blockSouth=true,withLoot=true,fill=false}={}){
+function emergencySupplyCase({blockLeft=true,blockNorth=true,blockSouth=true,withLoot=true,fill=false,oneSafe=false}={}){
   const map=Array.from({length:9},()=>Array(9).fill(1));
   for(const [x,y] of [[7,4],[6,4],[7,5],[6,5],[3,4]])map[y][x]=0;
   if(!blockLeft)map[4][5]=0;
   if(!blockNorth)map[3][4]=0;
   if(!blockSouth)map[5][4]=0;
   if(fill){map[4][6]=1;map[5][6]=1;map[5][7]=1}
+  if(oneSafe)map[5][6]=1;
+  const deliveries=[];
   const player={id:"P1",x:7,y:4,weapon:null,firearmUnlocked:false,mana:0},
     bridge={switchPos:{x:4,y:4},collapsed:true,rebuilt:false,pitTiles:[{x:5,y:4}],bridgeTiles:[{x:5,y:4}]},
     hostState={items:withLoot?[{id:"standing-loot",x:6,y:4,active:true,kind:"potion"}]:[],
       enemies:[],generators:[],chests:[],deathCaches:[],switches:[],shrines:[],shops:[],doors:[],revision:0},
     ctx=vm.createContext({host:hostState,world:{map},p1:player,Date,SYS:generatedSystems,localPlayers:()=>[player],
       W:{walkable:(m,x,y)=>m[y]?.[x]===0,playerWalkable:(m,x,y)=>m[y]?.[x]===0},
-      S:{sfx(){}},showToast(){}});
+      S:{sfx(){}},showToast(){},onCollected:entry=>deliveries.push(entry)});
   vm.runInContext(bridgeReachCode+";"+bridgeSupplyCode,ctx,{timeout:1200});
   ctx.ensureBridgeSwitchAmmo(player,bridge);
-  return{hostState,player,bridge,map,items:hostState.items.filter(i=>i.r114BridgeEmergency)};
+  return{hostState,player,bridge,map,deliveries,items:hostState.items.filter(i=>i.r114BridgeEmergency)};
 }
 const emergency=emergencySupplyCase();
 assert.equal(emergency.items.length,2,"Stranded player must receive both needed emergency supplies");
@@ -693,9 +695,15 @@ const noLootEmergency=emergencySupplyCase({withLoot:false});
 assert.deepEqual(Array.from(noLootEmergency.items,i=>[i.x,i.y]),[[6,4],[6,5]],
   "Nearest reachable spaces take priority when existing loot does not occupy them");
 const desperate=emergencySupplyCase({fill:true});
-assert.equal(desperate.items.length,2,"Do not delete emergency supplies when every neighbouring cell is blocked");
-assert.deepEqual(Array.from(desperate.items,i=>[i.x,i.y]),[[7,4],[7,4]],
-  "Legacy player-tile fallback remains available when no free reachable cell exists");
+assert.equal(desperate.items.length,0,"No overlapping or player-tile pickups when every neighbouring cell is blocked");
+assert.equal(desperate.deliveries.length,2,"Do not delete emergency supplies when every neighbouring cell is blocked");
+assert.deepEqual(Array.from(desperate.deliveries,d=>d.item.kind),["weapon","ammo"],"Both needed supplies delivered via canonical pickup owner");
+assert(desperate.deliveries.every(d=>d.collector===desperate.player.id&&d.item.r114BridgeEmergency),"Direct deliveries keep player ownership and bridge identity");
+assert.equal(emergency.deliveries.length,0,"Two available tiles do not need direct delivery");
+assert.equal(noLootEmergency.deliveries.length,0,"Free nearest tiles do not need direct delivery");
+const oneSafeEmergency=emergencySupplyCase({oneSafe:true});
+assert.deepEqual(Array.from(oneSafeEmergency.items,i=>[i.kind,i.x,i.y]),[["weapon",7,5]],"One safe location receives one supply only");
+assert.deepEqual(Array.from(oneSafeEmergency.deliveries,d=>[d.item.kind,d.collector]),[["ammo",oneSafeEmergency.player.id]],"Remaining supply is delivered exactly once");
 assert.equal(desperate.hostState.revision,1,"Emergency supply generation refreshes the world once");
 
 // P0 bridge death escape: a player who dies on the far side after the
@@ -1165,10 +1173,10 @@ const timedPuzzleStart=gameplaySource.indexOf("function puzzleFloorCells(roomId)
 const timedPuzzleEnd=gameplaySource.indexOf("function spawnPuzzleAmbush(",timedPuzzleStart);
 assert.ok(timedPuzzleStart>=0&&timedPuzzleEnd>timedPuzzleStart,"Use actual puzzle cell walkability owner");
 const timedPuzzleFloorCells=gameplaySource.slice(timedPuzzleStart,timedPuzzleEnd);
-function runTimedTriggerFixture({cleared=false,triggered=false,defeated=false,inside=true}={}){
+function runTimedTriggerFixture({cleared=false,triggered=false,defeated=false,inside=true,health=10}={}){
   const chamber={id:"timed0",roomId:1,triggered,cleared,stalkerDefeated:defeated,timeLeft:0};
   const stalker={id:"death-stalker-floor-4",x:9,y:9,alive:!defeated,deathStalker:true,voidStalker:true};
-  const player=inside?{x:3,y:3}:{x:0,y:0};
+  const player={...(inside?{x:3,y:3}:{x:0,y:0}),health};
   const hostState={timedRooms:[chamber],enemies:[stalker],defeatedDeathStalkers:defeated?[stalker.id]:[],
     items:[],chests:[],deathCaches:[],switches:[],shrines:[],shops:[],generators:[]};
   let countdownCalls=0,noticeCalls=0;
@@ -1204,10 +1212,16 @@ assert.equal(firstTimedEntry.stalker.y,4);
 assert.equal(firstTimedEntry.countdownCalls,1,"Repeated entry during the same active trial may not restart it");
 assert.equal(runTimedTriggerFixture({triggered:true}).countdownCalls,0,"Already-active chambers cannot retrigger");
 assert.equal(runTimedTriggerFixture({inside:false}).countdownCalls,0,"A player outside the chamber cannot trigger it");
+const deadTimedEntry=runTimedTriggerFixture({health:0});
+assert.equal(deadTimedEntry.chamber.triggered,false,"A defeated explorer cannot start a chamber even while inside");
+assert.equal(deadTimedEntry.chamber.timeLeft,0,"A defeated explorer cannot reset the chamber timer");
+assert.equal(deadTimedEntry.countdownCalls,0,"A defeated explorer cannot start countdown UI");
+assert.equal(deadTimedEntry.noticeCalls,0,"A defeated explorer cannot announce a trial");
+assert.deepEqual([deadTimedEntry.stalker.x,deadTimedEntry.stalker.y],[9,9],"A defeated explorer cannot relocate the Stalker");
 
 // P0 chamber spawn/overlap: the former direct room-centre teleport ignores
 // live player, Guardian, generators and active loot, even when no free cell.
-function timedSpawnScenario({player={x:3,y:3},guardian=null,generator=null,cache=null,enemy=null,allOccupied=false}={}){
+function timedSpawnScenario({player={x:3,y:3,health:10},guardian=null,generator=null,cache=null,enemy=null,allOccupied=false}={}){
   const stalker={id:"death-stalker-floor-4",x:9,y:9,rx:9,ry:9,alive:true,deathStalker:true,voidStalker:true};
   const hostState={timedRooms:[{id:"timed0",roomId:1,triggered:false,cleared:false,timeLeft:0}],
     enemies:[stalker,...(enemy?[enemy]:[])],defeatedDeathStalkers:[],
@@ -1226,7 +1240,7 @@ function timedSpawnScenario({player={x:3,y:3},guardian=null,generator=null,cache
   ctx.triggerTimed(player);
   return{stalker,hostState,notices};
 }
-const spawnOverPlayer=timedSpawnScenario({player:{x:4,y:4}});
+const spawnOverPlayer=timedSpawnScenario({player:{x:4,y:4,health:10}});
 assert.notDeepEqual([spawnOverPlayer.stalker.x,spawnOverPlayer.stalker.y],[4,4],"Timed Stalker cannot spawn on the current player");
 assert.equal(spawnOverPlayer.hostState.timedRooms[0].triggered,true,"Player collision must not softlock challenge");
 
@@ -1344,19 +1358,21 @@ const spawnStart=gameplaySource.indexOf("function pruneDeadGeneratorReinforcemen
 const spawnEnd=gameplaySource.indexOf("\nfunction updateRescue(){",spawnStart);
 assert.ok(spawnStart>=0&&spawnEnd>spawnStart,"Real generator-spawn owner must remain extractable");
 const spawnSource=gameplaySource.slice(spawnStart,spawnEnd);
-function generatorSpawnFixture({blockedFourth=false,sanctuaryFourth=false}={}){
+function generatorSpawnFixture({blockedFourth=false,sanctuaryFourth=false,doorFourth=false,galleryFourth=false,remoteFourth=false}={}){
   const player={id:"hero",x:6,y:5,health:20},
     gen={id:"gen0",x:5,y:5,alive:true,powered:true,spawnCooldown:0,spawnTotal:0},
     cache={id:"cache",x:5,y:4,active:blockedFourth},
     host={generators:[gen],enemies:[],items:[{id:"loot",x:4,y:5,active:true}],
-      chests:[],deathCaches:[cache],shrines:[],doors:[],
+      chests:[],deathCaches:[cache],shrines:[],doors:doorFourth?[{x:5,y:4,open:true,locked:false}]:[],
+      hazardRooms:galleryFourth?[{cells:[{x:5,y:4}],cleared:true}]:[],
       guardian:{id:"maw",x:5,y:6,alive:true},stalker:null,
       rescue:null,trader:null,startShop:null,shops:[],revision:0},
     ctx={host,world:{map:[]},run:{floor:5,modifier:null},
       C:{dungeon:{generatorSpawnCap:4}},
       generatorIlluminated:()=>true,localPlayers:()=>[player],
+      allPlayers:()=>remoteFourth?[player,{id:"remote",x:5,y:4,health:20}]:[player],
       W:{walkable:()=>true,sameRoom:()=>false},
-      SYS:{inSanctuary:(_world,x,y)=>sanctuaryFourth&&x===5&&y===4},S:{sfx(){}},Date,Math};
+      SYS:{lootForbiddenCells:generatedSystems.lootForbiddenCells,inSanctuary:(_world,x,y)=>sanctuaryFourth&&x===5&&y===4},S:{sfx(){}},Date,Math};
   vm.createContext(ctx);
   vm.runInContext(spawnSource+";this.generatorTick=updateGenerators;this.pruneGeneratorHistory=pruneDeadGeneratorReinforcements;",ctx,{timeout:1200});
   return{host,gen,cache,player,ctx,tick:ctx.generatorTick};
@@ -1376,6 +1392,13 @@ const sanctuarySpawn=generatorSpawnFixture({sanctuaryFourth:true});
 sanctuarySpawn.tick(16);
 assert.equal(sanctuarySpawn.host.enemies.length,0,"Only free Sanctuary cell must reject a generator spawn");
 assert.equal(sanctuarySpawn.gen.spawnTotal,0,"A blocked Sanctuary spawn must not count as an enemy");
+for(const [label,options] of [["open doorway",{doorFourth:true}],["cleared hazard gallery",{galleryFourth:true}],["remote explorer",{remoteFourth:true}]]){
+  const reserved=generatorSpawnFixture(options);
+  reserved.tick(16);
+  assert.equal(reserved.host.enemies.length,0,`${label} must reserve the only otherwise free tile`);
+  assert.equal(reserved.gen.spawnTotal,0,`${label} must not create a phantom reinforcement`);
+  assert.equal(reserved.host.revision,0,`${label} must not mutate the enemy roster revision`);
+}
 fullyBlockedSpawn.cache.active=false;
 fullyBlockedSpawn.gen.spawnCooldown=0;
 fullyBlockedSpawn.tick(16);

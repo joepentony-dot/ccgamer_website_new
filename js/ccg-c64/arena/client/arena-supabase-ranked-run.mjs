@@ -13,10 +13,17 @@ function statusInterval(elapsed){return elapsed<30000?5000:elapsed<120000?15000:
 const TERMINAL=new Set(['recorded','not-ranked','rejected','review-required','expired','cancelled','busy-cancelled','zero-score']);
 const validFinal=(f,p)=>f?.kind===p.kind&&f.verified===false&&f.eligibleForSubmission===false&&Number.isInteger(f.score)&&f.score>=p.min&&f.score<=p.max&&f.stableFrames===25;
 const maskOK=m=>Number.isInteger(m)&&m>=0&&m<=31&&(m&3)!==3&&(m&12)!==12;
-export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,aztecAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},now=()=>Date.now(),autoRecover=false,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)}={}){
+export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission=false,paradroidAdmission=false,aztecAdmission=false,transport,coldBoot,prepareStart=coldBoot,onStatus=()=>{},refreshCurrent=()=>true,beginBoardRead=()=>undefined,onBoard=()=>{},onResult=()=>{},now=()=>Date.now(),autoRecover=false,schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)}={}){
  const registered=admittedArenaRunProfile(gameKey,{dropzoneAdmission,paradroidAdmission,aztecAdmission});
  const profile=registered&&{kind:registered.finalKind,min:registered.minScore,max:registered.maxScore};
  if(enabled!==true||!profile||transport?.enabled!==true||typeof prepareStart!=='function'||!['start','finish','cancel','status','board','close'].every(k=>typeof transport[k]==='function'))return null;
+ // Only receipt polling needs a relative clock. A system clock correction
+ // must not strand an uncertain finish or extend the one-hour deadline.
+ const checkClock=['c64-dropzone','c64-paradroid'].includes(gameKey)&&typeof globalThis.performance?.now==='function'
+  ?()=>globalThis.performance.now():now;
+ let pollTick=0;
+ function beginPollingWindow(){pollStartedAt=now();pollTick=checkClock();}
+ const elapsedAt=t=>Math.max(t-pollTick,now()-pollStartedAt);
  let state='idle',invalid=false,closed=false,started=false,finishing=false,score=null,checking=false,checks=0,pollStartedAt=0,lastCheck=-Infinity,confirmed=0,frames=0,readySeen=false,busyRecovery=false,zeroRecovery=false;
  let displayName=null,observedScore=null,submittedScore=null,receiptStatus=null,boardScore=null,boardChecked=false,statusTimer=null;
  let startPending=false,cleanupPending=false,transportClosed=false;
@@ -25,10 +32,10 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  function stopStatusTimer(){if(statusTimer!==null){unschedule(statusTimer);statusTimer=null;}}
  function queueStatus(){
   if(autoRecover!==true||closed||invalid||checking||state!=='submission-unknown'||statusTimer!==null)return;
-  const elapsed=now()-pollStartedAt;
+  const t=checkClock(),elapsed=elapsedAt(t);
   if(!Number.isFinite(elapsed)||elapsed<0)return;
   const remaining=STATUS_WINDOW_MS-elapsed;
-  const delay=remaining<=0||checks>=STATUS_MAX_CHECKS?0:Math.min(remaining,Math.max(0,statusInterval(elapsed)-(now()-lastCheck),Number.isFinite(lastCheck)?0:5000));
+  const delay=remaining<=0||checks>=STATUS_MAX_CHECKS?0:Math.min(remaining,Math.max(0,statusInterval(elapsed)-(t-lastCheck),Number.isFinite(lastCheck)?0:5000));
   statusTimer=schedule(()=>{statusTimer=null;void checkStatus().finally(queueStatus);},delay);
   statusTimer?.unref?.();
  }
@@ -61,6 +68,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   let ack;startPending=true;
   try{ack=await transport.start({publishName,consent,board:'alltime',challengeSlug:null});}catch{}finally{startPending=false;}
   started=ack?.status==='started'&&ack.verification===TRUST&&ack.publicRankingUpdated===false;
+  if(started&&!invalid&&!closed&&transport.hasConsent?.()===false)invalidate('consent-withdrawn');
   if(!started||invalid||closed){if(started)await cancelStarted();else stopTransport();if(!closed&&!invalid){const rate=readArenaRateLimit(ack);notify('local-only',rate?{reason:'rate-limited',retryAfterSeconds:rate.retryAfterSeconds}:{reason:'admission-failed'});}return false;}
   notify('booting');if(closed||invalid)return false;
   let ok=false;try{ok=await prepareStart()===true;}catch{}
@@ -85,14 +93,35 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   receiptStatus=busyRecovery&&!zeroRecovery&&r.status==='cancelled'?'busy-cancelled':r.status==='review-required'?'rejected':r.status;reportResult();
   notify(zeroRecovery&&r.status==='cancelled'?'zero-score':receiptStatus,{localScore:score});return !closed;
  }
+ // Hosts may let already accepted, read-only work drain across a replay.
+ let pendingRefresh=null;
+ function refreshResults(){
+  pendingRefresh=readResults().finally(()=>{pendingRefresh=null;});
+  return pendingRefresh;
+ }
+ async function readResults(){
+  // Let an immediately available board close the run before starting a private read.
+  // A pending board can overlap the best read. Both check closure before publishing.
+  const board=refreshBoard();
+  await Promise.resolve();
+  await Promise.all([board,refreshPersonalBest()]);
+ }
  async function refreshBoard(){
   if(closed)return;
-  try{const rows=await transport.board(ARENA_BOARD_CAPACITY);if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows);}}catch{}
+  try{
+   // A finish or status reply may outlive the selected cabinet. Preserve
+   // its receipt, but only open reads for a view that can still use them.
+   if(!refreshCurrent())return;
+   const order=beginBoardRead();
+   const rows=await transport.board(ARENA_BOARD_CAPACITY);
+   if(!closed&&Array.isArray(rows)){boardChecked=true;const own=rows.find(row=>row.displayName===displayName);boardScore=Number.isSafeInteger(own?.score)?own.score:null;reportResult();if(!closed)onBoard(rows,order);}
+  }catch{}
  }
  // Do not infer a private best from a public name or from the submitted score.
  async function refreshPersonalBest(){
   if(closed||typeof transport.personalBest!=='function')return;
   try{
+   if(!refreshCurrent())return;
    const best=await transport.personalBest();
    if(closed||!['recorded','not-ranked'].includes(state)||!Number.isSafeInteger(best?.score)||best.score<score||best.score>profile.max||!Number.isFinite(Date.parse(best.achievedAt)))return;
    // Report separately from the diagnostic object, which is mounted in DOM.
@@ -111,7 +140,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
  async function completeZero({frameIndex,terminalObserved=false,stableFrames}={}){
   if(closed||invalid||state!=='running'||finishing)return null;
   if(terminalObserved!==true||stableFrames!==25||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
-  score=0;observedScore=0;finishing=true;zeroRecovery=true;busyRecovery=true;pollStartedAt=now();reportResult();
+  score=0;observedScore=0;finishing=true;zeroRecovery=true;busyRecovery=true;beginPollingWindow();reportResult();
   notify('settling-zero',{localScore:0});
   if(closed)return null;
   return await recoverBusy();
@@ -122,22 +151,29 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
   if(closed||invalid||state!=='running'||finishing)return null;
   if(terminalObserved!==true||!validFinal(final,profile)||!readySeen||frames<1||confirmed!==frames||frameIndex!==confirmed-1){invalidate('terminal-evidence-invalid');return null;}
   if(final.score===0)return completeZero({frameIndex,terminalObserved,stableFrames:final.stableFrames});
+  if(transport.hasConsent?.()===false){invalidate('consent-withdrawn');return null;}
   const candidate=Object.freeze({kind:profile.kind,score:final.score,stableFrames:25,verified:false,eligibleForSubmission:false});
-  score=candidate.score;finishing=true;pollStartedAt=now();notify('submitting',{localScore:score});
+  score=candidate.score;finishing=true;beginPollingWindow();notify('submitting',{localScore:score});
   if(closed)return null;
   submittedScore=candidate.score;reportResult();
   if(closed)return null;
   let r;try{r=await transport.finish(candidate);}catch{}
   if(closed)return null;
+  // This local phase is possible only before dispatch or after a definitive
+  // busy refusal. Unknown replies still go through status-only recovery.
+  if(r===null&&transport.phase==='finish-withheld'){
+   submittedScore=null;finishing=false;reportResult();
+   invalidate('consent-withdrawn');return null;
+  }
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
   if(!applyReceipt(r,false)){if(closed)return null;receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
-  if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
+  if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}
   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }
  async function checkStatus(){
   if(closed||checking||state!=='submission-unknown')return null;
-  const t=now(),elapsed=t-pollStartedAt;
-  if(!Number.isFinite(t)||!Number.isFinite(pollStartedAt)||elapsed<0)return null;
+  const t=checkClock(),elapsed=elapsedAt(t);
+  if(!Number.isFinite(t)||!Number.isFinite(elapsed)||elapsed<0)return null;
   if(elapsed>=STATUS_WINDOW_MS||checks>=STATUS_MAX_CHECKS){notify('status-window-ended',{localScore:score});stopTransport();return null;}
   if(t-lastCheck<statusInterval(elapsed))return null;
   checks++;lastCheck=t;checking=true;
@@ -145,9 +181,9 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    const r=await transport.status();if(closed)return null;
    if(busyRecovery&&r?.status==='started'&&r.verification===TRUST&&r.publicRankingUpdated===false)return await recoverBusy();
    if(!applyReceipt(r,true))return null;
-   if(['recorded','not-ranked'].includes(r.status)){await refreshBoard();await refreshPersonalBest();}
+   if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}
    return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
   }catch{return null;}finally{checking=false;queueStatus();}
  }
- return Object.freeze({get phase(){return state;},get recordedFrames(){return frames;},get resultDiagnostic(){return diagnostic();},start,recordFrame,afterFrame,complete,completeZero,checkStatus,invalidate,close});
+ return Object.freeze({get phase(){return state;},get pendingRefresh(){return pendingRefresh;},get recordedFrames(){return frames;},get resultDiagnostic(){return diagnostic();},start,recordFrame,afterFrame,complete,completeZero,checkStatus,invalidate,close});
 }

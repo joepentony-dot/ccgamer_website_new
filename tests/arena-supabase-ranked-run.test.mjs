@@ -146,3 +146,71 @@ for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-lo
   for(const x of [old,next])assert.equal(x.calls.filter(c=>c[0]==='finish').length,1);
  });
 }
+for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+for(const outcome of ['recorded','not-ranked'])test(gameKey+' slow board '+outcome,async()=>{
+ const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true}),d=deferred();
+ x.t.board=()=>d.promise;x.t.finish=async()=>receipt(outcome,outcome==='recorded');
+ x.t.personalBest=async()=>({score:930,achievedAt:'2026-12-26T10:00:00Z'});
+ await start(x);frame(x);
+ const done=x.run.complete({...FINAL,kind},{frameIndex:0,terminalObserved:true});
+ await flush();assert.equal(x.states.at(-1).personalBest,930);assert.equal(x.boards.length,0);
+ d.resolve([]);await done;assert.equal(x.boards.length,1);x.run.close();
+});}
+for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+ for(const outcome of ['recorded','not-ranked','closed','rejected'])test(gameKey+' lost confirmation '+outcome,async()=>{
+ const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true}),pending=deferred();
+ let finishes=0,checks=0,reads=0;
+ x.t.finish=async()=>{finishes++;throw Error('lost reply')};
+ x.t.status=()=>{checks++;return pending.promise};
+ x.t.personalBest=async()=>{reads++;return {score:930,achievedAt:'2026-12-26T10:00:00Z'}};
+ await start(x);frame(x);
+ const submit=()=>x.run.complete({...FINAL,kind},{frameIndex:0,terminalObserved:true});
+ assert.equal(await submit(),null);assert.equal(x.run.phase,'submission-unknown');
+ const first=x.run.checkStatus();assert.equal(await x.run.checkStatus(),null);assert.equal(await submit(),null);
+ if(outcome==='closed')x.run.close();
+ pending.resolve(receipt(outcome==='closed'?'recorded':outcome));
+ const result=await first;
+ assert.equal(result?.status,outcome==='closed'?undefined:outcome);
+ assert.equal(checks,1);assert.equal(finishes,1);
+ const visible=['recorded','not-ranked'].includes(outcome);
+ assert.equal(x.boards.length,+visible);assert.equal(reads,+visible);
+ assert.equal(x.states.at(-1).personalBest,visible?930:undefined);
+ assert.equal(await x.run.checkStatus(),null);x.run.close();
+ });
+}
+
+for(const [gameKey,kind] of [['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+ for(const event of ['sleep','rollback']){
+  test(gameKey+' receipt timing bounds / '+event,async t=>{
+   let elapsed=0;
+   t.mock.method(performance,'now',()=>elapsed);
+   const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true});
+   const polls=[];
+   x.t.finish=async()=>{x.calls.push(['finish']);return null;};
+   x.t.status=async()=>{polls.push(elapsed);return null;};
+   await start(x);frame(x);
+   await x.run.complete({...FINAL,kind},{frameIndex:0,terminalObserved:true});
+   if(event==='sleep'){
+    x.advance(STATUS_WINDOW_MS);
+    await x.run.checkStatus();
+    assert.deepEqual(polls,[]);
+   }else{
+    x.advance(-7200000);
+    for(elapsed=0;elapsed<=STATUS_WINDOW_MS;elapsed+=1000){
+     await x.run.checkStatus();
+     await x.run.checkStatus();
+    }
+    assert.deepEqual(polls.slice(0,8),[0,5000,10000,15000,20000,25000,40000,55000]);
+    assert.equal(polls.length,70);
+    assert(polls.length<=STATUS_MAX_CHECKS);
+    for(let i=1;i<polls.length;i++){
+     const gap=polls[i]<30000?5000:polls[i]<120000?15000:60000;
+     assert(polls[i]-polls[i-1]>=gap);
+    }
+   }
+   assert.equal(x.run.phase,'status-window-ended');
+   assert.equal(x.boards.length,0);
+   assert.deepEqual(x.calls.filter(([k])=>['finish','cancel','close'].includes(k)),[['finish'],['close']]);
+  });
+ }
+}

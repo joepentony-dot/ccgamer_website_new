@@ -68,7 +68,8 @@
     const area=rail?.closest?.(".v102-game-area");
     const toast=rail?.querySelector?.("#pickup-toast");
     const shortLandscape=Boolean(window.matchMedia?.("(min-width:821px) and (max-height:500px)")?.matches);
-    if(shortLandscape){
+    // The phone layout owns the central message rail and both thumb zones.
+    if(shortLandscape&&!document.body?.classList?.contains?.("v104-touch-device")){
       if(area){
         area.style.setProperty("display","grid","important");
         area.style.setProperty("grid-template-columns","minmax(0,1fr)","important");

@@ -93,6 +93,8 @@
     p._meleeSwingAt=performance.now();p._meleeSwingMs=Math.max(320,Math.min(460,Number(melee.cooldown||390)*.90));p._meleeSwingDir={...dir};p._meleeSwingColour=melee.colour||"#ffd85a";
     if(p===p2)fire2=Number(melee.cooldown||390);else fire1=Number(melee.cooldown||390);
     p.emergencyRechargeMs=0;
+    // Keyboard and touch may call this directly, bypassing firePlayer.
+    globalThis.CCGLostSizzlerAchievementsV129?.meleeSwing?.(p);
     // Successful sword swings reveal the player, including empty-ammo and furniture paths.
     PGR.breakSmoke(p);
     try{S.sfx("melee")}catch(_){}
@@ -103,13 +105,16 @@
     let hit=false;
     if(enemy){
       const damage=meleeDamageFor(p);
-      r302PlayerImpact(enemy,damage,"physical",p,{x:-dir.x,y:-dir.y});hit=true;
+      r302PlayerImpact(enemy,damage,"physical",p,{x:-dir.x,y:-dir.y,weapon:"melee"});hit=true;
       try{floatText(tx,ty,melee.rarity==="STARTER"?"SLASH!":`${melee.short}!`,melee.colour||P.gold,{life:620})}catch(_){}
     }else if(generator){
       damageGenerator(generator,meleeDamageFor(p),p);hit=true;
     }else if(typeof damageFurnitureAt==="function"&&damageFurnitureAt(tx,ty,meleeDamageFor(p),p))hit=true;
     else if(host?.stalker?.awake&&host.stalker.x===tx&&host.stalker.y===ty){
-      hit=true;try{S.sfx("stalker");showToast(`${String(C.stalker.name||"Count Loadula").toUpperCase()} RESISTS THE BLADE`,`Melee can push ordinary enemies into danger, but ${C.stalker.name||"Count Loadula"} still requires a Banishment Flask.`,"red",6200)}catch(_){}
+      hit=true;
+      if(host.stalker.v142WardBroken&&typeof hitStalker==="function"){
+        hitStalker({x:tx,y:ty,owner:p.id,power:meleeDamageFor(p)});
+      }else try{S.sfx("stalker");showToast(`${String(C.stalker.name||"Count Veyr").toUpperCase()} RESISTS THE BLADE`,`Melee can push ordinary enemies into danger, but ${C.stalker.name||"Count Veyr"} still requires a Banishment Flask.`,"red",6200)}catch(_){}
     }
     try{if(run)run.alert=Math.min(100,Number(run.alert||0)+(hit?.45:.2));if(hit)shake=Math.max(shake,1.6)}catch(_){}
     const ts=tutorialState();if(ts?.active&&Number(ts.step)===1)ts.fired=true;
@@ -253,7 +258,11 @@
   function installSurvival(){
     if(installed.survival||typeof usePotion!=="function"||typeof useInventorySlot!=="function"||typeof hurtPlayer!=="function")return;
     function consumeRestorationPotion(p,index){
-      if(p?.inventory?.[index]?.kind!=="potion"||!PGR.inventoryRemove(p,index))return false;
+      if(p?.inventory?.[index]?.kind!=="potion")return false;
+      if(typeof r498RecoveryPotionReserved==="function"&&r498RecoveryPotionReserved(run,world,host,p,p.inventory[index])){showToast("PRACTICE POTION","Keep the last potion for death-cache recovery.","cyan");return false}
+      if(typeof r497BridgePotionReserved==="function"&&r497BridgePotionReserved(run,world,host,p,p.inventory[index])){showToast("PRACTICE POTION","Keep the potion for the bridge. Open Items and choose DROP before crossing.","cyan");return false}
+      if(typeof r494MerchantPotionReserved==="function"&&r494MerchantPotionReserved(run,host,p,p.inventory[index])){showToast("PRACTICE POTION","Keep one potion to sell at the training supply desk.","cyan");return false}
+      if(!PGR.inventoryRemove(p,index))return false;
       const heal=4+(p.potionBonus||0)+(PGR.wearablePotionBonus?.(p)||0),before=p.health;
       p.health=Math.min(p.maxHealth,p.health+heal);p.hpBarMs=3200;S.sfx("potion");
       if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingPotion(run,host,p);
@@ -282,17 +291,26 @@
     if(installed.hud||typeof sync!=="function")return;
     const oldSync=sync;
     sync=function syncV125(...args){
-      const result=oldSync.apply(this,args);
+      const work=()=>{const result=oldSync.apply(this,args);
       try{
         if(p1){
           const melee=meleeFor(p1),usingMelee=!hasGun(p1)||Number(p1.mana||0)<=0;
-          if(usingMelee&&UI?.weapon)UI.weapon.textContent=String(melee.short||melee.name||"SWORD").slice(0,16).toUpperCase();
-          if(usingMelee&&UI?.power)UI.power.textContent=String(meleeDamageFor(p1));
-          if(UI?.weapon){const rawWeapon=String(p1.weapon?.displayName||p1.weapon?.name||"Pulse"),level=Math.max(1,Number(p1.weaponLevel||p1.weapon?.rating||1));UI.weapon.title=hasGun(p1)?`Weapon Level ${level} · ${rawWeapon}. Melee: ${melee.name}. ${p1.mana>0?"Attack fires the gun.":"Ammo empty — Attack uses melee."}`:`Melee only: ${melee.name}. Find a firearm in the dungeon.`}
-          const touch=document.querySelector('#v104-touch-controls [data-action="fire"]');if(touch)touch.textContent=usingMelee?"SLASH":"FIRE";
+          const write=(node,text)=>{if(typeof r492WriteHudText==="function")r492WriteHudText(node,text);else if(node&&node.textContent!==text)node.textContent=text};
+          if(usingMelee&&UI?.weapon)write(UI.weapon,String(melee.short||melee.name||"SWORD").slice(0,16).toUpperCase());
+          if(usingMelee&&UI?.power)write(UI.power,String(meleeDamageFor(p1)));
+          if(UI?.weapon){
+            const rawWeapon=String(p1.weapon?.displayName||p1.weapon?.name||"Pulse"),level=Math.max(1,Number(p1.weaponLevel||p1.weapon?.rating||1));
+            // Keep the actual evolved level and full identity published by
+            // the base HUD; the melee owner adds attack-mode guidance only.
+            const baseTitle=UI.weapon.r492HudStage?.title??`Weapon Level ${level} · ${rawWeapon}`;
+            const title=hasGun(p1)?`${baseTitle}. Melee: ${melee.name}. ${p1.mana>0?"Attack fires the gun.":"Ammo empty — Attack uses melee."}`:`Melee only: ${melee.name}. Find a firearm in the dungeon.`;
+            if(typeof r492WriteHudTitle==="function")r492WriteHudTitle(UI.weapon,title);else if(UI.weapon.title!==title)UI.weapon.title=title
+          }
+          const touch=document.querySelector('#v104-touch-controls [data-action="fire"]');if(touch)write(touch,usingMelee?"SLASH":"FIRE");
         }
       }catch(_){}
-      return result;
+      return result};
+      return typeof r492WithHudReadouts==="function"?r492WithHudReadouts(typeof UI!=="undefined"?UI:null,work):work();
     };
     document.querySelectorAll(".command-grid span").forEach(span=>{if(span.querySelector("kbd")?.textContent?.includes("SPACE")){const b=span.querySelector("b");if(b)b.textContent="ATTACK"}});
     document.querySelectorAll(".keys-help kbd").forEach(k=>{k.textContent=k.textContent.replace("SPACE FIRE","SPACE ATTACK").replace("ENTER FIRE","ENTER ATTACK")});

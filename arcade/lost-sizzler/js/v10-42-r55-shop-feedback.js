@@ -63,7 +63,7 @@
       if(!allowGeneric)return false;
       return report("DISTILLATION BLOCKED","Check the available unlocked inventory slots. The Alchemist requires Essence, not Score or Gold.","red","distillation-blocked")
     }
-    if(typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()&&typeof r297NormalMerchant==="function"&&r297NormalMerchant(shop)){
+    if(typeof r297MerchantUsesGold==="function"&&r297MerchantUsesGold()){
       const price=key==="magicSack"?PGR.merchantSackPrice(p):r297MerchantGoldPrice(shop);
       if(PGR.merchantGoldBalance(run)<price){state.fallbacks++;return setStatus("NOT ENOUGH GOLD",`This purchase costs ${price} Gold. You currently have ${PGR.merchantGoldBalance(run)}.`,"red","insufficient-gold")}
       if(inventoryBlocked(key)){state.fallbacks++;return setStatus("INVENTORY FULL","Free a stack slot or expand your inventory.","red","inventory-full")}
@@ -102,6 +102,49 @@
     if(!allowGeneric)return false;
     state.fallbacks++;
     return setStatus("PURCHASE BLOCKED","That item cannot be bought right now. Check its price, inventory space and any floor or tier restriction shown on the item card.","red","blocked")
+  }
+
+  // The same list serves every merchant. On desktop the wrappers use
+  // display:contents and the original three-column grid keeps its own scroll.
+  function installShopScroll(){
+    const view=node("shop-scroll"),items=node("shop-items");
+    if(!view||!items||typeof ResizeObserver!=="function")return;
+    const pager=view.nextElementSibling,track=pager.querySelector(".shop-track");
+    const [up,down]=pager.querySelectorAll("button");
+    let frame=0;
+    function sync(){
+      frame=0;
+      const height=view.clientHeight;
+      if(!height)return;
+      const range=view.scrollHeight-height,top=Math.max(0,Math.min(range,view.scrollTop));
+      const length=track.clientHeight,thumb=Math.min(length,Math.max(20,length*height/view.scrollHeight));
+      up.disabled=top<=1;
+      down.disabled=top>=range-1;
+      pager.style.visibility=range>1?"visible":"hidden";
+      track.firstElementChild.style.height=thumb+"px";
+      track.firstElementChild.style.transform="translateY("+(range?(length-thumb)*top/range:0)+"px)";
+    }
+    function schedule(){if(!frame)frame=requestAnimationFrame(sync)}
+    function step(direction){
+      const tabs=items.querySelector(".r345-merchant-tabs");
+      const overlap=(tabs?.offsetHeight||0)+16;
+      view.scrollBy(0,direction*Math.max(44,view.clientHeight-overlap));
+    }
+    up.addEventListener("click",()=>step(-1));
+    down.addEventListener("click",()=>step(1));
+    view.addEventListener("scroll",schedule,{passive:true});
+    const observer=new ResizeObserver(schedule);
+    for(const block of [view,...view.children])observer.observe(block);
+    // Start each visit and section at the top. Keep the position on ordinary
+    // stock refreshes, including sales and failed purchases.
+    window.addEventListener("ccg:shop-feedback",event=>{
+      if(event.detail?.reason==="open")view.scrollTop=0;
+      node("shop-status").scrollTop=0;
+      schedule();
+    });
+    items.addEventListener("click",event=>{
+      if(event.target.closest("[data-merchant-tab]"))view.scrollTop=0;
+    },true);
   }
 
   function install(){
@@ -147,6 +190,7 @@
     };
     openShop.__ccgR55ShopFeedback=true;openShop.__ccgOriginal=openOwner;
 
+    installShopScroll();
     state.installed=true;
     return true
   }

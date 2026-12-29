@@ -178,3 +178,22 @@
 @media(max-width:360px){
   .r71-inventory-panel .r80-wearable-strip{grid-template-columns:1fr!important}
 }
+
+/* R493: actual authored equipment lesson, never a campaign overlay. */
+#inventory-panel #inventory-objective:has(.r493-equipment-coach){display:block!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+#inventory-panel .r493-equipment-coach{width:100%;min-width:0;box-sizing:border-box;color:#f5ead4;font:400 14px/1.4 system-ui,sans-serif!important;letter-spacing:normal!important;overflow-wrap:anywhere}
+#inventory-panel .r493-equipment-coach strong{font:700 16px/1.35 system-ui,sans-serif!important;color:#f8dc9c}
+#inventory-panel .r493-equipment-coach ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:7px 0;padding:0;list-style:none}
+#inventory-panel .r493-equipment-coach li{min-width:0;padding:3px 5px;border:1px solid transparent;border-radius:4px}
+#inventory-panel .r493-equipment-coach li.done{color:#aadead}
+#inventory-panel .r493-equipment-coach li.current{color:#fff3c8;background:#382e1c;border-color:#d6af61;font-weight:700}
+#inventory-panel .r493-equipment-coach li span{display:inline!important;font:inherit!important;color:inherit}
+#inventory-panel .r493-equipment-coach p{margin:5px 0;font:inherit!important;color:inherit}
+/* Keep the 44px target throughout r51PanelIn, which starts at 0.992 scale. */
+#inventory-panel .r493-equipment-coach button{min-height:45px;max-width:100%;white-space:normal;font:700 14px/1.35 system-ui,sans-serif!important}
+#inventory-panel .r493-practice-action{outline:2px solid #ffd779!important;outline-offset:2px;background:#5a4220!important;color:#fff5d4!important;box-shadow:0 0 0 3px #1c180e!important}
+#inventory-panel .r493-practice-target{border-color:#e5c078!important}
+@media(max-width:600px){#inventory-panel .r493-equipment-coach ol{grid-template-columns:minmax(0,1fr)}#inventory-panel .r493-equipment-coach button{width:100%}}
+/* Short desktop windows normally reserve a fixed-height objective row.
+   Lesson instructions must own their natural height, not cover the loadout. */
+#inventory-panel .inventory-panel .r71-inventory-layout:has(.r493-equipment-coach){grid-template-rows:auto minmax(0,1fr)!important}

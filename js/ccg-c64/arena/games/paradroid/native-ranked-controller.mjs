@@ -3,16 +3,16 @@
  * Local score reader remains the cabinet's single source of frame observations.
  */
 import {createParadroidRunObserver,classifyParadroidBoundary,isParadroidBriefingScreen} from './ranked-observer.mjs?ccg_rev=20261220_rate_limit_v4';
-import {createObservedArenaHost} from '../../client/arena-observed-host.mjs?ccg_rev=20261220_rate_limit_v4';
+import {createObservedArenaHost} from '../../client/arena-observed-host.mjs?ccg_rev=20261228_arena_replay_v1';
 import {createArenaNativeStartGate} from '../../client/arena-native-start-gate.mjs';
 import {createArenaNativeFireGate} from '../../client/arena-native-fire-gate.mjs?ccg_rev=20261220_rate_limit_v4';
-export function createParadroidNativeController({enabled=false,mediaVerified=false,win,getParticipation,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onStartStatus=()=>{},makeTransport}={}){
+export function createParadroidNativeController({enabled=false,mediaVerified=false,win,getParticipation,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onStartStatus=()=>{},captureBest,makeTransport}={}){
  if(enabled!==true||mediaVerified!==true||typeof getParticipation!=='function')return null;
  const observer=createParadroidRunObserver();
  let disposed=false,fireGate=null,nativeGate=null,briefingVisible=false,displayBoundary=null;
  const current=()=>!disposed&&isCurrent();
  const report=s=>{if(current())onStatus(s);};
- const host=createObservedArenaHost({enabled:true,paradroidAdmission:true,gameKey:'c64-paradroid',win,observer,isCurrent:current,onStatus:report,onBoard,onResult,makeTransport});
+ const host=createObservedArenaHost({enabled:true,paradroidAdmission:true,gameKey:'c64-paradroid',win,observer,isCurrent:current,onStatus:report,onBoard,onResult,captureBest,makeTransport});
  if(!host)return null;
  const settling=()=>['submitting','settling-zero','submission-unknown'].includes(host.phase);
  const atBoundary=()=>current()&&observer.canArm;
@@ -33,7 +33,8 @@ export function createParadroidNativeController({enabled=false,mediaVerified=fal
  }
  function participationChanged(){
   nativeGate.invalidate();fireGate.cancel();
-  if(!settling()){host.invalidate();observer.reset();}
+  if(settling())host.discardPrevious();
+  else{host.invalidate();observer.reset();}
  }
  return Object.freeze({
   filterNativeFire(byte){return fireGate.filter(byte);},

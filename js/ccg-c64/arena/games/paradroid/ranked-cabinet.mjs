@@ -1,29 +1,55 @@
-import {arenaRateLimitMessage} from '../../client/arena-rate-limit.mjs';
 /** Default-off verified Paradroid cabinet bridge. Shared ranked lifecycle, no new transport. */
-import {createParadroidNativeController} from './native-ranked-controller.mjs?ccg_rev=20261220_rate_limit_v4';
-import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261220_rate_limit_v4';
-import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261220_arena_membership_v1';
+import {createParadroidNativeController} from './native-ranked-controller.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaParticipation} from '../../client/arena-participation.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaAutomaticEntryPanel} from '../../view/arena-entry-panel.mjs?ccg_rev=20261228_arena_replay_v1';
 import {createArenaBoardRefresh} from '../../view/arena-board-refresh.mjs?ccg_rev=20261220_rate_limit_v4';
 import {normaliseArenaBoard,renderArenaCompactRows} from '../../view/arena-board.mjs?ccg_rev=20261220_rate_limit_v4';
 const expected={community:true,gameKey:'c64-paradroid',board:'alltime',challengeSlug:null,maxScore:9999999};
-export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoard,phonePanel,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,pilot=false}={}){
+export function mountParadroidRankedCabinet({doc,stage,board,phoneBoard,lowerBoard,phonePanel,mediaVerified=false,isCurrent=()=>true,makeController=createParadroidNativeController,makeTransport,onScoreChange=()=>{},pilot=false}={}){
  const win=doc?.defaultView;
  if(mediaVerified!==true||!stage||!board||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!isCurrent())return null;
- let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,currentObservation=null,rateLimitWords=null;
+ let disposed=false,controller=null,entry=null,refresh=null,playing=false,lastTerminal=false,receiptPhase='idle',receiptScore=null,receiptCurrent=false,currentObservation=null;
  const current=()=>!disposed&&isCurrent();
  const participation=createArenaParticipation({win,onChange:()=>entry?.paint(),onInvalidate:()=>controller?.participationChanged()});
- const status=(phase,words,score,personalBest)=>{if(!current())return;receiptPhase=phase;if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;entry?.status(phase,words,score,personalBest);};
- const phaseWords={starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP 10','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP 10','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY',cancelled:'LOCAL PLAY ONLY',expired:'SCORE RECEIPT EXPIRED',rejected:'SCORE NOT ACCEPTED · AUTOMATIC CHECK','review-required':'SCORE NOT ACCEPTED · AUTOMATIC CHECK'};
+ function status(phase,words,score,personalBest,retryAfter){
+  if(!current())return;
+  const changed=receiptPhase!==phase;
+  receiptPhase=phase;
+  if(phase==='starting'||phase==='local-only'||phase==='closed'){receiptScore=null;receiptCurrent=false;}
+  if(phase==='submitting'||phase==='settling-zero')receiptCurrent=true;
+  if(Number.isSafeInteger(score)&&score>=0)receiptScore=score;
+  entry?.status(phase,words,score,personalBest,retryAfter);
+  // A delayed receipt can arrive while the emulator is paused.
+  if(changed&&currentObservation)onScoreChange();
+ }
+ const phaseWords={'status-window-ended':'SCORE NOT CONFIRMED · PRESS FIRE AT THE NEXT BRIEFING',starting:'PREPARING AUTOMATIC SCORE',running:'AUTOMATIC SCORE ACTIVE',submitting:'RECORDING SCORE','settling-zero':'ZERO SCORE · GETTING NEXT GAME READY','zero-score':'ZERO SCORE · NOT RANKED',recorded:'SCORE ACCEPTED · SEE TOP 10','not-ranked':'SCORE RECEIVED · DID NOT IMPROVE TOP 10','submission-unknown':'CHECKING SCORE RECEIPT AUTOMATICALLY','local-only':'LOCAL PLAY ONLY','busy-cancelled':'SCORE NOT SAVED · SERVER BUSY',cancelled:'SCORE NOT SAVED · ATTEMPT CANCELLED',expired:'SCORE RECEIPT EXPIRED',rejected:'SCORE NOT ACCEPTED · AUTOMATIC CHECK','review-required':'SCORE NOT ACCEPTED · AUTOMATIC CHECK'};
  function showRows(rows){
   if(!current())return;
   const model=normaliseArenaBoard({ok:true,gameKey:expected.gameKey,board:'alltime',status:Array.isArray(rows)?'available':'unavailable',records:Array.isArray(rows)?rows.map(r=>({playerName:r.displayName,score:r.score})):[]},expected);
   for(const target of [board,phoneBoard,lowerBoard].filter(Boolean))
    renderArenaCompactRows(doc,target,model,{privateBoard:pilot,full:target!==board});
  }
- controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),...(makeTransport?{makeTransport}:{}),onBoard:showRows,onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},onStatus:s=>{if(s.phase!=='local-only'||s.reason)rateLimitWords=s.phase==='local-only'&&s.reason==='rate-limited'?arenaRateLimitMessage(s.retryAfterSeconds):null;status(s.phase,rateLimitWords??phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest);},onStartStatus:s=>{if(s==='preparing')rateLimitWords=null;if(s==='not-ready'||s==='start-failed')status('local-only',rateLimitWords??'SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');if(s==='local-started'){rateLimitWords=null;status('local-only','LOCAL PLAY · SCORE NOT SUBMITTED');}}});
+ controller=makeController({enabled:true,mediaVerified,win,isCurrent:current,getParticipation:()=>participation.getState(),makeTransport:pilot?makeTransport:opts=>participation.makeTransport(opts,makeTransport),onBoard:showRows,
+  captureBest:()=>entry?.captureBest(),
+  onResult:d=>{if(current())stage.setAttribute('data-ccg-arena-result',JSON.stringify(d));},
+  onStatus:s=>{
+   const retryAfter=s.reason==='rate-limited'?s.retryAfterSeconds:undefined;
+   status(s.phase,phaseWords[s.phase]??'LOCAL PLAY ONLY',s.localScore,s.personalBest,retryAfter);
+  },
+  onStartStatus:s=>{
+   if(s==='preparing')entry?.clearRankedWait();
+   if(s==='membership-not-ready'){
+    participation.retryMembership();
+    status('local-only','RELEASE FIRE AND PRESS AGAIN TO RETRY');
+   }
+   if((s==='not-ready'||s==='start-failed')&&!entry?.hasRankedWait)
+    status('local-only','SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');
+   if(s==='local-started')status('local-only','LOCAL PLAY · SCORE NOT SUBMITTED');
+  }});
  if(!controller){participation.dispose();return null;}
- entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,...(makeTransport?{makeBestTransport:makeTransport}:{}),startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
- refresh=createArenaBoardRefresh({doc,read:controller.readBoard,isCurrent:current,automatic:true});
+ entry=createArenaAutomaticEntryPanel({doc,stage,game:'Paradroid',gameKey:expected.gameKey,win,participation,isCurrent:current,...(makeTransport?{makeBestTransport:makeTransport}:{}),startHint:'Press FIRE at the briefing.',checkStatus:()=>void controller.checkStatus()});
+ // Device clock changes must neither lock out refresh nor bypass its cooldown.
+ refresh=createArenaBoardRefresh({doc,now:()=>performance.now(),read:controller.readBoard,isCurrent:current,automatic:true});
  const wrapper=doc.createElement('div');wrapper.className='ccg-future-ranked-refresh';wrapper.append(refresh.button);stage.insertAdjacentElement('afterend',wrapper);
  // The same controls move into the on-demand touch panel; no second
  // refresh button, participation panel or leaderboard request is created.

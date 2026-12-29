@@ -1,3 +1,81 @@
+## 29 December 2026 · Optional Uridium desktop Community Top 10
+
+Base 697a0eb232. Joe chose a closed community board. The exact approved Uridium desktop cabinet starts collapsed. TOP 10 loads the shared renderer on demand with a null model and SCORING CLOSED. The player and game high remain local. Small cabinets show the heading and status when ten blank rows will not fit. The toggle returns focus to the canvas. Disposal removes both controls. No scores API, account access, ranking, pilot, new art or mobile controls. Preserve Dropzone and Paradroid priority under #3497.
+
+Local qualification passed on the candidate at £0.
+
+- node --test tests/cabinet-scores.test.mjs passed 42/42.
+- node tests/uridium-native-display.mjs replayed 1,420 frames. Player 1 reached 0, 10 and 110. Game high remained 12,000.
+- node tests/cabinet-coverage-browser.mjs --uridium-native passed in Chromium 158 with the checkout policy, desktop, both phone configurations and six keyboard checks. The added assertions cover the closed board, focus, layout, toggle, cleanup and exclusion outside Uridium desktop.
+- A separate local mouse and keyboard layout probe passed eight configurations from 960 to 1920 px including expanded display. No overlap, clipping or movement of the screen. No Arena module fetched before opening the panel.
+- node --test --test-name-pattern="local disk release pins" tests/high-score-arena-owner-d64-boot.test.mjs passed. Service worker public code v376 and its paired assertion must stay together. Reconcile against current main at release.
+
+Development only. Full catalogue CI, independent code and security reviews, owner release authority, the Master Control slot and published verification remain separate. Public scoring requires separate approval and verified results.
+
+## 28 December 2026 · Isolate the published header during mobile play
+
+Pages 161907785531 verified #3485 at 9695a36759. Published job 161909589680 verified 448 files, desktop and portrait, then failed at 844×390. Reproduced locally in Chromium with published HTML and pinned styles. The injected .ccg-header-actions sat over the canvas. Hide its header only while coarse-pointer mobile play owns the screen. Check header suppression at all six sizes, restore on exit and preserve the actual swipe threshold, timeout and matrix RETURN. Model the missing header in the checkout fixture only. CSS v3 / public cache v370. Local focused Chromium against the published shell with the proposed stylesheet passed all six sizes, and node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11. Full CI, independent reviews, current main and published qualification required before clearing the release queue. Keep R505 separate, gates closed and £0.
+
+## 28 December 2026 · Landscape swipe follow-up after #3482
+
+#3482 merged 4e70a385442313e83e96f041766a4d2e713cf754, 22/22 workflows, 54/54 checks and three independent review results clear. Prior six real gestures passed in 161807913793. Job 161847543006 received the prior stylesheet before Pages verified this SHA at 15:54:21 GMT. Published 161849282870 and diagnostic retry 161852936695 verified all 448 files, desktop, portrait and the first three touch sizes, then timed out waiting for negative native scroll at 844×390. Do not retry unchanged. Post-deployment qualification remains blocked. No installed handset claim.
+
+Candidate to test the nested scrolling and resize handoff. During typing only, the bezel clips zoomed pixels without becoming a scroll container. Permit vertical native touch and pinch on the canvas. Confirm geometry and an actual stage hit after resetting the prompt position. Preserve the real touch input, existing 2500ms timeout, scroll threshold, fixed keyboard, geometry, RETURN and close checks. Print measured bounds and hit target on failure. Root cause not established yet. Cache v369 and keyboard CSS v2 must be reconciled against actual main before integration. No server, media, scoring, input binding or workflow changes.
+
+Node 24.24.0 with filesystem-only permissions, no fetch. 11/11 high-score-arena-owner-d64-boot checks passed. Service worker and browser script syntax passed. Hosted Chromium and independent code/security reviews, owner authority, current main, predecessor disposition and live qualification still required. No companion release or access grants. £0.
+
+## 28 December 2026 · Wide landscape phones
+
+Job 161804619647 on 2c28732138 passed 568×320 including actual travel and matrix RETURN. The 844×390 keyboard measured only 120.44px. Above 760px the desktop READY/WARP hint also enters the grid. While the virtual keyboard is open, exclude that duplicate help block from the reading layout and assert it occupies no space. Check restoration on close. All prior checks remain required.
+
+## 28 December 2026 · Keyboard beside the short landscape control row
+
+Job 161801281608 on 83f279b1df measured 209.21875px for the right panel at 568×320. Seven 24px rows, six gaps, header, padding and border need 225px. Keep all keys and game actions, letting the right column span both the action and picture tracks up to 375px tall. Keep the signed-off portrait and desktop layouts. Require the same browser checks and renewed reviews.
+
+## 28 December 2026 · Short landscape keyboard fit
+
+The 568×320 browser check in job 161797511840 caught the bottom row extending below the panel on e047affc21. Size the seven grid tracks from the space left by the header, keeping their 24px minimum and the panel scroll fallback. Reclaim vertical padding in short landscape only, respecting safe insets. Retain all portrait, landscape, fractional zoom, real pan, matrix RETURN and restore assertions. Requalify before release.
+
+## 28 December 2026 · Mobile keyboard integration after publishing recovery
+
+#3483 passed all eight push workflows including the actual Crossfire browser launch in job 161782584195. #3484 deployed as 21e4bb257f51515169c95f0c4f4f583491d23a55 with the exact served release verified in job 161788764240 and live navigation and short links both successful. #3482 retains the seven intended paths from 2b01636475, identical to the detached f189ea33fc tree before reconciliation. Preserve the two publishing workflow changes, publication log and generated sitemaps. Cache v367 → v368. Initial stacked checks and reviews passed. Require fresh full qualification, independent reviews, current main and coordinated protected release. No scoring, account or access changes. £0.
+
+## 28 December 2026 · Mobile text-adventure keyboard development
+
+Owner requested a movable C64 display for text adventures. Separate successor to cabinet #3481 at 04cabb2e49 on R504. With the on-screen keyboard open on coarse pointers, reserve space below the screen in portrait or beside it in landscape. Use native pan within the stage, keep the PAL ratio and optical zoom, start clipped views at the command line. Reuse the existing keyboard and normal controls on close. No code changes to input, game logic or score readers. Bump the stylesheet revision and public code cache to v368 with the exact-token test kept in sync. Node 24 passed 17/17 checks across ccg-c64-mobile-layout, ccg-c64-mobile-consolidation, ccg-c64-mobile-in-game-vault and high-score-arena-owner-d64-boot. Browser script syntax and extracted setup parse passed. Added Chromium layout, swipe, RETURN matrix and restoration coverage at six sizes to the cabinet suite. Browser result, independent reviews and hosted release checks still required. Local Chromium launcher has no executable. No release until #3481 live and verified and separate authority confirmed. Reconcile with actual main and latest cache before integration. Keep closed gates and £0.
+
+## 28 December 2026 · #3481 qualification
+
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
+Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
+
+## 28 December 2026 · Cabinet score and launch candidate
+
+User found no Uridium scores. Its approved cartridge route was correct but its adapter only painted artwork. Crossfire page and /play now target the verified Sierra CRT directly instead of relying on the PRG alias. Five game pages pin the approved editions. No change to legacy bookmarks. Local score panels attach only after artwork and media verification and retire with the current machine, mobile slot or desktop cabinet. Uridium reads the two-row 1UP HUD and native high-score field locally. All other 447 artwork selections have status only until their own validated reader exists. No PB storage, impersonation, RPC or public intake. Package v367 on v366, reconcile cache version on integration. Node checks: five route cases, selected generator --check and shortcut regeneration, exact PAL joystick play (0, 10, 110 and native game high 12000), two presentation/isolation cases covering 448 desktop and mobile selections, 45 existing artwork/mobile tests across targeted runs, syntax and diff checks. Browser geometry/coverage and installed-device acceptance remain outstanding. No deployment or review authority inferred.
+
+## 27 December 2026 · Portrait artwork at fractional phone scales
+
+After #3453 reached production (80f59dc, Pages 52157750151, published cabinet checks 52157750152), the owner saw blank upper and lower bands around Uridium with zoom on in an installed app. Chrome 159 reproduced both missing slots at 360 × 703 with --force-device-scale-factor=2.625. The flush screen appeared 0.238 CSS px outside the rounded clientLeft. Device emulation alone did not reproduce the issue.
+
+Use the measured border widths and the actual stage rectangle. Account for rounding of FIT width when comparing horizontal edges. Preserve vertical clearance, control exclusions, image verification, zoom, game size and access. Public code cache v365 on v364 base. No artwork or media changes.
+
+Local Node 24 node --test tests/mobile-bezel-*.test.mjs passed 23/23. Chrome passed tests/mobile-bezel-browser.mjs and a separate 360 × 703 check with the actual Uridium WebP and synthetic media, two 75.4 CSS px bands with zoom on and off, unchanged game/control bounds and cleanup. The revised tests/cabinet-coverage-browser.mjs keeps desktop and standard portrait checks and adds all 448 with 2.625× zoomed portrait in CI and live. Require fresh main after #3471, protected release, independent review and published evidence. Physical installed-device confirmation outstanding.
+
+The first correction at 62e9a832bf passed hosted coverage 52160466416 including all 448 selections on each of the three profiles. Reconciled onto #3471 71325ee89a with no runtime change from that candidate. Recheck on the integrated commit before approval and deployment.
+
+## 27 December 2026 — Responsive cabinet artwork, PR #3453 (branch only)
+
+Reconciled #3453 with main 9f2535966e5ca85b5da0348c9373e251bc91dd35, provisional cache v364. The original zoom-only draft failed the function-key fixture. Touch-play lazy import now runs separately. Verified artwork drives illustrated wings and marquees in existing portrait gaps, regardless of zoom. Native PAL aperture remains unchanged on desktop with a sampled light colour, lamp banks and grille. FaceOff excluded. No new artwork files. Local node --test for mobile-bezel-*.test.mjs, desktop-game-artwork*.test.mjs and nine C64 input, loading, disk and layout suites passed 66/66. Chromium tests/mobile-bezel-browser.mjs and tests/desktop-game-artwork-geometry.mjs passed, including six portrait sizes, landscape, keyboard, four Arena frame selectors, real 1942 WebP with synthetic media, public/private fixture transitions and five desktop sizes. All 448 row lookups passed. Full image digest sweep runs in the emulator workflow. No assertion of 448 individual game boots or physical phone acceptance. Preserve main release order, independent review, all checks, cache reconciliation and live testing.
+
+### 27 December — Check repairs and release verification
+
+Both failures on 51d0878 were reproduced. Yield a timer tick during the existing 400 native Turrican probes so WebCrypto can finish, and match the Aztec import test to the release cache pin. Both native titles reached level 1 and the unapproved selection remained clear. The 92 local tests including the pinned import chain and all 448 selected catalogue lookups passed. On the branch and in the #3470 integration rehearsal keep the upstream cache version increment and import chain aligned.
+
+The read-only cabinet coverage job tests actual selected media from the checkout against verified WebP files in Chromium, then repeats with public cabinet modules, page markup, CSS, manifest and WebPs on publication. The browser isolates the console and uses the real fit and mount code. No public game runs, account changes or network score operations. The local subset passed desktop and portrait with 1942, 20 Tons, Forbidden Forest, Uridium and both original Turrican menu choices under the checked-in CSP. Require 448/448 in each layout in CI and again on deployment. This does not attest to 448 complete game playthroughs or physical handset testing.
+
 ## 6 December 2026 — Work mobile acceptance runner candidate
 
 - Existing #2813 receives a read-only GitHub-hosted mobile publisher acceptance job in its existing retention workflow. Reuses the recovered original utility unchanged (SHA-256 `eed4c15e5d3476e6fb1ac9c37aa06864ce6d9e5fef64493a23c33363a370ad48`) and invokes only its Pixel 7 mobile profile: 12 live custom-domain filter checks, metadata response, exact CRT identities, evidence receipt/screenshots, failure exit. Desktop 12 UI checks remain accepted in Master Control comment 7460907706; do not repeat them. No media/runtime/catalogue changes or new utility/branch/PR/schedule.

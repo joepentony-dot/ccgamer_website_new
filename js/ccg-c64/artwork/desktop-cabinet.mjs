@@ -1,4 +1,4 @@
-// Isolated, artwork-only adapter. No scores, input writes or frame hooks.
+// Only verified artwork owners can mount a local score presentation.
 import {TURRICAN_ENTRY,TURRICAN_SHA,TURRICAN_SLUGS,isTurricanEntry,
   isPossibleCompilationMenu,createTurricanSelectionTracker} from "./turrican-selection.mjs";
 export const DESKTOP_CABINET_MEDIA = "(min-width: 960px) and (hover: hover) and (pointer: fine)";
@@ -56,6 +56,30 @@ async function sha256(win, bytes) {
   return Array.from(new Uint8Array(await win.crypto.subtle.digest("SHA-256",bytes)),
     b=>b.toString(16).padStart(2,"0")).join("");
 }
+// Sample a thumbnail once, after verification. Pick a vivid hue from the
+// painted wings only. Preserve a bright rim even for monochrome artwork.
+export function cabinetLight(doc,image){
+  try {
+    const canvas=doc.createElement("canvas");
+    canvas.width=40; canvas.height=22;
+    const ctx=canvas.getContext("2d");
+    ctx.drawImage(image,0,0,40,22);
+    const pixels=ctx.getImageData(0,0,40,22).data;
+    const hues=new Float32Array(24);
+    for(let y=4;y<19;y++) for(let x=1;x<39;x++){
+      if(x>8 && x<31) continue;
+      const i=(y*40+x)*4;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const high=Math.max(r,g,b),chroma=high-Math.min(r,g,b);
+      if(chroma<35 || high<68) continue;
+      const hue=high===r?(g-b)/chroma:high===g?2+(b-r)/chroma:4+(r-g)/chroma;
+      hues[(Math.round(hue*4)+24)%24]+=chroma;
+    }
+    const peak=Math.max(...hues);
+    if(peak>0) return "hsl("+hues.indexOf(peak)*15+" 95% 65%)";
+  } catch { /* Canvas sampling is optional. */ }
+  return "#53d7ff";
+}
 function unmountArt(stage){if(stage)mounts.get(stage)?.dispose();}
 export function unmountDesktopCabinet(stage) {
   if(stage)compilationMounts.get(stage)?.dispose();
@@ -68,14 +92,14 @@ export async function mountDesktopCabinet(options) {
   unmountDesktopCabinet(options.stage);
   return mountArt(options);
 }
-async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fetcher=globalThis.fetch}, slot=null) {
+async function mountArt({entry,bytes,machine,stage,isCurrent,doc=stage?.ownerDocument,fetcher=globalThis.fetch}, slot=null) {
   const win=doc?.defaultView;
   if (!stage || !win?.matchMedia || !isCurrent?.() || isArenaEntry(entry) || (slot===null && isExcludedDesktopEntry(entry)) ||
       stage.hasAttribute("data-ccg-arena-frame")) return null;
   const media=win.matchMedia(DESKTOP_CABINET_MEDIA);
   if (!media.matches) return null; // Never request manifest, stylesheet or art on touch/mobile.
   unmountArt(stage);
-  let disposed=false, link=null, row=null, applied=false, objectUrl=null;
+  let disposed=false, link=null, row=null, applied=false, objectUrl=null, scores=null;
   const abort=new AbortController();
   const owner={dispose};
   mounts.set(stage,owner);
@@ -87,12 +111,14 @@ async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fe
     if(disposed)return;
     disposed=true;
     abort.abort();
+    scores?.dispose();
     media.removeEventListener("change",onChange);
     if(mounts.get(stage)===owner){
       mounts.delete(stage);
       if(applied && stage.getAttribute("data-ccg-desktop-cabinet")===row?.slug){
         stage.removeAttribute("data-ccg-desktop-cabinet");
         stage.style.removeProperty("--ccg-desktop-cabinet-art");
+        stage.style.removeProperty("--cabinet-light");
       }
     }
     link?.remove();
@@ -129,8 +155,12 @@ async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fe
     link.addEventListener("load",()=>{
       if(!current()){dispose();return;}
       stage.style.setProperty("--ccg-desktop-cabinet-art",'url("'+objectUrl+'")');
+      stage.style.setProperty("--cabinet-light",cabinetLight(doc,img));
       stage.setAttribute("data-ccg-desktop-cabinet",row.slug);
       applied=true;
+      if(machine)void import("./cabinet-scores.mjs").then(({mountCabinetScores})=>{
+        if(current())scores=mountCabinetScores({entry,slug:row.slug,machine,panels:[stage],isCurrent:current});
+      }).catch(()=>{});
     },{once:true});
     link.addEventListener("error",dispose,{once:true});
     doc.head.append(link);
@@ -189,7 +219,7 @@ export async function mountTurricanCabinet({entry,bytes,stage,machine,isCurrent,
         const epoch=tracker.epoch;
         const selected=()=>current() && tracker.slot===slot && tracker.epoch===epoch &&
           !isPossibleCompilationMenu(machine);
-        void mountArt({entry,bytes,stage,doc,fetcher,isCurrent:selected},slot);
+        void mountArt({entry,bytes,machine,stage,doc,fetcher,isCurrent:selected},slot);
       }
     }
     timer=win.setTimeout(tick,250);

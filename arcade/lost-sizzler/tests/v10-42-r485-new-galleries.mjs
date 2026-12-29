@@ -5,10 +5,10 @@ const read=n=>fs.readFileSync(new URL("../js/"+n,import.meta.url),"utf8");
 const box={window:{},Math,Date,console,performance,localStorage:{getItem(){return null},setItem(){}}};vm.createContext(box);
 for(const n of ["config.js","progression.js","world.js","v10-42-r7-room-objective-director.js","v10-42-r8-breakable-interaction-director.js","v10-42-r10-breakable-objective-runtime.js","systems.js"])vm.runInContext(read(n),box);
 const {CCGWorld:W,CCGSystems:SYS,CCGProgression:PGR}=box.window;
-const newTypes=["crusher","gasVent","arcRune"],advanced=[...newTypes,"counterweight","runeMine","siphonGrate"],counts=Object.fromEntries(advanced.map(t=>[t,0])),key=(x,y)=>x+","+y,dirs=[[1,0],[-1,0],[0,1],[0,-1]],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const newTypes=["crusher","gasVent","arcRune"],advanced=[...newTypes,"counterweight","runeMine","siphonGrate","echoSeal","flameJet","gloomPrism","aegisLattice"],counts=Object.fromEntries(advanced.map(t=>[t,0])),key=(x,y)=>x+","+y,dirs=[[1,0],[-1,0],[0,1],[0,-1]],dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const source=read("systems.js"),a=source.indexOf("  function r298ArrowCells("),b=source.indexOf("  function r347HazardGroup(",a),c=source.indexOf("  function r297BladeBankCell("),d=source.indexOf("  function installDedicatedHazardRooms(",c);
 const isolated=vm.createContext({});vm.runInContext(source.slice(a,b)+source.slice(c,d),isolated);
-const plan=(floor,count)=>Array.from(isolated.r486GalleryTypes(floor,count));
+const plan=(floor,count)=>Array.from(isolated.r492GalleryTypes(floor,count));
 function entrances(room,map){
  const list=[];for(let y=room.y;y<=room.y+room.h;y++)for(let x=room.x;x<=room.x+room.w;x++)if(map[y]?.[x]===0&&((x===room.x&&map[y]?.[x-1]===0)||(x===room.x+room.w&&map[y]?.[x+1]===0)||(y===room.y&&map[y-1]?.[x]===0)||(y===room.y+room.h&&map[y+1]?.[x]===0)))list.push({x,y});return list;
 }
@@ -22,12 +22,12 @@ function checkRoute(room,map,cells,solid=[]){
  return seen;
 }
 function checkUnit(type,unit){
- const length=type==="crusher"?2:type==="gasVent"?5:type==="runeMine"?4:3;
+ const length=(type==="crusher"||type==="gloomPrism"||type==="aegisLattice")?2:type==="gasVent"?5:(type==="runeMine"||type==="echoSeal")?4:3;
  assert.equal(unit.length,length);assert.equal(new Set(unit.map(q=>q.r485Segment)).size,length);
  const ordered=unit.slice().sort((a,b)=>a.r485Segment-b.r485Segment),first=ordered[0];
  for(let i=0;i<length;i++){const q=ordered[i];assert.equal(q.r485Segment,i);assert.equal(q.r485Length,length);assert.equal(q.group,first.group);assert.equal(q.r485Unit,first.r485Unit)}
  if(type==="gasVent")for(const q of ordered.slice(1))assert.equal(dist(q,first),1);
- else if(type==="runeMine"){assert.deepEqual(ordered.map(q=>[q.x-first.x,q.y-first.y]),[[0,0],[1,0],[0,1],[1,1]])}
+ else if(type==="runeMine"||type==="echoSeal"){assert.deepEqual(ordered.map(q=>[q.x-first.x,q.y-first.y]),[[0,0],[1,0],[0,1],[1,1]])}
  else if(type==="siphonGrate"){assert.equal(dist(ordered[1],first),1);assert.equal(dist(ordered[2],first),1);assert.equal(dist(ordered[1],ordered[2]),2);assert.equal((ordered[1].x-first.x)*(ordered[2].x-first.x)+(ordered[1].y-first.y)*(ordered[2].y-first.y),0)}
  else{const dx=ordered[1].x-first.x,dy=ordered[1].y-first.y;assert.equal(Math.abs(dx)+Math.abs(dy),1);for(let i=0;i<length;i++)assert.deepEqual([ordered[i].x,ordered[i].y],[first.x+dx*i,first.y+dy*i])}
 }
@@ -57,12 +57,26 @@ for(const type of advanced)for(let v=0;v<3;v++)for(const [w,h] of [[6,6],[8,7],[
  for(let x=3;x<=11;x++)map[6][x]=0;map[6][2]=0;map[6][12]=0;
  for(const type of advanced)assert.equal(isolated.r462SafeGallery(room,map,type,0).length,0,"reject a mechanism that severs the only corridor");
 }
+// Golden fourth gallery for R485-galleries-0/1/2, independent of the
+// production scheduler. Keep the previous fourth slot on existing saves. Test new floor 15
+// worlds separately so both sides of the Iron Maw rollout are pinned.
+const fourth={
+ 12:["counterweight","siphonGrate","runeMine"],
+ 13:["counterweight","counterweight","runeMine"],
+ 14:["siphonGrate","siphonGrate","counterweight"],
+ 15:["aegisLattice","flameJet","runeMine"]
+};
 let generated=0,units=0;
-for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++){
+for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++)for(const generation of (floor===15?['legacy','r510','new']:floor>=12?['legacy','new']:['new'])){
  const run=PGR.makeRun({seed:"R485-galleries-"+seed,difficulty:"ARCADE"});run.floor=floor;box.run=run;
+ if(generation==='legacy')delete run.r505GalleryMix;
+ if(generation!=='new')delete run.r511MawMix;
  const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);SYS.decorate(w,h,run);generated++;
  const target=floor>=12?4:floor>=8?3:floor>=3?2:1,actual=h.hazardRooms;
- assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),plan(floor,target).sort(),"F"+floor+" seed"+seed+" intended gallery roster");
+ const expected=plan(floor,target);
+ if(floor>=12&&generation!=='legacy')expected[3]=fourth[floor][seed];
+ if(floor===15&&generation==='new'&&seed===2)expected[3]='ironMaw';
+ assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),expected.sort(),"F"+floor+" seed"+seed+" generation="+generation+" intended gallery roster");
  const protectedIds=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,h.rescue?.roomId,h.memoryPuzzle?.roomId,h.sequenceTorchPuzzle?.roomId,h.weightBridge?.roomId,h.bloodClue?.roomId]);
  for(const hz of actual.filter(q=>advanced.includes(q.type))){
   counts[hz.type]++;const room=w.rooms.find(r=>r.id===hz.roomId);assert(!protectedIds.has(hz.roomId));assert(!room.sanctuary&&!room.sigilRoom);
@@ -115,4 +129,4 @@ let frames=0;for(const type of newTypes)for(const phase of ["idle","warning","ac
  assert.equal(depth,0);assert(calls.length>6);assert.equal(calls.some(v=>v[0]==="border"),phase==="warning"||phase==="active");frames++;
 }
 assert(render.includes('r485DrawGalleryCell(s,hazard,cell,state,reduced);continue'));
-console.log("R485/R486 six advanced gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});
+console.log("R485/R486/R492 ten advanced gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});

@@ -335,7 +335,9 @@ try{
   await page.waitForFunction(()=>mode==="menu"&&document.body.dataset.runActive!=="true"&&!document.fullscreenElement,null,{timeout:10000});
   const beforeTutorialFullscreen=await page.evaluate(()=>Number(window.__ccgFullscreenRequests||0));
   await page.click("#tutorial-zone-btn");
-  await page.waitForFunction(()=>document.body.dataset.tutorialActive==="true"&&mode==="playing"&&Boolean(p1),null,{timeout:20000});
+  await page.waitForFunction(()=>document.body.dataset.runActive==="true"&&mode==="questdialogue"&&run?.tutorialSandbox===true&&run?.trainingChamber==="combat-basics"&&r491Course?.index===0&&Boolean(p1),null,{timeout:20000});
+  await page.locator("#r491-training-dialogue button").first().click();
+  await page.waitForFunction(()=>mode==="playing"&&run?.tutorialSandbox===true&&Boolean(host?.trainingFixture)&&Boolean(p1),null,{timeout:20000});
   assert.ok(await page.evaluate(before=>Number(window.__ccgFullscreenRequests||0)>before,beforeTutorialFullscreen),"Tutorial launch must request fullscreen from the click gesture");
 
   const tutorialFire=await page.evaluate(async()=>{

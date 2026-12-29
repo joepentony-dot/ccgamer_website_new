@@ -127,7 +127,10 @@
     event?.preventDefault?.();
     try{button?.setPointerCapture?.(event.pointerId)}catch(_){}
     const record=activePointers.get(event?.pointerId);
-    const tutorial=document.body?.dataset?.tutorialActive==="true";
+    // The guided course deliberately leaves the old onboarding overlay off.
+    // Retain its single-press touch FIRE policy through the actual run owner.
+    const tutorial=document.body?.dataset?.tutorialActive==="true"||
+      (typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun());
     if(tutorial){
       if(record?.inputPort){
         if(!window.CCGDungeonControllerHost.pulseAttack(0,record.epoch))return false;
@@ -257,6 +260,17 @@
       </div>`;
     area.appendChild(root);
 
+    // Use the existing quest row, outside both thumb zones. Keep the keyboard
+    // alert and quest text intact so they can resume without a HUD rebuild.
+    const mission=document.querySelector(".ccg-game > .v102-mission");
+    if(mission&&!mission.querySelector(".touch-ward-prompt")){
+      const prompt=document.createElement("span");
+      prompt.className="touch-ward-prompt";
+      prompt.setAttribute("role","status");
+      prompt.innerHTML="<b>Tap BANISH<span class='touch-ward-explanation'> to break the ward</span></b><span class='touch-ward-target'></span>";
+      mission.insertBefore(prompt,mission.querySelector("#timed-chamber-countdown"));
+    }
+
     /* One delegated touch owner lives on the stable control root. Child buttons may
      * be replaced by presentation/runtime repairs without losing gameplay input. */
     root.addEventListener("pointerdown",event=>{
@@ -265,10 +279,17 @@
       const pad=event.target?.closest?.(".v104-touch-pad");
       const button=event.target?.closest?.(".v104-touch-btn");
       if(pad&&root.contains(pad)){beginMovement(pad,event,button?.dataset?.key);return}
-      if(!button||!root.contains(button)||!button.dataset.action)return;
+      if(!button||!root.contains(button)||!button.dataset.action||button.dataset.action==="pause")return;
       activePointers.set(event.pointerId,{button,holdTimer:0,source:pointerSource(event.pointerId),inputPort:currentPort(),epoch:inputEpoch(),fireStarted:false});
       runAction(button,event);
       if(typeof mode!=="undefined"&&mode!=="playing")releaseAll();
+    });
+    // Wait for the PAUSE click before revealing menu buttons under the finger.
+    // Opening on pointerdown lets that same tap click Restart Training.
+    root.addEventListener("click",event=>{
+      const button=event.target?.closest?.('.v104-touch-btn[data-action="pause"]');
+      if(!button||!root.contains(button)||!playing())return;
+      if(runAction(button,event))releaseAll();
     });
     root.addEventListener("pointermove",moveThumb,{passive:false});
 

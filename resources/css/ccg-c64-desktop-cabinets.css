@@ -35,3 +35,136 @@
     transition: none;
   }
 }
+
+/* Cabinet lighting follows the colours sampled from each verified illustration.
+   The glass, trim and speaker bank live outside the native PAL aperture. */
+@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) {
+    --cabinet-light: #53d7ff;
+    --spill: color-mix(in srgb, var(--cabinet-light) 55%, transparent);
+    --glint: radial-gradient(ellipse closest-side,#fff 0 3%,var(--cabinet-light) 9%,transparent 100%);
+    --lamp: linear-gradient(#fff,var(--cabinet-light) 32%,var(--cabinet-light) 70%,#04111e);
+    --flare:radial-gradient(closest-side,#fff 2%,var(--cabinet-light) 10%,transparent 100%);
+    --bank:repeating-linear-gradient(0deg,var(--cabinet-light) 0 14%,#faffff 16%,#172134 24% 32%);
+    --grille: repeating-linear-gradient(115deg,#040811 0 3%,#597493 3.5%,#192134 4.4% 6%);
+    --enamel: linear-gradient(165deg,transparent 25%,#fff2 35%,transparent 36% 64%,#fff1 75%,transparent 76%);
+    isolation: isolate;
+    background-image:
+      var(--glint),var(--glint),var(--glint),var(--glint),
+      var(--enamel),var(--enamel),
+      linear-gradient(90deg,#02071377,transparent 7% 18%,#02071877 23% 77%,transparent 82% 93%,#02071377),
+      var(--ccg-desktop-cabinet-art);
+    background-position: 25% 14%,75% 14%,21% 90%,79% 90%,left center,right center,center,center;
+    background-size: 17% 1.2%,17% 1.2%,10% 1%,10% 1%,23% 70%,23% 70%,100% 69%,100% 100%;
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) [data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen)::before,
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) [data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen)::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    inset:0;
+    background:
+      var(--flare) 24% 14% / 3.5% 6%,
+      var(--flare) 76% 14% / 3.5% 6%,
+      var(--flare) 24% 86% / 3.5% 6%,
+      var(--flare) 76% 86% / 3.5% 6%,
+      var(--bank) 5% 11% / 6.5% 3.2%,
+      var(--bank) 95% 11% / 6.5% 3.2%,
+      var(--bank) 5% 94% / 6.5% 3.2%,
+      var(--bank) 95% 94% / 6.5% 3.2%,
+      linear-gradient(transparent,var(--cabinet-light),transparent) 1.2% center / .32% 57%,
+      linear-gradient(transparent,var(--cabinet-light),transparent) 98.8% center / .32% 57%,
+      linear-gradient(90deg,transparent,var(--cabinet-light),white,var(--cabinet-light),transparent) center 2.2% / 43% .5%;
+    background-repeat:no-repeat;
+    filter:drop-shadow(0 0 4px var(--cabinet-light));
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) [data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen)::after {
+    inset:89.6% 23% 3%;
+    background:
+      var(--glint) center / 24% 12%,
+      var(--lamp) center / 10% 21%,
+      var(--grille) 9% center / 34% 68%,
+      var(--grille) 91% center / 34% 68%,
+      linear-gradient(#66839d,#121a28 16%,#060910 50%,#273447 88%,#bacddd);
+    background-repeat:no-repeat;
+    clip-path:polygon(0 0,100% 0,95% 100%,5% 100%);
+    filter:none;
+  }
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) > .ccg-c64-screen-bezel {
+    box-shadow:0 0 0 2px #050710,0 0 0 3px var(--cabinet-light),0 0 9px 3px var(--spill),0 0 20px var(--spill);
+  }
+}
+
+/* Keep the local HUD in the right wing, clear of the 24–76% PAL aperture. */
+.ccg-library-score { display:none; }
+@media (min-width:960px) and (hover:hover) and (pointer:fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen) .ccg-c64-screen-stage[data-ccg-desktop-cabinet]:not([data-ccg-arena-frame],:fullscreen) > .ccg-library-score {
+    display:block;
+    position:absolute;
+    z-index:2;
+    right:2%;
+    width:20%;
+    top:39%;
+    padding:0.45em 0.2em;
+    box-sizing:border-box;
+    pointer-events:none;
+    color:#edf8ff;
+    background:#050b18f5;
+    border:1px solid var(--cabinet-light,#60deff);
+    box-shadow:inset 0 0 10px #1686d536,0 0 7px #020510;
+    text-align:center;
+    font:700 clamp(10px,1vw,15px)/1.25 monospace;
+    letter-spacing:.06em;
+    border-radius:5px;
+  }
+  .ccg-c64-screen-stage > .ccg-library-score + .ccg-library-score { top:56% !important; }
+  .ccg-library-score strong { display:block; color:#ffda75; font-size:1.16em; }
+}
+
+/* Uridium only. Leave the 24–76% PAL opening and closed HUD alone. */
+.ccg-uridium-toggle, .ccg-uridium-board { display:none; }
+@media (min-width:960px) and (hover:hover) and (pointer:fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen)
+  .ccg-c64-screen-stage[data-ccg-desktop-cabinet="uridium"]:not([data-ccg-arena-frame],:fullscreen) {
+    & > :is(.ccg-uridium-toggle,.ccg-uridium-board) {
+      position:absolute; right:2%; width:20%; z-index:3; box-sizing:border-box;
+      border:1px solid var(--cabinet-light); border-radius:5px;
+      background:linear-gradient(#12253d,#050b18 55%,#09172b);
+      box-shadow:inset 0 0 10px #1686d536,0 0 7px #020510;
+      text-align:center; color:#ebfbff; font:700 clamp(10px,.8vw,14px)/1.1 monospace;
+    }
+    & > .ccg-uridium-toggle {
+      display:block; bottom:11%; height:9%; min-height:24px; padding:0;
+      white-space:nowrap; cursor:pointer;
+    }
+    & > .ccg-uridium-toggle:is(:hover,:focus-visible,[aria-expanded="true"]) {
+      background:#103249; color:#ffda75; border-color:#ffda75;
+    }
+    &:has(> .ccg-uridium-toggle[aria-expanded="true"]) > .ccg-library-score {
+      top:15%; padding:.22em .1em;
+    }
+    &:has(> .ccg-uridium-toggle[aria-expanded="true"]) > .ccg-library-score + .ccg-library-score {
+      top:29% !important;
+    }
+    & > .ccg-uridium-board:not([hidden]) {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      container-type:size; top:42%; height:37%; padding:.35%; overflow:hidden;
+      pointer-events:none;
+    }
+  }
+  .ccg-uridium-board {
+    & .ccg-arena-compact-title { font:700 clamp(10px,6.2cqw,15px)/1.15 Arial,sans-serif; color:#83dfff; }
+    & .ccg-arena-compact-status { font:700 clamp(10px,5.5cqw,13px)/1.2 Arial,sans-serif; color:#ffda75; }
+    & ol { width:100%; flex:1; min-height:0; margin:2px 0; padding:0; list-style:none;
+      display:grid; grid-template-rows:repeat(10,minmax(0,1fr)); }
+    & li { display:flex; align-items:center; justify-content:space-between; gap:2px;
+      padding:0 2%; border-top:1px solid #183c55; font:600 clamp(10px,5cqh,14px)/1.25 Arial,sans-serif; }
+    & .ccg-arena-compact-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    & .ccg-arena-compact-points { color:#83dfff; font-family:monospace; }
+  }
+  /* A narrow cabinet cannot fit ten empty rows at a readable size. */
+  @container (height < 165px) {
+    .ccg-uridium-board > ol { display:none; }
+    .ccg-uridium-board > .ccg-arena-compact-status { margin-top:6px; }
+  }
+}

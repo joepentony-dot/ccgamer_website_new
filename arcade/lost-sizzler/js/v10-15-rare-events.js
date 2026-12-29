@@ -64,7 +64,7 @@
 
   function planFloor(seed,checkpointRestore=false){
     state.floorKey=floorKey(seed);state.startedAt=performance.now();state.activePlayMs=0;state.hintMs=0;state.hintStage=0;state.hintTarget=null;state.hintMarkerUntil=0;state.lastObjectiveSignature="";state.lastPlayerCell=p1?`${p1.x},${p1.y}`:"";state.lastMoveAt=0;state.plans={};state.golden=null;state.bounty=null;state.mutation=null;state.ghost=null;state.ghostRecord=[];state.ghostSampleMs=0;state.announcedRooms.clear();state.specialDeaths.clear();
-    if(checkpointRestore)return;
+    if(checkpointRestore||run?.tutorialSandbox)return;
     installMutation();installMimic();installCursedCartridge();installMerchant();installGoldenRoom();installAdventurer();installTremor();installCabinet();installTreasureBat();installTaxman();installMysteryPotion();installDeveloperRoom();installBounty();installTreasureMap();loadWeeklyGhost();
   }
 
@@ -118,7 +118,7 @@
   function applyCurse(player){if(!player||player._cursedCartridge)return;player._cursedCartridge={oldMoveMultiplier:Number(player.moveMultiplier||1),oldMaxMana:Number(player.maxMana||100)};player.moveMultiplier=Number(player.moveMultiplier||1)*1.14;player.maxMana=Math.max(30,Number(player.maxMana||100)-12);player.mana=Math.min(player.mana,player.maxMana);score+=500;showToast("CURSED CARTRIDGE",`+500 score, but movement is slower and maximum ammo is reduced until a shrine cleanses it or the floor ends.`,"red",9500)}
 
   function beginGoldenRoom(player){const g=state.golden;if(!g||g.active||g.resolved||roomAt(player.x,player.y)!==g.roomId)return;g.active=true;g.timeMs=25000;g.waveMs=100;SYS.lockRoomDoors?.(host,g.roomId,true);showToast("GOLDEN ROOM — SURVIVE 25 SECONDS","The doors seal. Survive the short rush and the room pays out in gold.","gold",9000);}
-  function finishGoldenRoom(){const g=state.golden;if(!g?.active)return;g.active=false;g.resolved=true;SYS.lockRoomDoors?.(host,g.roomId,false);const room=world.rooms[g.roomId],q=roomCentre(room);addCredits(q.x,q.y,250,"GOLDEN ROOM");score+=250;showToast("GOLDEN ROOM CLEARED","The doors reopen. +250 score and a shower of bonus gold.","gold",9000);}
+  function finishGoldenRoom(){const g=state.golden;if(!g?.active)return;g.active=false;g.resolved=true;SYS.lockRoomDoors?.(host,g.roomId,false);const room=world.rooms[g.roomId],q=roomCentre(room);addCredits(q.x,q.y,250,"GOLDEN ROOM");score+=250;globalThis.CCGLostSizzlerAchievementsV129?.award?.("LS_GOLDEN_ROOM");showToast("GOLDEN ROOM CLEARED","The doors reopen. +250 score and a shower of bonus gold.","gold",9000);}
   function spawnGoldenWave(){const g=state.golden,room=world.rooms[g.roomId],p=p1;if(!room||!p)return;for(let i=0;i<2;i++){const q=freeCell(room,`gold-wave-${Date.now()}-${i}`);if(q)spawnSimpleEnemy(`gold-room-${Date.now()}-${i}`,q,["scout","hunter","charger"][i%3],3+Math.max(1,run.floor),{goldenRoomEnemy:true,aiState:"chase",lastSeen:{x:p.x,y:p.y},memoryMs:999999})}}
 
   function movePassive(enemy,target,away=false){
@@ -136,7 +136,7 @@
       playersSafe().some(p=>p&&p.x===x&&p.y===y)
   }
 
-  function updateAdventurer(dt){const a=state.plans.adventurer;if(!a?.alive)return;a.rareMoveMs=Number(a.rareMoveMs||0)-dt;const target=[...playersSafe()].sort((x,y)=>dist(a,x)-dist(a,y))[0];if(!a.following&&target&&dist(a,target)<=3){a.following=true;showToast("LOST ADVENTURER","A trapped explorer joins you. Escort them into any sanctuary for +500 score.","cyan",8500)}if(a.following&&a.rareMoveMs<=0&&target){a.rareMoveMs=760;if(dist(a,target)>1)movePassive(a,target,false)}if(a.following){const sanctuary=(world.rooms||[]).find(r=>r.sanctuary&&roomAt(a.x,a.y)===r.id);if(sanctuary){a.alive=false;a.rescued=true;score+=500;showToast("ADVENTURER RESCUED","They made it to sanctuary. +500 score.","green",8000)}}}
+  function updateAdventurer(dt){const a=state.plans.adventurer;if(!a?.alive)return;a.rareMoveMs=Number(a.rareMoveMs||0)-dt;const target=[...playersSafe()].sort((x,y)=>dist(a,x)-dist(a,y))[0];if(!a.following&&target&&dist(a,target)<=3){a.following=true;showToast("LOST ADVENTURER","A trapped explorer joins you. Escort them into any sanctuary for +500 score.","cyan",8500)}if(a.following&&a.rareMoveMs<=0&&target){a.rareMoveMs=760;if(dist(a,target)>1)movePassive(a,target,false)}if(a.following){const sanctuary=(world.rooms||[]).find(r=>r.sanctuary&&roomAt(a.x,a.y)===r.id);if(sanctuary){a.alive=false;a.rescued=true;score+=500;globalThis.CCGLostSizzlerAchievementsV129?.award?.("LS_ADVENTURER");showToast("ADVENTURER RESCUED","They made it to sanctuary. +500 score.","green",8000)}}}
   function updateBat(dt){
     const b=state.plans.bat;
     if(!b?.alive)return;
@@ -172,7 +172,7 @@
   function updateMysteryEffects(dt){for(const p of localPlayersSafe()){if(p._mysterySpeedMs>0){p._mysterySpeedMs-=dt;if(p._mysterySpeedMs<=0){p.moveMultiplier=p._mysteryOldMove||1;delete p._mysteryOldMove}}if(p._mysteryWobbleMs>0){p._mysteryWobbleMs-=dt;if(p._mysteryWobbleMs<=0){p.moveMultiplier=p._mysteryOldMove||1;delete p._mysteryOldMove}}}}
 
   function activateTreasureMap(item){state.plans.mapTarget={...item.target,active:true};showToast("TREASURE MAP FRAGMENT","A buried cache location has been marked. Follow the gold marker on the radar.","gold",8500);state.hintTarget={...item.target,label:"BURIED CACHE"};state.hintMarkerUntil=Infinity;}
-  function updateTreasureMap(){const m=state.plans.mapTarget;if(!m?.active||!p1)return;if(dist(p1,m)<=1.2){m.active=false;state.hintMarkerUntil=0;state.hintTarget=null;score+=600;const placed=r434PlaceGuaranteedLoot(m,p1,{id:`buried-cache-${state.floorKey}`,r440Chest:true,locked:false,active:true,depth:14,buriedCache:true});showToast("BURIED CACHE FOUND",placed?"+600 score and a reward chest rises from the floor.":"+600 score. Reward cache awaiting safe ground.","gold",8500)}}
+  function updateTreasureMap(){const m=state.plans.mapTarget;if(!m?.active||!p1)return;if(dist(p1,m)<=1.2){m.active=false;state.hintMarkerUntil=0;state.hintTarget=null;score+=600;const placed=r434PlaceGuaranteedLoot(m,p1,{id:`buried-cache-${state.floorKey}`,r440Chest:true,locked:false,active:true,depth:14,buriedCache:true});globalThis.CCGLostSizzlerAchievementsV129?.award?.("LS_BURIED_CACHE");showToast("BURIED CACHE FOUND",placed?"+600 score and a reward chest rises from the floor.":"+600 score. Reward cache awaiting safe ground.","gold",8500)}}
 
   function updateBounty(){
     const b=state.bounty;if(!b||b.complete||b.failed)return;
@@ -180,7 +180,7 @@
     if(kills>=b.target){completeBounty();return}
     if(b.announced&&kills>previous){const remaining=Math.max(0,b.target-kills),noun=remaining===1?"ENEMY":"ENEMIES";showToast(`DUNGEON BOUNTY — ${remaining} ${noun} LEFT`,`${kills}/${b.target} bounty enemies defeated.`,"gold",2600)}
   }
-  function completeBounty(){const b=state.bounty;if(!b||b.complete)return;b.complete=true;score+=b.reward;showToast("DUNGEON BOUNTY COMPLETE",`+${b.reward.toLocaleString()} score.`,"gold",8000);}
+  function completeBounty(){const b=state.bounty;if(!b||b.complete)return;b.complete=true;score+=b.reward;globalThis.CCGLostSizzlerAchievementsV129?.bountyCompleted?.();showToast("DUNGEON BOUNTY COMPLETE",`+${b.reward.toLocaleString()} score.`,"gold",8000);}
 
   function objectiveSignature(){const o=host?.objective||{};return JSON.stringify([o.type,o.complete,host?.keysCollected,host?.exitSigilCollected,host?.sigilResolved,run?.stats?.generators,host?.rescue?.rescued,(host?.generators||[]).filter(g=>g.alive).length,(host?.enemies||[]).filter(e=>e.alive&&(e.guardian||e.sigilDefender)).length]);}
   function objectiveTarget(){
@@ -229,7 +229,7 @@
   async function loadWeeklyGhost(){if(!run?.daily)return;try{const raw=sessionStorage.getItem("ccg-weekly-ghost-preview");if(raw)state.ghost=JSON.parse(raw)}catch(_){}}
   function drawGhost(){const g=state.ghost;if(!g?.path?.length||!run?.daily||!focus)return;const same=g.path.filter(q=>q.f===Number(run.floor||1));if(!same.length)return;const t=Number(run.elapsed||0);let q=same[0];for(const p of same){if(p.t<=t)q=p;else break}if(!q||!visibleTo(focus,q.x,q.y))return;const s=typeof ws==="function"?ws(q.x,q.y):{x:q.x*C.tile,y:q.y*C.tile};ctx.save();ctx.globalAlpha=.28;ctx.fillStyle=P.cyan;ctx.shadowColor=P.cyan;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(s.x+C.tile/2,s.y+C.tile/2,C.tile*.28,0,Math.PI*2);ctx.fill();ctx.font="bold 10px monospace";ctx.textAlign="center";ctx.fillText(g.playerName||"WEEKLY GHOST",s.x+C.tile/2,s.y-4);ctx.restore();}
 
-  function updateRare(dt){if(!host||!run||mode!=="playing")return;state.activePlayMs+=Math.max(0,Number(dt||0));announceStartSystems();updateMerchant(dt);updateAdventurer(dt);updateBat(dt);updateTaxman(dt);updateTremor();if(state.golden?.active){state.golden.timeMs-=dt;state.golden.waveMs-=dt;if(state.golden.waveMs<=0){state.golden.waveMs=6500;spawnGoldenWave()}if(state.golden.timeMs<=0)finishGoldenRoom()}for(const p of localPlayersSafe())beginGoldenRoom(p);updateCabinet(dt);updateMysteryEffects(dt);updateTreasureMap();updateBounty();updateHints(dt);recordGhost(dt);}
+  function updateRare(dt){if(!host||!run||run.tutorialSandbox||mode!=="playing")return;state.activePlayMs+=Math.max(0,Number(dt||0));announceStartSystems();updateMerchant(dt);updateAdventurer(dt);updateBat(dt);updateTaxman(dt);updateTremor();if(state.golden?.active){state.golden.timeMs-=dt;state.golden.waveMs-=dt;if(state.golden.waveMs<=0){state.golden.waveMs=6500;spawnGoldenWave()}if(state.golden.timeMs<=0)finishGoldenRoom()}for(const p of localPlayersSafe())beginGoldenRoom(p);updateCabinet(dt);updateMysteryEffects(dt);updateTreasureMap();updateBounty();updateHints(dt);recordGhost(dt);}
 
   function specialDeath(enemy){
     if(!enemy||state.specialDeaths.has(enemy.id))return;state.specialDeaths.add(enemy.id);

@@ -99,6 +99,10 @@
 #ccg-solo-full-map .ccg-map-shop::after{right:1px}
 #ccg-solo-full-map .ccg-map-warden{background:#5b2269;border-color:#e260ff;transform:rotate(45deg)}
 #ccg-solo-full-map .ccg-map-refuge{background:#17343a;border-color:#8deeff;border-radius:50%}
+#ccg-solo-full-map .ccg-map-quest-target{background:#fca5f0;transform:rotate(45deg)}
+#ccg-solo-full-map .ccg-map-quest-reward{background:#f7f1c8;border-radius:50%}
+#ccg-solo-full-map .ccg-map-quest-offer{background:#70f4b5;border-radius:50%}
+#ccg-solo-full-map .ccg-full-map-legend [data-quest-map-kind][hidden]{display:none}
 body[data-ccg-solo-map-open="true"]{overflow:hidden}
 @media(max-width:760px){
   #ccg-solo-full-map{padding:8px}

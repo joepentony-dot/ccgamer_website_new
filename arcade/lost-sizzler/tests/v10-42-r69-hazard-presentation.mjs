@@ -127,19 +127,24 @@ assert.match(play,/S\.sfx\("hazardwarn"\)[\s\S]*hazardWarning/,
 const contactStart=play.indexOf("const r298HazardSamples=new WeakMap();");
 const contactEnd=play.indexOf("function surroundingsTick()",contactStart);
 assert.ok(contactStart>=0&&contactEnd>contactStart);
-for(const kind of ["blade","crusher","counterweight","arrows","embers","gasVent","arcRune","runeMine","siphonGrate"]){
+for(const kind of ["blade","crusher","counterweight","arrows","embers","gasVent","arcRune","runeMine","siphonGrate"])for(const allowDamage of kind==="siphonGrate"?[true]:[true,false]){
   const player={id:"P1",x:3,y:4,health:10,mana:10},trap={id:"test",type:kind,roomId:2,period:2300,title:"test"};
-  const state={warning:true,active:false,group:0,cycle:0},sounds=[],voices=[],damage=[];
+  const state={warning:true,active:false,group:0,cycle:0},sounds=[],voices=[],damage=[],impacts=[],labels=[];
   const contactHost={floorElapsed:100,hazardRooms:[trap]};
-  const contactScope={host:contactHost,run:{elapsed:0},world:{},localPlayers:()=>[player],W:{roomAt:()=>2},SYS:{hazardCellState:()=>state,inSanctuary:()=>false},S:{sfx:(name)=>sounds.push(name)},window:{CCGLostSizzlerVoice:{say:(name)=>voices.push(name)}},P:{red:"red",orange:"orange",green:"green",cyan:"cyan"},C:{player:{ammoFlashMs:250}},burst(){},floatText(){},sync(){},authoritativeDamagePlayer:(...args)=>damage.push(args)};
+  const contactScope={mode:"playing",r491InBriefing:()=>false,host:contactHost,run:{elapsed:0},world:{},localPlayers:()=>[player],W:{roomAt:()=>2},SYS:{hazardCellState:()=>state,inSanctuary:()=>false},S:{sfx:(name)=>sounds.push(name)},window:{CCGLostSizzlerVoice:{say:(name)=>voices.push(name)}},P:{red:"red",orange:"orange",green:"green",cyan:"cyan"},C:{player:{ammoFlashMs:250}},burst:(...args)=>impacts.push(args),floatText:(...args)=>labels.push(args),sync(){},authoritativeDamagePlayer:(...args)=>{damage.push(args);if(allowDamage)args[0].health-=args[1]}};
   const update=new Function(...Object.keys(contactScope),play.slice(contactStart,contactEnd)+"\nreturn updateDedicatedHazards;")(...Object.values(contactScope));
   update(16);update(16);
   assert.deepEqual(sounds,["hazardwarn"]);assert.deepEqual(voices,["hazardWarning"]);assert.equal(damage.length,0);
   state.warning=false;state.active=true;contactHost.floorElapsed=800;
   update(16);update(1100);
-  assert.deepEqual(sounds,["hazardwarn",["blade","crusher","counterweight"].includes(kind)?"bladehit":"trap"]);
-  if(kind==="siphonGrate"){assert.equal(damage.length,0);assert.equal(player.mana,7)}
-  else {assert.equal(damage.length,1);assert.deepEqual(damage[0],[player,1,false,"test trap"])}
+  const accepted=allowDamage||kind==="siphonGrate";
+  assert.deepEqual(sounds,accepted?["hazardwarn",["blade","crusher","counterweight"].includes(kind)?"bladehit":"trap"]:["hazardwarn"]);
+  assert.deepEqual(voices,["hazardWarning"]);
+  assert.equal(impacts.length,accepted?1:0,"only actual resource loss may emit an impact");
+  assert.equal(labels.length,accepted?1:0,"denied damage must not display an impact label");
+  if(accepted){assert.deepEqual(impacts[0].slice(0,2),[3,4]);assert.deepEqual(labels[0].slice(0,2),[3,4]);}
+  if(kind==="siphonGrate"){assert.equal(damage.length,0);assert.equal(player.mana,7);assert.equal(player.health,10)}
+  else {assert.equal(damage.length,1);assert.deepEqual(damage[0],[player,1,false,"test trap"]);assert.equal(player.health,allowDamage?9:10);assert.equal(player.mana,10)}
 }
 
 // Phase-dependent rotor sizes are verified above in the actual renderer.

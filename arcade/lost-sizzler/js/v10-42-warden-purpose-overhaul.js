@@ -35,7 +35,7 @@
   function broadcast(){try{broadcastWorld()}catch(_){} }
   function sfx(name){try{S?.sfx?.(name)}catch(_){} }
   function fxBurst(x,y){try{burst(x,y,P.purple,34,1.9);ring(x,y,P.gold,52);shake=Math.max(shake,10)}catch(_){} }
-  function label(target){return target===currentHost()?.stalker?String(CFG.stalker?.name||"Count Loadula"):"Death Stalker"}
+  function label(target){return target===currentHost()?.stalker?String(CFG.stalker?.name||"Count Veyr"):"Death Stalker"}
   function isCount(target){return Boolean(target&&target===currentHost()?.stalker)}
   function recognisedEnemy(target){return Boolean(target&&baseIsDeathStalkerEnemy?.(target))}
   function broken(target){return Boolean(target?.v142WardBroken&&target?.v142WardState!=="defeated")}
@@ -265,7 +265,7 @@
       }else if(alreadyBroken){
         explainBrokenWarden(alreadyBroken);
       }else{
-        announce("NO SEALED WARD IN RANGE",`Move within ${state.range} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Loadula")}. If its ward has already been broken, use your weapons and finish the fight.`,"cyan",7200);
+        announce("NO SEALED WARD IN RANGE",`Move within ${state.range} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Veyr")}. If its ward has already been broken, use your weapons and finish the fight.`,"cyan",7200);
       }
       return false;
     }
@@ -304,7 +304,7 @@
 
   if(baseItemHelp){
     itemHelp=function(kind){
-      if(kind==="banishment")return `A distilled Ward-Break Charge. Press B within ${chargeRange()} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Loadula")} to remove its immunity. The Warden then has a real health pool and must be defeated in combat. The charge is consumed when the ward breaks.`;
+      if(kind==="banishment")return `A distilled Ward-Break Charge. Press B within ${chargeRange()} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Veyr")} to remove its immunity. The Warden then has a real health pool and must be defeated in combat. The charge is consumed when the ward breaks.`;
       return baseItemHelp(kind);
     };
   }
@@ -319,13 +319,23 @@
     };
   }
 
+  let touchWardTarget=null;
   if(baseSync){
     sync=function(...args){
-      const result=baseSync(...args);try{
+      const work=()=>{const result=baseSync(...args);try{
         const player=currentPlayer(),state=player?banishmentStateV142(player):null;
-        if(state?.ready&&UI?.banishAlertText){const name=label(state.nearest).toUpperCase(),tiles=Math.max(0,Math.round(dist(state.nearest,player)));UI.banishAlertText.textContent=`${name} ${tiles} TILE${tiles===1?"":"S"} AWAY — PRESS B TO BREAK WARD`}
-        const flaskCount=player?PROG.inventoryKindCount(player,"banishment"):0;if(UI?.quickSpecials&&flaskCount>0){const text=String(UI.quickSpecials.textContent||"").replace(/BANISH/g,"WARD BREAK");UI.quickSpecials.textContent=text}
-      }catch(_){}return result;
+        if(state?.ready&&UI?.banishAlertText){
+          const name=label(state.nearest).toUpperCase(),tiles=Math.max(0,Math.round(dist(state.nearest,player)));
+          const target=`${name} ${tiles} TILE${tiles===1?"":"S"} AWAY`;
+          UI.banishAlertText.textContent=`${target} — PRESS B TO BREAK WARD`;
+          if(document.body.classList.contains("v104-touch-device")){
+            if(!touchWardTarget?.isConnected)touchWardTarget=document.querySelector(".touch-ward-target");
+            if(touchWardTarget&&touchWardTarget.textContent!==target)touchWardTarget.textContent=target;
+          }
+        }
+        const flaskCount=player?PROG.inventoryKindCount(player,"banishment"):0;if(UI?.quickSpecials&&flaskCount>0){const text=(typeof r492HudText==="function"?r492HudText(UI.quickSpecials):String(UI.quickSpecials.textContent||"")).replace(/BANISH/g,"WARD BREAK");if(typeof r492WriteHudText==="function")r492WriteHudText(UI.quickSpecials,text);else if(UI.quickSpecials.textContent!==text)UI.quickSpecials.textContent=text}
+      }catch(_){}return result};
+      return typeof r492WithHudReadouts==="function"?r492WithHudReadouts(typeof UI!=="undefined"?UI:null,work):work();
     };
   }
 

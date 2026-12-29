@@ -36,4 +36,18 @@ assert.ok(context.itemHelp("torch").includes("Found torches ignite automatically
 assert.ok(context.itemHelp("teleport").includes("Up to 10 Warps")&&context.itemHelp("teleport").includes("maximum 13"));
 assert.ok(context.itemInfoDetails({kind:"banishment"}).why.includes("flashing B prompt"));
 assert.ok(context.itemInfoDetails({kind:"artefact"}).why.includes("Score cannot buy it"));
+// Both entry routes must describe the actual starting/max slots and base stacks.
+const configWindow={};
+vm.runInNewContext(fs.readFileSync(new URL("../js/config.js",import.meta.url),"utf8"),{window:configWindow});
+const {startingInventorySlots,inventorySlots}=configWindow.CCG_CONFIG.player;
+const noSacks={magicSacks:0};
+const basePotion=context.PGR.stackLimit({kind:"potion"},noSacks);
+const baseWarp=context.PGR.stackLimit({kind:"teleport"},noSacks);
+const baseTorch=context.PGR.stackLimit({kind:"torch"},noSacks);
+for(const route of ["../index.html","../../c64-dungeon-carnage/index.html"]){
+  const html=fs.readFileSync(new URL(route,import.meta.url),"utf8");
+  assert.ok(html.includes(`<strong>${startingInventorySlots}–${inventorySlots} SLOTS</strong>`),route+" slot card follows canonical capacity");
+  assert.ok(html.includes(`Base stack limits: ${basePotion} Restoration Potions, ${baseWarp} Warp/Teleport Spells and ${baseTorch} stored torches.`),route+" fallback guidance follows canonical base limits");
+  assert.doesNotMatch(html,/Torches stack to one and Potions to three/);
+}
 console.log("PASS R196 live inventory help follows canonical Magic Sack stack limits");

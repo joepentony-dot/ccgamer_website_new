@@ -21,3 +21,131 @@ const runChecks=async(create)=>{
  return checks;
 };
 test('account-bound participation preference',async()=>{await runChecks(createArenaParticipation);});
+
+import assert from 'node:assert/strict';
+for(const change of ['none','opt out','storage event','other member event','sign out','switch member','rename']){
+ test('transient session lookup hides consent and handles '+change,async t=>{
+  const key='ccg.arena.participation.v1.a';
+  const preferences=new Map([[key,'yes']]);
+  let id='a',name='Alpha',unavailable=false,invalidated=0;
+  const win=Object.assign(new EventTarget(),{
+   localStorage:{getItem:k=>preferences.get(k)},
+   ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>unavailable?
+    {error:new Error('temporary lookup failure')}:{data:{session:id?{user:{id}}:null}}}})},
+   ccgCommunityAuth:{getProfileReady:async()=>({id,display_name:name})}
+  });
+  const p=createArenaParticipation({win,onInvalidate:()=>invalidated++});
+  t.after(()=>p.dispose());
+  await p.refresh();assert.equal(p.getState().mode,'ranked');
+  unavailable=true;
+  assert.equal(await p.refresh(),false);
+  assert.deepEqual(p.getState(),{mode:'checking'});
+  assert.equal(p.setEnabled(true),false);
+  assert.equal(invalidated,0);
+  if(change==='storage event'||change==='opt out')preferences.delete(key);
+  if(change.endsWith('event')){
+   const own=change==='storage event';
+   win.dispatchEvent(Object.assign(new Event('storage'),{key:own?key:'ccg.arena.participation.v1.b'}));
+   assert.equal(invalidated,Number(own));
+  }
+  if(change==='sign out')id=null;
+  if(change==='switch member'){id='b';name='Bravo';}
+  if(change==='rename')name='Updated';
+  unavailable=false;
+  await p.refresh();
+  const state=p.getState();
+  assert.equal(invalidated,Number(!['none','other member event'].includes(change)));
+  assert.equal(state.mode,id===null?'guest':preferences.has(key)&&id==='a'?'ranked':'local');
+  if(id)assert.equal(state.displayName,name);
+  else assert.deepEqual(state,{mode:'guest'});
+ });
+}
+
+import {arenaScoreProfile} from '../js/ccg-c64/arena/client/arena-score-profiles.mjs';
+for(const change of ['same session','opt out','opt out and back in','rename','dispose']){
+ test('only unchanged participation allows a pending start retry after busy / '+change,async t=>{
+  const id='11111111-1111-4111-8111-111111111111',sid='22222222-2222-4222-8222-222222222222';
+  const source='https://lcslgxpgmttaexsorxik.supabase.co';
+  const claims={sub:id,session_id:sid,role:'authenticated',aud:'authenticated',iss:source+'/auth/v1',exp:Math.floor(Date.now()/1000)+600};
+  const session={user:{id},access_token:'e30.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture'};
+  let name='Fixture Player',preference='yes';
+  const win=Object.assign(new EventTarget(),{
+   location:{origin:'https://www.cheekycommodoregamer.co.uk'},
+   CCG_SUPABASE_URL:source,CCG_SUPABASE_ANON_KEY:'sb_publishable_fixture',
+   localStorage:{getItem:()=>preference,setItem:(_,v)=>{preference=v;}},
+   ccgSupabase:{getClient:async()=>({auth:{getSession:async()=>({data:{session}})}})},
+   ccgCommunityAuth:{getProfile:()=>({id,display_name:name})}
+  });
+  const p=createArenaParticipation({win});
+  t.after(()=>p.dispose());assert(await p.refresh());
+  const seen=[];
+  const options={enabled:true,win,profile:arenaScoreProfile('c64-crossfire-sierra-online'),fetchImpl:async(_,init)=>{
+   seen.push(JSON.parse(init.body).p_request.action);
+   if(seen.length===1){
+    if(change==='opt out')preference='no';
+    if(change==='opt out and back in'){p.setEnabled(false);p.setEnabled(true);}
+    if(change==='rename')name='New Name';
+    if(change==='dispose')p.dispose();
+    if(change==='rename'||change==='same session')await p.refresh();
+    return Response.json({status:'busy'});
+   }
+   return Response.json({status:'rejected'});
+  }};
+  const transport=p.makeTransport(options);
+  t.after(()=>transport.close());
+  assert.equal(await transport.start({publishName:'Other Name',consent:true}),null);
+  assert.deepEqual(seen,[]);
+  const result=await transport.start({publishName:name,consent:true});
+  assert.equal(result,null);
+  assert.deepEqual(seen,change==='same session'?['start','start']:['start']);
+  assert(!JSON.stringify(p.getState()).includes(sid));
+ });
+}
+
+const flushRetry=()=>new Promise(resolve=>setImmediate(resolve));
+for(const stalled of ['client','session','profile','confirmation']){
+ test('membership retry / replaces stalled '+stalled+' only after ten seconds',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:100000});
+  const wait=Promise.withResolvers();
+  let clients=0,sessions=0,profiles=0;
+  const answer={data:{session:{user:{id:'a'}}}},profile={id:'a',display_name:'Fixture'};
+  const client={auth:{getSession:async()=>{
+   sessions++;
+   if(stalled==='session'&&sessions===1||stalled==='confirmation'&&sessions===2)return wait.promise;
+   return answer;
+  }}};
+  const win={ccgSupabase:{getClient:async()=>++clients===1&&stalled==='client'?wait.promise:client},
+   ccgCommunityAuth:{getProfileReady:async()=>++profiles===1&&stalled==='profile'?wait.promise:profile},
+   localStorage:{getItem:()=>'yes'}};
+  const p=createArenaParticipation({win});
+  t.after(()=>p.dispose());
+  const first=p.refresh();await flushRetry();
+  t.mock.timers.tick(9999);p.retryMembership();await flushRetry();
+  assert.equal(clients,1);assert.equal(p.getState().mode,'checking');
+  t.mock.timers.tick(1);p.retryMembership();p.retryMembership();await flushRetry();
+  assert.equal(clients,2);assert.equal(p.getState().mode,'ranked');
+  const counts=[clients,sessions,profiles];
+  wait.resolve(stalled==='client'?client:stalled==='profile'?profile:{data:{session:null}});
+  assert.equal(await first,false);
+  p.retryMembership();await flushRetry();
+  assert.deepEqual([clients,sessions,profiles],counts);
+  assert.equal(p.getState().mode,'ranked');
+ });
+}
+test('membership retry / throttle errors and discard a late reply after sign-out',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:100000});
+ let reads=0;
+ const wait=Promise.withResolvers();
+ const win=Object.assign(new EventTarget(),{ccgSupabase:{getClient:async()=>({auth:{
+  getSession:async()=>++reads===1?{error:Error('offline')}:reads===2?wait.promise:{data:{session:null}}
+ }})}});
+ const p=createArenaParticipation({win});t.after(()=>p.dispose());
+ p.retryMembership();await flushRetry();
+ p.retryMembership();await flushRetry();assert.equal(reads,1);
+ t.mock.timers.tick(1000);p.retryMembership();await flushRetry();assert.equal(reads,2);
+ win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_OUT'}}));
+ await flushRetry();assert.equal(p.getState().mode,'guest');
+ wait.resolve({data:{session:{user:{id:'a'}}}});await flushRetry();
+ assert.equal(p.getState().mode,'guest');
+ p.dispose();t.mock.timers.tick(10000);p.retryMembership();await flushRetry();assert.equal(reads,3);
+});

@@ -20,7 +20,7 @@
 
   function wardBreakCount(player=P()){try{PGR.compactInventory?.(player);return Math.max(0,Math.floor(Number(PGR.inventoryKindCount?.(player,"banishment"))||0))}catch(_){return 0}}
   function wardBreakLabel(item=null){const qty=item?Math.max(1,Math.floor(Number(item.qty)||1)):wardBreakCount();return`Ward-Break Charge ×${qty}`}
-  function wardBreakHelp(){return`Ward-Break Charge. You currently carry ${wardBreakCount()} charge${wardBreakCount()===1?"":"s"}. Press B within ${range()} tiles of a sealed Death Stalker or ${String(C.stalker?.name||"Count Loadula")} to strip its supernatural immunity. The charge does not kill the Warden; finish the fight with normal weapons to cleanse its domain and earn the Warden Cache.`}
+  function wardBreakHelp(){return`Ward-Break Charge. You currently carry ${wardBreakCount()} charge${wardBreakCount()===1?"":"s"}. Press B within ${range()} tiles of a sealed Death Stalker or ${String(C.stalker?.name||"Count Veyr")} to strip its supernatural immunity. The charge does not kill the Warden; finish the fight with normal weapons to cleanse its domain and earn the Warden Cache.`}
   function essenceHelp(){return"Rare spectral residue is stored as Banishment Essence in the Vessel rather than occupying an inventory slot. Distil enough Essence at a Banishment Alchemist to create a Ward-Break Charge."}
 
   function normaliseToast(title,text){
