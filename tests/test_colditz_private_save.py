@@ -733,7 +733,7 @@ class SaveBoundary(unittest.TestCase):
                     result=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,lambda:checks.append(True))
                 self.assertEqual(result,{"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha})
                 self.assertEqual(len(prompts),2 if persistent else 1)
-                self.assertEqual(len(checks),len(prompts)+1)
+                self.assertEqual(len(checks),len(prompts)+2)
                 self.assertEqual(links,[True])
                 self.assertEqual(list(private.iterdir()),[target])
                 self.assertEqual(MOD.verify_generated_save(target,sha),data)
@@ -768,7 +768,7 @@ class SaveBoundary(unittest.TestCase):
                 result=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,lambda:checks.append(True))
             self.assertEqual(result,{"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha})
             self.assertEqual(len(prompts),1)
-            self.assertEqual(len(checks),2)
+            self.assertEqual(len(checks),3)
             self.assertEqual(links,[True])
             self.assertEqual(target.stat().st_ino,inode[0])
             self.assertEqual(MOD.verify_generated_save(target,sha),data)
@@ -866,7 +866,7 @@ class SaveBoundary(unittest.TestCase):
                             self.assertEqual(result["sha"],sha)
                 self.assertEqual(first.read_bytes(),data)
                 self.assertEqual(len(prompts),1)
-                self.assertEqual(len(checks),1 if scenario=="skip" else 2)
+                self.assertEqual(len(checks),{"skip":1,"late-isolation-failure":2,"new-target":3}[scenario])
                 self.assertEqual(second.exists(),scenario=="new-target")
                 if second.exists():
                     self.assertEqual(second.read_bytes(),data)
@@ -926,7 +926,7 @@ class SaveBoundary(unittest.TestCase):
             self.assertEqual(first.read_bytes(),b"other checkpoint")
             self.assertEqual(second.read_bytes(),data)
             self.assertEqual(len(prompts),1)
-            self.assertEqual(len(checks),2)
+            self.assertEqual(len(checks),3)
 
     @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
     def test_snapshot_retry_obeys_isolation_failure_before_second_write(self):
@@ -1005,7 +1005,7 @@ class SaveBoundary(unittest.TestCase):
                         else:
                             self.assertIsNone(receipt)
                 self.assertEqual(len(prompts),1)
-                self.assertEqual(len(checks),1 if outcome=="skip" else 2)
+                self.assertEqual(len(checks),{"skip":1,"failed":2,"complete":3}[outcome])
                 self.assertEqual(existing.read_bytes(),b"previous checkpoint")
                 if outcome!="complete":
                     self.assertEqual(list(private.iterdir()),[existing])
@@ -1108,9 +1108,9 @@ class SaveBoundary(unittest.TestCase):
                 self.assertTrue(PROBE.offer_resumption_backup(runtime,checkpoint,
                     {"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha},lambda _:str(target),
                     lambda:None,backup,
-                    dispatch=lambda work:PROBE.dispatch_private_backup(
+                    dispatch=lambda work:PROBE.dispatch_private_disk_operation(
                         SimpleNamespace(is_closed=lambda:False,wait_for_timeout=lambda _:None),
-                        SimpleNamespace(assert_clean=lambda:None),work)))
+                        SimpleNamespace(assert_clean=lambda:None),work,label="private backup")))
                 result=backup.__globals__["locate_resumption_archive"](target,sha)
                 self.assertTrue(result["allPinsLocated"])
             with zipfile.ZipFile(target) as archive:
@@ -1136,6 +1136,106 @@ class SaveBoundary(unittest.TestCase):
                     lambda:None,on_preserved=on_preserved)
             self.assertEqual(observed,[(second,receipt)])
             self.assertEqual(first.read_bytes(),b"older checkpoint")
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_preservation_receipt_requires_post_write_isolation(self):
+        from unittest.mock import patch
+        for outcome in ("complete", "late-terminal", "pending-complete", "pending-skip"):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                target=private/"checkpoint.sav"
+                prepared=MOD.prepare_export_target(target,repo)
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                checks=[]; prompts=[]; receipts=[]
+                def boundary():
+                    checks.append(True)
+                    if len(checks)==1:
+                        self.assertFalse(target.exists())
+                    else:
+                        self.assertEqual(MOD.verify_generated_save(target,sha),data)
+                    if len(checks)==2:
+                        if outcome=="late-terminal":
+                            raise RuntimeError("terminal browser isolation after disk write")
+                        if outcome.startswith("pending-"):
+                            raise PROBE.PendingPrivateTransport("pending body after disk write")
+                def operator(prompt):
+                    prompts.append(prompt)
+                    self.assertIn("already-preserved local file",prompt)
+                    self.assertEqual(MOD.verify_generated_save(target,sha),data)
+                    return "skip" if outcome=="pending-skip" else ""
+                with patch.object(PROBE,"REPO",repo):
+                    if outcome=="late-terminal":
+                        with self.assertRaisesRegex(RuntimeError,"terminal browser isolation"):
+                            PROBE.preserve_verified_snapshot(prepared,data,sha,operator,boundary,
+                                on_preserved=lambda *args:receipts.append(args))
+                    else:
+                        receipt=PROBE.preserve_verified_snapshot(prepared,data,sha,operator,boundary,
+                            on_preserved=lambda *args:receipts.append(args))
+                        if outcome=="pending-skip":
+                            self.assertIsNone(receipt)
+                        else:
+                            self.assertEqual(receipts,[(target,receipt)])
+                            self.assertEqual(receipt["sha"],sha)
+                self.assertEqual(len(checks),3 if outcome=="pending-complete" else 2)
+                self.assertEqual(len(prompts),int(outcome.startswith("pending-")))
+                if outcome in ("late-terminal","pending-skip"):
+                    self.assertEqual(receipts,[])
+                self.assertEqual(list(private.iterdir()),[target])
+                self.assertEqual(MOD.verify_generated_save(target,sha),data)
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_checkpoint_disk_sync_pumps_browser_and_terminal_dispatch_joins_write(self):
+        from unittest.mock import patch
+        import threading
+        owner=threading.get_ident()
+        for terminal in (False, True):
+            with self.subTest(terminal=terminal), tempfile.TemporaryDirectory() as folder:
+                root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+                private=root/"private"; private.mkdir(mode=0o700)
+                target=private/"checkpoint.sav"
+                prepared=MOD.prepare_export_target(target,repo)
+                data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+                sync_entered, release=threading.Event(), threading.Event()
+                fsync=MOD.os.fsync; calls=[]; receipts=[]
+                def blocked_sync(fd):
+                    self.assertNotEqual(threading.get_ident(),owner)
+                    calls.append("sync")
+                    sync_entered.set()
+                    self.assertTrue(release.wait(2),"Owner did not pump during checkpoint sync")
+                    return fsync(fd)
+                def pump(_):
+                    self.assertEqual(threading.get_ident(),owner)
+                    self.assertTrue(sync_entered.wait(2))
+                    calls.append("pump")
+                    release.set()
+                def clean():
+                    self.assertEqual(threading.get_ident(),owner)
+                    if terminal and release.is_set():
+                        # Even a ValueError from the browser side is terminal,
+                        # not a local preservation error to retry.
+                        raise ValueError("terminal synthetic dispatcher violation")
+                page=SimpleNamespace(is_closed=lambda:False,wait_for_timeout=pump)
+                evidence=SimpleNamespace(assert_clean=clean)
+                def operator(_):
+                    self.fail("A terminal dispatch failure must not prompt a retry")
+                def preserve():
+                    return PROBE.preserve_verified_snapshot(prepared,data,sha,operator,clean,
+                        on_preserved=lambda *args:receipts.append(args),
+                        dispatch=lambda work:PROBE.dispatch_private_disk_operation(
+                            page,evidence,work,label="private checkpoint"))
+                with patch.object(PROBE,"REPO",repo), patch.object(MOD.os,"fsync",blocked_sync):
+                    if terminal:
+                        with self.assertRaisesRegex(ValueError,"terminal synthetic dispatcher"):
+                            preserve()
+                    else:
+                        result=preserve()
+                        self.assertEqual(receipts,[(target,result)])
+                self.assertIn("pump",calls)
+                self.assertEqual(MOD.verify_generated_save(target,sha),data)
+                self.assertEqual(list(private.iterdir()),[target])
+                if terminal:
+                    self.assertEqual(receipts,[])
 
     def test_backup_offer_explicit_paths_and_failed_backup_do_not_resave(self):
         from unittest.mock import Mock
@@ -1182,7 +1282,7 @@ class SaveBoundary(unittest.TestCase):
         receipt={"sha":"a"*64}
         self.assertTrue(PROBE.offer_resumption_backup("runtime",pathlib.Path("slot.sav"),
             receipt,lambda _:"/private/backup.zip",check,backup,
-            dispatch=lambda work:PROBE.dispatch_private_backup(page,evidence,work)))
+            dispatch=lambda work:PROBE.dispatch_private_disk_operation(page,evidence,work,label="private backup")))
         self.assertIn("copy",observations)
         self.assertIn("pump",observations)
         self.assertEqual(observations[-1],"clean")
@@ -1217,7 +1317,7 @@ class SaveBoundary(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,"terminal browser isolation failure"):
             PROBE.offer_resumption_backup("runtime",pathlib.Path("slot.sav"),
                 {"sha":"a"*64},operator,lambda:None,backup,
-                dispatch=lambda work:PROBE.dispatch_private_backup(page,evidence,work))
+                dispatch=lambda work:PROBE.dispatch_private_disk_operation(page,evidence,work,label="private backup"))
         self.assertTrue(completed.is_set())
         self.assertEqual(len(prompts),1)
 
@@ -1237,7 +1337,7 @@ class SaveBoundary(unittest.TestCase):
         page=SimpleNamespace(is_closed=lambda:closed,wait_for_timeout=pump)
         evidence=SimpleNamespace(assert_clean=lambda:None)
         with self.assertRaisesRegex(RuntimeError,"closed during private backup"):
-            PROBE.dispatch_private_backup(page,evidence,copy)
+            PROBE.dispatch_private_disk_operation(page,evidence,copy,label="private backup")
         self.assertTrue(completed.is_set())
 
     def test_backup_failure_does_not_swallow_terminal_browser_boundary(self):

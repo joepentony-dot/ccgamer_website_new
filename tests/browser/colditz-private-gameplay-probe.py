@@ -568,7 +568,7 @@ def select_export_target(value, operator):
     return None
 
 
-def await_checkpoint_boundary(verify_boundary, operator):
+def await_checkpoint_boundary(verify_boundary, operator, *, already_preserved=False):
     """Allow a manual retry of an incomplete body, never a failed boundary.
 
     In particular a slow same-origin runtime range/body must not force the
@@ -576,48 +576,80 @@ def await_checkpoint_boundary(verify_boundary, operator):
     checkpoint. The existing operator wait pumps browser events and asserts
     clean evidence; a late transport failure is still terminal. Each retry
     reruns the *whole* boundary (not just the numeric pending-request check).
-    Nothing is read or preserved until that boundary completes.
+    Before preservation nothing is read or written until that boundary
+    completes. After a completed local write, only the receipt is withheld;
+    the valid selected file is never deleted or re-written.
     """
     while True:
         try:
             verify_boundary()
             return True
         except PendingPrivateTransport:
+            action = ("without qualifying the already-preserved local file"
+                      if already_preserved else "without preserving this checkpoint")
             if operator("Private HTTP response still incomplete. Keep the guest open; "
                         "Enter to recheck the full checkpoint boundary, or 'skip' to finish export "
-                        "without preserving this checkpoint: ").strip() == "skip":
+                        + action + ": ").strip() == "skip":
                 return False
 
 
-def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary, *, on_preserved=None):
+def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary, *,
+                               on_preserved=None, dispatch=lambda operation: operation()):
     """Retry the same verified immutable snapshot; never ask for another guest Save.
 
     The bytes stay in local process memory only until success or explicit skip.
     Every write attempt still checks current browser isolation and the selected
     private destination. No retry can silently accept a replaced directory.
+    Keep browser dispatch alive during the selected local sync, and do not
+    hand off its receipt until the completed transport/isolation boundary
+    is observed again. A failed boundary never deletes an already-linked file.
     """
     linked = None
     while prepared is not None:
         if not await_checkpoint_boundary(verify_boundary, operator):
             return None
+        def attempt_local_preservation():
+            try:
+                if linked is not None:
+                    receipt = save_transfer.confirm_linked_checkpoint(
+                        prepared[0], data, sha, REPO, prepared=prepared, linked=linked)
+                else:
+                    receipt = save_transfer.preserve_checkpoint(
+                        prepared[0], data, sha, REPO, prepared=prepared)
+                return receipt, None
+            except (OSError, ValueError) as exc:
+                # Only local write/confirmation failures are retryable.
+                return None, exc
+
+        # Dispatch failures are terminal, even if the worker linked a valid
+        # file. Do not catch them as retryable filesystem errors.
         try:
-            if linked is not None:
-                receipt = save_transfer.confirm_linked_checkpoint(
-                    prepared[0], data, sha, REPO, prepared=prepared, linked=linked)
-            else:
-                receipt = save_transfer.preserve_checkpoint(
-                    prepared[0], data, sha, REPO, prepared=prepared)
-        except save_transfer.UnverifiedLinkedCheckpoint as exc:
-            linked = exc.linked
-            print("Private export preservation failed:", type(exc).__name__, str(exc))
-        except (OSError, ValueError) as exc:
-            print("Private export preservation failed:", type(exc).__name__, str(exc))
-        else:
-            # Expose the successful selected target to a caller only after
-            # its receipt. Retargeted or confirmed-link retries use this path.
+            receipt, error = dispatch(attempt_local_preservation)
+        except BaseException:
+            print("Private checkpoint operation interrupted; the selected file may already exist. "
+                  "Do not overwrite it; no new browser qualification receipt issued.")
+            raise
+        if error is None:
+            # A disk sync can finish while a browser request, page closure or
+            # isolation failure is being delivered. Check the whole browser
+            # boundary before issuing a receipt or offering a backup.
+            try:
+                qualified = await_checkpoint_boundary(
+                    verify_boundary, operator, already_preserved=True)
+            except BaseException:
+                print("Local checkpoint preserved; browser-boundary qualification failed. "
+                      "Keep the selected file; no new qualification receipt issued.")
+                raise
+            if not qualified:
+                print("Local checkpoint preserved; browser-boundary qualification incomplete. "
+                      "Keep the selected file; no new qualification receipt issued.")
+                return None
             if on_preserved is not None:
                 on_preserved(prepared[0], receipt)
             return receipt
+        if isinstance(error, save_transfer.UnverifiedLinkedCheckpoint):
+            linked = error.linked
+        print("Private export preservation failed:", type(error).__name__, str(error))
         action = ("verify the already-linked checkpoint without creating another file"
                   if linked is not None else "retry the same destination")
         retry = operator(f"Verified snapshot retained in memory. Enter to {action}, "
@@ -630,14 +662,14 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary, *
     return None
 
 
-def dispatch_private_backup(page, evidence, operation):
-    """Run only the explicit bounded local copy off the Playwright owner thread.
+def dispatch_private_disk_operation(page, evidence, operation, *, label):
+    """Run only an explicit bounded local checkpoint or backup operation off-thread.
 
-    Keep interception/console dispatch and terminal checks alive while the
-    runtime ZIP is copied, hashed and synced. Even when the browser closes
-    or a terminal boundary fails, join the already selected filesystem
+    Keep interception/console dispatch and terminal checks alive while a
+    checkpoint or runtime ZIP is copied, hashed and synced. Even when the
+    browser closes or a terminal boundary fails, join the selected filesystem
     operation before unwinding: no orphan writer, no receipt or retry on a
-    failed browser boundary. An already linked private ZIP is left intact.
+    failed browser boundary. An already linked private file is left intact.
     """
     result = queue.Queue(maxsize=1)
 
@@ -649,11 +681,11 @@ def dispatch_private_backup(page, evidence, operation):
 
     def check():
         if page.is_closed():
-            raise RuntimeError("Private gameplay page closed during private backup")
+            raise RuntimeError(f"Private gameplay page closed during {label}")
         evidence.assert_clean()
 
     check()
-    worker = threading.Thread(target=copy, name="colditz-private-backup")
+    worker = threading.Thread(target=copy, name="colditz-private-disk-operation")
     worker.start()
     try:
         while True:
@@ -867,7 +899,9 @@ def run(args):
                             try:
                                 receipt = preserve_verified_snapshot(
                                     target, data, sha, operator, lambda: evidence.verify_boundary(page),
-                                    on_preserved=remember_preserved if backup is not None else None)
+                                    on_preserved=remember_preserved if backup is not None else None,
+                                    dispatch=lambda work: dispatch_private_disk_operation(
+                                        page, evidence, work, label="private checkpoint"))
                             finally:
                                 # Do not retain private bytes beyond this export attempt.
                                 data = None
@@ -883,7 +917,8 @@ def run(args):
                                 offer_resumption_backup(
                                     args.runtime, saved_target, receipt, operator,
                                     lambda: evidence.verify_boundary(page), backup,
-                                    dispatch=lambda work: dispatch_private_backup(page, evidence, work))
+                                    dispatch=lambda work: dispatch_private_disk_operation(
+                                        page, evidence, work, label="private backup"))
                                 saved_target = None
                             if audio_token is not None:
                                 # Existing checkpoint boundary, no extra
