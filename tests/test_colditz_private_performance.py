@@ -1378,7 +1378,18 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                       globalThis.isRunning = false;
                       globalThis.awaitingStart = false;
                       const slot = ROOT + '/home/username/.wine/drive_c/files/colditz_01.sav';
-                      let contents = null, writes = 0;
+                      let contents = null, writes = 0, inode = 41, stamp = 1000;
+                      let slotNode = {mode:1,id:inode};
+                      globalThis.syntheticReplaceWhileHashing = (kind) => {
+                        const digest = crypto.subtle.digest.bind(crypto.subtle);
+                        crypto.subtle.digest = async (...args) => {
+                          const result = await digest(...args);
+                          crypto.subtle.digest = digest;
+                          if (kind === 'replace') { inode++; slotNode = {mode:1,id:inode}; }
+                          else stamp++;
+                          return result;
+                        };
+                      };
                       globalThis.syntheticWrites = () => writes;
                       globalThis.FS = {
                         analyzePath: name => ({exists:name === slot && contents !== null}),
@@ -1389,9 +1400,10 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                           contents = data.slice(); writes++;
                         },
                         readFile: name => contents.slice(),
-                        lstat: name => ({mode:1,size:contents.length}),
+                        lstat: name => ({mode:1,size:contents.length,dev:1,ino:inode,
+                          mtime:new Date(stamp),ctime:new Date(stamp)}),
                         isFile: mode => mode === 1,
-                        open: () => ({node:{mode:1}}),
+                        open: () => ({node:slotNode}),
                         read: (stream,buffer) => {buffer.set(contents); return contents.length},
                         close: () => {}
                       };
@@ -1422,6 +1434,11 @@ assert.equal(opened, ['wrong-type','wrong-size'].includes(scenario)?0:1);
                     with self.assertRaisesRegex(Exception, "completed Start"):
                         GAMEPLAY.save_transfer.read_first_slot(page)
                     page.evaluate("() => {isRunning=true; awaitingStart=false}")
+                    for kind in ("replace", "rewrite"):
+                        page.evaluate("kind => syntheticReplaceWhileHashing(kind)", kind)
+                        with self.assertRaisesRegex(Exception, "Save changed"):
+                            GAMEPLAY.save_transfer.read_first_slot(page)
+                        self.assertEqual(page.evaluate("syntheticWrites()"), 1)
                     self.assertEqual(GAMEPLAY.save_transfer.read_first_slot(page), (data,digest))
                     with self.assertRaisesRegex(ValueError, "imported checkpoint"):
                         GAMEPLAY.save_transfer.read_first_slot(page, digest)

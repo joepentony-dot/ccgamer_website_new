@@ -172,7 +172,26 @@ def read_first_slot(page, imported_sha=None):
       const path = root + '/home/username/.wine/drive_c/files/colditz_01.sav';
       let interrupted = false;
       const markInterrupted = () => { interrupted = true; };
-      function readSlot() {
+      // Compare the observable virtual-file identity as well as its bytes.
+      // Reading may update atime, so deliberately exclude it. This is not
+      // a guest Save receipt until the manual gameplay checks also pass.
+      function slotIdentity() {
+        const info = FS.lstat(path);
+        if (!FS.isFile(info.mode) || info.size !== 100202)
+          throw Error('Expected regular first-slot save of qualified size');
+        const stamp = value => value instanceof Date ? value.getTime() :
+          typeof value === 'number' ? value : NaN;
+        const identity = [info.dev, info.ino, info.mode, info.size,
+                          stamp(info.mtime), stamp(info.ctime)];
+        if (!identity.every(Number.isSafeInteger))
+          throw Error('Cannot verify first-slot save identity');
+        return identity;
+      }
+      function sameIdentity(first, second) {
+        return first.every((value,i) => value === second[i]);
+      }
+      const changed = () => Error('Save changed during export; retry after Save finishes');
+      function readSlot(expectedIdentity) {
         if (interrupted) throw Error('Save export interrupted by page lifecycle; reverify the private session and Save');
         if (typeof ROOT !== 'string' || ROOT !== root)
           throw Error('Unexpected private root');
@@ -187,20 +206,25 @@ def read_first_slot(page, imported_sha=None):
             !start || (start.getClientRects().length && !start.disabled &&
                         !start.hidden && start.style.display !== 'none'))
           throw Error('Export requires completed Start');
-        const info = FS.lstat(path);
-        if (!FS.isFile(info.mode) || info.size !== 100202)
-          throw Error('Expected regular first-slot save of qualified size');
+        const identity = slotIdentity();
+        // If a new inode or rewrite arrived during hashing, don't even open
+        // it as part of the old receipt. Require a fresh explicit export.
+        if (expectedIdentity && !sameIdentity(expectedIdentity, identity))
+          throw changed();
         const stream = FS.open(path, 0);
+        let bytes;
         try {
           if (!FS.isFile(stream.node.mode))
             throw Error('Expected regular first-slot save');
-          const bytes = new Uint8Array(100203);
+          if (!sameIdentity(identity, slotIdentity())) throw changed();
+          bytes = new Uint8Array(100203);
           if (FS.read(stream, bytes, 0, bytes.length, 0) !== 100202)
             throw Error('Unexpected first-slot read length');
-          return bytes.slice(0, 100202);
         } finally {
           FS.close(stream);
         }
+        if (!sameIdentity(identity, slotIdentity())) throw changed();
+        return {bytes:bytes.slice(0, 100202),identity};
       }
       // Do not join two otherwise equal reads across an observed suspension
       // or pagehide. The old document may restore with identical endpoint
@@ -208,11 +232,11 @@ def read_first_slot(page, imported_sha=None):
       window.addEventListener('pagehide', markInterrupted);
       document.addEventListener('freeze', markInterrupted);
       try {
-        const bytes = readSlot();
+        const {bytes,identity} = readSlot();
         const digest = await crypto.subtle.digest('SHA-256', bytes);
-        const recheck = readSlot();
-        if (!bytes.every((value,i) => value === recheck[i]))
-          throw Error('Save changed during export; retry after Save finishes');
+        const recheck = readSlot(identity);
+        if (!bytes.every((value,i) => value === recheck.bytes[i]))
+          throw changed();
         const sha = [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
         // Avoid spreading the complete save onto the JS call stack and avoid
         // allocating a JSON number per byte in the driver. A short-lived

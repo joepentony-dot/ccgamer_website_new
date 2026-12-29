@@ -131,21 +131,29 @@ for(const target of [window,document]){
 }
 let content=Uint8Array.from({length:100202},(_,i)=>i%256);content[100201]=117;
 let opened=0, closed=0;
+let slotNode={mode:1,id:41}, stamp=1000, atime=1000, generation=41;
 const FS={
   lstat: name=>{assert.equal(name,path);if(scenario==='missing')throw Error('No slot');
-    return {mode:scenario==='symlink'?2:1,size:scenario==='size'?100201:100202};},
+    return {mode:scenario==='symlink'?2:1,size:scenario==='size'?100201:100202,
+      dev:1,ino:scenario==='missing-identity'?undefined:generation,mtime:new Date(stamp),ctime:new Date(stamp),atime:new Date(atime)};},
   isFile: mode=>mode===1,
   open:(name,flags)=>{assert.equal(name,path);assert.equal(flags,0);opened++;
-    return {node:{mode:1}};},
+    if(scenario==='replaced-at-open' && opened===1){generation++;slotNode={mode:1,id:generation}}
+    return {node:slotNode};},
   read:(stream,bytes,offset,length,position)=>{
     assert.equal(offset,0);assert.equal(length,100203);assert.equal(position,0);
-    bytes.set(content);return scenario==='short'?100201:content.length;
+    bytes.set(content);
+    atime++; // Ordinary first-slot reads may advance access time.
+    if(scenario==='changed-during-read' && opened===1)stamp++;
+    return scenario==='short'?100201:content.length;
   },
   close:()=>{closed++}
 };
 const crypto={subtle:{digest:async (...params)=>{
   const result=await webcrypto.subtle.digest(...params);
   if(scenario==='changed')content[0]=99;
+  if(scenario==='same-bytes-replaced'){generation++;slotNode={mode:1,id:generation}}
+  if(scenario==='same-bytes-rewritten')stamp++;
   if(scenario==='root')ROOT='/wrong';
   if(scenario==='runtime-stopped')isRunning=false;
   if(scenario==='runtime-awaiting')awaitingStart=true;
@@ -170,9 +178,9 @@ if (scenario==='valid') {
  process.stdout.write(JSON.stringify(result));
 } else {
  assert(failure, 'unexpected export success: '+scenario);
- if (['pre-start','disabled-before-start','hidden-before-start','running-unknown','still-awaiting-start'].includes(scenario))
+ if (['pre-start','disabled-before-start','hidden-before-start','running-unknown','still-awaiting-start','missing-identity'].includes(scenario))
    assert.equal(opened,0,'must reject before reading any bytes');
- if (['runtime-stopped','runtime-awaiting','pagehide','freeze'].includes(scenario))
+ if (['runtime-stopped','runtime-awaiting','pagehide','freeze','same-bytes-replaced','same-bytes-rewritten','replaced-at-open','changed-during-read'].includes(scenario))
    assert.equal(opened,1,'must reject before second read');
  process.stdout.write(JSON.stringify({error:failure.message}));
 }
@@ -421,7 +429,7 @@ class SaveBoundary(unittest.TestCase):
                 self.run_browser_case(scenario)
 
     def test_browser_export_stable_read_only_and_bounded(self):
-        for scenario in ("valid", "pre-start", "missing", "symlink", "size", "short", "changed", "root", "disabled-before-start", "hidden-before-start", "running-unknown", "still-awaiting-start", "runtime-stopped", "runtime-awaiting"):
+        for scenario in ("valid", "pre-start", "missing", "symlink", "size", "short", "changed", "root", "disabled-before-start", "hidden-before-start", "running-unknown", "still-awaiting-start", "runtime-stopped", "runtime-awaiting", "missing-identity"):
             class SyntheticPage:
                 def evaluate(self, source):
                     result = subprocess.run(
@@ -442,6 +450,22 @@ class SaveBoundary(unittest.TestCase):
                 else:
                     with self.assertRaises(ValueError):
                         MOD.read_first_slot(SyntheticPage())
+
+    def test_browser_export_rejects_unstable_slot_identity_even_if_bytes_match(self):
+        for scenario in ("same-bytes-replaced", "same-bytes-rewritten",
+                         "replaced-at-open", "changed-during-read"):
+            class SyntheticPage:
+                def evaluate(self, source):
+                    result = subprocess.run(
+                        ["node", "--input-type=module", "-e", EXPORT_HARNESS],
+                        input=json.dumps({"source":source,"scenario":scenario}),
+                        text=True, capture_output=True, timeout=15, check=True)
+                    output = json.loads(result.stdout)
+                    if "error" in output:
+                        raise ValueError(output["error"])
+                    return output
+            with self.subTest(scenario=scenario), self.assertRaisesRegex(ValueError, "Save changed"):
+                MOD.read_first_slot(SyntheticPage())
 
     def test_browser_export_rejects_interrupted_lifecycle_even_after_restore(self):
         owner = self
