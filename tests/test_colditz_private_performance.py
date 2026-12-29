@@ -1988,24 +1988,70 @@ class PerformanceEvidence(unittest.TestCase):
             browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width":1024,"height":768})
+                # Keep one fixed, non-scrolling document across all cases.
+                # Repeated set_content() can leave a queued viewport resize
+                # from the preceding document, masking the presentation
+                # event that this fixture is intended to test.
+                page.set_content("""<!doctype html><style>
+                    html,body{margin:0;overflow:hidden}
+                    .emscripten_border,canvas{display:block;width:640px;height:480px}
+                    </style><div id="wrapper"><div class="emscripten_border">
+                    <canvas width="640" height="480"></canvas></div>
+                    <div id="unrelated"></div></div>""")
+                def settle():
+                    # Drain initial rendering/resize delivery BEFORE the
+                    # actual measurement, with a bounded real-frame wait.
+                    # No resize listener is suppressed during SAMPLE.
+                    viewport = page.evaluate("""() => new Promise((resolve,reject) => {
+                        const timer=setTimeout(()=>reject(Error('fixture layout did not settle')),2000);
+                        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                            clearTimeout(timer);
+                            resolve([innerWidth,innerHeight,visualViewport.width,visualViewport.height]);
+                        }));
+                    })""")
+                    self.assertEqual(viewport, [1024,768,1024,768])
+
                 for css in ("opacity:0", "visibility:hidden"):
                     with self.subTest(css=css):
-                        page.set_content(f'<div id="wrapper" style="{css}"><div class="emscripten_border"><canvas width="640" height="480"></canvas></div></div>')
+                        page.evaluate("css => document.querySelector('#wrapper').style.cssText=css", css)
+                        settle()
                         sample = page.evaluate(PROBE.SAMPLE)
                         self.assertFalse(sample["complete"], sample)
                         self.assertEqual(sample["reason"], "canvas-not-visible")
                         self.assertGreater(sample["before"]["canvasRect"][2], 0)
-                page.set_content('<div id="wrapper"><div class="emscripten_border"><canvas width="640" height="480"></canvas></div><div id="unrelated"></div></div>')
-                page.evaluate("""() => setTimeout(() => {
-                    const node=document.querySelector('#wrapper');
-                    node.style.opacity='0';node.style.opacity='1';
-                },250)""")
-                sample = page.evaluate(PROBE.SAMPLE)
+                page.evaluate("() => document.querySelector('#wrapper').style.cssText=''")
+                settle()
+
+                def sampled_mutation(selector, transient):
+                    # Register the real SAMPLE and the stimulus in the SAME
+                    # evaluation. The sampler's first rAF is queued before
+                    # the mutation rAF, so automation/IPC delay cannot fire
+                    # the mutation before the sampler's observers exist.
+                    receipt = page.evaluate("""async ({source,selector,transient}) => {
+                        const node=document.querySelector(selector);
+                        const pending=eval('('+source+')')(false);
+                        const applied=await new Promise((resolve,reject)=>{
+                            const timer=setTimeout(()=>reject(Error('fixture mutation frame not delivered')),2000);
+                            requestAnimationFrame(()=>{
+                                clearTimeout(timer);
+                                node.style.opacity='0';
+                                if(transient)node.style.opacity='1';
+                                resolve(node.style.opacity);
+                            });
+                        });
+                        return {sample:await pending,applied};
+                    }""", {"source": PROBE.SAMPLE, "selector": selector, "transient": transient})
+                    self.assertEqual(receipt["applied"], "1" if transient else "0")
+                    return receipt["sample"]
+
+                sample = sampled_mutation("#wrapper", True)
                 self.assertFalse(sample["complete"], sample)
-                self.assertEqual(sample["reason"], "canvas-presentation-changed")
-                self.assertEqual(sample["before"]["canvasRect"], sample["after"]["canvasRect"])
-                page.evaluate("() => setTimeout(() => document.querySelector('#unrelated').style.opacity='0',250)")
-                self.assertTrue(page.evaluate(PROBE.SAMPLE)["complete"])
+                self.assertEqual(sample["reason"], "canvas-presentation-changed", sample)
+                self.assertGreater(sample["rafCallbacks"], 0, sample)
+                self.assertEqual(sample["before"], sample["after"])
+                settle()
+                unrelated = sampled_mutation("#unrelated", False)
+                self.assertTrue(unrelated["complete"], unrelated)
             finally:
                 browser.close()
 
