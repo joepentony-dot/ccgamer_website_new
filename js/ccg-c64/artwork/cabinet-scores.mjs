@@ -635,6 +635,61 @@ const localReaders=new Map([
     bytes:16464,read:readQbertDisplay,label:"PLAYER 1",highLabel:null}],
 ]);
 
+// Exact desktop cartridge only. Neither machine value is a community score.
+function attachUridiumTopTen(stage, isCurrent) {
+  const doc = stage.ownerDocument;
+  const toggle = doc.createElement("button");
+  toggle.type = "button";
+  toggle.className = "ccg-uridium-toggle";
+  toggle.textContent = "TOP 10";
+  toggle.setAttribute("aria-label", "Uridium community Top 10");
+  toggle.setAttribute("aria-expanded", "false");
+  const board = doc.createElement("section");
+  board.className = "ccg-uridium-board";
+  board.id = "ccg-uridium-top-ten";
+  board.hidden = true;
+  board.setAttribute("aria-label", "Uridium community Top 10");
+  toggle.setAttribute("aria-controls", board.id);
+  let loading = false;
+  const current = () => isCurrent() && stage.dataset.ccgDesktopCabinet === "uridium" &&
+    toggle.parentNode === stage && board.parentNode === stage;
+
+  async function paint() {
+    if (loading || board.childElementCount) return;
+    loading = true;
+    board.textContent = "SCORING CLOSED";
+    try {
+      const {renderArenaCompactRows} = await import("../arena/view/arena-board.mjs?ccg_rev=20261220_rate_limit_v4");
+      if (!current()) return;
+      // No Uridium public feed is approved. Use the shared closed state
+      // without opening a transport, signing in or reading another game.
+      renderArenaCompactRows(doc, board, null, {closedNote:"SCORING CLOSED"});
+    } catch {
+      // The status remains readable if the optional renderer is offline.
+    } finally {
+      loading = false;
+    }
+  }
+
+  function change() {
+    if (!current()) return;
+    const open = board.hidden;
+    board.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "HIDE TOP 10" : "TOP 10";
+    if (open) void paint();
+    // SPACE is also Fire. Never leave it mapped to a clicked button.
+    stage.querySelector("#ccg-c64-screen")?.focus({preventScroll:true});
+  }
+  toggle.addEventListener("click", change);
+  stage.append(toggle, board);
+  return () => {
+    toggle.removeEventListener("click", change);
+    toggle.remove();
+    board.remove();
+  };
+}
+
 export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
   if(!isCurrent()||!panels?.length||!entry?.approved)return null;
   const reader=localReaders.get(slug);
@@ -650,8 +705,11 @@ export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
     row.append(title,points);box.append(row);parent.append(box);owned.push(box);
     return points;
   }
+  let removeBoard;
   function dispose(){
     disposed=true;
+    removeBoard?.();
+    removeBoard=undefined;
     if(timer!==null)win.clearTimeout(timer);
     for(const box of owned)box.remove();
     owned.length=0;
@@ -662,6 +720,8 @@ export function mountCabinetScores({entry,slug,machine,panels,isCurrent}){
   }
   const current=line(panels[0],reader.label,"—");
   const high=reader.highLabel?line(panels.at(-1),reader.highLabel,"—"):null;
+  if(slug==="uridium" && panels.length===1 && panels[0].dataset?.ccgDesktopCabinet==="uridium")
+    removeBoard=attachUridiumTopTen(panels[0],isCurrent);
   const format=n=>n===null?"—":n.toLocaleString("en-GB");
   let previousFrame;
   function sample(){
