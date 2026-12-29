@@ -23,6 +23,57 @@ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
+async function launchQuestPractice(page){
+ const toggle=page.locator("#training-grounds-toggle");
+ await toggle.waitFor({state:"visible"});
+ if(await toggle.getAttribute("aria-expanded")!=="true")await toggle.click();
+ // Use the real launch gesture for fullscreen and audio. A reload must still fail.
+ const origin=await page.evaluate(()=>performance.timeOrigin);
+ await page.locator("#training-quest-btn").click();
+ await page.waitForSelector("#r491-training-dialogue");
+ const started=await page.evaluate(()=>({
+   origin:performance.timeOrigin,chamber:run?.trainingChamber,sandbox:run?.tutorialSandbox,
+   training:world?.r413Training,active:document.body.dataset.runActive
+ }));
+ assert.deepEqual(started,{origin,chamber:"quest-basics",sandbox:true,training:true,active:"true"});
+}
+
+async function checkTouchWardBreak(screen){
+ await screen.evaluate(()=>quitToMenu());
+ const toggle=screen.locator("#training-grounds-toggle");
+ await toggle.waitFor({state:"visible"});
+ if(await toggle.getAttribute("aria-expanded")!=="true")await toggle.tap();
+ await screen.locator("#training-death-stalker-btn").tap();
+ await screen.getByRole("button",{name:"Begin practice",exact:true}).tap();
+ await screen.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="death-stalker");
+ // Independent lessons open in the briefing annex. Move to the authored practice
+ // spawn. The real line of sight, charge, Warden and touch input own the result.
+ await screen.evaluate(()=>{
+   const {x,y}=host.trainingFixture.spawn;
+   p1.x=p1.rx=x;p1.y=p1.ry=y;
+   sync();
+ });
+ await screen.waitForFunction(()=>banishmentState(p1).ready);
+ const prompt=screen.locator(".mission .touch-ward-prompt");
+ await prompt.waitFor({state:"visible"});
+ assert.match(await prompt.innerText(),/tap banish/i);
+ assert.equal(await screen.locator("#banish-alert").isVisible(),false);
+ const banish=screen.locator('#v104-touch-controls [data-action="banish"]');
+ const bounds=await banish.evaluate(button=>{
+   const b=button.getBoundingClientRect(),p=document.querySelector(".touch-ward-prompt").getBoundingClientRect();
+   return {clear:p.bottom<=b.top,inside:b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight,
+     reachable:button.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))};
+ });
+ assert.deepEqual(bounds,{clear:true,inside:true,reachable:true});
+ const charges=await screen.evaluate(()=>PGR.inventoryKindCount(p1,"banishment"));
+ await banish.tap();
+ await screen.waitForFunction(()=>host.enemies.some(e=>e.id===host.trainingFixture.wardenId&&e.v142WardBroken));
+ assert.equal(await screen.evaluate(()=>PGR.inventoryKindCount(p1,"banishment")),charges-1);
+ await prompt.waitFor({state:"hidden"});
+ await screen.locator("#mission-text").waitFor({state:"visible"});
+ assert.match(await screen.locator("#mission-text").innerText(),/finish the fight/i);
+}
+
 // Authored narration must remain readable when generic mobile inventory
 // typography is active. Fresh touch contexts exercise short and wide screens;
 // the main quest-journal context is never resized mid-run.
@@ -206,8 +257,7 @@ try{
    return {isolated:offer([isolated]),approach:offer([approach]),unavailable:r492ContractUnavailable({stats:{}},accepted,{generators:[isolated]},w)};
  });
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
- assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
- await page.waitForSelector("#r491-training-dialogue");
+ await launchQuestPractice(page);
  // Check real authored dialogue without disturbing the keymap/movement context.
  await assertBriefingTypography(page,mobile);
  await assertSpeaker(page,"#r491-training-dialogue","garrick");
@@ -430,8 +480,8 @@ try{
  await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
  await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
  // A new run on the same floor must not inherit the completed journal.
- assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
- await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ await launchQuestPractice(page);
+ await page.click("#r491-training-dialogue button");
  await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
  assert.equal(await j.innerHTML(),"");
@@ -596,6 +646,8 @@ try{
      try{
        await screen.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
        await screen.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+       await screen.locator("#touch-landscape-tip").waitFor({state:"attached"});
+       assert.equal(await screen.locator("#touch-landscape-tip").isVisible(),viewport.height>viewport.width);
        await screen.locator("#tutorial-zone-btn").click();
        await screen.waitForSelector("#r491-training-dialogue");
        assert.equal(await screen.locator("#r491-course-skip").isVisible(),true);
@@ -608,6 +660,7 @@ try{
        await assertBriefingTypography(screen,true);
        await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
        await screen.waitForFunction(()=>mode==="playing");
+       if(viewport.width>viewport.height)await checkTouchWardBreak(screen);
        assert.deepEqual(deviceErrors,[]);
      }finally{await device.close()}
    }
