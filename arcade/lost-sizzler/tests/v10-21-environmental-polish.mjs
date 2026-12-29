@@ -10,7 +10,7 @@ const loader = read("js/asset-overrides.js");
 const onboarding = read("js/v10-20-onboarding-safety.js");
 const changelog = read("js/v10-18-expansion-changelog.js");
 
-assert.match(env, /const PIT_RUN_CHANCE=\.04;/, "Vortex pits must remain very rare");
+assert.match(env, /const PIT_RUN_CHANCE=\.04;/, "Weekly challenges retain the original 4% vortex selection");
 assert.match(env, /const PIT_MIN_FLOOR=3;/, "Vortex pits must not appear in the opening floors");
 assert.match(env, /designatedPitFloor/, "Pit floor selection must be deterministic per run seed");
 assert.match(env, /target!==floor/, "Only the designated deep floor may receive a real vortex");
@@ -109,3 +109,28 @@ assert.equal(survivor.context.PGR.readDossier()[survivor.follower.name],undefine
 const immune=hazardDefeat({stalker:true,vortex:true});
 assert.equal(immune.enemy.alive,true);assert.equal(immune.context.run.stats.kills,0,"Vortex cannot bypass a Death Stalker's ward");
 console.log("PASS real-source recursive hazard death: exact-once dossier/score/XP/loot, nonlethal damage and Stalker immunity");
+
+// Use the installed environment with a real solo seed. The deliberately
+// unsuitable room cannot consume the player's chance on the next floor.
+{
+  const c=ordinary.context,env=c.window.CCGLostSizzlerEnvironmentalV121;
+  c.playMode="solo";
+  c.run={seed:"pit-506-0",floor:2};
+  assert.equal(env.armRareVortex(),false);
+  c.run.floor=3;
+  assert.equal(env.designatedPitFloor(),3);
+  assert.equal(env.armRareVortex(),false);
+  c.run.floor=4;
+  assert.equal(env.designatedPitFloor(),4);
+  c.run.r506VortexFloor=4;
+  c.run.floor=5;
+  assert.equal(env.designatedPitFloor(),4);
+  assert.equal(env.armRareVortex(),false);
+  for(const flags of [{tutorialSandbox:true},{specialMode:"horde"}]){
+    c.run={floor:3,seed:"pit-506-0",...flags};
+    assert.equal(env.armRareVortex(),false);
+  }
+  c.run={daily:true,floor:3,seed:"pit-506-0"};
+  assert.equal(env.designatedPitFloor(),0,"weekly selection must ignore the solo offer");
+  console.log("PASS solo vortex limits, retries, single placement, practice and weekly separation");
+}

@@ -1686,7 +1686,7 @@ function drawChests(){
 // priority, and keep text clear of existing health/status rectangles.
 let r286MobileLabels=null;
 function r286MobileLabelPriority(text){
-  return /^(FLOOR EXIT|FINAL EXIT|COUNT LOADULA)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
+  return /^(FLOOR EXIT|FINAL EXIT|COUNT VEYR)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
 }
 function r286MobileLabelRect(row,bounds,occupied){
   const pad=3,left=bounds.x+pad,top=bounds.y+pad,right=bounds.x+bounds.w-pad,bottom=bounds.y+bounds.h-pad;
@@ -3727,8 +3727,8 @@ function drawEnemy(e){
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
   if(e.champion||e.guardian){const pct=Math.max(0,e.hp/e.maxHp);ctx.fillStyle="#1a0b12";ctx.fillRect(s.x+3,s.y+C.tile+2,C.tile-6,3);ctx.fillStyle=e.guardian?P.red:P.cyan;ctx.fillRect(s.x+3,s.y+C.tile+2,(C.tile-6)*pct,3)}
 }
-// Original 0x72 necromancer frames beneath Count Loadula's own emblems.
-// R295 Count Loadula: drain animation follows the real score/XP drain event.
+// Original 0x72 necromancer frames beneath Count Veyr's own emblems.
+// R295 Count Veyr: drain animation follows the real score/XP drain event.
 // Keep this state cosmetic and independent of saved encounters.
 const r295CountDrainMotion=new WeakMap();
 function r295RecordCountDrain(count,now){
@@ -3794,7 +3794,7 @@ function drawStalker(){
   ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(0,18,25,8,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,18,18,4,0,0,Math.PI*2);ctx.fill();ctx.translate(0,21);ctx.scale(1.4*(drain?.scale||1),1.4*(drain?.scale||1));ctx.translate(0,-21);ctx.shadowColor=col;ctx.shadowBlur=0;
   if(drain&&!severe)r295DrawCountDrain(ctx,drain,col,still);
-  // Orbiting clock fragments reinforce Count Loadula's unnatural persistence.
+  // Orbiting clock fragments reinforce Count Veyr's unnatural persistence.
   if(!severe){
     ctx.save();try{
       ctx.globalAlpha=.30+.12*pulse;ctx.strokeStyle=col;ctx.lineWidth=1.1;ctx.shadowBlur=0;ctx.translate(0,15);ctx.scale(1,.36);ctx.rotate(t*.12);
@@ -6441,6 +6441,11 @@ function renderRadarPanel(p){
     if(!room?.sanctuary||!sanctuaryIds.has(Number(room.id))||(!visited.has(Number(room.id))&&!revealAll))continue;
     const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};if(inside(q))drawRadarCross(radarCtx,px(q),py(q),"#64ffa2",5)
   }
+  const pit=host.rareVortexPit?.cells?.[0];
+  if(pit&&inside(pit)&&ex.has(`${pit.x},${pit.y}`)){
+    radarCtx.save();radarCtx.beginPath();radarCtx.arc(px(pit)+sc/2,py(pit)+sc/2,Math.max(3,sc*.52),0,Math.PI*2);
+    radarCtx.fillStyle="#140521";radarCtx.fill();radarCtx.strokeStyle="#ff80ff";radarCtx.lineWidth=2;radarCtx.stroke();radarCtx.restore();
+  }
   // Radar knowledge is earned, never globally revealed.
   const key=(host.items||[]).find(i=>i.active&&i.kind==="key");if(key&&ex.has(`${key.x},${key.y}`)&&inside(key)){const x=px(key),y=py(key);radarCtx.save();radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.arc(x,y,3.2,0,Math.PI*2);radarCtx.fill();radarCtx.stroke();radarCtx.restore()}
   const sigil=(host.items||[]).find(i=>i.active&&i.kind==="exitSigil");if(sigil&&(ex.has(`${sigil.x},${sigil.y}`)||visibleTo(p,sigil.x,sigil.y)))host.radarSigilSeen={x:sigil.x,y:sigil.y};
@@ -6510,6 +6515,8 @@ function renderView(p,v){
     try{
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)(severe?drawTilePerformance:drawTile)(x,y);
     }finally{objectiveArt?.endFrameOverlay?.()}
+    // Fast terrain rendering skips the normal drawTile hook.
+    if(severe&&host?.rareVortexPit)window.CCGLostSizzlerEnvironmentalV121?.drawVisiblePit?.();
     drawR289SceneryShadows();
     // Render tall objective scenery only after every terrain tile has settled.
     // A failing optional presentation owner must not interrupt gameplay frames.

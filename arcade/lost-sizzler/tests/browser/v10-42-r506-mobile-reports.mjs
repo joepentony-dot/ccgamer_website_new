@@ -29,22 +29,48 @@ try{
   try{
     await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
     await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
+    await page.waitForSelector("#lost-sizzler-achievements-btn");
+    await page.locator("#lost-sizzler-achievements-btn").tap();
+    const panel=page.locator("#lost-sizzler-achievements");
+    assert.match(await panel.innerText(),/DUNGEON CARNAGE/);
+    assert.equal(await panel.locator("article").count(),84);
+    assert.equal(await panel.locator("article.earned").count(),1);
+    assert.match(await panel.locator("article.earned").innerText(),/Training Archive Graduate/i);
+    assert.doesNotMatch(await page.locator("body").textContent(),/\blost\s+sizzler\b/i);
+    await panel.locator("[data-achievements-close]").tap();
+    assert.match(await page.locator("#ccg-mobile-pc-notice").textContent(),/DUNGEON CARNAGE/);
     assert.equal(await page.evaluate(()=>beginRun({seed:"r491-orphan-journal-native"})),true);
     await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
     await page.waitForTimeout(350);
     const controls=page.locator("#v104-touch-controls"),before=await controls.boundingBox();
+    const geometry=await page.evaluate(()=>{
+      const bounds=s=>document.querySelector(s).getBoundingClientRect();
+      const field=bounds("#game"),map=bounds(".tactical-zone"),hub=bounds(".player-hub");
+      const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+      const buttons=[...document.querySelectorAll("#v104-touch-controls button")];
+      const blocked=buttons.filter(b=>{
+        const r=b.getBoundingClientRect();
+        return r.width<35||r.height<35||r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth||
+          !b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))||
+          [map,field,hub,...buttons.filter(x=>x!==b).map(x=>x.getBoundingClientRect())].some(a=>overlaps(a,r));
+      }).map(b=>b.dataset.dir||b.dataset.action);
+      return {buttons:buttons.length,blocked,clear:!overlaps(field,map)&&hub.bottom<=innerHeight+1};
+    });
+    assert.deepEqual(geometry,{buttons:14,blocked:[],clear:true});
     async function aboveMap(id){
       const result=await page.locator(id).evaluate(panel=>{
         const map=document.querySelector(".tactical-zone"),r=panel.getBoundingClientRect(),m=map.getBoundingClientRect();
         const x=(Math.max(r.left,m.left)+Math.min(r.right,m.right))/2,y=(Math.max(r.top,m.top)+Math.min(r.bottom,m.bottom))/2;
         const transparent=getComputedStyle(panel).pointerEvents==="none";
+        const sidePads=getComputedStyle(panel).getPropertyValue("--dc-left");
+        const clear=!sidePads||(r.left>=m.right&&r.right<=document.querySelector(".v104-touch-actions").getBoundingClientRect().left);
         // Test actual paint order, including ancestors that form stacking contexts.
         panel.style.pointerEvents="auto";
-        const front=panel.contains(document.elementFromPoint(x,y));
+        const front=clear&&panel.contains(document.elementFromPoint(sidePads?r.x+r.width/2:x,sidePads?r.y+r.height/2:y));
         panel.style.removeProperty("pointer-events");
         return {front,transparent,above:Number(getComputedStyle(panel).zIndex)===Number(getComputedStyle(map).zIndex)+1,
           fits:r.left>=0&&r.right<=innerWidth&&r.top>=document.querySelector(".mission").getBoundingClientRect().bottom&&
-            r.bottom<=document.querySelector("#v104-touch-controls").getBoundingClientRect().top+1&&panel.scrollWidth<=panel.clientWidth};
+            r.bottom<=document.querySelector(sidePads?"#game":".v104-touch-pad").getBoundingClientRect()[sidePads?"bottom":"top"]+1&&panel.scrollWidth<=panel.clientWidth};
       });
       assert.deepEqual(result,{front:true,transparent:true,above:true,fits:true});
       assert.deepEqual(await controls.boundingBox(),before);
@@ -87,6 +113,26 @@ try{
     }
     await page.evaluate(()=>showToast("FLOOR MUTATION","A new floor effect is active.","gold",6500));
     await aboveMap(important);
+    if(viewport.width===390){
+      await page.setViewportSize({width:844,height:390});
+      await page.waitForFunction(()=>document.querySelector(".v104-touch-actions").getBoundingClientRect().left>=document.querySelector("#game").getBoundingClientRect().right-1);
+      await aboveMapAfterRotation();
+      async function aboveMapAfterRotation(){
+        await page.waitForFunction(()=>document.querySelector("#r506-important")?.getBoundingClientRect().left>=document.querySelector(".tactical-zone").getBoundingClientRect().right);
+        await page.locator('#v104-touch-controls [data-action="inventory"]').tap();
+        await page.waitForSelector("#inventory-panel:not(.hidden)");
+        await page.locator("#inventory-close-top").tap();
+        await page.waitForFunction(()=>mode==="playing");
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(()=>document.querySelector(".v104-touch-actions").getBoundingClientRect().top>=document.querySelector("#game").getBoundingClientRect().bottom-1);
+      }
+    }
+    if(viewport.width===844){
+      await page.evaluate(()=>{p1.mana=0;fire1=0;p1.hitStunMs=0});
+      await page.locator('#v104-touch-controls [data-action="fire"]').tap();
+      await page.waitForFunction(()=>window.CCGLostSizzlerAchievementsV129.earned("LS_EMPTY_AMMO_BLADE"),null,{timeout:3000});
+      assert.equal(await page.evaluate(()=>run.badgeProgress.meleeSwings),1);
+    }
     await page.evaluate(()=>quitToMenu());
     await page.waitForSelector(".r506-report",{state:"detached",timeout:3000});
     assert.deepEqual(errors,[]);

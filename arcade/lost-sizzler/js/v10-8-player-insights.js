@@ -1,4 +1,4 @@
-/* The Lost Sizzler — non-intrusive desktop notices, play telemetry and five-minute rating prompt. */
+/* Dungeon Carnage — non-intrusive desktop notices, play telemetry and five-minute rating prompt. */
 (function(){
   "use strict";
   if(window.__CCG_LOST_SIZZLER_PLAYER_INSIGHTS__)return;
@@ -82,12 +82,12 @@
       };
       const {data,error}=await client.functions.invoke(FUNCTION_NAME,{body});
       if(error||data?.success===false){
-        console.warn("[Lost Sizzler] telemetry could not be recorded",error||data?.error);
+        console.warn("[Dungeon Carnage] telemetry could not be recorded",error||data?.error);
         return false;
       }
       return true;
     }catch(error){
-      console.warn("[Lost Sizzler] telemetry unavailable",error);
+      console.warn("[Dungeon Carnage] telemetry unavailable",error);
       return false;
     }
   }
@@ -137,9 +137,10 @@
     overlay.className="overlay hidden ccg-insight-overlay";
     overlay.innerHTML=`<div class="panel compact ccg-insight-card">
       <p class="ccg-insight-kicker">MOBILE PLAY NOTICE</p>
-      <h2>OPTIMISED FOR PC DESKTOP PLAY</h2>
-      <p>The Lost Sizzler can be played on mobile and tablet, but it is designed around a larger desktop display and keyboard controls. Touch controls are available, although some screens and encounters are easier on PC.</p>
-      <p><strong>Click ACCEPT to continue on this device.</strong></p>
+      <h2>DUNGEON CARNAGE</h2>
+      <p>Drag the movement pad with your left thumb. Use the buttons on the right to attack, dash and open doors. Tap MAP for a closer look.</p>
+      <p>Turn your phone sideways for controls on either side of the dungeon, or play upright with the controls below.</p>
+      <p><strong>Tap ACCEPT to continue on this device.</strong></p>
       <div class="menu-buttons"><button id="ccg-mobile-pc-accept" class="primary" type="button">ACCEPT</button><button id="ccg-mobile-pc-cancel" type="button">CANCEL</button></div>
     </div>`;
     document.querySelector(".game-area")?.appendChild(overlay);

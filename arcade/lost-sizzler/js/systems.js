@@ -1301,7 +1301,7 @@ window.CCGSystems=(()=>{
     installDedicatedHazardRooms(world,host,run,rooms,used);
     installSkeletonHorde(world,host,run,rooms,used);
 
-    // Count Loadula remains separate from ordinary enemies. A Banishment Flask can make him vulnerable briefly.
+    // Count Veyr remains separate from ordinary enemies. A Banishment Flask can make him vulnerable briefly.
     const {countRoom:stalkRoom,deathRoom:deathStalkerRoom}=selectWardenSpawnRooms(world,host,rooms,run),sq=freeInRoom(world,stalkRoom,used);
     host.stalker={id:"count-loadula",name:C.stalker.name,...sq,x0:sq.x,y0:sq.y,active:false,seen:false,awake:false,moveCooldown:C.stalker.moveMs,stunMs:0,vulnerableMs:0,hp:C.stalker.banishHpBase+(run.floor||1)*2,maxHp:C.stalker.banishHpBase+(run.floor||1)*2,spawnTimer:(run.modifier?.id==="STALKER_ACTIVE"?9000:C.stalker.spawnDelayMs),near:false};
 
@@ -1570,7 +1570,7 @@ window.CCGSystems=(()=>{
     const defeatedIds=new Set((host.defeatedDeathStalkers||[]).map(id=>String(id)));
     // The independently serialized run can retain an exact floor Warden
     // clearance even when a legacy restore loses every host-level tombstone.
-    // Never apply a different floor or Count Loadula's clearance to this ID.
+    // Never apply a different floor or Count Veyr's clearance to this ID.
     const runFloor=Math.floor(Number(runState?.floor)||0);
     const hostFloor=Math.floor(Number(host.v142CampaignFloor??runFloor)||0);
     const record=runFloor>0&&runFloor===hostFloor?runState?.v142WardenFloors?.[String(runFloor)]:null;

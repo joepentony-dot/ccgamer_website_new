@@ -22,7 +22,7 @@ function elementalDamage(e,power,element){if(!e.weakness)return power;if(e.weakn
 function isDeathStalkerEnemy(e){return Boolean(e?.deathStalker&&e?.voidStalker)}
 const ENEMY_LABELS={spider:"Dustweb Spider",skeleton:"Crypt Skeleton",knight:"Archive Knight",scout:"Archive Scout",hunter:"Citadel Hunter",ambusher:"Shadow Ambusher",guard:"Vault Guard",charger:"Dungeon Charger",ranger:"Archive Ranger",root:"Root Caster",cook:"Dungeon Cook",firebreather:"Firebreather",ghost:"Archive Ghost",champion:"Citadel Champion",treasure:"Treasure Goblin"};
 function enemyDefeatIdentity(e){
-  if(e===host?.stalker)return{key:"count-loadula",name:C.stalker.name||"Count Loadula",kind:"stalker",initials:"CL",avatar:C.logoFallback,named:true};
+  if(e===host?.stalker)return{key:"count-loadula",name:C.stalker.name||"Count Veyr",kind:"stalker",initials:"CV",avatar:C.logoFallback,named:true};
   if(e?.follower){const f=e.follower,name=f.name||"Named Enemy";return{key:`named:${name}`,name,kind:f.kind||e.kind||"named",initials:f.initials||name.slice(0,2).toUpperCase(),avatar:OVERRIDES.images?.namedEnemies?.[name]||f.avatar||C.logoFallback,named:true}}
   if(isDeathStalkerEnemy(e))return{key:"death-stalker",name:"Death Stalker",kind:"stalker",initials:"DS",avatar:"",named:false};
   if(e?.horrorCreature)return{key:"archive-wraith",name:"Archive Wraith",kind:"ghost",initials:"AW",avatar:"",named:false};
@@ -180,6 +180,7 @@ function damageEnemy(e,power,element="energy",attacker=p1){
   // already completed the death, it owns all defeat and reward accounting.
   if(!e.alive||e.hp>0)return;
   e.hp=0;e.alive=false;if(e.treasureGoblin)e.treasureGoblinDefeated=true;host.revision++;run.stats.kills++;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingDefeat(run,host,e,attacker);recordEnemyDefeat(e,attacker||p1);
+  if(impactOrigin?.weapon)globalThis.CCGLostSizzlerAchievementsV129?.weaponKill?.(impactOrigin.weapon);
   let killScore=e.exitWarden?800:e.guardian?900:e.follower?500:e.champion?300:e.treasureGoblin?450:isDeathStalkerEnemy(e)?15000:e.spider?(e.scoreValue||15):120;
   let xp=e.follower?250:e.spider?(e.xpValue||10):100;
   let reason=e.exitWarden?"Sigil Warden defeated":e.guardian?"Guardian defeated":e.follower?`${e.follower.name} freed`:isDeathStalkerEnemy(e)?"Death Stalker banished":e.champion?"Champion defeated":e.spider?"Dustweb vermin destroyed":e.skeleton?"Crypt skeleton shattered":"Enemy defeated";
@@ -305,7 +306,7 @@ function applyLoot(loot,p,sourceItem=null){
   else if(loot.kind==="teleport")storeConsumable(p,{kind:"teleport",name:loot.name||"Teleport Spell",short:"WARP"},loot.name||"TELEPORT SPELL","Stored in inventory. Press R to warp to a safe explored room when you are not inside a sealed challenge.","purple");
   else if(loot.kind==="mapReveal")storeConsumable(p,{kind:"mapReveal",name:loot.name||"Cartographer's Eye",short:"MAP"},loot.name||"CARTOGRAPHER'S EYE","Stored in inventory. Use it from TAB to reveal the whole current floor and its map icons.","cyan");
   else if(loot.kind==="magicSack"){const before=PGR.magicSackTier?.(p)||0;if(before>=3){score+=500;showToast("MAGIC SACK — MAXIMUM REACHED","+500 score instead. Your stack bonus is already +3.","gold",6500)}else{p.magicSacks=before+1;PGR.compactInventory?.(p);S.sfx("level");showToast("MAGIC SACK FOUND",`Every stackable inventory slot can now hold +${p.magicSacks} above its base limit. Maximum bonus: +3.`,"gold",8500)}}
-  else if(loot.kind==="banishment")storeConsumable(p,{kind:"banishment",name:loot.name||"Banishment Flask",short:"BANISH"},loot.name||"BANISHMENT FLASK","Stacked in inventory. A flashing B prompt appears when a Death Stalker or Count Loadula is within Banishment range.","purple");
+  else if(loot.kind==="banishment")storeConsumable(p,{kind:"banishment",name:loot.name||"Banishment Flask",short:"BANISH"},loot.name||"BANISHMENT FLASK","Stacked in inventory. A flashing B prompt appears when a Death Stalker or Count Veyr is within Banishment range.","purple");
   else if(loot.kind==="rapid"){p.rapidMs=14000;S.sfx("weapon");showToast(loot.name||"RAPID FIRE","Fire delay reduced temporarily.","gold")}
   else if(loot.kind==="bountyArtefact")offerBanishmentArtefact(p,loot);
   else if(loot.kind==="artefact"){if(PGR.inventoryAdd(p,{kind:"artefact",name:loot.name,short:"ARTEFACT",rarity:loot.rarity})){showToast(loot.name,"Banishment Essence collected. It is stored in your Vessel and can be distilled into a Banishment Flask at an Alchemist.","gold")}else showToast("INVENTORY FULL","The artefact cannot be carried.","red")}
@@ -328,7 +329,7 @@ function applyItem(i,p){
   else if(i.kind==="teleport")storeConsumable(p,{kind:"teleport",name:"Teleport Spell",short:"WARP"},"TELEPORT SPELL","Stored. Press R to warp to a safe explored room when no sealed challenge is active here.","purple");
   else if(i.kind==="mapReveal")storeConsumable(p,{kind:"mapReveal",name:"Cartographer's Eye",short:"MAP"},"CARTOGRAPHER'S EYE","Stored. Use it from TAB to reveal the current floor and all map icons.","cyan");
   else if(i.kind==="magicSack"){const before=PGR.magicSackTier?.(p)||0;if(before>=3){score+=500;S.sfx("pickup");showToast("MAGIC SACK — MAXIMUM REACHED","+500 score instead. Your stack bonus is already +3.","gold",6500)}else{p.magicSacks=before+1;PGR.compactInventory?.(p);S.sfx("level");showToast("MAGIC SACK FOUND",`Stack limits increased across every stackable inventory slot: +${p.magicSacks} above base. Maximum bonus: +3.`,"gold",8500)}}
-  else if(i.kind==="banishment")storeConsumable(p,{kind:"banishment",name:"Banishment Flask",short:"BANISH"},"BANISHMENT FLASK","Stacked in inventory. Watch for the flashing Banishment prompt near a Death Stalker or Count Loadula.","purple");
+  else if(i.kind==="banishment")storeConsumable(p,{kind:"banishment",name:"Banishment Flask",short:"BANISH"},"BANISHMENT FLASK","Stacked in inventory. Watch for the flashing Banishment prompt near a Death Stalker or Count Veyr.","purple");
   else if(i.kind==="armour"){p.armor=Math.min(PGR.armourCap?.(p)||12,p.armor+2);S.sfx("armour");showToast("+2 ARMOUR",`${who} armour increased.`,"cyan")}
   else if(i.kind==="potion")storeConsumable(p,{kind:"potion",name:"Restoration Potion",short:"POTION"},"RESTORATION POTION","Stored. Press E to drink it.","green");
   else if(i.kind==="weapon")equipWeapon(p,resolvedPickupWeapon(i,p));
@@ -350,7 +351,7 @@ function permanentlyBanish(target,p){
   score+=15000;dropBanishmentArtefact(target,name,p);awardXP(p,250,`${name} permanently banished`);S.sfx("elite");burst(target.x,target.y,P.purple,30,1.8);ring(target.x,target.y,P.gold,46);floatText(target.x,target.y,"BANISHED! +15,000 SCORE",P.gold);showToast(`${name.toUpperCase()} DESTROYED`,`15,000 score and 250 XP awarded. Permanently removed from this floor. A Banishment Artefact is reserved or placed on safe ground — collect it and choose 10,000 SCORE or 10 XP.`,"green",10500);if(target!==host.stalker)try{window.CCGLostSizzlerVoice?.say?.("deathStalkerBanished",{cooldown:0})}catch(_){}host.revision++
 }
 function activateBanishment(p){
-  const ix=PGR.firstInventory(p,"banishment");if(ix<0){S.sfx("empty");showToast("NO BANISHMENT FLASK","Collect Banishment Essence and distil a Flask at a Banishment Alchemist.","red",6000);return false}const state=banishmentState(p);if(!state.ready){showToast("BANISHMENT OUT OF RANGE",`Move within ${state.range} tiles of a Death Stalker or Count Loadula. The B prompt will flash when the potion can kill it.`,"cyan",5600);return false}
+  const ix=PGR.firstInventory(p,"banishment");if(ix<0){S.sfx("empty");showToast("NO BANISHMENT FLASK","Collect Banishment Essence and distil a Flask at a Banishment Alchemist.","red",6000);return false}const state=banishmentState(p);if(!state.ready){showToast("BANISHMENT OUT OF RANGE",`Move within ${state.range} tiles of a Death Stalker or Count Veyr. The B prompt will flash when the potion can kill it.`,"cyan",5600);return false}
   PGR.inventoryRemove(p,ix);S.sfx("shrine");shake=Math.max(shake,9);permanentlyBanish(state.nearest,p);sync();return true
 }
 function useUtility(p){const ix=PGR.firstInventory(p,"torch");if(ix>=0){const it=PGR.inventoryRemove(p,ix);p.torchMs=C.player.torchMs+(p.torchBonusMs||0)+(PGR.wearableTorchBonus?.(p)||0);S.sfx("torch");run.alert=Math.min(100,run.alert+10);showToast(it.name||"FLAMING TORCH",`Visibility expands to ${C.player.torchRadius*2} tiles across for ${Math.ceil(p.torchMs/1000)} seconds. The flame increases dungeon alert.`,"gold");sync();return}S.sfx("empty");showToast("NO TORCH","Q is reserved for torches. Find a Flaming Torch or open TAB to check your stacks.","red",5200)}

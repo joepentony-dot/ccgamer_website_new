@@ -48,7 +48,8 @@
     const number=Number(value);return Number.isFinite(number)?Math.max(0,Math.floor(number)):0;
   }
   function r400EnemyRecap(runState){
-    const rows=(Array.isArray(runState?.enemyDefeats)?runState.enemyDefeats:[]).filter(row=>row&&r400Count(row.count)>0);
+    const rows=(Array.isArray(runState?.enemyDefeats)?runState.enemyDefeats:[]).filter(row=>row&&r400Count(row.count)>0)
+      .map(row=>row.key==="count-loadula"?{...row,name:"Count Veyr",initials:"CV"}:row);
     const total=rows.reduce((sum,row)=>sum+r400Count(row.count),0),kills=r400Count(runState?.stats?.kills);
     return {rows,total,kills,unrecorded:Math.max(0,kills-total),excess:Math.max(0,total-kills)};
   }

@@ -35,7 +35,7 @@
   function broadcast(){try{broadcastWorld()}catch(_){} }
   function sfx(name){try{S?.sfx?.(name)}catch(_){} }
   function fxBurst(x,y){try{burst(x,y,P.purple,34,1.9);ring(x,y,P.gold,52);shake=Math.max(shake,10)}catch(_){} }
-  function label(target){return target===currentHost()?.stalker?String(CFG.stalker?.name||"Count Loadula"):"Death Stalker"}
+  function label(target){return target===currentHost()?.stalker?String(CFG.stalker?.name||"Count Veyr"):"Death Stalker"}
   function isCount(target){return Boolean(target&&target===currentHost()?.stalker)}
   function recognisedEnemy(target){return Boolean(target&&baseIsDeathStalkerEnemy?.(target))}
   function broken(target){return Boolean(target?.v142WardBroken&&target?.v142WardState!=="defeated")}
@@ -265,7 +265,7 @@
       }else if(alreadyBroken){
         explainBrokenWarden(alreadyBroken);
       }else{
-        announce("NO SEALED WARD IN RANGE",`Move within ${state.range} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Loadula")}. If its ward has already been broken, use your weapons and finish the fight.`,"cyan",7200);
+        announce("NO SEALED WARD IN RANGE",`Move within ${state.range} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Veyr")}. If its ward has already been broken, use your weapons and finish the fight.`,"cyan",7200);
       }
       return false;
     }
@@ -304,7 +304,7 @@
 
   if(baseItemHelp){
     itemHelp=function(kind){
-      if(kind==="banishment")return `A distilled Ward-Break Charge. Press B within ${chargeRange()} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Loadula")} to remove its immunity. The Warden then has a real health pool and must be defeated in combat. The charge is consumed when the ward breaks.`;
+      if(kind==="banishment")return `A distilled Ward-Break Charge. Press B within ${chargeRange()} tiles of a sealed Death Stalker or ${String(CFG.stalker?.name||"Count Veyr")} to remove its immunity. The Warden then has a real health pool and must be defeated in combat. The charge is consumed when the ward breaks.`;
       return baseItemHelp(kind);
     };
   }
