@@ -1,3 +1,21 @@
+## 29 December 2026 · R511 #3495 seeded gallery check
+
+Both independent reviews cleared on 8966304e34. R485 expected Rune Mine on the third floor 15 seed for every run. Keep that assertion for pre-Maw saves, add separate new-run expectations including Iron Maw, and retain legacy schedules. No runtime changes. Local R485 passed 46 worlds, 294 units, 120 layout cases and 560 timing states. Global activation, Echo and Flame, Prism survey, Aegis and Gloom passed. The wider 16-seed audit covered 240 floors, 640 galleries and all 15 mechanisms. No observed placement failures or blocked adjacent squares among 1,186 friendly placements. Repeat reviews and main-based qualification.
+
+## 29 December 2026 · R510 verified and R511 #3495 integration
+
+R510 #3494 on #3493 passed 22 checks, 10 workflows, independent code and security reviews on f39751ca39 and all 10 predecessor workflows. Squash 703d978bd598636e84a06996b3b788e030185b9d matches reviewed tree 17eef4c58e5a00421abfe520a8e832236324fc70. Pages 162477587263 and production smoke 162477608486 verified V10.42 r510 / 20261229r510 with access closed at 12:11 GMT. The revised Alchemist test waits for the reopened panel scale to settle and passed on the final candidate. No voiceover added. Check postpush before moving #3495 out of draft.
+
+Preserve both parents and the latest shared release notes. All eleven R511 game and test paths had identical predecessor blobs on 1834155e9f and live R510. Apply only the reviewed Iron Maw changes from 694f4c3313 to the verified tree. Local merged checkout passed R36, R51, R195, Stage 7, R491 HUD, R486 (72 rendering cases), R505 and R464. Owner authorised #3495 reviews and a guarded release after clearance. Require renewed reviews, full main-based qualification, fresh shared release slot and live verification. Keep member gate closed, £0 and no itch changes.
+
+## 29 December 2026 · R511 Iron Maw (development only)
+
+R509 #3492 verified with all five push workflows green and access closed. R510 #3494 at 1834155e9f passed independent code, security and readiness reviews. Its first focused Chromium job lost the page context during quest training launch on both views at R492 line 209. A retry was already active. Check current results and reconcile with the accepted main and Master Control before release. Keep #3493's slot, #3490 and any intervening work intact.
+
+Branch dungeon/r511-iron-maw starts at that R510 commit. New local campaign floor 15 has a one-in-four seed bucket for the Iron Maw instead of the fourth repeat gallery. Each group of three plates arms on entry, bites at the two ends then the centre with independent 1250 ms warnings, and needs a fresh step after recovery. Retain ordinary damage, clear paths, floor budgets, previous saves and daily schedules. No additional media, audio, public access or distribution changes.
+
+See docs/ai-work/dungeon-carnage-runtime.md for the branched changes and local evidence. R511 remains unmerged and needs its own review and qualification.
+
 ## 29 December 2026 · R510 #3494 merchant integration
 
 79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.
