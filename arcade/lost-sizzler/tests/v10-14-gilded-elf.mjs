@@ -28,3 +28,47 @@ assert.match(elf,/if\(item\?\.gildedElfCoin\)/,"Gilded Elf gold pickups continue
 assert.match(elf,/if\(enemy\?\.gildedElf\)return drawGildedElf\(enemy\)/,"Gilded Elf keeps its dedicated visual and countdown renderer");
 
 console.log("V10.14 Gilded Elf regression checks passed");
+
+// Exercise the installed runtime, including the local campaign with no net binding.
+import vm from "node:vm";
+function fixture(options={}){
+  const player={id:"p1",x:3,y:4,health:8},warnings=[];
+  const host={enemies:[],items:[],revision:0,floorElapsed:9000,...options.host};
+  const world={map:Array.from({length:12},()=>Array(12).fill(0)),rooms:[{id:0,x:0,y:0,w:10,h:10}],...options.world};
+  const ctx={window:{},host,world,mode:"playing",playMode:"solo",run:{seed:"ELF-0",floor:1,...options.run},
+    startWorld(){},update(){},damageEnemy(){},allPlayers:()=>[player],canvas:{width:640},C:{tile:32},
+    performance:{now:()=>1000},p1:player,console:{warn:(...args)=>warnings.push(args)},
+    W:{walkable:()=>true,roomAt:()=>0},SYS:{lootForbiddenCells:()=>new Set(["4,4"])},
+    r434PlaceGuaranteedLoot(origin,collector,item){assert.equal(collector,player);host.items.push(item);return true}
+  };
+  if(options.remote){ctx.playMode="online";ctx.net={isHost:false}}
+  vm.runInNewContext(elf,ctx);
+  ctx.startWorld("ELF-0-F1",false,false,Boolean(options.restore));
+  ctx.update(16);
+  assert.deepEqual(warnings,[]);
+  return {ctx,host,warnings};
+}
+for(const options of [{restore:true},{remote:true},{run:{daily:true}},{run:{tutorialSandbox:true}},
+  {host:{trainingFixture:{}}},{world:{r413Training:true}},{host:{sigilLockdown:true}},
+  {host:{arenas:[{triggered:true,cleared:false}]}}]){
+  assert.equal(fixture(options).host.enemies.length,0);
+}
+{
+  const {ctx,host,warnings}=fixture();
+  assert.equal(host.enemies.length,1);
+  const enemy=host.enemies[0];
+  assert.ok(enemy.gildedElf);
+  assert.notEqual(enemy.x+","+enemy.y,"4,4");
+  ctx.mode="paused";ctx.update(3100);
+  assert.equal(host.items.length,0);
+  ctx.mode="playing";ctx.update(3000);
+  assert.equal(host.items.length,1);
+  ctx.damageEnemy(enemy,1);ctx.damageEnemy(enemy,30);
+  assert.equal(host.items.length,12,"one trail, one accepted hit and ten jackpot coins");
+  assert.equal(new Set(host.items.map(i=>i.id)).size,12);
+  assert.equal(enemy.gildedResolved,"caught");
+  ctx.update(5000);
+  assert.equal(host.enemies.length,1);
+  assert.deepEqual(warnings,[]);
+}
+console.log("Local Gilded Elf, protected encounters, training exclusion and reward cadence PASS");

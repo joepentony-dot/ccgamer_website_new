@@ -138,7 +138,20 @@ contract.p.x=10;assert.equal(contract.preview(),null);
 console.log("R418 explicit contract acceptance and idempotent reward checks PASS");
 assert.match(render,/for\(const resident of host\.r414Residents/);
 assert.match(play,/r413InstructorInteraction\(p\);r418RecordQuestDeparture\(p\)/);
-assert.match(play,/if\(run\?\.tutorialSandbox&&world\?\.r413Training\)return;/);
+// A room transition can publish the run, world and host flags in any order.
+// Exercise the installed function's guard and the normal campaign countdown.
+{
+ const from=play.indexOf("function updateRoomEvents(dt)"),to=play.indexOf("function processAchievements()",from);
+ assert.ok(from>=0&&to>from);
+ const step=new Function("run","world","host","dt",play.slice(from,to)+"\nupdateRoomEvents(dt);");
+ for(let mask=0;mask<8;mask++){
+  const sampleRun=mask&1?{tutorialSandbox:true}:{};
+  const sampleWorld=mask&2?{r413Training:true}:{};
+  const sampleHost={nextEvent:500,...(mask&4?{trainingFixture:{id:"trap-basics"}}:{})};
+  step(sampleRun,sampleWorld,sampleHost,16);
+  assert.equal(sampleHost.nextEvent,mask?500:484,"training event clock, flag mask "+mask);
+ }
+}
 const lo=core.indexOf("function r415LevelCard("),hi=core.indexOf("function showNextLevelChoice(",lo);
 const ui=new Function(core.slice(lo,hi)+"return {card:r415LevelCard,art:r415LevelArt}")();
 for(const id of ["might","vitality","agility","endurance","luck","arcana"])for(const value of [5,6,9,10,15]){

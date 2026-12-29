@@ -42,7 +42,9 @@ for(const {floor,seed} of cases){
  check(ctx.window.CCGLostSizzlerV142Stage6ZoneGameplay?.state.installed,'Stage6 installed');
  const key=q=>q.x+','+q.y;
  let count=0,total=0,types=new Set();
- for(const prefix of ['R464-','R489-census-1-'])for(let floor=1;floor<=15;floor++){
+ const census=['R464-','R489-census-1-'].flatMap(prefix=>Array.from({length:15},(_,n)=>[prefix,n+1]));
+ census.push(['R507-alarm-1-',14]);
+ for(const [prefix,floor] of census){
   const seed=prefix+floor,run=PGR.makeRun({seed});run.floor=floor;ctx.run=run;
   const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);
   generated=null;SYS.decorate(w,h,run);
@@ -54,6 +56,7 @@ for(const {floor,seed} of cases){
   // Each complete campaign census must contain its scheduled new mechanism.
   const addedType={12:'aegisLattice',13:'echoSeal',14:'flameJet',15:'gloomPrism'}[floor];
   if(addedType)check(hs.some(q=>q.type===addedType),seed+': missing scheduled R492 gallery '+addedType);
+  if(prefix==='R507-alarm-1-')check(hs.some(q=>q.type==='alarmConduit'),seed+': composed alarm gallery missing');
   for(const q of hs){
    check(q.r489CanonicalGallery===true&&q.cells.length>0,seed+': canonical gallery owner');
    check(q.v142Zone&&q.v142ZoneRouteRole,seed+': missing zone metadata');
@@ -67,8 +70,8 @@ for(const {floor,seed} of cases){
   check(!(h.items||[]).some(q=>q.active&&forbidden.has(key(q))),seed+': active pickup on forbidden footprint');
   count++;total+=hs.length;
  }
- check(total===80&&count===30,'R489 two complete campaign censuses');
- const expectedTypes=['aegisLattice','arcRune','arrows','blade','counterweight','crusher','echoSeal','embers','flameJet','gasVent','gloomPrism','runeMine','siphonGrate'];
+ check(total===84&&count===31,'R489 two complete campaign censuses plus R507 alarm floor');
+ const expectedTypes=['aegisLattice','alarmConduit','arcRune','arrows','blade','counterweight','crusher','echoSeal','embers','flameJet','gasVent','gloomPrism','runeMine','siphonGrate'];
  check(types.size===expectedTypes.length&&expectedTypes.every(type=>types.has(type)),'R492 full original and expanded gallery coverage: '+[...types].sort().join(','));
  console.log('R489 PASS',count,'composed worlds',total,'galleries',types.size,'distinct types; zero audited placement overlaps');
 
