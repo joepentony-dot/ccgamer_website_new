@@ -1,3 +1,11 @@
+## 29 December 2026 · R510 friendly characters and conversations
+
+R508 #3491 postpush passed after a failed-job rerun of Chromium 4 (Solo startup). R509 #3492 corrected a release note that the changelog test parsed as a month. Head da55fbe516ab3c4a6d2c4e77d52e639c602f4397 passed code, security, ready review and hosted checks. Squash 61bb7964727ef51901cb99d2ceb65ce137d4b379 matches reviewed tree fa5e19ba34771d29d6176180c2349b2219ef4cee. Pages and production smoke 162422652207 / 162422652101 verified V10.42 r509 and closed access. Check postpush before the next merge.
+
+Owner approved R510 review and protected release after clearance. Replace face-covering NPC badges with boot-level marks and camera-local movement prompts. Use cropped copies of original actor frames for quest, resident and instructor dialogue. Correct journal instructions and use inventory display tier in reward previews. No audio additions or changes to trading, quest rules, rewards, saves or public access.
+
+Local Node R415, R487, R491 quest suite, R499 jacket, R68 voice, R36, R51 and release ownership passed. Chromium 140 R492 desktop and mobile quest checks and five-size briefings passed (one parallel browser lost a startup promise, clean isolated rerun). R508 mobile shopping passed. Assisted touch checks covered four approaches, decline, native scrolling and accepting a campaign item quest. Partial checkout with mocked services, no physical phone. Require fresh main, Master Control coordination, independent reviews, complete CI, deployed identity and postpush verification. No spend or itch changes.
+
 ## 29 December 2026 · R509 #3492 training event regression
 
 On 50871662e3 the code, security and ready reviews cleared. Both Node jobs stopped at R415 line 141, which required the retired two-flag AND expression. Reproduced locally, then tested the actual room-event countdown under all eight combinations of run, world and host markers. R415 passed including 180 generated-floor contracts, resident, inventory and dialogue checks. R492 late events passed all event bands. No runtime changes. Fresh reviews and hosted qualification required before the approved protected release.
