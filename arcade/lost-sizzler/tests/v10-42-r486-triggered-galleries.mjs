@@ -52,11 +52,11 @@ for(const type of ["counterweight","runeMine"]){
 // Execute the production damage and resource delivery path, not a mock of it.
 const play=read("game-play.js"),a1=play.indexOf("const canonicalPlayerDamage=hurtPlayer;"),b1=play.indexOf("const runtimeDeathRecovery=",a1),a2=play.indexOf("const r298HazardSamples="),b2=play.indexOf("function surroundingsTick(",a2);
 const native=new Function("SYS","W","world","hazard","players",`
- let authoritativeTrapDamageDepth=0,mode="playing",briefing=false;const r491InBriefing=()=>briefing;const damage=[],events=[],noise=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:100000},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},C={player:{ammoFlashMs:120}},S={sfx:n=>noise.push(n)},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),CustomEvent=function(n,options){return {name:n,detail:options.detail}},dispatchEvent=e=>events.push(e);
+ let authoritativeTrapDamageDepth=0,mode="playing",briefing=false;const r491InBriefing=()=>briefing;const damage=[],events=[],noise=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:100000,alert:40},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},C={player:{ammoFlashMs:120}},S={sfx:n=>noise.push(n)},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),CustomEvent=function(n,options){return {name:n,detail:options.detail}},dispatchEvent=e=>events.push(e);
  let syncs=0;const sync=()=>syncs++;
  const hurtPlayer=(p,n,friendly,source)=>{if(authoritativeTrapDamageDepth!==1)throw new Error("noncanonical hazard damage");p.health-=n;p.__ccgLastDamageAt=(p.__ccgLastDamageAt||0)+1;damage.push([n,source])};
  `+play.slice(a1,b1)+play.slice(a2,b2)+`
- return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},damage,events,noise,floats,syncs:()=>syncs,mode:v=>mode=v,briefing:v=>briefing=v};`);
+ return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},damage,events,noise,floats,syncs:()=>syncs,mode:v=>mode=v,briefing:v=>briefing=v,alert:()=>run.alert,setAlert:v=>run.alert=v,host,run};`);
 {
  const h=make("counterweight"),p=player(3,3),q=player(4,3),api=native(SYS,W,world,h,[p,q]);
  api.tick(0);api.tick(1099);assert.equal(q.health,8);api.tick(1100);assert.equal(p.health,8);assert.equal(q.health,7);assert.equal(api.events[0].detail.type,"counterweight");
@@ -103,3 +103,60 @@ console.log("R486 trigger hammers, expendable mines and resource-only grates: na
   api.tick(1400);assert.equal(p.mana,9);assert.equal(api.syncs(),1);
  }
  console.log("R507 siphon protection and same-charge recovery PASS");
+
+ // R507 alarm conduit: a floor-wide consequence, not a health/resource drain.
+ const alarm=()=>({...make("counterweight"),id:"alarm",type:"alarmConduit",period:3700,warningMs:1500,activeMs:600});
+ {
+  const h=alarm(),p=player(3,3),q={...player(4,3),id:"q"},api=native(SYS,W,world,h,[p,q]);
+  api.tick(1499);assert.equal(api.alert(),40);
+  api.tick(1500);assert.equal(api.alert(),52);assert.equal(api.host.alertLevel,52);
+  api.tick(1850);assert.equal(api.alert(),52);assert.equal(api.syncs(),1);
+  p.x=5;api.tick(2200);assert.equal(api.alert(),52);
+  assert.equal(p.health,8);assert.equal(q.health,8);assert.equal(p.mana,10);assert.equal(api.damage.length,0);
+  const restored=native(SYS,W,world,JSON.parse(JSON.stringify(h)),[p]);restored.setAlert(52);restored.tick(2200);assert.equal(restored.alert(),52);
+  restored.tick(1500);assert.equal(restored.alert(),52);
+  p.x=3;p.y=7;api.tick(5200);assert.equal(api.alert(),64);
+  p.y=3;api.setAlert(97);api.tick(9600);assert.equal(api.alert(),100);assert.equal(api.host.alertLevel,100);
+  api.tick(9700);assert.equal(api.alert(),100);
+ }
+ for(const protect of ["paused","briefing","dead","sanctuary","trainingRun","trainingWorld","trainingHost","invalidAlert"]){
+  const h=alarm(),p=player(3,3),w={...world},api=native(SYS,W,w,h,[p]);
+  if(protect==="paused")api.mode("paused");
+  if(protect==="briefing")api.briefing(true);
+  if(protect==="dead")p.health=0;
+  if(protect==="sanctuary")w.sanctuaryRooms=[0];
+  if(protect==="trainingRun")api.run.tutorialSandbox=true;
+  if(protect==="trainingWorld")w.r413Training=true;
+  if(protect==="trainingHost")api.host.trainingFixture={};
+  if(protect==="invalidAlert")api.setAlert(NaN);
+  api.tick(1500);assert.equal(h.r507AlarmCycle,undefined);assert.equal(api.syncs(),0);
+ }
+ {
+  const h=alarm();
+  for(let i=0;i<3;i++){assert(at(h,i,1500+350*i-1).warning);assert(at(h,i,1500+350*i).active);assert(!at(h,i,2100+350*i).active);}
+  for(let i=0;i<3;i++)assert(at(h,i,7400+1500+350*(2-i)).active);
+  const plans=new Function("W",src.slice(a,b)+"return r492GalleryTypes")(W);
+  for(let floor=12;floor<=15;floor++){
+   const oldRun={seed:"ALARM",r505GalleryMix:1},newRun={...oldRun,r507AlarmMix:1};
+   const previous=plans(floor,4,oldRun),next=plans(floor,4,newRun);
+   assert(!previous.includes("alarmConduit"));assert(!plans(floor,4,{...newRun,daily:true}).includes("alarmConduit"));
+   assert(!plans(floor,4,{...newRun,tutorialSandbox:true}).includes("alarmConduit"));
+   if(floor===14){assert.equal(next[3],"alarmConduit");assert.deepEqual(next.slice(0,3),previous.slice(0,3));}
+   else assert.deepEqual(next,previous);
+  }
+  const first=src.indexOf("  function r485GalleryLayout("),last=src.indexOf("  function r485GalleryTypes(",first);
+  const layout=new Function(src.slice(first,last)+"return r485GalleryLayout")();
+  const map=Array.from({length:18},()=>Array(18).fill(0)),room={x:2,y:2,w:12,h:12},blocked=new Set(["6,6"]);
+  for(let variant=0;variant<10;variant++){
+   const cells=layout(room,map,"alarmConduit",variant,[{x:2,y:8},{x:14,y:8}],blocked);
+   assert(cells.length>=3&&cells.length%3===0);assert(cells.every(q=>q.r485Length===3&&!blocked.has(q.x+","+q.y)&&Math.abs(q.x-2)+Math.abs(q.y-8)>2&&Math.abs(q.x-14)+Math.abs(q.y-8)>2));
+  }
+  const renderEnd=render.indexOf("function drawDedicatedHazards()",rb);
+  const alarmDraw=new Function("C","ctx",render.slice(rb,renderEnd)+"return r485DrawGalleryCell")({tile:42},ctx);
+  for(const phase of ["idle","warning","active","recover"])for(const cell of h.cells)for(const reduced of [true,false]){
+   calls=[];alarmDraw({x:0,y:0},h,cell,{warning:phase==="warning",active:phase==="active",stage:phase,progress:.5},reduced);
+   assert.equal(depth,0);assert(calls.length>=8);assert.equal(calls.some(v=>v[0]==="border"),phase==="warning"||phase==="active");
+  }
+  assert(render.includes('"aegisLattice","alarmConduit"].includes(hazard.type)'));
+ }
+ console.log("R507 alarm conduit timing, shared alert, protected contacts, reload ledger, layout and render path PASS");
