@@ -172,6 +172,102 @@ def observation(t=1000, audio=None, **kwargs):
                  "audio":snapshot() if audio is None else audio}, **kwargs)
 
 
+class InitialGuestAudioObservationTests(unittest.TestCase):
+    """Exercise the actual manual probe's sampling orchestration without a guest."""
+    @classmethod
+    def setUpClass(cls):
+        gameplay_spec = importlib.util.spec_from_file_location(
+            "gameplay_audio", Path(__file__).parent / "browser/colditz-private-gameplay-probe.py")
+        cls.gameplay = importlib.util.module_from_spec(gameplay_spec)
+        gameplay_spec.loader.exec_module(cls.gameplay)
+
+    def sample(self, outcomes, *, enabled=True, start_error=None):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        trace, messages = [], []
+        page = SimpleNamespace(wait_for_timeout=lambda ms: trace.append(("wait",ms)))
+        evidence = self.gameplay.SessionEvidence()
+        def start(_page):
+            trace.append("start")
+            if start_error:
+                raise start_error
+            return "first"
+        def observe(_page, *, guest_warning_count):
+            trace.append("observe")
+            self.assertEqual(guest_warning_count(),0)
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+        def frame(_page):
+            trace.append("frame")
+            return ((1,2),(3,4),(5,6))
+        with patch.object(self.gameplay.audio_diagnostics,"start_monitor",start), \
+             patch.object(self.gameplay.audio_diagnostics,"observe",observe), \
+             patch("builtins.print",side_effect=lambda *args: messages.append(args)):
+            result = self.gameplay.sample_initial_guest_frames(
+                page,evidence,samples=2,experimental_audio=enabled,read_frame=frame)
+        return result,trace,messages
+
+    def test_monitor_brackets_render_sampling_and_reports_actual_delta(self):
+        before=observation(1000)
+        after=observation(11000,snapshot(rendered=482100,starved=441))
+        (frames, token, baseline), trace, messages = self.sample([before,after])
+        self.assertEqual(trace,["start","observe",("wait",5000),"frame",
+                                ("wait",5000),"frame","observe"])
+        self.assertEqual(len(frames),2)
+        self.assertEqual(token,"first")
+        self.assertIs(baseline,after)
+        interval = next(args[1] for args in messages if "Initial frame-sampling audio" in args[0])
+        self.assertTrue(interval["timingAvailable"])
+        self.assertEqual(interval["audio"]["starvedOutputMs"],10)
+        self.assertEqual(interval["audio"]["devices"][1]["renderedFrames"],438000)
+
+    def test_incomplete_initial_read_recovers_baseline_without_claiming_interval(self):
+        after=observation(11000)
+        (_,token,baseline),trace,messages = self.sample([ValueError("not ready"),after])
+        self.assertEqual(token,"first")
+        self.assertIs(baseline,after)
+        interval=next(args[1] for args in messages if "Initial frame-sampling audio" in args[0])
+        self.assertFalse(interval["timingAvailable"])
+        self.assertEqual(interval["reason"],"missing observation")
+        self.assertEqual(trace.count("observe"),2)
+        # A failed ending observation must not turn a pre-interval snapshot
+        # into a claimed post-sampling baseline.
+        (_,token,baseline),trace,_=self.sample([observation(1000),ValueError("unavailable")])
+        self.assertEqual(token,"first")
+        self.assertIsNone(baseline)
+        self.assertEqual(trace.count("frame"),2)
+
+    def test_diagnostic_failure_does_not_swallow_terminal_browser_evidence(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        trace=[]
+        evidence=self.gameplay.SessionEvidence()
+        page=SimpleNamespace(wait_for_timeout=lambda ms:trace.append("wait"))
+        def observe(*args, **kwargs):
+            evidence.fail("navigation")
+            raise ValueError("diagnostic unavailable")
+        with patch.object(self.gameplay.audio_diagnostics,"start_monitor",return_value="first"), \
+             patch.object(self.gameplay.audio_diagnostics,"observe",observe), \
+             patch("builtins.print"):
+            with self.assertRaisesRegex(RuntimeError,"navigation"):
+                self.gameplay.sample_initial_guest_frames(page,evidence,samples=2,
+                    experimental_audio=True,read_frame=lambda page:trace.append("frame"))
+        self.assertEqual(trace,[])
+
+    def test_no_audio_activation_or_failed_monitor_never_changes_frame_loop(self):
+        for enabled,error in [(False,None),(True,ValueError("no observer"))]:
+            with self.subTest(enabled=enabled):
+                (frames,token,baseline),trace,_=self.sample([],enabled=enabled,start_error=error)
+                self.assertEqual(len(frames),2)
+                self.assertIsNone(token)
+                self.assertIsNone(baseline)
+                self.assertNotIn("observe",trace)
+                self.assertEqual(trace.count("start"),int(enabled))
+                self.assertEqual(trace.count("frame"),2)
+
+
 class GuestWarningTimingTests(unittest.TestCase):
     def test_observe_brackets_guest_console_counter_without_extra_browser_calls(self):
         count = 4

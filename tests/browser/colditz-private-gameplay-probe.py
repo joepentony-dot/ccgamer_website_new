@@ -752,6 +752,61 @@ def load_resumption_backup():
     return acquisition.backup_recorded_resumption
 
 
+def sample_initial_guest_frames(page, evidence, *, samples, experimental_audio, read_frame):
+    """Bracket the existing post-activation frame checks with one audio monitor.
+
+    This measures the early rendered window only, not pre-activation startup,
+    uninterrupted sound, actual guest FPS, or the cost of the screenshot
+    workload on physical hardware. A failed optional observation never
+    supplies a substitute endpoint or hides terminal browser evidence.
+    """
+    token = initial = audio_before = None
+
+    def observe():
+        return audio_diagnostics.observe(
+            page, guest_warning_count=lambda: evidence.markers["starving for"])
+
+    if experimental_audio:
+        try:
+            token = audio_diagnostics.start_monitor(page)
+        except Exception as exc:
+            print("Audio monitor unavailable:", type(exc).__name__)
+        evidence.assert_clean()
+        if token is not None:
+            try:
+                initial = observe()
+            except Exception as exc:
+                print("Initial audio observation unavailable:", type(exc).__name__)
+            evidence.assert_clean()
+
+    extrema = []
+    for _ in range(samples):
+        page.wait_for_timeout(5000)
+        extrema.append(read_frame(page))
+        evidence.assert_clean()
+
+    if token is not None:
+        try:
+            audio_before = observe()
+        except Exception as exc:
+            print("Post-frame audio observation unavailable:", type(exc).__name__)
+        evidence.assert_clean()
+        # Missing or not-yet-running endpoints are explicitly unavailable;
+        # later samples can still use a newly observed post-frame baseline.
+        try:
+            print("Initial frame-sampling audio (after explicit activation):",
+                  audio_diagnostics.timed_report(initial, audio_before))
+        except Exception as exc:
+            print("Initial frame-sampling audio interval unavailable:", type(exc).__name__)
+        if audio_before is not None:
+            try:
+                print("Audio diagnostics (output-frame units):",
+                      audio_diagnostics.summarise(audio_before["audio"]))
+            except Exception as exc:
+                print("Post-frame cumulative audio unavailable:", type(exc).__name__)
+    return extrema, token, audio_before
+
+
 def run(args):
     from PIL import Image
     from playwright.sync_api import sync_playwright, expect
@@ -817,26 +872,17 @@ def run(args):
                     # Real second user activation after the guest window opens.
                     # This also gives the guest focus, without changing game data.
                     page.locator(".emscripten_border").click(timeout=30000)
-                extrema = []
-                for _ in range(args.samples):
-                    page.wait_for_timeout(5000)
+                def read_frame(page):
                     frame = page.locator(".emscripten_border")
                     pixels = Image.open(io.BytesIO(frame.screenshot(timeout=30000))).convert("RGB")
                     # Ignore the canvas border and focus outline.
                     pixels = pixels.crop((4, 4, pixels.width - 4, pixels.height - 4))
-                    extrema.append(pixels.getextrema())
-                    evidence.assert_clean()
-                audio_before = None
-                audio_token = None
+                    return pixels.getextrema()
+
+                extrema, audio_token, audio_before = sample_initial_guest_frames(
+                    page, evidence, samples=args.samples, experimental_audio=args.experimental_audio,
+                    read_frame=read_frame)
                 if args.experimental_audio:
-                    # Read numeric diagnostics only, no game files or game state.
-                    try:
-                        audio_token = audio_diagnostics.start_monitor(page)
-                        audio_before = audio_diagnostics.observe(
-                            page, guest_warning_count=lambda: evidence.markers["starving for"])
-                        print("Audio diagnostics (output-frame units):", audio_diagnostics.summarise(audio_before["audio"]))
-                    except Exception as exc:
-                        print("Audio diagnostics unavailable:", type(exc).__name__)
                     print("Verified same-origin worklet loaded:", bool(evidence.markers["CCG verified same-origin AudioWorklet loaded"]))
                     print("Worklet fallback messages:", evidence.markers["AudioWorklet unavailable"])
                 exact_game = bool(evidence.markers["Colditz Escape 1.3.144"])
