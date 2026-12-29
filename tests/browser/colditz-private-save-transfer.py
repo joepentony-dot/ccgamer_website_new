@@ -33,24 +33,52 @@ class UnverifiedLinkedCheckpoint(ValueError):
 
 
 def verify_generated_save(path: Path, expected_sha: str) -> bytes:
-    if not SHA.fullmatch(expected_sha) or path.is_symlink() or not path.is_file():
+    """Read one explicitly selected, independently pinned original checkpoint.
+
+    Reject observable source-path changes, including an identical-byte file
+    substituted at the selected name. The immutable verified snapshot is what
+    the later pre-Start import uses; this is not a guarantee against a rename
+    after the verification completes, nor proof of an actual gameplay Save.
+    """
+    if not isinstance(expected_sha, str) or not SHA.fullmatch(expected_sha):
         raise ValueError("A regular local generated-save file and exact SHA-256 are required")
-    # Verify the opened file, not a separate path stat; bound the read even
-    # if the file grows while being inspected. Never follow a final symlink.
+    path = path.absolute()
+
+    def identity(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns)
+
+    def named_stat():
+        # Do not canonicalize an alias into a different, silently accepted
+        # selection. Reject both final and intermediate symlinks and '..'.
+        info = path.lstat()
+        if (stat.S_ISREG(info.st_mode) and path.resolve(strict=True) == path
+                and ".." not in path.parts):
+            return info
+        raise ValueError("A regular local generated-save file without aliases is required")
+
+    try:
+        initial_info = named_stat()
+        initial = identity(initial_info)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("A regular local generated-save file is required") from exc
+    if initial_info.st_size != SIZE:
+        raise ValueError("Only the qualified first-slot save size is accepted")
+    # Bound the opened-file read even if its size changes. Compare the
+    # selected name and descriptor before and after reading/hash verification.
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     try:
-        fd = os.open(path, flags)
-    except OSError as exc:
-        raise ValueError("A regular local generated-save file is required") from exc
-    with os.fdopen(fd, "rb") as stream:
-        info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode):
-            raise ValueError("A regular local generated-save file is required")
-        if info.st_size != SIZE:
-            raise ValueError("Only the qualified first-slot save size is accepted")
-        data = stream.read(SIZE + 1)
-    if len(data) != SIZE or hashlib.sha256(data).hexdigest() != expected_sha:
-        raise ValueError("Generated save checksum mismatch")
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = identity(os.fstat(stream.fileno()))
+            if opened != initial or identity(named_stat()) != opened:
+                raise ValueError("Generated save selection changed during open")
+            data = stream.read(SIZE + 1)
+            if len(data) != SIZE or hashlib.sha256(data).hexdigest() != expected_sha:
+                raise ValueError("Generated save checksum mismatch")
+            if identity(os.fstat(stream.fileno())) != opened or identity(named_stat()) != opened:
+                raise ValueError("Generated save selection changed during verification")
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("Generated save selection changed or is unavailable") from exc
     return data
 
 

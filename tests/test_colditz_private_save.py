@@ -204,6 +204,110 @@ class SaveBoundary(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "regular"):
                 MOD.verify_generated_save(p, "not-a-hash")
 
+    def test_import_rejects_aliased_parent_and_noncanonical_selection(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            private = root / "private"
+            private.mkdir()
+            p = private / "generated.sav"
+            data = bytes(MOD.SIZE)
+            p.write_bytes(data)
+            sha = hashlib.sha256(data).hexdigest()
+            alias = root / "alias"
+            alias.symlink_to(private, target_is_directory=True)
+            for selected in (alias / p.name, private / ".." / "private" / p.name):
+                with self.subTest(selected=selected.name), self.assertRaisesRegex(ValueError, "regular|alias"):
+                    MOD.verify_generated_save(selected, sha)
+            self.assertEqual(MOD.verify_generated_save(p, sha), data)
+
+    def test_import_rejects_same_byte_replacement_during_open(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            p = root / "selected.sav"
+            other = root / "replacement.sav"
+            data = bytes(MOD.SIZE)
+            sha = hashlib.sha256(data).hexdigest()
+            p.write_bytes(data)
+            other.write_bytes(data)
+            actual_open = MOD.os.open
+            moved = root / "original.sav"
+
+            def replace_before_open(path, flags, *args, **kwargs):
+                if pathlib.Path(path) == p:
+                    p.rename(moved)
+                    other.rename(p)
+                return actual_open(path, flags, *args, **kwargs)
+
+            with patch.object(MOD.os, "open", replace_before_open):
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    MOD.verify_generated_save(p, sha)
+            self.assertEqual(moved.read_bytes(), data)
+            self.assertEqual(p.read_bytes(), data)
+
+    def test_import_rejects_moved_selection_after_open(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            p = root / "selected.sav"
+            other = root / "replacement.sav"
+            data = bytes(MOD.SIZE)
+            sha = hashlib.sha256(data).hexdigest()
+            p.write_bytes(data)
+            other.write_bytes(data)
+            actual_fstat = MOD.os.fstat
+            moved = root / "original.sav"
+            calls = 0
+
+            def replace_after_snapshot(fd):
+                nonlocal calls
+                info = actual_fstat(fd)
+                calls += 1
+                if calls == 1:
+                    p.rename(moved)
+                    other.rename(p)
+                return info
+
+            with patch.object(MOD.os, "fstat", replace_after_snapshot):
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    MOD.verify_generated_save(p, sha)
+            self.assertEqual(moved.read_bytes(), data)
+            self.assertEqual(p.read_bytes(), data)
+
+    def test_import_rejects_observable_change_after_exact_read(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            p = pathlib.Path(folder) / "selected.sav"
+            data = bytes(MOD.SIZE)
+            sha = hashlib.sha256(data).hexdigest()
+            p.write_bytes(data)
+            actual_fstat = MOD.os.fstat
+            calls = 0
+
+            def change_after_read(fd):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    # Change only metadata after the read. The already copied
+                    # bytes still match the pin, but source continuity fails.
+                    info = p.stat()
+                    MOD.os.utime(p, ns=(info.st_atime_ns, info.st_mtime_ns + 1000000000))
+                return actual_fstat(fd)
+
+            with patch.object(MOD.os, "fstat", change_after_read):
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    MOD.verify_generated_save(p, sha)
+            self.assertEqual(p.read_bytes(), data)
+            self.assertEqual(MOD.verify_generated_save(p, sha), data)
+
+    def test_import_invalid_digest_type_fails_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p = pathlib.Path(folder) / "generated.sav"
+            p.write_bytes(bytes(MOD.SIZE))
+            for sha in (None, b"a" * 64, 42):
+                with self.subTest(kind=type(sha).__name__), self.assertRaisesRegex(ValueError, "regular"):
+                    MOD.verify_generated_save(p, sha)
+
     def test_preload_rejects_before_page_interaction(self):
         with self.assertRaisesRegex(ValueError, "checksum"):
             MOD.preload_first_slot(None, b"invalid", "a"*64)
