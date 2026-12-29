@@ -1,3 +1,9 @@
+## 29 December 2026 · Ratings #3490 after R510
+
+Joe chose #3494 before ratings. #3493 completed 10/10 postpush. R510 #3494 passed all ten workflows and both independent reviews. Squash 703d978bd598636e84a06996b3b788e030185b9d matched the reviewed content of all 14 changed files. Pages 162477587263 confirmed the served commit and production smoke 162477608486 confirmed V10.42 r510 / 20261229r510 and closed member access at 12:11 GMT. Confirm all five postpush workflows before releasing ratings.
+
+Preserve R510 and both histories. Retain the 17 non-document paths from 08968113eb, including the three-vote ranking minimum, public-code v374 and paired assertion. Require checks and reviews against the integrated revision before protected release. R511 #3495 remains a separate draft after ratings. £0.
+
 ## 29 December 2026 · #3490 reconciliation on published cabinet batch 2
 
 Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509, with exact Pages and published cabinet coverage reported at 11:40 GMT. All 20 local readers published; 8/10 push workflows observed successful, remaining Dungeon Full 52510575407 and Lighthouse 52510575530 not yet accepted. Candidate retains all current main runtime and test changes including R508 shop timing, original 19-path community scope, three-vote chart threshold, public-code v374 and matching exact Arena test assertion. Require predecessor acceptance, fresh exact-head checks, independent code/security and readiness reviews, protected expected-head squash and published verification. £0.
@@ -5,6 +11,28 @@ Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509,
 ## 29 December 2026 · #3489 live acceptance / #3490 integration
 
 Cabinet #3489 protected squash `f55acfc58a13a8e06c0abe5e1fedf868fdb23747` at 05:53:38 GMT. Exact Pages job 162286191342 verified at 05:56:30; live published cabinet job 162306176949 passed 448 selections across three layouts and all six keyboard sizes. [Cabinet owner smoke receipt](https://github.com/joepentony-dot/ccgamer_website_new/pull/3489#issuecomment-8177121522) records real public Pitfall and Uridium gameplay, all 18 exact-edition source labels, 430 not tracked; no ranked writes or physical handset claim. All nine postpush workflows now successful, including the targeted failed Dungeon qualification retry 52459956935. Do not repeat completed work. #3490 is reconciled on that accepted main, preserving all intervening source and documentation; public-code v372 and the matching Arena assertion advance together. Original 19-path scope, three-vote ranking, no data migration or permission changes. Fresh exact-head CI, independent code/security reviews and readiness remain mandatory; no production merge or live community claim yet. £0.
+
+## 29 December 2026 · R510 #3494 merchant integration
+
+79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.
+
+Additional assisted local coverage on this renderer found 39 interactions covering all seven speakers across floors 2–15 without missing portraits, horizontal overflow or gold changes on exit. In 16 seeds across 240 composed floors all 1,186 friendly placements had an adjacent walkable square, with no gallery cell overlap. 640 galleries across 14 mechanisms, no audited placement failures. This checks adjacency, not full path completion. Renew reviews and qualification.
+
+## 29 December 2026 · R510 #3494 merchant presentation
+
+Both CI suites on 14f851a9de stopped in R195. Its old assertion required the dollar sign, information glyph and other badges at face height. Replaced that assertion with checks for both boot marks, clear central and upper sprite regions, no arc or text, the adjacent hint owner and existing proximity restriction. R195 passed locally with unchanged gear, quality, motion, shadow, context and large-label checks. Renew reviews and CI before release.
+
+## 29 December 2026 · R510 #3494 split-screen check
+
+Both hosted Node jobs at 100b116a8a stopped at the same R29 renderer guard. Keep the existing standalone priorMobileLabels declaration and allocate NPC prompts separately per viewport. No guard or runtime behaviour changes. R29, R189 label isolation, R286 render order and R295 scout motion passed locally. Renew both reviews, full qualification and release checks.
+
+## 29 December 2026 · R510 friendly characters and conversations
+
+R508 #3491 postpush passed after a failed-job rerun of Chromium 4 (Solo startup). R509 #3492 corrected a release note that the changelog test parsed as a month. Head da55fbe516ab3c4a6d2c4e77d52e639c602f4397 passed code, security, ready review and hosted checks. Squash 61bb7964727ef51901cb99d2ceb65ce137d4b379 matches reviewed tree fa5e19ba34771d29d6176180c2349b2219ef4cee. Pages and production smoke 162422652207 / 162422652101 verified V10.42 r509 and closed access. Check postpush before the next merge.
+
+Owner approved R510 review and protected release after clearance. Replace face-covering NPC badges with boot-level marks and camera-local movement prompts. Use cropped copies of original actor frames for quest, resident and instructor dialogue. Correct journal instructions and use inventory display tier in reward previews. No audio additions or changes to trading, quest rules, rewards, saves or public access.
+
+Local Node R415, R487, R491 quest suite, R499 jacket, R68 voice, R36, R51 and release ownership passed. Chromium 140 R492 desktop and mobile quest checks and five-size briefings passed (one parallel browser lost a startup promise, clean isolated rerun). R508 mobile shopping passed. Assisted touch checks covered four approaches, decline, native scrolling and accepting a campaign item quest. Partial checkout with mocked services, no physical phone. Require fresh main, Master Control coordination, independent reviews, complete CI, deployed identity and postpush verification. No spend or itch changes.
 
 ## 29 December 2026 · #3493 integration on R509
 
@@ -3552,6 +3580,11 @@ Keep #2705 draft and unmerged. Main has advanced beyond the earlier checkpoint; 
 - Crossfire starts independently of member-service latency and supports another ranked attempt after the previous receipt settles. The focused Arena Node suite passed. Public activation still depends on the HelioHost release. See [the Arena workstream](ai-work/high-score-arena-crossfire.md).
 
 - Dropzone now has an approved-board and opt-in GAME OVER submission candidate on the same PR. Backend source PR #16 merged with independent per-game release flags. The HelioHost runtime and public release are pending.
+
+## 29 December 2026 · R510 #3494 integration after #3493
+
+Preserve the reviewed R510 source from 1834155e9f, combine the shared records and keep #3493 c9f1ef9d6c including the R508 shop reopening test and v373 cache. The earlier focused Chromium job lost the page during quest training launch. Its isolated retry 162450367953 passed including desktop, portrait and five touch sizes. Check all current results, exact reviews, prior deployment and release slot before merging. R511 #3495 (694f4c3313) is a separate dependent draft with owner approval for protected release only after R510 is verified live. Apply only its delta after the squash. No access or distribution changes. £0.
+
 
 ## 29 December 2026 · Community ratings and reviews
 

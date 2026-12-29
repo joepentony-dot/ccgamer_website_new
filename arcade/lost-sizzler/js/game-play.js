@@ -1076,12 +1076,14 @@ function r418OpenDialogue(p,target){
   const card=document.createElement("div");card.className="panel v10-info-panel shop-panel-card";panel.append(card);
   const add=(tag,txt,cls,parent=card)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=txt;parent.append(el);return el};
   const header=add("div","","shop-panel-head"),identity=add("div","","",header);
+  if(typeof r510Portrait==="function")r510Portrait(header,preview.name);
   add("span","DUNGEON CONTRACT","shop-kicker",identity);add("h2",preview.name,"",identity).id="r418-quest-name";
   const leave=add("button","LEAVE","primary shop-close-top",header);leave.type="button";leave.onclick=r418CloseDialogue;
   const q=preview.quest;
-  const speech={accept:"I have a task for you, if you are willing to face the danger.",claim:"You have fulfilled your promise. Your reward is earned.",progress:"Your task is not yet complete. Return when the work is done.",done:"You have my thanks, adventurer.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:run.tutorialSandbox||run.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
+  const speech={accept:run.tutorialSandbox&&q?.stat==="shrines"?"The shrine has fallen silent. Will you light it for me?":"Can I count on your help?",claim:"You kept your word. Take this, with my thanks.",progress:"There’s still work to do. Here’s where we stand.",done:"I won’t forget what you did for us.",none:"Rest here if you need to. I have no suitable work for you on this floor.",unavailable:run.tutorialSandbox||run.tutorial?"The required practice target is unavailable. Restart this practice lesson to restore it.":"This task is no longer available. Withdraw it to look for other work. No reward will be earned."};
   const rewardHint=preview.action==="claim"?r492RewardClaimHint(p,q):"";
   const message=add("p",preview.action==="accept"&&q?.brief?q.brief:speech[preview.action]+(rewardHint?" "+rewardHint:""),"shop-note");
+  message.id="r510-speech";panel.setAttribute("aria-describedby",message.id);
   if(q){
     const display=r459QuestDisplay(preview);
     add("span",display.status,"shop-kicker");
@@ -1099,9 +1101,12 @@ function r418OpenDialogue(p,target){
     const wallet=add("div","","shop-wallet");add("span","REWARD · "+q.gold+" Gold","",wallet);
     if(q.reward){
       const item=r419RewardItem(q),owner=window.CCGLostSizzlerV142R80WearableEquipment;
-      add("span",q.reward.name,"",wallet);
-      add("span",`${q.reward.rarity} · ${q.reward.slot.toUpperCase()}`,"shop-kicker",wallet);
-      if(item&&owner?.effectText)add("p",owner.effectText(item),"shop-note");
+      // The save rarity is a legacy key. Show the same tier as equipped gear.
+      const tier=item?.gearTier||q.reward.rarity;
+      add("span",q.reward.name+" · "+tier+" · "+q.reward.slot.toUpperCase(),"shop-kicker",wallet);
+      const effects=item&&owner?.effectText?owner.effectText(item).split(" · "):[];
+      if(effects[0]===tier)effects.shift();
+      if(effects.length)add("p",effects.join(" · "),"shop-note");
     }
 
   }
@@ -1117,7 +1122,7 @@ function r418OpenDialogue(p,target){
     buttons.push(withdraw);
   }
   const cancel=add("button",preview.action==="accept"?"DECLINE":"RETURN TO GAME","primary",actions);cancel.type="button";cancel.onclick=r418CloseDialogue;buttons.push(cancel,leave);
-  add("p","Keyboard: arrows / Tab, Enter, Esc · Controller: D-pad, A, B","shop-note");
+  add("p","Arrows or D-pad to choose · Enter or A to confirm · Esc or B to leave","shop-note r510-keys");
   (UI.shop?.parentElement||document.body).append(panel);
   r418Dialogue={panel,buttons,p,target,padArmed:false,padPrevious:{},index:buttons.indexOf(cancel)};
   mode="questdialogue";input.clear();fireBuffer1=fireBuffer2=0;
@@ -1133,6 +1138,7 @@ function r491InstructorDialogue(npc){
   const card=document.createElement("div");card.className="panel shop-panel-card";card.style.cssText="width:min(720px,100%);max-height:75vh;overflow:auto;text-align:left;background:#171b25;border:2px solid #d3ae70;border-radius:12px;padding:clamp(14px,3vw,26px);box-shadow:0 8px 40px #000b;color:#f7f0df";
   const add=(tag,copy)=>{const el=document.createElement(tag);el.textContent=copy;card.append(el);return el};
   const course=typeof r491CourseOwnsRun==="function"&&r491CourseOwnsRun();
+  if(typeof r510Portrait==="function")r510Portrait(card,"Master Garrick");
   const name=add("div",course?"Master Garrick · Lesson "+(r491Course.index+1)+" of "+R491_TRAINING_ORDER.length:"Master Garrick · Lesson replay");name.style.cssText="color:#e6c88c;font:600 16px/1.4 system-ui,sans-serif";
   const title=add("h2",npc.title);title.id="r491-training-title";title.style.cssText="font:700 clamp(19px,3vw,27px)/1.25 system-ui,sans-serif;margin:8px 0";
   const speech=add("p",npc.copy);speech.style.cssText="font:400 clamp(16px,2.5vw,20px)/1.55 system-ui,sans-serif;letter-spacing:normal;margin:12px 0;color:#faf7ee";

@@ -1,3 +1,25 @@
+## 29 December 2026 · R510 #3494 merchant integration
+
+79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.
+
+Additional assisted local coverage on this renderer found 39 interactions covering all seven speakers across floors 2–15 without missing portraits, horizontal overflow or gold changes on exit. In 16 seeds across 240 composed floors all 1,186 friendly placements had an adjacent walkable square, with no gallery cell overlap. 640 galleries across 14 mechanisms, no audited placement failures. This checks adjacency, not full path completion. Renew reviews and qualification.
+
+## 29 December 2026 · R510 #3494 merchant presentation
+
+Both CI suites on 14f851a9de stopped in R195. Its old assertion required the dollar sign, information glyph and other badges at face height. Replaced that assertion with checks for both boot marks, clear central and upper sprite regions, no arc or text, the adjacent hint owner and existing proximity restriction. R195 passed locally with unchanged gear, quality, motion, shadow, context and large-label checks. Renew reviews and CI before release.
+
+## 29 December 2026 · R510 #3494 split-screen check
+
+Both hosted Node jobs at 100b116a8a stopped at the same R29 renderer guard. Keep the existing standalone priorMobileLabels declaration and allocate NPC prompts separately per viewport. No guard or runtime behaviour changes. R29, R189 label isolation, R286 render order and R295 scout motion passed locally. Renew both reviews, full qualification and release checks.
+
+## 29 December 2026 · R510 friendly characters and conversations
+
+R508 #3491 postpush passed after a failed-job rerun of Chromium 4 (Solo startup). R509 #3492 corrected a release note that the changelog test parsed as a month. Head da55fbe516ab3c4a6d2c4e77d52e639c602f4397 passed code, security, ready review and hosted checks. Squash 61bb7964727ef51901cb99d2ceb65ce137d4b379 matches reviewed tree fa5e19ba34771d29d6176180c2349b2219ef4cee. Pages and production smoke 162422652207 / 162422652101 verified V10.42 r509 and closed access. Check postpush before the next merge.
+
+Owner approved R510 review and protected release after clearance. Replace face-covering NPC badges with boot-level marks and camera-local movement prompts. Use cropped copies of original actor frames for quest, resident and instructor dialogue. Correct journal instructions and use inventory display tier in reward previews. No audio additions or changes to trading, quest rules, rewards, saves or public access.
+
+Local Node R415, R487, R491 quest suite, R499 jacket, R68 voice, R36, R51 and release ownership passed. Chromium 140 R492 desktop and mobile quest checks and five-size briefings passed (one parallel browser lost a startup promise, clean isolated rerun). R508 mobile shopping passed. Assisted touch checks covered four approaches, decline, native scrolling and accepting a campaign item quest. Partial checkout with mocked services, no physical phone. Require fresh main, Master Control coordination, independent reviews, complete CI, deployed identity and postpush verification. No spend or itch changes.
+
 ## 29 December 2026 · R509 #3492 training event regression
 
 On 50871662e3 the code, security and ready reviews cleared. Both Node jobs stopped at R415 line 141, which required the retired two-flag AND expression. Reproduced locally, then tested the actual room-event countdown under all eight combinations of run, world and host markers. R415 passed including 180 generated-floor contracts, resident, inventory and dialogue checks. R492 late events passed all event bands. No runtime changes. Fresh reviews and hosted qualification required before the approved protected release.
@@ -2442,3 +2464,8 @@ Workflow 52490821426 jobs 162400220149 and 162410167559 failed the Banishment bu
 After the immediate scroll reset assertion, wait for the same transform condition as on first opening. No altered threshold, timeout, automatic scrolling, gameplay or styling. The amended test passed 844×390, 390×844, 320×568, 568×320 and 768×354 plus both native swipes, practice trades, reopening and Alchemist feedback on a local checkout of the required scripts and styles. Hosted qualification remains mandatory.
 
 `CHROMIUM_PATH=/path/to/chrome node arcade/lost-sizzler/tests/browser/v10-42-r508-mobile-shop.mjs`
+
+## 29 December 2026 · R510 #3494 integration after #3493
+
+Preserve the reviewed R510 source from 1834155e9f, combine the shared records and keep #3493 c9f1ef9d6c including the R508 shop reopening test and v373 cache. The earlier focused Chromium job lost the page during quest training launch. Its isolated retry 162450367953 passed including desktop, portrait and five touch sizes. Check all current results, exact reviews, prior deployment and release slot before merging. R511 #3495 (694f4c3313) is a separate dependent draft with owner approval for protected release only after R510 is verified live. Apply only its delta after the squash. No access or distribution changes. £0.
+

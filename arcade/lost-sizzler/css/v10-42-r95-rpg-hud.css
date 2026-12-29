@@ -1540,3 +1540,121 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area .game-message-rail #pickup-toast #pickup-icon{flex:none!important;margin:0 4px 0 0!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area .game-message-rail #pickup-toast .pickup-toast-copy{padding-left:4px!important}
 }
+
+/* R510: dialogue only. Keep the shop's independent scrolling and wallet layout. */
+body .ccg-game :is(#r418-quest-dialogue,#r491-training-dialogue){
+  align-items:flex-end!important;
+  justify-content:center!important;
+  padding:clamp(8px,2vmin,22px)!important;
+  background:linear-gradient(#08070d44,#08070dc4)!important;
+}
+body .ccg-game :is(#r418-quest-dialogue,#r491-training-dialogue) .panel.shop-panel-card{
+  --portrait:clamp(48px,9vmin,72px);
+  display:block!important;
+  width:min(680px,100%)!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  box-sizing:border-box!important;
+  overflow:auto!important;
+  overscroll-behavior:contain;
+  padding:clamp(12px,2.6vmin,22px)!important;
+  text-align:left!important;
+  background:radial-gradient(ellipse at top left,#332630,transparent 70%),linear-gradient(#1e1923,#100f17)!important;
+  border:1px solid #cba064!important;
+  border-radius:5px!important;
+  box-shadow:inset 0 0 0 3px #171016,inset 0 0 0 4px #65503d,0 10px 32px #000a!important;
+  transform:none!important;
+}
+body .ccg-game :is(#r418-quest-dialogue,#r491-training-dialogue) canvas.r510-portrait{
+  display:block!important;
+  width:var(--portrait)!important;
+  height:var(--portrait)!important;
+  box-sizing:border-box!important;
+  image-rendering:pixelated;
+  background:radial-gradient(#a07347,#42312c 60%,#1a1417)!important;
+  border:2px solid #bc9057!important;
+  border-radius:4px!important;
+  box-shadow:0 0 0 2px #161117,0 0 0 3px #755333!important;
+}
+body .ccg-game #r491-training-dialogue .r510-portrait{float:left;margin:2px 16px 8px 3px}
+body .ccg-game #r491-training-dialogue #r491-training-title{font:700 clamp(17px,3vmin,24px)/1.25 Georgia,serif!important;margin:4px 0 12px!important}
+body .ccg-game #r491-training-dialogue .panel > p:first-of-type{clear:both;padding-top:6px}
+body .ccg-game #r418-quest-dialogue .shop-panel-head{
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  gap:12px!important;
+  background:none!important;
+  border:0!important;
+  padding:4px!important;
+  position:static!important;
+}
+body .ccg-game #r418-quest-dialogue .shop-panel-head > div{min-width:0;flex:1}
+body .ccg-game #r418-quest-dialogue .shop-panel-head .shop-kicker,
+body .ccg-game #r418-quest-dialogue .panel > .shop-kicker{
+  display:block!important;
+  font:600 12px/1.4 system-ui,sans-serif!important;
+  color:#d1b895!important;
+  letter-spacing:.07em!important;
+}
+body .ccg-game #r418-quest-dialogue #r418-quest-name,
+body .ccg-game #r418-quest-dialogue .panel > h3{
+  font:700 clamp(17px,3vmin,23px)/1.2 Georgia,serif!important;
+  color:#ffda8a!important;
+  margin:3px 0!important;
+  overflow-wrap:anywhere;
+}
+body .ccg-game #r418-quest-dialogue .panel > p{
+  font:400 15px/1.4 system-ui,sans-serif!important;
+  text-align:left!important;
+  margin:5px 0!important;
+  color:#f0e4ce!important;
+  letter-spacing:normal!important;
+}
+body .ccg-game #r418-quest-dialogue .panel > #r510-speech{
+  color:#fff2da!important;
+  font:400 clamp(17px,2.5vmin,21px)/1.45 Georgia,serif!important;
+  padding:5px 0 12px!important;
+  border-bottom:1px solid #765c40;
+  margin:6px 0 12px!important;
+}
+body .ccg-game #r418-quest-dialogue .shop-wallet{margin:12px 0!important;font-size:14px!important;color:#ffdc98!important}
+body .ccg-game #r418-quest-dialogue .shop-controls{
+  display:flex!important;
+  gap:12px!important;
+  flex-wrap:wrap!important;
+  margin:14px 0!important;
+}
+body .ccg-game #r418-quest-dialogue .shop-controls button{flex:1 1 auto!important}
+body .ccg-game #r418-quest-dialogue .panel button{
+  min-width:0!important;
+  width:auto!important;
+  min-height:44px!important;
+  height:auto!important;
+  font:700 14px/1.2 system-ui,sans-serif!important;
+  padding:10px!important;
+  white-space:normal!important;
+}
+body .ccg-game #r418-quest-dialogue .panel :is(.shop-close-top,.shop-controls button:last-child){
+  background:#251f29!important;
+  color:#f6dfb8!important;
+  border:1px solid #ad8959!important;
+  box-shadow:none!important;
+}
+body .ccg-game #r418-quest-dialogue .panel > p.r510-keys{color:#cfbfaa!important;font-size:13px!important}
+body.v104-touch-device .ccg-game #r418-quest-dialogue .panel > p.r510-keys{display:none!important}
+body .ccg-game #r418-quest-dialogue .panel > .shop-wallet > span{
+  font:600 14px/1.4 system-ui,sans-serif!important;
+  color:#ffdc98!important;
+}
+@media (max-height:400px){
+  body .ccg-game #r418-quest-dialogue .panel > #r510-speech{margin:4px 0 6px!important;padding:2px 0 6px!important}
+  body .ccg-game #r418-quest-dialogue .shop-wallet,
+  body .ccg-game #r418-quest-dialogue .shop-controls{margin:8px 0 4px!important}
+}
+body .ccg-game #r418-quest-dialogue .panel > .shop-wallet > .shop-note{
+  font:500 14px/1.45 system-ui,sans-serif!important;
+  color:#ede0c5!important;
+  text-align:left!important;
+  margin:0!important;
+}

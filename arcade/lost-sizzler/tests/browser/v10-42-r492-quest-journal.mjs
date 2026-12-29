@@ -26,6 +26,19 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,he
 // Authored narration must remain readable when generic mobile inventory
 // typography is active. Fresh touch contexts exercise short and wide screens;
 // the main quest-journal context is never resized mid-run.
+async function assertSpeaker(page,selector,role){
+ const face=page.locator(selector+" canvas.r510-portrait");
+ await face.waitFor({state:"visible"});
+ assert.equal(await face.evaluate((portrait,role)=>{
+   const frame=r381NpcCanvas(role,false,0);
+   const pixels=portrait.getContext("2d").getImageData(0,0,20,20).data;
+   const source=frame.getContext("2d").getImageData(2,0,20,20).data;
+   const box=portrait.getBoundingClientRect(),panel=portrait.closest(".panel");
+   return !frame.isConnected&&portrait.getAttribute("aria-hidden")==="true"&&pixels.some(Boolean)&&pixels.every((v,i)=>v===source[i])&&
+     box.width>=44&&Math.abs(box.width-box.height)<1&&panel.scrollWidth<=panel.clientWidth+1;
+ },role),true,"visible speaker matches "+role+" without moving the sprite or widening the dialogue");
+}
+
 async function assertBriefingTypography(page,mobile){
  const size=page.viewportSize(),panel=page.locator("#r491-training-dialogue .panel");
  await panel.waitFor({state:"visible"});
@@ -197,6 +210,7 @@ try{
  await page.waitForSelector("#r491-training-dialogue");
  // Check real authored dialogue without disturbing the keymap/movement context.
  await assertBriefingTypography(page,mobile);
+ await assertSpeaker(page,"#r491-training-dialogue","garrick");
  await page.click("#r491-training-dialogue button");
  // Real keyboard event uses the canonical gameplay broker; releasing the
  // configured extra key must release its movement rather than leave it held.
@@ -343,8 +357,9 @@ try{
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});
  assert.equal(await page.evaluate(()=>host.shrines[0].active),true);
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
+ await assertSpeaker(page,"#r418-quest-dialogue","rowan");
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
- j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.match(await j.innerText(),/1 target remaining/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ j=await journal();assert.match(await j.innerText(),/marks at a questgiver’s feet/);assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.match(await j.innerText(),/1 target remaining/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  // Controlled missing-owner incident on the actual accepted contract.
  // The inventory pauses the game. No quest completion or reward is forged.
  const ownerBefore=await page.evaluate(()=>{const n=host.r349Questgiver,gold=run.gold,active=n.active;n.active=false;r492RenderQuestJournal();return {gold,active}});
@@ -463,12 +478,18 @@ try{
      p1.x=p1.rx=cell.x;p1.y=p1.ry=cell.y;
      const plan=r418ContractPlan(p1,{npc,kind:"quest"});
      if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1)){trace.push({floor,reason:"no accepted offer or dialogue",action:plan?.action,npc:npc.id,mode});continue;}
-     return {offer:{floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")},trace};
+     const item=r419RewardItem(plan.quest);
+     const copy=document.querySelector("#r418-quest-dialogue .shop-wallet").textContent;
+     return {tier:item?.gearTier,legacy:item?.rarity,copy,offer:{floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")},trace};
    }
    return {offer:null,trace};
  });
  const campaignOffer=campaignSearch.offer;
  assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest: "+JSON.stringify(campaignSearch.trace));
+ if(campaignSearch.tier){
+   assert.ok(campaignSearch.copy.includes(" · "+campaignSearch.tier+" · "));
+   if(campaignSearch.tier!==campaignSearch.legacy)assert.ok(!campaignSearch.copy.includes(" · "+campaignSearch.legacy+" · "));
+ }
  assert.equal(campaignOffer.cue,"i","world proximity prompts conversation; the map/journal provide precise offer eligibility");
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
  j=await journal();

@@ -1,3 +1,9 @@
+## 29 December 2026 · Ratings #3490 after R510
+
+Joe chose #3494 before ratings. #3493 completed 10/10 postpush. R510 #3494 passed all ten workflows and both independent reviews. Squash 703d978bd598636e84a06996b3b788e030185b9d matched the reviewed content of all 14 changed files. Pages 162477587263 confirmed the served commit and production smoke 162477608486 confirmed V10.42 r510 / 20261229r510 and closed member access at 12:11 GMT. Confirm all five postpush workflows before releasing ratings.
+
+Preserve R510 and both histories. Retain the 17 non-document paths from 08968113eb, including the three-vote ranking minimum, public-code v374 and paired assertion. Require checks and reviews against the integrated revision before protected release. R511 #3495 remains a separate draft after ratings. £0.
+
 ## 29 December 2026 · #3490 reconciliation on published cabinet batch 2
 
 Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509, with exact Pages and published cabinet coverage reported at 11:40 GMT. All 20 local readers published; 8/10 push workflows observed successful, remaining Dungeon Full 52510575407 and Lighthouse 52510575530 not yet accepted. Candidate retains all current main runtime and test changes including R508 shop timing, original 19-path community scope, three-vote chart threshold, public-code v374 and matching exact Arena test assertion. Require predecessor acceptance, fresh exact-head checks, independent code/security and readiness reviews, protected expected-head squash and published verification. £0.
