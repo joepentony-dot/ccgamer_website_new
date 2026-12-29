@@ -1,3 +1,7 @@
+## 29 December 2026 · Optional Uridium board palette
+
+In the detached shared Top 10 side-panel change, Uridium's existing closed desktop panel uses matching amber and cyan styling and inset row separators. The local displays, toggle, short-height fallback, input and scoring remain unchanged. Ten isolated Uridium layouts passed in tests/arena-cabinet-top10-layout.cjs. Integrate only with the shared Arena release and retain full cabinet coverage checks.
+
 ## 29 December 2026 · Optional Uridium desktop Community Top 10
 
 Base 697a0eb232. Joe chose a closed community board. The exact approved Uridium desktop cabinet starts collapsed. TOP 10 loads the shared renderer on demand with a null model and SCORING CLOSED. The player and game high remain local. Small cabinets show the heading and status when ten blank rows will not fit. The toggle returns focus to the canvas. Disposal removes both controls. No scores API, account access, ranking, pilot, new art or mobile controls. Preserve Dropzone and Paradroid priority under #3497.

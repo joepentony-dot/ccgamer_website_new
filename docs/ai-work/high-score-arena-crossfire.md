@@ -1,3 +1,25 @@
+## 29 December 2026 · Unified Arena result imports
+
+Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.
+
+## 29 December 2026 · #3504 desktop fixture correction
+
+Workflow 52617380061 found a stale desktop cabinet import in the runtime test. Match the new pinned URL and check stylesheet removal with or without a version query. All six lifecycle tests passed locally. No product change. Ko-fi served release d07f8f7a98 verified. Backend #57 merged after four checks and independent reviews. Its release operation has not opened scoring.
+
+## 29 December 2026 · Community boards and public qualification
+
+The owner requested public Dropzone and Paradroid for eligible signed-in players without a new private window. Crossfire stays enabled. Uridium has no qualified terminal detector or server profile and stays local. Aztec remains off. Ordinary local scores cannot be adopted as receipts. Reuse the shared Arena compact board and automatic participation panel for future leaderboard titles.
+
+The standalone emulator omits the community profile modal. Reproduced stalled membership with a simulated signed-in session. If the helper is absent on the production origin, the existing client reads only the signed-in member ID and display name, rechecking the session before showing a choice. The standalone browser fixture now shows local play, opt-in and personal best with no attempt on opening. All 19 participation tests passed.
+
+Integrated the side-panel palette and two-axis sizing from cdd58b26f5, keeping expanded and mobile rules distinct. All 54 isolated desktop layouts passed on the combined CSS, including ten for the closed Uridium board. No new arcade media, network client or charge.
+
+This candidate follows Ko-fi #3422. It enables the two exact website switches, updates the release allow-list test, separates closed and unavailable play, and keeps member consent ahead of the scrolling phone Top 10. The public observer now uses the pinned manual LOAD URLs without a pilot. The original pilot diagnostics remain separately tested. No database change is made by this website release.
+
+Local checks covered guest-only board reads and access to row ten and Close Score in Chromium at 320 × 568, 390 × 844, 568 × 320 and 844 × 390. The short landscape sheet uses the space below Close Score. Native Dropzone and Crossfire UI qualification used mocked RPCs. Closed or missing admission at game over retains the number as local only. No live member acceptance is claimed.
+
+Require current CI, code and security review, shared release clearance and exact Pages verification. Coordinate the separate reviewed database operation and verify both public read paths. For rollback close both games server-side before reverting the website. Preserve all PBs and scores. Continue monitoring real member starts, consecutive finishes, best retention and recovery without creating synthetic live results.
+
 ## 29 December 2026 · #3497 pre-release owner links
 
 Used Chromium 140.0.7339.0 at 1440 × 900 with local responses for the two owner links below. No live navigation or account. Both selected the original named CRT, made no cartridge request until clicking LOAD, fetched just the chosen cartridge and mounted its own artwork. Both showed SCORING CLOSED and returned to normal speed with video active. The screenshots showed the two respective title screens. No page errors, CSP violations, missing local requests, score API requests or non-GETs. This is a desktop launch check only. Signed-in scoring, private testing and mobile acceptance remain separate.
