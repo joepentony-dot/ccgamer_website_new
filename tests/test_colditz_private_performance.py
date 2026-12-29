@@ -2033,64 +2033,108 @@ class PerformanceEvidence(unittest.TestCase):
                 self.assertEqual(sample["reason"], reason)
 
     def test_manual_fullscreen_observation_never_requests_resize_or_fullscreen(self):
+        from unittest.mock import patch
+        from playwright.sync_api import Error
         class Page:
             def __init__(self):
                 self.fullscreen = False
                 self.calls = []
+                self.clock = 0
+                self.pending = None
+                self.sample_failure = False
+                self.state_failure = False
             def evaluate(self, expression, mode=None):
                 if expression == PROBE.SAMPLE:
                     self.calls.append(("sample", mode))
+                    if self.sample_failure:
+                        self.sample_failure = False
+                        raise Error("controlled diagnostic unavailable")
                     return {"complete": self.fullscreen == mode}
-                self.assert_check(expression)
-                return self.fullscreen
-            def assert_check(self, expression):
                 if expression != "() => !!document.fullscreenElement":
                     raise AssertionError("Unexpected browser action")
-            def wait_for_function(self, expression, *, timeout, polling):
-                from playwright.sync_api import TimeoutError
-                self.calls.append(("wait-state", expression, timeout, polling))
-                if self.fullscreen != (expression == "() => !!document.fullscreenElement"):
-                    raise TimeoutError("fixture state not observed")
+                self.calls.append(("state", self.fullscreen))
+                if self.state_failure:
+                    self.state_failure = False
+                    raise Error("controlled delayed DOM observation unavailable")
+                return self.fullscreen
+            def wait_for_function(self, *_args, **_kwargs):
+                raise Error("Refused to evaluate a string as JavaScript under CSP")
             def wait_for_timeout(self, milliseconds):
                 self.calls.append(("wait", milliseconds))
+                self.clock += milliseconds / 1000
+                if self.pending is not None:
+                    self.fullscreen, self.pending = self.pending, None
 
         page = Page()
         boundaries = []
         def operator(prompt):
             self.assertIn("browser", prompt)
-            page.fullscreen = not page.fullscreen
-        result = PROBE.sample_manual_fullscreen(page, operator, lambda: boundaries.append(page.fullscreen))
+            # The user has not acted at the first observation. Exercise the
+            # delayed transition, not just the already-true poll fast path.
+            page.pending = not page.fullscreen
+        with patch("time.monotonic", lambda: page.clock):
+            result = PROBE.sample_manual_fullscreen(page, operator, lambda: boundaries.append(page.fullscreen))
         self.assertEqual(result, {"fullscreen": {"complete": True}, "windowed": {"complete": True}})
-        self.assertEqual(page.calls, [("wait-state", "() => !!document.fullscreenElement", 30000, 100),
-                                      ("wait", 1000), ("sample", True),
-                                      ("wait-state", "() => !document.fullscreenElement", 30000, 100),
-                                      ("wait", 1000), ("sample", False)])
+        self.assertEqual(page.calls, [("state", False), ("state", False), ("wait", 100),
+                                     ("state", True), ("wait", 1000), ("sample", True),
+                                     ("state", True), ("wait", 100), ("state", False),
+                                     ("wait", 1000), ("sample", False)])
         self.assertEqual(boundaries, [False, True, True, False, False])
 
         page = Page()
         def reject_after_entry():
             if page.fullscreen:
                 raise RuntimeError("fixture isolation failure")
-        with self.assertRaisesRegex(RuntimeError, "isolation failure"):
+        with patch("time.monotonic", lambda: page.clock), self.assertRaisesRegex(RuntimeError, "isolation failure"):
             PROBE.sample_manual_fullscreen(page, operator, reject_after_entry)
         self.assertNotIn(("sample", True), page.calls)
 
         page = Page()
-        # The operator never really entered fullscreen; still check ordinary
-        # windowed state, but do not mistake it for a successful transition.
-        result = PROBE.sample_manual_fullscreen(page, lambda _: None, lambda: None)
+        prompts = []
+        # No actual entry was observed; ordinary windowed state must not
+        # be advertised as a returned-windowed transition.
+        with patch("time.monotonic", lambda: page.clock):
+            result = PROBE.sample_manual_fullscreen(page, prompts.append, lambda: None)
         self.assertEqual(result["fullscreen"], {"complete": False, "reason": "fullscreen-entry-timeout"})
-        self.assertTrue(result["windowed"]["complete"])
+        self.assertEqual(result["windowed"], {"complete": False, "reason": "transition-not-observed"})
+        self.assertEqual(len(prompts), 1)
+        self.assertNotIn(("sample", False), page.calls)
+        self.assertLessEqual(page.clock, 30.001)
+
         page = Page()
         def enter_only(_):
             page.fullscreen = True
-        result = PROBE.sample_manual_fullscreen(page, enter_only, lambda: None)
+        with patch("time.monotonic", lambda: page.clock):
+            result = PROBE.sample_manual_fullscreen(page, enter_only, lambda: None)
         self.assertTrue(result["fullscreen"]["complete"])
         self.assertEqual(result["windowed"], {"complete": False, "reason": "fullscreen-exit-timeout"})
         page.fullscreen = True
         result = PROBE.sample_manual_fullscreen(page, lambda _: self.fail("unexpected prompt"), lambda: None)
         self.assertEqual(result["fullscreen"], {"complete": False, "reason": "already-fullscreen-at-start"})
         self.assertEqual(result["windowed"], {"complete": False, "reason": "transition-not-observed"})
+
+        page = Page()
+        page.sample_failure = True
+        with patch("time.monotonic", lambda: page.clock):
+            result = PROBE.sample_manual_fullscreen(page, operator, lambda: None)
+        self.assertEqual(result["fullscreen"], {"complete": False, "reason": "fullscreen-sample-unavailable"})
+        self.assertTrue(result["windowed"]["complete"])
+
+        page = Page()
+        def unavailable(prompt):
+            page.state_failure = True
+        with patch("time.monotonic", lambda: page.clock):
+            result = PROBE.sample_manual_fullscreen(page, unavailable, lambda: None)
+        self.assertEqual(result["fullscreen"], {"complete": False, "reason": "fullscreen-observation-unavailable"})
+        self.assertEqual(result["windowed"], {"complete": False, "reason": "transition-not-observed"})
+
+        page = Page()
+        page.sample_failure = True
+        def reject_after_sample_failure():
+            if ("sample", True) in page.calls:
+                raise RuntimeError("fixture post-error isolation failure")
+        with patch("time.monotonic", lambda: page.clock), self.assertRaisesRegex(RuntimeError, "post-error isolation failure"):
+            PROBE.sample_manual_fullscreen(page, operator, reject_after_sample_failure)
 
     def test_fullscreen_cli_requires_headed_manual_session(self):
         from types import SimpleNamespace
@@ -2106,27 +2150,40 @@ class PerformanceEvidence(unittest.TestCase):
             browser = launch_native_chromium(playwright)
             try:
                 page = browser.new_page(viewport={"width": 900, "height": 600})
-                page.set_content("""<button id="enter">Fullscreen</button>
-                  <div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas></div>
+                # Same script policy as the private runtime, with no general
+                # eval permission. Delay both real browser transitions so the
+                # actual manual observer must wait after a false first read.
+                page.set_content("""<meta http-equiv="Content-Security-Policy"
+                  content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'">
+                  <button id="enter">Fullscreen</button>
+                  <div class="emscripten_border"><canvas id="canvas" width="640" height="480"></canvas>
+                  <button id="exit">Exit</button></div>
                   <style>.emscripten_border:fullscreen {display:grid;place-items:center}
                   canvas {display:block;max-width:100%;max-height:100%;object-fit:contain}</style>
-                  <script>document.querySelector('#enter').onclick=()=>document.querySelector('.emscripten_border').requestFullscreen()</script>""")
-                # Synthetic fixture only. Ordinary user action is required in
-                # the real manual probe, so the fixture uses a trusted click.
-                page.click("#enter")
-                page.wait_for_function("!!document.fullscreenElement")
-                page.wait_for_timeout(500)
-                sample = page.evaluate(PROBE.SAMPLE, True)
+                  <script>
+                    window.fixtureEvalBlocked=false;
+                    try {window.eval('1')} catch {window.fixtureEvalBlocked=true}
+                    document.querySelector('#enter').onclick=()=>setTimeout(
+                      ()=>document.querySelector('.emscripten_border').requestFullscreen(), 500);
+                    document.querySelector('#exit').onclick=()=>setTimeout(
+                      ()=>document.exitFullscreen(), 500);
+                  </script>""")
+                self.assertTrue(page.evaluate("() => window.fixtureEvalBlocked"))
+                prompts = []
+                def operator(prompt):
+                    prompts.append(prompt)
+                    page.click("#enter" if len(prompts) == 1 else "#exit")
+                result = PROBE.sample_manual_fullscreen(page, operator, lambda: None)
+                self.assertEqual(len(prompts), 2)
+                sample = result["fullscreen"]
                 self.assertTrue(sample["complete"], sample)
                 self.assertTrue(sample["before"]["fullscreen"])
                 self.assertTrue(sample["after"]["fullscreen"])
                 self.assertEqual(sample["before"]["backingSize"], [640,480])
-                page.evaluate("() => document.exitFullscreen()")
-                page.wait_for_function("!document.fullscreenElement")
-                page.wait_for_timeout(500)
-                sample = page.evaluate(PROBE.SAMPLE, False)
+                sample = result["windowed"]
                 self.assertTrue(sample["complete"], sample)
                 self.assertFalse(sample["before"]["fullscreen"])
+                self.assertFalse(sample["after"]["fullscreen"])
                 self.assertEqual(page.viewport_size, {"width":900,"height":600})
             finally:
                 browser.close()

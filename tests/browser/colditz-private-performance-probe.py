@@ -344,33 +344,80 @@ def sample_manual_fullscreen(page, operator, verify_boundary):
     No programmatic fullscreen, resize or guest control. A real browser remains
     on the observed surface; the measurements are host scheduling only.
     """
-    from playwright.sync_api import TimeoutError as BrowserTimeout
+    import time
+    from playwright.sync_api import Error as BrowserError
+
+    state_predicate = "() => !!document.fullscreenElement"
+    def incomplete(reason):
+        return {"complete": False, "reason": reason}
 
     verify_boundary()
-    if page.evaluate("() => !!document.fullscreenElement"):
+    try:
+        initial = page.evaluate(state_predicate)
+    except BrowserError:
+        initial = None
+    if type(initial) is not bool:
+        verify_boundary()
+        return {"fullscreen": incomplete("fullscreen-observation-unavailable"),
+                "windowed": incomplete("transition-not-observed")}
+    if initial:
         # Do not close a genuine running session for a diagnostic precondition.
         # The operator can still save and play normally.
-        return {"fullscreen": {"complete": False, "reason": "already-fullscreen-at-start"},
-                "windowed": {"complete": False, "reason": "transition-not-observed"}}
+        return {"fullscreen": incomplete("already-fullscreen-at-start"),
+                "windowed": incomplete("transition-not-observed")}
 
-    def observe(expected, predicate):
+    def observe(expected):
+        # wait_for_function uses scheduled string evaluation in the pinned
+        # Playwright browser. The private runtime permits WASM, not arbitrary
+        # JavaScript eval. Direct owner-thread observations work without
+        # weakening CSP and keep the browser dispatcher pumping.
+        deadline = time.monotonic() + 30
+        observed = False
         try:
-            page.wait_for_function(predicate, timeout=30000, polling=100)
-        except BrowserTimeout:
+            while True:
+                state = page.evaluate(state_predicate)
+                remaining_ms = (deadline - time.monotonic()) * 1000
+                if type(state) is not bool:
+                    break
+                if remaining_ms < 0:
+                    break
+                if state is expected:
+                    observed = True
+                    break
+                if remaining_ms == 0:
+                    break
+                page.wait_for_timeout(min(100, remaining_ms))
+        except BrowserError:
+            state = None
+        if not observed:
             verify_boundary()
-            return {"complete": False, "reason": "fullscreen-entry-timeout" if expected
-                    else "fullscreen-exit-timeout"}
+            reason = ("fullscreen-observation-unavailable" if type(state) is not bool
+                      else "fullscreen-entry-timeout" if expected else "fullscreen-exit-timeout")
+            return incomplete(reason), False
         # Allow the ordinary browser fullscreen transition to settle, then
         # recheck state in the sample itself. Do not force focus or geometry.
-        page.wait_for_timeout(1000)
+        # A diagnostic browser error may be recoverable; the independent
+        # boundary check must still succeed before manual play/save continues.
+        try:
+            page.wait_for_timeout(1000)
+        except BrowserError:
+            verify_boundary()
+            return incomplete("fullscreen-sample-unavailable"), True
         verify_boundary()
-        result = page.evaluate(SAMPLE, expected)
+        try:
+            result = page.evaluate(SAMPLE, expected)
+        except BrowserError:
+            result = incomplete("fullscreen-sample-unavailable")
         verify_boundary()
-        return result
+        return result, True
 
     operator("Press Enter here, then focus the browser and use its game Fullscreen control within 30 seconds: ")
-    fullscreen = observe(True, "() => !!document.fullscreenElement")
+    fullscreen, entered = observe(True)
     print("Fullscreen host observation:", fullscreen, flush=True)
+    if not entered:
+        # A windowed endpoint without an observed fullscreen entry is not a
+        # return transition. Do not run or label a second measurement as one.
+        return {"fullscreen": fullscreen, "windowed": incomplete("transition-not-observed")}
     operator("Press Enter here, then focus the browser and exit fullscreen normally within 30 seconds: ")
-    windowed = observe(False, "() => !document.fullscreenElement")
+    windowed, _ = observe(False)
     return {"fullscreen": fullscreen, "windowed": windowed}
