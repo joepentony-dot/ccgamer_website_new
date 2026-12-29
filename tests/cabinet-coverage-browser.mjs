@@ -11,7 +11,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -248,8 +248,19 @@ for(const {mobile,width,height,scale,zoom} of [
           frames(1);
         }
       };
-      const nativeFrames=focus==="congo-bongo"?congoFrames:focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
-      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo"].includes(focus)?250:400;
+      const bcFrames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          for(const [key,from,to] of [["F1",350,365],["Digit1",530,545],["Space",650,665],["Enter",810,825]])
+            machine.cia1.setKey(...KEY_MAP[key],i>=from&&i<to);
+          machine.joyPort1=0xff;
+          machine.joyPort2=i>=1000?(i%100<50?0xfe:0xff)&(i%50<25?0xef:0xff):
+            i>=750&&i<790||i>=920&&i<960?0xef:0xff;
+          frames(1);
+        }
+      };
+      const nativeFrames=focus==="bcs-quest-for-tires"?bcFrames:focus==="congo-bongo"?congoFrames:focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
+      const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires"].includes(focus)?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
       if(mobile)handle.select(game);
@@ -277,7 +288,7 @@ for(const {mobile,width,height,scale,zoom} of [
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
       const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","pole-position","congo-bongo"].includes(slug);
-      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong","bcs-quest-for-tires"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       if(focus==="uridium"){
         // The real native score owner must not confirm twice from a held PAL frame.
@@ -309,6 +320,19 @@ for(const {mobile,width,height,scale,zoom} of [
           const limit=performance.now()+3000;
           while(points()!==expected){
             if(performance.now()>limit)throw Error("Le Mans native score did not render: "+expected);
+            await new Promise(r=>setTimeout(r,30));
+          }
+          start=end+1;
+        }
+      }else if(focus==="bcs-quest-for-tires"){
+        const points=()=>status()[0]?.querySelector("strong")?.textContent;
+        if(points()!=="—")throw Error("BC title score leaked");
+        let start=menuFrame+1;
+        for(const [end,expected] of [[700,"—"],[1000,"0"],[2600,"10"],[2700,"20"],[3200,"30"]]){
+          await nativeFrames(start,end);
+          const limit=performance.now()+3000;
+          while(points()!==expected){
+            if(performance.now()>limit)throw Error("BC native display did not render "+expected+" at "+end);
             await new Promise(r=>setTimeout(r,30));
           }
           start=end+1;
@@ -377,6 +401,19 @@ for(const {mobile,width,height,scale,zoom} of [
         }
         if(omega&&status()[1]?.querySelector("strong")?.textContent!=="0")throw Error("Omega Race native high not rendered");
       }
+      const verifyBCTerminal=async()=>{
+        if(focus!=="bcs-quest-for-tires")return;
+        let start=3201;
+        for(const [end,expected] of [[3500,"—"],[3600,"0"],[3900,"20"]]){
+          await nativeFrames(start,end);
+          const limit=performance.now()+3000;
+          while(status()[0]?.querySelector("strong")?.textContent!==expected){
+            if(performance.now()>limit)throw Error("BC terminal/restart score mismatch at "+end);
+            await new Promise(r=>setTimeout(r,30));
+          }
+          start=end+1;
+        }
+      };
       const verifyCongoTerminal=async()=>{
         if(focus!=="congo-bongo")return;
         await nativeFrames(2951,3200);
@@ -440,7 +477,7 @@ for(const {mobile,width,height,scale,zoom} of [
           if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
             throw Error("Native cabinet lost verified scores while temporarily hidden");
           if(focus){
-            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":focus==="pole-position"?"1,000":focus==="congo-bongo"?"60":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
+            const expected=focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":focus==="pole-position"?"1,000":focus==="congo-bongo"?"60":focus==="bcs-quest-for-tires"?"30":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
             if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
             if(focus==="uridium"&&status()[1]?.querySelector("strong")?.textContent!=="12,000")throw Error("Uridium high changed on portrait restore");
           }
@@ -448,6 +485,7 @@ for(const {mobile,width,height,scale,zoom} of [
         await verifyDonkeyTerminal();
         await verifyPoleTerminal();
         await verifyCongoTerminal();
+        await verifyBCTerminal();
         handle.select(null);
       }else{
         if(!getComputedStyle(stage).backgroundImage.includes("blob:")||!bounds.width||
@@ -456,6 +494,7 @@ for(const {mobile,width,height,scale,zoom} of [
         await verifyDonkeyTerminal();
         await verifyPoleTerminal();
         await verifyCongoTerminal();
+        await verifyBCTerminal();
         handle.dispose();
       }
       if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);

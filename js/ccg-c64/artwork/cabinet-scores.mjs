@@ -448,7 +448,41 @@ export function readCongoBongoDisplay(machine){
   return {score,high:null};
 }
 
+// BC's Quest for Tires: only the observed single-player active HUD of
+// the exact approved CRT. GAME/OVER replaces the speed field at rest;
+// never interpret the independent retained HIGH-SCORE as player points.
+export function readBCQuestDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0||regs?.[17]!==27||regs[22]!==224||
+     regs[24]!==21||![7,31].includes(regs[21])||regs[32]!==0||regs[33]!==0||
+     ram[0x314]!==0x32||ram[0x315]!==0x92)return null;
+  const base=0x400;
+  for(const [offset,glyphs] of [
+    [848,[23,8,5,5,12,19]], [855,[19,16,5,5,4]], [862,[19,3,15,18,5]],
+    [869,[8,9,7,8,45,19,3,15,18,5]],
+    [881,[16,12,1,25,5,18,49]], [921,[16,12,1,25,5,18,50]]
+  ])for(let i=0;i<glyphs.length;i++)
+    if(ram[base+offset+i]!==glyphs[i]||(colors[offset+i]&15)!==1)return null;
+  if(ram[base+890]!==48||ram[base+891]<48||ram[base+891]>52||
+     ram[base+897]<49||ram[base+897]>57||ram[base+898]<48||ram[base+898]>57||
+     ram[base+930]!==48||ram[base+931]!==48)return null;
+  // Blank elsewhere in the observed single-player speed fields.
+  for(const offset of [896,899,936,937,938,939])
+    if(ram[base+offset]!==32)return null;
+  let score=0;
+  for(let i=0;i<5;i++){
+    const digit=ram[base+902+i]-48;
+    if(digit<0||digit>9||(colors[902+i]&15)!==1||ram[base+942+i]!==48)return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["bcs-quest-for-tires",{id:"owner-crt-bcs-quest-for-tires",sha256:"c3e16e34157e2f3cf5e8eedf86e98a118aae272385ca84fc986c1c666c8ea40e",
+    bytes:16464,read:readBCQuestDisplay,label:"PLAYER 1",highLabel:null}],
   ["congo-bongo",{id:"owner-crt-congo-bongo",sha256:"69ebaf90fbb5b19d55602fb5470eeb21058f4f8ec4099c138fdfd35a82083b80",
     bytes:16464,read:readCongoBongoDisplay,label:"GAME SCORE",highLabel:null}],
   ["pole-position",{id:"owner-crt-pole-position",sha256:"575bd0898ca9432eac48a45554cc79c00c6db83114f5e2ab30d1e9d917ed2e9a",

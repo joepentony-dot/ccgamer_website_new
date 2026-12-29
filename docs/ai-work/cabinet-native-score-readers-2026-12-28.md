@@ -1317,3 +1317,96 @@ no PR, ref, production/cache, score, rank, permissions or media changes.
 Master Control remains sole integration/release owner; four Arena
 boards retain priority. FaceOff remains excluded pending
 owner-authorised reference 1541 DOS firmware.
+
+## Sixteenth reader — BC's Quest for Tires (29 December 2026 00:07 GMT)
+
+Exact source continuation from detached Congo Bongo checkpoint
+295a9e657b703a290b1ea7c15ccd284ff081d74b, tree
+aa461360953d7a4be4a9e98c41a37f8340c679b7; still zero behind
+accepted #3487 R505 main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77
+(5/5 actual push workflows). Prior 15 reader implementations retained.
+
+- Approved selected 16,464-byte owner-crt-bcs-quest-for-tires, SHA-256
+  c3e16e34157e2f3cf5e8eedf86e98a118aae272385ca84fc986c1c666c8ea40e,
+  exact Git blob 260a7b61b5c0f38c97fc03201dca8cae1e868ed8.
+  Existing approved overlay SHA-256
+  c429f998a19db0ab4edcbd48a9af029fb8faadf57b590c243cea2f953877f31e,
+  Git blob 605f2f28a68d5dd38a3c83f7073106c788ae87b4.
+- Actual visible white WHEELS / SPEED / SCORE / HIGH-SCORE and
+  PLAYER1 / PLAYER2 HUD at screen $0400, rows 21–23.
+  Five native player digits $0786..$078a (screen offsets 902..906).
+  Require exact VIC/IRQ, observed sprite masks, HUD labels and
+  white glyphs, remaining wheels 00..04, active decimal speed,
+  inactive player two zero and blank player-two speed. GAME / OVER
+  replaces the speed when terminal; native score clears while
+  HIGH-SCORE can retain a positive prior score. Do not display
+  HIGH-SCORE, personal best or rank. No independent native score
+  mirror established. This is the observed single-player board;
+  two-player, higher scores, alternate visual stages and isolated
+  death-animation semantics were not independently qualified.
+- Exploratory first inputs (4,500 frames per port): F1 350–364,
+  Digit1 530–544, Space 650–664, Enter 810–824, fire 750–789 and
+  920–959, from 1000 alternate fire i%24<12 and direction
+  i%600<150 right, <300 left, <450 up, otherwise down. Port two
+  game started but no positive scores; alternate port stayed
+  GAME OVER. Three new 6,500-frame port-two variants kept the
+  startup and changed only input from 1000: up i%70<35 plus right
+  (zero), up i%100<50 plus fire i%50<25 (0→10→20→30, restart
+  0→10→20→30→40→50→60→0), right plus up i%85<12 (10).
+  All normal joystick/keyboard, no RAM writes in gameplay.
+- Final original exact source replay
+  `node tests/bcs-quest-for-tires-native-display.mjs play|steady|idle|port1`
+  passed **20,000 native PAL frames**:
+  play 6,500/5,544 valid/3,541 positive, peak 60; first positive
+  frame 2559, 20 at 2657, 30 at 3156, fresh 0 at 3524,
+  10 at 3722, 20 at 3820, 30 at 4465, 40 at 5025, 50 at 5560,
+  60 at 6156, fresh 0 at 6475. 335 GAME OVER frames withheld,
+  74 with retained positive native high. Steady 4,500/2,393 valid/
+  2,124 positive, peak 10 (first 1043); 1,563 GAME OVER frames
+  withheld incl 1,302 retained positive high. Idle and alternate
+  port 4,500 each every frame withheld (4,010 and 4,009 actual
+  GAME OVER respectively). All four cold resets withheld.
+  Malformed HUD/color/speed/wheel/alternate-player/IRQ copies
+  rejected on actual positive frame 2700, native original intact.
+  34/34 units including all 448 exact catalogue selections in both
+  layouts, exact media/approval restrictions, restart, stale
+  owner and retained high exclusion. Reader/replay/browser syntax passed.
+- Original focused browser harness now has
+  `--bcs-quest-for-tires-native` (blob 5a064f08699cf078587a24ba6cc8cb6e9eecd054);
+  exact final replay samples confirmed all ten planned native
+  score boundaries independently: 700 withheld, 1000 zero,
+  2600 10, 2700 20, 3200 30, 3500 withheld, 3600 zero with
+  retained high, 3900 20, 6200 60, 6500 zero. The actual focused
+  browser case uses the first eight and restores portrait at 30
+  before checking terminal/restart. All prior focus, actual
+  six-size CDP keyboard and header assertions, full 448 image
+  geometry/CSP and cleanup remain unchanged. Chromium wrapper target
+  still missing; Pole Position, Congo Bongo and BC require actual
+  original focused Chromium execution before integration. No full
+  candidate 448, live or physical-device qualification claimed.
+
+### Gateway to Apshai exploration (still not tracked)
+
+Exact selected authorised 16,464-byte owner-crt-gateway-to-apshai,
+SHA-256 84c4e2545a0f934e877fe3b067af17adcdcba3a05828bcf3a9de5ad83b9b7065,
+Git blob 3846aba84c46333de6027ea6bc30d1aae6b20177.
+Existing overlay SHA-256 b4812693a8d788658be5fb8daaac488bd98f73d10260b817d01844970b7f3501,
+Git blob 6a7ada003f57ace00ee128612081c599fa61b26a.
+Two 4,500-frame exploratory normal-input runs using the same
+initial input sequence above: port one remained HIT TRIGGER TO
+GO ON, port two opened equipment and entered a genuine level-01
+room, time decreased to 89 in visible HUD (frame 4000), score
+000000. New distinct 6,500-frame port-two variant uses the
+same startup, from 1000 direction i%1000<250 right, <500 up,
+<750 left, else down, fire i%40<20 and F3 i%250<20.
+Entered room and moved player; frame 6500 visible level 01,
+time 78, score 000000. No genuine positive points verified;
+neither time nor level is a score. Keep untracked; avoid
+repeating these exact exploratory probes. No raw media,
+firmware, original game art or screenshots added.
+
+Cumulative SIXTEEN candidate readers, 432 remaining NOT TRACKED;
+only original Uridium live. No PR, ref, cache, production,
+permission, score, rank or media changes, £0. Master Control
+remains sole release owner; four Arena boards priority. FaceOff
+remains excluded pending authorised reference 1541 DOS firmware.
