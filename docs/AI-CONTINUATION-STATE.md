@@ -1,3 +1,131 @@
+## 29 December 2026 · Arena qualification on R510
+
+Joe authorised one PR, independent code and security reviews with refresh, and protected release of the client fixes through Master Control at £0. Keep Dropzone and Paradroid public scoring and private pilot OFF. Crossfire stays available. Aztec Challenge remains deferred and cannot block the other boards. No further cabinet score rollout. Future candidates should combine arcade competition with excellent desktop artwork.
+
+Reconciled the 30 paths from 1a0812f6420fa3f23ab994b08b4c4e99bbb959bb with R510 main 703d978bd598636e84a06996b3b788e030185b9d. Keep the ratings and R511 release order, then reconcile with the accepted main, verify the worker version and complete all required checks before protected release. Genuine signed-in gameplay and separate per-game activation decisions are still outstanding. See docs/ai-work/high-score-arena-crossfire.md.
+
+## 29 December 2026 · Arena reconciled with merged #3493 and rollback rehearsed
+
+At 12:01 GMT main c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 matched the cabinet base used for rehearsal. Detached candidate a632b1c530c3199e05523d055034900a0f43767d recreated the exact 30-file Arena delta from 852fe3d34c12ed02b8b6f5bdc29db40adb28217d with that single main parent. The previous v373 to provisional v374 upgrade evidence applies to the same tree. The reverse file operation restored the exact main tree. In a new offline simulation the restored v373 worker served the emulator entry and all 15 scoped modules twice, including once offline. A missing cleanup control failed as intended.
+
+Next present the 30-file delta for Master Control qualification after confirming fresh main and worker. Preserve full CI, independent code and security reviews, renewed ready review, performance, rollback and deployment gates. Crossfire alone public per prior evidence. Dropzone and Paradroid need genuine signed-in gameplay and separate activation authority. Pilot off, Aztec deferred. No PR, branch, production, account, score, database or access changes.
+
+## 29 December 2026 · Offline Arena and cabinet cache compatibility
+
+R509 candidate 4b0cd3b218993cb0ccb3c769ec06a09a280f2d15 preserves the Dropzone and Paradroid work in e18ed6006a01a240770cc7a67473fe35f5b2921b on 61bb7964727ef51901cb99d2ceb65ce137d4b379. Its provisional v372 worker is too old to follow cabinet #3493. At 11:00 GMT #3493 was open at 2ce13f9669402c6d68d3e724f9846221f6e3d558. This detached rehearsal uses that exact head, a v373 predecessor and provisional v374. The new guard refused v372, and the simulated v373 to v374 upgrade passed. No PR edits, release, live requests or access changes. Crossfire alone public per prior receipt. Pilot off. Aztec parked.
+
+Next compare the actual merged cabinet tree, main and worker before Master Control integration. Reuse this rehearsal only for matching inputs. Keep hosted CI, independent code and security review, renewed ready review, performance, rollback and deployment checks. Genuine signed-in gameplay and separate per-game authorisation remain outstanding.
+
+## 29 December 2026 · Dropzone and Paradroid Top 10 cooldown
+
+Offline follow-up to eb141e697aec0e3ba9870ad6815295131082a92d. A device clock correction could silence Top 10 refresh for an hour or let focus trigger a second read too soon. Both games now use elapsed browser time for the existing ten-second cooldown. Eight new mounted cases failed on the parent and passed with the fix. All 26 affected checks passed. No public flag, pilot, account, submission, Crossfire or Aztec code changes.
+
+Main e35077c928b343429d51a242443c93b3a1e5a99a still used worker v371 at 09:59 GMT. Candidate v372 remains provisional. Crossfire alone public per last receipt. Next compare the worker and import paths with fresh main before Master Control integration. Preserve hosted CI, independent code and security review, renewed ready review, performance, rollback and deployment checks. Genuine signed-in play and separate per-game authorisation remain outstanding.
+
+## 29 December 2026 · Dropzone and Paradroid private best after a failed refresh
+
+Detached Arena checkpoint ea3268863cda21a0ff45cff00ab408a2d8ff1775 reconciles 8441e1bcb2f80ed7fc7f5ad0451e7ba3e99aed4b with R508 main e35077c928b343429d51a242443c93b3a1e5a99a. Only the continuation log overlapped. Both tree constructions matched 0f8a45de9b55f948c54672f989df3cf4be6bf00e. All 30 Arena paths carried over, including provisional worker v372 over v371.
+
+The follow-up preserves the last confirmed personal best as a lower bound when a refresh returns no usable result. Both games hide the number until a qualifying private read arrives. Changing members clears the bound. Six stale responses reproduced the fault before the fix. All eight new cases and 128 related checks passed offline. Crossfire alone public per prior evidence. Pilot off, no Aztec runs, no production or access changes. Next recheck main and the worker before Master Control integration, then qualify the candidate with all required CI, reviews and release gates. Genuine signed-in gameplay and separate activation authority remain outstanding.
+
+## 29 December 2026 · Dropzone and Paradroid results before another FIRE
+
+Offline fix 258f4fd4ea890a43a66ad4d693f9bf5b7cb961f7 follows 04d3dd9e946de547e1b4a495ad7c7253840cffa7. Both games now ask the player to wait while the result is pending and explain a confirmed unsaved score before the next FIRE. A temporary busy reply followed by acceptance cleared the wait and refreshed the Top 10 and personal best once each. Eight new cases and 119 related checks passed across the revisions. No change to admission, retry policy or score submission.
+
+At 08:02 GMT main was still f55acfc58a13a8e06c0abe5e1fedf868fdb23747 with worker v371. The detached candidate keeps the same 30 paths and provisional v372. Crossfire alone public per prior evidence. Pilot off. No branch changes, production activity, access changes or Aztec runs. Next compare fresh main and cache with this candidate for Master Control qualification. Retain all hosted checks, independent code and security reviews, renewed ready review, performance, rollback, post-deployment verification and separate genuine gameplay and activation gates.
+
+## 29 December 2026 · Lost reply recovery across device clock changes
+
+Offline fix edcfad6f6a58be09c5756e2aecec30695e304ba4 on 4a28b8a5aa77961a6532e4905714517b84cfd198. After an uncertain finish, changing the clock backwards could strand both Dropzone and Paradroid in receipt checking and prevent a fresh game. Both now recover through status reads or end the wait unconfirmed at the existing deadline. No finish resubmission. Six mounted cases, four timing cases and 131 adjacent checks passed. The timing tests are the only additional path beyond the prior 29.
+
+At 07:04 GMT main was still f55acfc58a13a8e06c0abe5e1fedf868fdb23747, worker v371. Candidate v372 remains provisional. Crossfire is the only public leaderboard per existing evidence. Pilot off and Aztec deferred. No access, production, shared branch or workflow change. Next verify fresh main and the shared cache number for Master Control and present the 30-path candidate for coordinated qualification. Preserve all hosted checks, performance, independent code and security reviews, renewed ready review, rollback and post-deployment checks. Genuine signed-in acceptance and separate per-game activation approval are outstanding.
+
+## 29 December 2026 · Arena reconciled after cabinet #3489
+
+Cabinet #3489 merged at 05:53:38 GMT as f55acfc58a13a8e06c0abe5e1fedf868fdb23747. The actual tree matched 1582dd360fec336dcebfa550fb7ef4685699d18a. Detached Arena commit 00d44d531459b4440a500e1242fe37b0db97bcbe uses that squash as its only parent. All 29 paths from 854c4e30396eb5282c1bff128729ca1243f4e531 reproduced the exact candidate tree d3cd990d8706bce174e2df89f605f64beae2da9a. This replaces the pending cabinet dependency in earlier notes.
+
+Offline only. Expanded the delivery test for older tabs and the updated Dropzone and Paradroid panel. Four checks passed and a stale response control was caught. No further runtime change, branch movement, release, hosted jobs, score or access changes. Crossfire alone public per previous evidence. Pilot off, Aztec deferred.
+
+Next compare fresh main with f55acfc58a13a8e06c0abe5e1fedf868fdb23747 and check the shared cache number before Master Control integration. If either changed, reconcile the delta first. Keep v372 provisional. Preserve required CI, independent code and security reviews, renewed ready review, performance, rollback, exact deployment and postpush checks. Genuine signed-in play and separate activation authority remain outstanding for both games.
+
+## 29 December 2026 · Ranked start waits in Dropzone and Paradroid
+
+Detached work following 909ae4a6c8a2b5d6ccd7c797cb747fb00bb828ca. Checkpoint 3b36cc1eb2a477424454484a416b4d5dd6ed7479 corrected stale retry notices. The final refinement shows TRY AGAIN SHORTLY during the last 30 seconds and accounts for a backwards clock correction. Expiry prompts a new FIRE and never starts a game, grants access, retries a request or submits a score. The server still decides admission. Ten focused and 167 related offline cases passed across the two revisions, including Crossfire regression coverage.
+
+Main was 6ffbcc6687454f2e3e5e465bed829871cd02fe19 at 05:05 GMT. Cabinet #3489 was still open on 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856 at dependency check. Next compare its actual merged tree with 1582dd360fec336dcebfa550fb7ef4685699d18a. If identical and still current, reconcile the candidate with the real main parent and verify the 29 paths and provisional v372 cache. If different, review the dependency delta first. Preserve all mandatory hosted checks, independent code and security review, ready review, performance, rollback, Master Control release coordination and post-deployment checks. Genuine signed-in qualification and separate per-game activation approval remain outstanding. Crossfire alone public per prior evidence, private pilot off, Aztec deferred. No release, branch change, hosted run, score or access write.
+
+## 29 December 2026 · Private best verification after rapid replay
+
+Offline fix 3f42fed36f966ad16fe89a466a39b1c274abab25 on 07f75436b54c9d34e7a9dbed638c257778109453. Ten focused tests and 145 adjacent checks passed, including 38 Crossfire cases. Both mounted games preserved the better private result when a lower replay completed first, without another request. A score receipt alone never supplies a displayed personal best.
+
+Main remained 6ffbcc6687454f2e3e5e465bed829871cd02fe19 at 04:02 GMT. This detached series depends on unmerged cabinet #3489 at 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856. Compare its actual squash tree with 1582dd360fec336dcebfa550fb7ef4685699d18a before integration. If still identical and current, use the candidate tree with the real main parent and recheck the 29 paths and cache. Otherwise reconcile the changed dependencies. Master Control owns release coordination. Preserve hosted checks, independent reviews, ready review, performance, rollback, deployment verification, genuine gameplay and separate activation approval. No grant, score write, branch movement or live change. Crossfire alone public per prior receipt. Aztec deferred.
+
+## 29 December 2026 · Delayed private best across a lower replay
+
+Offline on 07f75436b54c9d34e7a9dbed638c257778109453, cabinet base 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856 still open on main 6ffbcc6687454f2e3e5e465bed829871cd02fe19 at 03:59 GMT. A lower second finish or a zero followed by focus could let a stale read replace the pending first personal best. Reproduced in both cabinets. For Dropzone and Paradroid only, keep a member-specific lower bound from a confirmed result until a matching or higher private read arrives. It cannot populate the display. Membership changes clear the bound. No additional reads or writes. New tests 10/10 offline. No real scores, access changes, pilot, deployment or Aztec gameplay.
+
+Next check adjacent personal best, guest, focus and replay behaviour. Master Control owns all releases. Compare the actual cabinet merge tree before any use. No hosted verification, signed-in acceptance or activation implied.
+
+## 29 December 2026 · Membership retry on the R506 cabinet base
+
+Standalone Arena a897099694e58ee5058cab94403f5198c459ac85 adds FIRE recovery when membership is stuck checking. Dropzone and Paradroid no longer need a tab switch to retry. A retry cannot start play. A fresh FIRE press after recovery still goes through the normal guest, consent and session gates. Offline checks passed 9 new, 205 adjacent and 5 delivery checks.
+
+At 03:07 GMT main 6ffbcc6687454f2e3e5e465bed829871cd02fe19 had R506 and cabinet #3489 was open at 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856. This detached candidate is based on that unmerged cabinet head. No shared branch moved. Crossfire alone public per prior verified receipt. No access change, pilot, score writes or Aztec gameplay.
+
+Next compare the actual merged cabinet tree with 1582dd360fec336dcebfa550fb7ef4685699d18a. If the observed tree matches and is still current, reuse only the candidate tree on a new single parent at real main after verifying the delta and cache. Otherwise reconcile changed dependencies first. Do not promote this detached commit itself. Master Control owns releases. Preserve mandatory CI, performance, independent code, security and renewed ready reviews, rollback and deployment checks. Genuine signed-in qualification and per-game approval remain outstanding.
+
+## 29 December 2026 · Recover a failed membership check on FIRE
+
+Offline Arena work on 2b508d10e919db2bf2139e043d77d05f7d2ada1b. Dropzone offered a retry but only read the existing checking state. Paradroid also stayed blocked until an external refresh. At the start boundary a fresh FIRE edge now asks participation to recheck a failed lookup. A healthy pending read has ten seconds before it may be superseded. Manual retries are limited to one per second. A later FIRE press is required, with the ordinary session and consent checks. No timer, automatic start, access change or new endpoint.
+
+Nine new offline checks passed, including a guest and opted-out member staying local, both games completing a ranked fixture and refreshing after recovery, stale answers at four lookup steps, sign-out and throttling. No real gameplay or scoring. Pilot off and Aztec work deferred. Reconcile with current main 6ffbcc6687454f2e3e5e465bed829871cd02fe19 and the changed cabinet head before hosted qualification. Keep all release gates.
+
+## 29 December 2026 · Arena delivery after the cabinet cache change
+
+Detached rehearsal 440e801ac7ac683cdfeb405fedb91053abfc9654 combined Arena 2b508d10e919db2bf2139e043d77d05f7d2ada1b with #3489 dcdbde52109091891c89e332140b346549cd0d1a. At 02:03 GMT #3489 was still open on main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. All 50 paths matched. Provisional v372 removed the v371 code, shell and page caches, fetched six current modules once apiece and reused all six on replay. Static import and cache pin passed. No branch changes, PR, release, pilot, production reads or writes. Crossfire alone public per prior verified receipt. Dropzone and Paradroid remain disabled and Aztec gameplay is parked.
+
+Next compare the actual landed cabinet tree to 503070723eba0930dd271c4e1621cd34505be562 before preparing the Arena change on real main. Do not advance a branch to the rehearsal. Master Control owns release coordination. Keep the hosted, performance, independent code and security, renewed ready, rollback and deployment checks. Activation separately requires genuine native and authenticated gameplay and owner approval.
+
+## 29 December 2026 · Offline Arena rehearsal after cabinet #3489
+
+Original Arena 2b508d10e919db2bf2139e043d77d05f7d2ada1b and cabinet dcdbde52109091891c89e332140b346549cd0d1a share main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Isolated rehearsal only. Retained the cabinet readers, reconciled the three overlapping files and reserved no release slot. Arena would advance the cabinet worker from v371 to provisional v372 with the corresponding exact test expectation. Neither head has been advanced. Do not publish this merge commit or copy its ancestry after a squash.
+
+Next check the offline upgrade from the cabinet cache. Before integration compare the actual landed tree with the cabinet input, re-evaluate the current worker and rebuild on the real main. Keep all review and release gates. No score, account, pilot or activation changes.
+
+## 29 December 2026 · Dropzone and Paradroid FIRE retry after stalled auth
+
+Offline transport fix e05a3f5e8eefd4bbfd4479de95dea585911a9a1f on 04e6597496bc3bfe5f994a21a9875efeb748957f. After a zero finish, a missing client or session answer no longer holds ranked FIRE indefinitely. Both mounted cabinets offered retry at ten seconds, ignored the late answer and held FIRE, then accepted a fresh press and refreshed Top 10 and personal best once after the next positive finish. 452 distinct targeted offline tests passed including shared Crossfire safeguards. Main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77 at 01:04 GMT. Only Crossfire public per prior verified receipt. No live change, pilot or Aztec work.
+
+Next reconcile the cumulative candidate and provisional cache with current main through Master Control before hosted qualification. Preserve required CI, independent code, security and ready reviews, performance, rollback, deployment checks and Joe’s genuine signed-in acceptance. Keep scoring closed for Dropzone and Paradroid pending separate authorisation.
+
+## 29 December 2026 · Paradroid paused receipts and cabinet departure
+
+Offline candidate 5314e70dc0ad59e9d14c1490889daced24b001ca includes c17f7481325880d9a82a3cd9a7bced89572beda4. Paradroid now updates desktop and phone score messages when a result arrives without another frame. Dropzone and Paradroid avoid starting stale automatic reads after a switch, including a switch during session lookup. 456 distinct targeted checks passed with local fixtures. At 00:05 GMT main remained 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. No release or production changes. Crossfire alone public per prior readback, private pilot off, Aztec parked. Next reconcile main and shared cache with Master Control for a single review candidate. Hosted CI, independent reviews, rollout verification and genuine signed-in gameplay remain separate gates.
+
+## 28 December 2026 · Same-member personal best after replay
+
+Detached fix 56220ea450115e9d6eceb23c2484f47b2c0aeca0 after 5f76f3c95e3f6e3b06ad4934302f500e9e27d901. At 23:07 GMT main remained 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Stale private reads could lower a confirmed best or block the automatic improvement after an accepted finish. 17 regressions reproduced with the parent panel. All 20 new and 161 affected offline tests passed on the fix. No extra requests, submission or access changes. The previous live readback has only Crossfire public. Keep the pilot off and Aztec parked. Next coordinate the cumulative candidate with Master Control after fresh main and cache reconciliation. Hosted checks, independent reviews, deployment checks and genuine signed-in acceptance remain separate.
+
+## 28 December 2026 · Dropzone and Paradroid browser cache candidate
+
+Detached Arena candidate 59ca42d728dec8cc654489a9fbdc7bb539e75fe4 on 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. The replay and automatic refresh fixes now share revision 20261228_arena_replay_v1 and provisional worker code cache v371. Offline checks passed 40/40. A local worker simulation verified five fresh loads and ten cache hits. No branch movement, deployment, score writes, pilot or access changes. Crossfire alone is public per the 21:58 GMT aggregate. Aztec remains deferred. Next compare fresh main and the worker version before coordinating a review branch with Master Control. Full CI, independent reviews, deployment verification and genuine signed-in per-game acceptance remain outstanding.
+
+## 28 December 2026 · Dropzone and Paradroid recovery of expired result reads
+
+Detached fix 33ddb76a40e0ca4dd5b55df0946f3e94ae1336da, after 775ea0797bc91fb0d14a6955bd6a9dd7643686a0 on 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. One retry for a timed-out post-acceptance read. 38 new offline cases, 358 affected checks and a separate two-game original Dropzone cartridge run passed with isolated responses. The 20:59 GMT aggregate confirmed only Crossfire publicly enabled and no pilot. No production changes. Next reconcile the cumulative Arena module and worker cache versions with fresh main before independent review through Master Control. No authenticated acceptance implied.
+
+## 28 December 2026 · Dropzone and Paradroid replay refresh
+
+Isolated Arena integration of 759a1b9b79350a65ed97e7aa42019ed01bee7272 with 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Source and test content identical to the detached fix. 206/206 related offline checks and the separate delayed-acknowledgement two-game Dropzone cartridge probe passed. Reads already timed out before FIRE still need recovery. Next cover recovery of missed refreshes without submitting a score again. No active pilot or production change. Public scoring still requires the full per-game gates.
+
+## 28 December 2026 · Paradroid automatic refresh during rapid FIRE replay
+
+Detached Arena fix 2c6630d11530c64738281ac9b7a105ab5a6920ea follows 696facc65fbe9fefaf19bb4d04361167e5b6512c on 9695a367592efac3600aee3a9d11aad3e929437a. Nine mounted cases and 228 related checks passed offline. Only Crossfire was publicly enabled at the 19:03 GMT aggregate read. Dropzone and Paradroid remain disabled. No pilot, release, real account play or production writes. Next check Dropzone's own host for the same interruption at the restart legend. Preserve the separate manual evidence and parked Aztec work.
+
+## 28 December 2026 · Arena repeat-play receipt qualification, offline only
+
+On 9695a367592efac3600aee3a9d11aad3e929437a, detached change 384f6ace4b9b03fc5fae660f22caad1cce0ed4f7 separates a previous ranked receipt from a later local game during a delayed personal-best refresh. 137 selected UI and controller cases and 2 cartridge integrations passed offline. The strengthened mounted Dropzone assertion also passed separately. No release, pilot, flags, score writes or registration changes. Only Crossfire public. Keep Aztec parked. Next cover the delayed private response across a mounted Paradroid briefing and FIRE replay. Preserve all release and genuine acceptance gates.
+
 ## 29 December 2026 · R510 #3494 merchant integration
 
 79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.

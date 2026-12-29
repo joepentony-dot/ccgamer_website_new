@@ -497,6 +497,46 @@ test('cabinet scores mirror initial, live, final and reset values; default-off s
  }
 });
 
+import {mountParadroidRankedCabinet} from '../js/ccg-c64/arena/games/paradroid/ranked-cabinet.mjs';
+import {createArenaSupabaseTransport} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
+for(const game of ['Dropzone','Paradroid']){
+ for(const change of ['back during read','back before click','forward before focus','back before poll']){
+  test(game+' Top 10 cooldown / '+change,async t=>{
+   t.mock.timers.enable({apis:['setTimeout']});
+   let wall=Date.now(),elapsed=0;
+   t.mock.method(Date,'now',()=>wall);
+   t.mock.method(performance,'now',()=>elapsed);
+   const advance=async ms=>{elapsed+=ms;wall+=ms;t.mock.timers.tick(ms);await turn();};
+   const x=setup({guest:true});
+   x.doc.visibilityState='visible';
+   const cabinet=game==='Dropzone'?await dropFixture(x).mount():mountParadroidRankedCabinet({
+    doc:x.doc,stage:x.stage,board:x.doc.createElement('div'),mediaVerified:true,
+    makeTransport:options=>createArenaSupabaseTransport({...options,fetchImpl:x.scoreFetchImpl})
+   });
+   assert(cabinet);t.after(()=>cabinet.dispose());
+   await until(()=>actions(x).length===1,'initial board');await turn();
+   click(x,'REFRESH TOP 10');
+   if(change==='back during read')wall-=3600000;
+   await turn();assert.deepEqual(actions(x),['board','board']);
+   if(change==='forward before focus'){
+    wall+=3600000;
+    await advance(9999);x.win.dispatchEvent(new Event('focus'));await turn();
+    assert.equal(actions(x).length,2,'focus cannot shorten the ten-second cooldown');
+    await advance(1);
+   }else{
+    if(change!=='back during read')wall-=3600000;
+    await advance(10000);
+   }
+   assert.equal(button(x,'REFRESH TOP 10').disabled,false,'ready after ten seconds');
+   if(change==='back before poll')await advance(20000);
+   else click(x,'REFRESH TOP 10');
+   await turn();
+   assert.deepEqual(actions(x),['board','board','board']);
+   assert.equal(x.bestReads.length,0);
+  });
+ }
+}
+
 test('both community boards offer a guest-only read refresh with bounded duplicate clicks',async()=>{
  for(const game of ['crossfire','dropzone']){
   const x=setup({guest:true}),f=game==='dropzone'?dropFixture(x):null;
@@ -1326,8 +1366,9 @@ for(const game of ['Crossfire','Dropzone']){
 // A later focus read races the same game's slow automatic board and PB.
 // Each response is captured at dispatch and delivered through the real client.
 for(const game of ['Crossfire','Dropzone']){
- for(const order of ['focus first','automatic first','sign out']){
-  test(game+' keeps the newer focus snapshot / '+order,async t=>{
+ for(const order of ['focus first','automatic first','sign out','stale focus first','stale focus last']){
+  const stale=order.startsWith('stale focus');
+  test(game+(stale?' preserves the confirmed private best / ':' keeps the newer focus snapshot / ')+order,async t=>{
    const x=setup({personalBest:true}),paint=captureArenaPaint(x),fetchFixture=x.scoreFetchImpl;
    const counts={board:0,best:0},held={};
    x.scoreFetchImpl=async(url,options)=>{
@@ -1338,9 +1379,11 @@ for(const game of ['Crossfire','Dropzone']){
     if(n===1)return response;
     const wait=Promise.withResolvers();held[kind+n]=wait;await wait.promise;
     if(n===2)return response;
+    // A delayed replica may still report a previous private best.
+    if(stale&&kind==='best')return json({score:200,achievedAt:'2026-12-27T12:00:00Z'});
     // A later snapshot from another session of the same fixture member.
     const point={score:1250,achievedAt:'2026-12-28T00:00:00Z'};
-    return json(kind==='board'?[{displayName:'Fixture Player',...point}]:point);
+    return json(kind==='board'?[{displayName:stale?'Other player':'Fixture Player',...point}]:point);
    };
    const drop=game==='Dropzone'?dropFixture(x):null;
    const c=drop?await drop.mount():await mountCrossfirePreview({...options(x),startF1:()=>true,releaseF1:()=>{}});
@@ -1363,14 +1406,18 @@ for(const game of ['Crossfire','Dropzone']){
    await until(()=>held.board3&&held.best3,'later focus reads');
    const deliver=async n=>{held['board'+n].resolve();held['best'+n].resolve();await turn();await turn();};
    if(order==='sign out')x.logout();
-   if(order==='automatic first')await deliver(2);
+   const automaticFirst=order==='automatic first'||order==='stale focus last';
+   if(automaticFirst)await deliver(2);
    await deliver(3);
-   if(order!=='automatic first')await deliver(2);
+   if(!automaticFirst)await deliver(2);
    assert.equal(paint.boards.at(-1)?.rows[0]?.score,1250);
-   assert.equal(paint.best.at(-1),order==='sign out'?null:1250);
+   assert.equal(paint.best.at(-1),order==='sign out'?null:stale?930:1250);
    if(order==='sign out'){
     assert(!paint.best.includes(930)&&!paint.best.includes(1250));
     assert(entryControl(x,'SIGN IN'));
+   }else if(stale){
+    assert(!paint.best.includes(200));
+    assert(entryControl(x,'PERSONAL BEST · 930 POINTS'));
    }else assert(entryControl(x,'PERSONAL BEST · 1,250 POINTS'));
    assert.deepEqual(counts,{board:3,best:3});
    assert.deepEqual(actions(x),['board','start','finish','board','board']);
@@ -1378,3 +1425,477 @@ for(const game of ['Crossfire','Dropzone']){
   });
  }
 }
+
+test('Dropzone late best refresh keeps the earlier receipt separate from the next local game',async t=>{
+ const x=setup({personalBest:true}),paint=captureArenaPaint(x),read=x.scoreFetchImpl,wait=Promise.withResolvers();
+ x.scoreFetchImpl=async(url,options)=>{
+  const response=await read(url,options);
+  if(url.endsWith('_personal_best')&&x.bestReads.length===3)await wait.promise;
+  return response;
+ };
+ const f=dropFixture(x),c=await f.mount();
+ t.after(()=>{wait.resolve();c.dispose();});
+ await until(()=>x.bestReads.length===1,'opening best');
+ for(const score of [930,280]){
+  f.title(c);await turn();
+  await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'armed');
+  f.tick(c,0);f.tick(c,score);f.tick(c,score,true,25);
+  if(score===930){
+   await until(()=>entryControl(x,'PERSONAL BEST · 930 POINTS'),'first best');
+   c.filterNativeFire(0xff);
+  }
+ }
+ await until(()=>x.bestReads.length===3,'second best pending');
+ f.tick(c,0);f.tick(c,1250);f.tick(c,1250,true,25);
+ assert(entryControl(x,'GAME OVER · 1,250 POINTS'));
+ const previous='PREVIOUS RANKED GAME · 280 POINTS · SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED';
+ assert(entryControl(x,previous)&&status(x,previous),'both receipt labels must change before the private read returns');
+ const before=paint.best.length;
+ wait.resolve();
+ await until(()=>paint.best.length>before,'delayed private best painted');
+ assert.deepEqual(paint.best.slice(before),[930]);
+ assert(entryControl(x,previous)&&status(x,previous));
+ assert.deepEqual(actions(x),['board','start','finish','board','start','finish','board']);
+ assert.equal(x.bestReads.length,3);
+ assert(entryControl(x,'PERSONAL BEST · 930 POINTS'),'local game must not inherit an unchanged-best claim');
+});
+
+for(const scenario of ['board first','best first','after zero','consent while settling','same session','newer finish','manual refresh','sign out','dispose','third FIRE','lower replay before first best']){
+ test('Dropzone quick replay with pending reads / '+scenario,async t=>{
+  const x=setup({personalBest:true}),paint=captureArenaPaint(x),fetchFixture=x.scoreFetchImpl;
+  const counts={board:0,best:0},held={};
+  x.scoreFetchImpl=async(url,options)=>{
+   const response=await fetchFixture(url,options);
+   if(scenario==='consent while settling'&&JSON.parse(options.body).p_request?.action==='cancel'){
+    held.cancel=Promise.withResolvers();await held.cancel.promise;
+   }
+   const kind=url.endsWith('_board')?'board':url.endsWith('_personal_best')?'best':null;
+   if(!kind)return response;
+   const n=++counts[kind];
+   if(scenario==='consent while settling'&&kind==='best'&&n===3){
+    // The member remains signed in. Hold the new profile read apart
+    // from the two older replies that opt-out must retire.
+    held.current=Promise.withResolvers();await held.current.promise;
+   }
+   if(scenario==='lower replay before first best'&&kind==='best'&&n===3)
+    return json({score:200,achievedAt:'2026-12-27T12:00:00Z'});
+   if(n===2||(n===3&&scenario==='third FIRE')){
+    const gate=Promise.withResolvers();
+    held[kind+n]={...gate,signal:options.signal};
+    await gate.promise;
+   }
+   if(scenario==='manual refresh'&&n===3&&kind==='board')
+    return json([{displayName:'Other',score:1250,achievedAt:'2026-12-28T00:00:00Z'}]);
+   return response;
+  };
+  const f=dropFixture(x),c=await f.mount();
+  t.after(()=>{c.dispose();for(const gate of Object.values(held))gate.resolve();});
+  const release=async(...keys)=>{
+   for(const key of keys)held[key].resolve();
+   await turn();await turn();
+  };
+  const board=()=>paint.boards.at(-1)?.rows[0]?.score;
+  const best=()=>paint.best.at(-1);
+  async function fire(){
+   c.filterNativeFire(0xff);f.title(c);
+   await startRanked(x,c);await until(()=>status(x,'STARTING GAME'),'next admission');
+   f.tick(c,0);
+  }
+  const finish=score=>{f.tick(c,score);f.tick(c,score,true,25);};
+  await until(()=>counts.board===1&&counts.best===1,'initial reads');
+  await fire();finish(930);
+  await until(()=>held.board2&&held.best2,'first settlement reads');
+  await fire();
+  assert.deepEqual(actions(x),['board','start','finish','board','start']);
+  const active='GAME IN PROGRESS · COMMUNITY SCORE NOT INDEPENDENTLY VERIFIED';
+  assert(status(x,active));
+  if(scenario==='consent while settling'){
+   finish(0);
+   await until(()=>held.cancel,'second attempt zero cancellation');
+   assert(!held.board2.signal.aborted&&!held.best2.signal.aborted);
+   const key='ccg.arena.participation.v1.'+ID;
+   x.win.localStorage.setItem(key,'no');
+   x.win.dispatchEvent(Object.assign(new Event('storage'),{key}));
+   assert(held.board2.signal.aborted&&held.best2.signal.aborted);
+   await until(()=>held.current,'fresh member read after participation changed');
+   const painted=paint.best.length;
+   await release('board2','best2','cancel');
+   assert.notEqual(board(),930);
+   assert(!paint.best.slice(painted).includes(930));
+   await release('current');
+   assert.equal(best(),930);
+   assert(entryControl(x,'ENABLE AUTOMATIC LEADERBOARDS'));
+   assert.deepEqual(actions(x),['board','start','finish','board','start','cancel']);return;
+  }
+  if(scenario==='same session')await repeatMemberSignIn(x);
+  if(scenario==='sign out'||scenario==='dispose'){
+   if(scenario==='sign out')x.logout();else c.dispose();
+   assert(held.board2.signal.aborted&&held.best2.signal.aborted);
+   await release('board2','best2');
+   assert(!paint.best.includes(930));assert.notEqual(board(),930);return;
+  }
+  if(scenario==='third FIRE'){
+   finish(1250);await until(()=>held.board3&&held.best3,'second settlement reads');
+   await fire();
+   assert(held.board2.signal.aborted&&held.best2.signal.aborted);
+   await release('board2','best2');assert(!paint.best.includes(930));assert.notEqual(board(),930);
+   await release('board3','best3');
+   assert.equal(board(),1250);assert.equal(best(),1250);assert(status(x,active));
+   assert.deepEqual(actions(x),['board','start','finish','board','start','finish','board','start']);return;
+  }
+  if(scenario==='lower replay before first best'){
+   finish(150);
+   await until(()=>counts.best===3&&board()===930,'lower replay settled');await turn();
+   const before=best(),diagnostic=x.stage.attributes['data-ccg-arena-result'];
+   const notice='SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED';
+   assert(entryControl(x,notice));
+   await release('board2','best2');
+   assert.equal(best(),930);assert.equal(before,null);
+   assert(!paint.best.includes(200));assert(entryControl(x,notice));
+   assert.equal(x.stage.attributes['data-ccg-arena-result'],diagnostic);
+   assert.deepEqual(actions(x),['board','start','finish','board','start','finish','board']);
+   assert.deepEqual(counts,{board:3,best:3});
+   return;
+  }
+  if(scenario==='newer finish'){
+   finish(1250);await until(()=>board()===1250&&best()===1250,'newer result');
+   const before=[paint.boards.length,paint.best.length];
+   await release('board2','best2');
+   assert.deepEqual([paint.boards.length,paint.best.length],before);
+   assert.equal(board(),1250);assert.equal(best(),1250);return;
+  }
+  if(scenario==='manual refresh'){
+   click(x,'REFRESH TOP 10');await until(()=>board()===1250,'manual board');
+   await release('board2','best2');
+   assert.equal(board(),1250);assert.equal(best(),930);assert(status(x,active));return;
+  }
+  const zero=async()=>{
+   finish(0);
+   await until(()=>status(x,'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN'),'zero settled');
+  };
+  if(scenario==='after zero')await zero();
+  const diagnostic=x.stage.attributes['data-ccg-arena-result'];
+  if(scenario==='best first'){
+   await release('best2');assert.equal(best(),930);assert.notEqual(board(),930);
+  }else{
+   await release('board2');assert.equal(board(),930);assert.notEqual(best(),930);
+  }
+  await release('board2','best2');
+  assert.equal(x.stage.attributes['data-ccg-arena-result'],diagnostic);
+  assert.equal(board(),930);assert.equal(best(),930);
+  if(scenario!=='after zero'){assert(status(x,active));await zero();}
+  assert(entryControl(x,'PERSONAL BEST · 930 POINTS'));
+  assert(status(x,'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN'));
+  assert.deepEqual(actions(x),['board','start','finish','board','start','cancel']);
+  assert.deepEqual(counts,{board:2,best:2});
+  assert(x.bestReads.every(r=>r.memberBearer));
+ });
+}
+
+for(const scenario of ['before FIRE','after zero','manual refresh','sign out']){
+ test('Dropzone settled timeout across restart / '+scenario,async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const x=setup({personalBest:true}),paint=captureArenaPaint(x),fixture=x.scoreFetchImpl;
+  const held=Promise.withResolvers(),counts={board:0,best:0};
+  const signals=[];
+  x.scoreFetchImpl=async(url,opts)=>{
+   const response=await fixture(url,opts);
+   const kind=url.endsWith('_board')?'board':url.endsWith('_personal_best')?'best':null;
+   if(!kind)return response;
+   const n=++counts[kind];
+   if(n===2)return new Promise((_,reject)=>{
+    opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true});
+   });
+   if(n===3){signals.push(opts.signal);await held.promise;}
+   if(n===4&&kind==='board')return json([{displayName:'Other',score:1250,achievedAt:'2026-12-28T00:00:00Z'}]);
+   return response;
+  };
+  const f=dropFixture(x),c=await f.mount();
+  t.after(()=>{c.dispose();held.resolve();});
+  async function fire(){
+   c.filterNativeFire(0xff);f.title(c);await startRanked(x,c);
+   await until(()=>status(x,'STARTING GAME'),'admitted FIRE');
+   f.tick(c,0);
+  }
+  const board=()=>paint.boards.at(-1)?.rows[0]?.score;
+  const best=()=>paint.best.at(-1);
+  await until(()=>counts.board===1&&counts.best===1,'initial reads');
+  await fire();f.tick(c,930);f.tick(c,930,true,25);
+  await until(()=>counts.board===2&&counts.best===2,'both settlement requests');
+  t.mock.timers.tick(10000);
+  await until(()=>signals.length===2,'both expired reads recovered once');
+  if(scenario==='before FIRE'){
+   held.resolve();await until(()=>board()===930&&best()===930,'recovery before FIRE');
+  }
+  await fire();
+  if(scenario==='sign out'){
+   x.logout();assert(signals.every(s=>s.aborted));
+   held.resolve();await turn();await turn();
+   assert(!paint.best.includes(930));assert.notEqual(board(),930);return;
+  }
+  f.tick(c,0,true,25);
+  const zero='GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN';
+  await until(()=>status(x,zero),'second game zero settled');
+  const manual=scenario==='manual refresh';
+  if(manual){
+   click(x,'REFRESH TOP 10');await until(()=>board()===1250,'newer manual snapshot');
+  }
+  held.resolve();await until(()=>best()===930&&board()===(manual?1250:930),'earlier score visible');
+  await turn();
+  assert.equal(board(),manual?1250:930);assert(status(x,zero));
+  assert(entryControl(x,'PERSONAL BEST · 930 POINTS'));
+  assert.deepEqual(counts,{board:manual?4:3,best:3});
+  assert.deepEqual(actions(x).filter(a=>a!=='board'),['start','finish','start','cancel']);
+  assert(x.bestReads.every(r=>r.memberBearer));
+  assert(x.requests.filter(r=>r.action==='board').every(r=>r.headers.Authorization===undefined));
+ });
+}
+
+test('Dropzone auth deadline / FIRE after zero needs a new press and refreshes once',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const x=setup({personalBest:true}),paint=captureArenaPaint(x),f=dropFixture(x),c=await f.mount();
+ t.after(()=>c.dispose());
+ await until(()=>x.bestReads.length===1&&actions(x).length===1,'opening reads');
+ f.title(c);await startRanked(x,c);
+ await until(()=>status(x,'STARTING GAME'),'first game');
+ f.tick(c,0);f.tick(c,0,true,25);
+ await until(()=>status(x,'GAME OVER · 0 POINTS · PRESS FIRE TO PLAY AGAIN'),'zero settled');
+ c.filterNativeFire(255);f.title(c);
+ const getClient=x.win.ccgSupabase.getClient,wait=Promise.withResolvers();
+ x.win.ccgSupabase.getClient=()=>wait.promise;
+ assert.equal(c.filterNativeFire(239),255);
+ await turn();t.mock.timers.tick(10000);
+ await until(()=>status(x,'SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY'),'retry prompt');
+ x.win.ccgSupabase.getClient=getClient;
+ wait.resolve(await getClient());await turn();
+ for(let i=0;i<3;i++)assert.equal(c.filterNativeFire(239),255,'held FIRE stays suppressed after timeout');
+ await turn();
+ assert.equal(c.filterNativeFire(255),255);
+ assert.deepEqual(actions(x),['board','start','cancel']);
+ assert.equal(c.filterNativeFire(239),255);
+ await until(()=>status(x,'STARTING GAME'),'fresh FIRE');
+ f.tick(c,0);f.tick(c,930);f.tick(c,930,true,25);
+ await until(()=>paint.boards.at(-1)?.rows[0]?.score===930&&paint.best.at(-1)===930,'automatic result');
+ assert.deepEqual(actions(x),['board','start','cancel','start','finish','board']);
+ assert.equal(x.bestReads.length,2);
+ assert(x.bestReads.every(r=>r.memberBearer));
+});
+
+for(const mode of ['ranked','guest','local']){
+ test('Dropzone membership retry / failed lookup then '+mode,async t=>{
+  const x=setup({personalBest:true,guest:mode==='guest'}),f=dropFixture(x);
+  if(mode==='ranked')x.win.localStorage.setItem('ccg.arena.participation.v1.'+ID,'yes');
+  const getClient=x.win.ccgSupabase.getClient;
+  let lookups=0;
+  x.win.ccgSupabase.getClient=async()=>++lookups===1?null:getClient();
+  const c=await f.mount();t.after(()=>c.dispose());
+  await turn();f.title(c);
+  assert.equal(lookups,1);assert.deepEqual(actions(x),['board']);
+  assert.equal(c.filterNativeFire(239),255);
+  await turn();
+  assert(lookups>=2,'FIRE retries the failed lookup without waiting for focus');
+  assert.equal(x.bestReads.length,mode==='guest'?0:1);
+  assert.equal(c.filterNativeFire(239),255);
+  assert.equal(c.filterNativeFire(255),255);
+  await turn();assert.deepEqual(actions(x),['board']);
+  assert.equal(c.filterNativeFire(239),255);
+  await turn();assert.equal(c.filterNativeFire(255),239);
+  f.tick(c,0);f.tick(c,930);f.tick(c,930,true,25);await turn();
+  if(mode==='ranked'){
+   assert.deepEqual(actions(x),['board','start','finish','board']);
+   assert(entryControl(x,'PERSONAL BEST · 930 POINTS'));
+  }else assert.deepEqual(actions(x),['board']);
+ });
+}
+
+for(const scenario of ['expires','sign out','opt out','reset','dispose']){
+ test('Dropzone ranked wait / '+scenario,async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()});
+  const x=setup({rateLimit:61}),f=dropFixture(x),c=await f.mount();
+  t.after(()=>c.dispose());
+  await until(()=>actions(x).length===1,'opening board');
+  f.title(c);await enableRanked(x);
+  assert.equal(c.filterNativeFire(239),255);await turn();
+  const initial='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN';
+  const retry='PRESS FIRE TO RETRY RANKED PLAY';
+  assert(status(x,initial));assert(entryControl(x,initial));
+  if(scenario==='expires'){
+   t.mock.timers.tick(1000);
+   const minute='RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 1 MIN';
+   assert(status(x,minute));assert(entryControl(x,minute));
+   assert(x.stage.before.find(el=>el.textContent.includes('Turn off automatic leaderboards to play locally.')));
+   t.mock.timers.tick(60000);await turn();
+   assert(status(x,retry));assert(entryControl(x,retry));
+   assert.equal(c.filterNativeFire(239),255);await turn();
+   assert.deepEqual(actions(x),['board','start']);
+   assert.equal(c.filterNativeFire(255),255);assert.equal(c.filterNativeFire(239),255);await turn();
+   assert.deepEqual(actions(x),['board','start','start']);
+   assert(status(x,initial),'the server can still refuse a fresh press');
+   return;
+  }
+  if(scenario==='sign out')x.logout();
+  if(scenario==='opt out')entryClick(x,'AUTOMATIC LEADERBOARDS: ON');
+  if(scenario==='reset')c.invalidate();
+  if(scenario==='dispose')c.dispose();
+  await turn();t.mock.timers.tick(61000);await turn();
+  if(scenario!=='dispose'){assert(!status(x,initial));assert(!entryControl(x,initial));}
+  assert(!status(x,retry));assert(!entryControl(x,retry));
+  assert.deepEqual(actions(x),['board','start']);
+ });
+}
+
+for(const delay of [5,60]){
+ test('Dropzone ranked wait / short notice at '+delay+' seconds',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()});
+  const x=setup({rateLimit:delay}),f=dropFixture(x),c=await f.mount();
+  t.after(()=>c.dispose());
+  await until(()=>actions(x).length===1,'opening board');
+  f.title(c);await enableRanked(x);
+  let elapsed=0;
+  x.win.performance={now:()=>elapsed};
+  assert.equal(c.filterNativeFire(239),255);await turn();
+  if(delay===60){
+   assert(status(x,'RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 1 MIN'));
+   // A corrected system clock must not extend a relative wait.
+   const wallNow=Date.now;
+   t.mock.method(Date,'now',()=>wallNow()-3600000);
+   elapsed=30000;t.mock.timers.tick(30000);
+  }
+  const short='RANKED LIMIT REACHED · TRY AGAIN SHORTLY';
+  assert(status(x,short));assert(entryControl(x,short));
+  const remaining=delay*1000-elapsed;
+  elapsed+=remaining-1;t.mock.timers.tick(remaining-1);
+  assert(status(x,short));
+  elapsed++;t.mock.timers.tick(1);await turn();
+  assert(status(x,'PRESS FIRE TO RETRY RANKED PLAY'));
+  assert.deepEqual(actions(x),['board','start']);
+ });
+}
+
+for(const outcome of ['recover','deadline','sign out']){
+ test('Dropzone receipt clock rollback / '+outcome,async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const wall=Date.now();
+  let elapsed=0,offset=0;
+  t.mock.method(Date,'now',()=>wall+elapsed+offset);
+  t.mock.method(performance,'now',()=>elapsed);
+  const x=setup({personalBest:true}),fixture=x.scoreFetchImpl,paint=captureArenaPaint(x);
+  const attempts=[];
+  x.scoreFetchImpl=async(url,opts)=>{
+   const req=JSON.parse(opts.body).p_request;
+   if(req)attempts.push(req.action);
+   if(req?.action==='status'){
+    assert.equal(req.attemptId,AID);
+    return json({status:'recorded',attemptId:AID,verification:TRUST,publicRankingUpdated:false});
+   }
+   const response=await fixture(url,opts);
+   return req?.action==='finish'?json(null):response;
+  };
+  const f=dropFixture(x),c=await f.mount();
+  t.after(()=>c.dispose());
+  await until(()=>actions(x).includes('board'),'board');f.title(c);await startRanked(x,c);
+  await until(()=>status(x,'STARTING GAME'),'admitted FIRE');
+  f.tick(c,0);f.tick(c,930);f.tick(c,930,true,25);
+  await until(()=>status(x,'CHECKING SCORE RECEIPT AUTOMATICALLY'),'missing reply');
+  offset=-7200000;
+  if(outcome==='sign out')x.logout();
+  elapsed=4999;t.mock.timers.tick(elapsed);await turn();
+  assert.deepEqual(attempts,['start','finish']);
+  const next=outcome==='deadline'?3600000:5000;
+  const step=next-elapsed;elapsed=next;t.mock.timers.tick(step);await turn();
+  if(outcome==='sign out'){assert.deepEqual(attempts,['start','finish']);return;}
+  if(outcome==='deadline'){
+   const words='SCORE NOT CONFIRMED · PRESS FIRE AT THE NEXT TITLE';
+   assert(status(x,words));assert(entryControl(x,words));
+   assert.deepEqual(attempts,['start','finish']);
+   assert.equal(x.bestReads.length,1);
+  }else{
+   assert.deepEqual(attempts,['start','finish','status']);
+   await until(()=>paint.boards.at(-1)?.rows[0]?.score===930&&paint.best.at(-1)===930,'refresh after recovery');
+   assert.equal(x.bestReads.length,2);
+   assert.equal(actions(x).filter(a=>a==='board').length,2);
+  }
+  c.filterNativeFire(255);f.title(c);await startRanked(x,c);
+  await until(()=>status(x,'STARTING GAME'),'fresh attempt');
+  assert.equal(attempts.at(-1),'start');
+  assert.equal(attempts.filter(a=>a==='finish').length,1);
+ });
+}
+
+for(const refusal of ['busy','delayed busy','cancelled']){
+ test('Dropzone unsaved result / '+refusal,async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const x=setup({finishBusy:true,personalBest:true}),fixture=x.scoreFetchImpl,attempts=[];
+  x.scoreFetchImpl=async(url,opts)=>{
+   const req=JSON.parse(opts.body).p_request;
+   if(req)attempts.push(req.action);
+   if(req?.action==='finish'&&refusal==='cancelled')return json(null);
+   if(req?.action==='cancel'&&refusal==='delayed busy')return json(null);
+   if(req?.action==='status'){
+    assert.equal(req.attemptId,AID);
+    return json({status:'cancelled',attemptId:AID,verification:TRUST,publicRankingUpdated:false});
+   }
+   return fixture(url,opts);
+  };
+  const f=dropFixture(x),c=await f.mount();
+  t.after(()=>c.dispose());
+  await until(()=>actions(x).includes('board'),'board');f.title(c);await startRanked(x,c);
+  await until(()=>status(x,'STARTING GAME'),'admitted FIRE');
+  f.tick(c,0,false,10);f.tick(c,930);f.tick(c,930,true,25);
+  const wait='Wait for the result before pressing FIRE again.';
+  const pending=Boolean(entryControl(x,wait));
+  await turn();
+  if(refusal!=='cancelled'){
+   t.mock.timers.tick(250);await turn();t.mock.timers.tick(400);await turn();
+  }
+  const words=refusal==='cancelled'?'SCORE NOT SAVED · ATTEMPT CANCELLED':'SCORE NOT SAVED · SERVER BUSY';
+  if(refusal!=='busy'){
+   const delayed=refusal==='delayed busy';
+   const checking=delayed?'SERVER BUSY · RECOVERING SCORE RECEIPT':'CHECKING SCORE RECEIPT AUTOMATICALLY';
+   await until(()=>status(x,checking),'receipt recovery started');
+   assert(entryControl(x,wait));assert(!status(x,words));assert(!entryControl(x,words));
+   if(delayed){
+    f.title(c);assert.equal(c.filterNativeFire(239),255,'FIRE blocked during recovery');
+    await turn();assert.equal(attempts.filter(a=>a==='start').length,1);
+   }
+   t.mock.timers.tick(5000);
+   await until(()=>status(x,words),'cancellation confirmed by status');
+   if(delayed){
+    assert.equal(c.filterNativeFire(239),255,'held FIRE cannot restart');
+    await turn();assert.equal(attempts.filter(a=>a==='start').length,1);
+   }
+  }
+  assert(status(x,words));assert(entryControl(x,words));assert(pending);
+  assert(entryControl(x,'Release FIRE, then press it again at the title screen.'));
+  const expected=refusal==='cancelled'?['start','finish','status']:['start','finish','finish','finish','cancel'];
+  if(refusal==='delayed busy')expected.push('status');
+  assert.deepEqual(attempts,expected);assert.equal(x.bestReads.length,1);
+  assert.equal(actions(x).filter(a=>a==='board').length,1);
+  c.filterNativeFire(255);f.title(c);await startRanked(x,c);
+  await until(()=>status(x,'STARTING GAME'),'next FIRE');
+  assert.deepEqual(attempts,[...expected,'start']);assert(!entryControl(x,words));
+ });
+}
+
+test('Dropzone transient busy / confirmed retry replaces waiting text and refreshes once',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const x=setup({personalBest:true}),fixture=x.scoreFetchImpl,attempts=[],paint=captureArenaPaint(x);
+ x.scoreFetchImpl=async(url,opts)=>{
+  const req=JSON.parse(opts.body).p_request;
+  if(req)attempts.push(req.action);
+  if(req?.action==='finish'&&attempts.length===2)return json({status:'busy'});
+  return fixture(url,opts);
+ };
+ const f=dropFixture(x),c=await f.mount();
+ t.after(()=>c.dispose());
+ await until(()=>actions(x).includes('board'),'board');f.title(c);await startRanked(x,c);
+ await until(()=>status(x,'STARTING GAME'),'admitted FIRE');
+ f.tick(c,0,false,10);f.tick(c,930);f.tick(c,930,true,25);await turn();
+ const wait='Wait for the result before pressing FIRE again.';
+ assert(entryControl(x,wait));assert(status(x,'RECORDING SCORE'));
+ t.mock.timers.tick(250);
+ await until(()=>paint.boards.at(-1)?.rows[0]?.score===930&&paint.best.at(-1)===930,'result refresh');
+ assert(!entryControl(x,wait));assert(status(x,'SCORE ACCEPTED · SEE TOP 10'));
+ assert.deepEqual(attempts,['start','finish','finish']);
+ assert.equal(actions(x).filter(a=>a==='board').length,2);assert.equal(x.bestReads.length,2);
+});

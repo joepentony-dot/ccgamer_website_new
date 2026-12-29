@@ -122,26 +122,8 @@ test('private Paradroid cabinet forwards only scoped transport and retires previ
 import {createParadroidNativeController} from '../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs';
 import {createLocalScoreReader} from '../js/ccg-c64/arena/view/future-local-score.mjs';
 
-// Synthetic screen frames exercise the real reader, admission and settlement.
-// Transport is isolated from the live pilot and never publishes a score.
-test('Paradroid FIRE rearms after lower and zero scores and refreshes both best and board exactly once',async()=>{
- const win=Object.assign(new EventTarget(),{location:{origin:'https://www.cheekycommodoregamer.co.uk'}});
+function paradroidFrames(c){
  const reader=createLocalScoreReader('paradroid'),screenBase=0x4800,vic={d011:16,d016:200,d018:45};
- const calls=[],boards=[],bests=[];
- let best=0;
- const receipt=(status)=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
- const c=createParadroidNativeController({enabled:true,mediaVerified:true,win,
-  getParticipation:()=>({mode:'ranked',consent:true,memberId:'fixture',displayName:'Pilot'}),
-  onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);},
-  onBoard:rows=>boards.push(rows[0].score),
-  makeTransport:()=>({enabled:true,close(){},async status(){calls.push('status');return null;},
-   async start(){calls.push('start');return receipt('started');},
-   async finish({score}){calls.push(score);const higher=score>best;best=Math.max(score,best);return receipt(higher?'recorded':'not-ranked');},
-   async cancel(){calls.push('cancel');return true;},
-   async board(limit){calls.push('board-'+limit);return [{displayName:'Pilot',score:best}];},
-   async personalBest(){calls.push('best');return {score:best,achievedAt:'2026-12-18T12:00:00Z'};}
-  })
- });
  function frames(mode,score,count){
   const ram=new Uint8Array(65536);
   function pair(row,col,bytes){
@@ -165,6 +147,29 @@ test('Paradroid FIRE rearms after lower and zero scores and refreshes both best 
   }
   return result;
  }
+ return frames;
+}
+
+// Synthetic screen frames exercise the real reader, admission and settlement.
+// Transport is isolated from the live pilot and never publishes a score.
+test('Paradroid FIRE rearms after lower and zero scores and refreshes both best and board exactly once',async()=>{
+ const win=Object.assign(new EventTarget(),{location:{origin:'https://www.cheekycommodoregamer.co.uk'}});
+ const calls=[],boards=[],bests=[];
+ let best=0;
+ const receipt=(status)=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
+ const c=createParadroidNativeController({enabled:true,mediaVerified:true,win,
+  getParticipation:()=>({mode:'ranked',consent:true,memberId:'fixture',displayName:'Pilot'}),
+  onStatus:s=>{if(s.personalBest!==undefined)bests.push(s.personalBest);},
+  onBoard:rows=>boards.push(rows[0].score),
+  makeTransport:()=>({enabled:true,close(){},async status(){calls.push('status');return null;},
+   async start(){calls.push('start');return receipt('started');},
+   async finish({score}){calls.push(score);const higher=score>best;best=Math.max(score,best);return receipt(higher?'recorded':'not-ranked');},
+   async cancel(){calls.push('cancel');return true;},
+   async board(limit){calls.push('board-'+limit);return [{displayName:'Pilot',score:best}];},
+   async personalBest(){calls.push('best');return {score:best,achievedAt:'2026-12-18T12:00:00Z'};}
+  })
+ });
+ const frames=paradroidFrames(c);
  try{
   let previous=0;
   for(const score of [350,100,0,600]){
@@ -397,3 +402,636 @@ for(const game of ['Paradroid','Aztec']){
   });
  }
 }
+
+for(const gameKey of ['c64-dropzone','c64-paradroid','c64-crossfire-sierra-online']){
+ for(const outcome of ['recorded','not-ranked']){
+  test(gameKey+' late best refresh after repeat play / '+outcome,async()=>{
+   const x=setup(),member={memberId:'a',mode:'ranked',displayName:'Pilot'};
+   const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:'Fixture',gameKey,
+    win:x.args.doc.defaultView,participation:{getState:()=>member},checkStatus(){},
+    makeBestTransport:()=>({close(){},async personalBest(){return {score:350};}})});
+   const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&!el.attrs.role);
+   try{
+    await Promise.resolve();
+    entry.status('starting','PREPARING');entry.sync(true,true);entry.finish(100);
+    entry.status('submitting','SUBMITTING',100);
+    entry.status(outcome,'ACCEPTED',100);
+    entry.sync(false,true);entry.finish(100);
+    const notice=x.stage.children[0].children.find(el=>el.attrs.role==='status');
+    assert.match(notice.textContent,/^PREVIOUS RANKED GAME · 100 POINTS/);
+    assert.match(entry.status(outcome,'ACCEPTED',100,350),/^PREVIOUS RANKED GAME · 100 POINTS/);
+    assert.equal(label.textContent,'PERSONAL BEST · 350 POINTS');
+    entry.status('starting','PREPARING');entry.sync(true,true);entry.finish(100);
+    entry.status('submitting','SUBMITTING',100);entry.status('not-ranked','ACCEPTED',100,350);
+    assert.equal(label.textContent,'PERSONAL BEST · 350 POINTS · UNCHANGED BY THIS GAME');
+   }finally{entry.dispose();}
+  });
+ }
+}
+
+for(const scenario of ['board first','best first','after zero','third FIRE','manual refresh','account while settling','later higher final','dispose','account change','stale lower replay best','lower replay before first best']){
+ test('Paradroid mounted replay with pending reads / '+scenario,async t=>{
+  const x=setup(),win=x.args.doc.defaultView,flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const board=Promise.withResolvers(),best=Promise.withResolvers(),calls=[];
+  let id='fixture',closed=0,manual=false,attempts=0;
+  const lowerReplay=scenario==='stale lower replay best'||scenario==='lower replay before first best';
+  const secondBoard=Promise.withResolvers(),secondBest=Promise.withResolvers();
+  const cancel=Promise.withResolvers();
+  win.ccgSupabase.getClient=async()=>({auth:{getSession:async()=>({data:{session:{user:{id}}}})}});
+  win.ccgCommunityAuth={getProfile:()=>({id,display_name:'Pilot'})};
+  win.localStorage={getItem:()=>'yes'};
+  const receipt=status=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
+  const rows=score=>[{displayName:'Pilot',score}];
+  const personal=score=>({score,achievedAt:'2026-12-18T12:00:00Z'});
+  function makeTransport(){
+   let run=0;
+   const secondPending=()=>run===2&&scenario==='third FIRE';
+   return {enabled:true,close(){if(run===1||secondPending())closed++;},async status(){throw Error('unexpected status');},
+    async start(){calls.push('start');run=++attempts;return receipt('started');},
+    async finish({score}){calls.push(score);return receipt(run===2&&lowerReplay?'not-ranked':'recorded');},
+    async cancel(){calls.push('cancel');return scenario==='account while settling'?cancel.promise:true;},
+    async board(limit){calls.push('board-'+limit);if(secondPending())return secondBoard.promise;return run===1?board.promise:rows(manual?700:run?(lowerReplay?350:600):100);},
+    async personalBest(){calls.push('best');if(secondPending())return secondBest.promise;return run===1?best.promise:personal(run?(lowerReplay?200:600):id==='other'?200:100);}
+   };
+  }
+  const c=mountParadroidRankedCabinet({...x.args,makeController:undefined,makeTransport});
+  t.after(()=>{c.dispose();board.resolve(null);best.resolve(null);secondBoard.resolve(null);secondBest.resolve(null);cancel.resolve(true);});
+  const frames=paradroidFrames(c),panel=x.stage.children[0];
+  const status=()=>panel.children.find(el=>el.attrs.role==='status').textContent;
+  const checkBoard=score=>{
+   for(const el of [x.board,x.phoneBoard,x.lowerBoard])
+    assert.equal(el.children[1].children[0].children[1].textContent,String(score));
+  };
+  const checkBest=score=>assert(panel.children.some(el=>el.textContent==='PERSONAL BEST · '+score+' POINTS'),'private best '+score);
+  async function fire(previous){
+   frames('ready',previous,25);assert.equal(c.filterNativeFire(239),255);
+   await flush();assert.equal(c.filterNativeFire(255),239);
+   frames('playing',0,10);
+  }
+  await flush();checkBoard(100);checkBest(100);
+  await fire(0);frames('playing',350,2);
+  const pending=frames('over',350,25);
+  await flush();assert.equal(status(),'SCORE ACCEPTED · SEE TOP 10');
+  await fire(350);assert.equal(status(),'AUTOMATIC SCORE ACTIVE');
+  assert.deepEqual(calls,['board-10','best','start',350,'board-10','best','start']);
+  if(scenario==='lower replay before first best'){
+   frames('playing',150,2);await frames('over',150,25);
+   checkBoard(350);
+   const before=panel.children.find(el=>el.textContent.startsWith('PERSONAL BEST'))?.textContent;
+   const diagnostic=x.stage.attrs['data-ccg-arena-result'];
+   board.resolve(rows(350));best.resolve(personal(350));await pending;
+   checkBest(350);assert.equal(before,'PERSONAL BEST · 100 POINTS');
+   assert.equal(status(),'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED');
+   assert.equal(x.stage.attrs['data-ccg-arena-result'],diagnostic);
+   assert.deepEqual(calls,['board-10','best','start',350,'board-10','best','start',150,'board-10','best']);
+   return;
+  }
+  if(lowerReplay){
+   board.resolve(rows(350));best.resolve(personal(350));await pending;
+   checkBest(350);assert.equal(status(),'AUTOMATIC SCORE ACTIVE');
+   frames('playing',150,2);await frames('over',150,25);
+   checkBoard(350);checkBest(350);
+   assert.equal(status(),'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED');
+   assert.deepEqual(calls,['board-10','best','start',350,'board-10','best','start',150,'board-10','best']);
+   return;
+  }
+  if(scenario==='third FIRE'){
+   frames('playing',600,2);
+   const newer=frames('over',600,25);await flush();
+   await fire(600);assert.equal(closed,1,'only the immediate predecessor may drain');
+   board.resolve(rows(350));best.resolve(personal(350));await pending;
+   checkBoard(100);checkBest(100);
+   secondBoard.resolve(rows(600));secondBest.resolve(personal(600));await newer;
+   checkBoard(600);checkBest(600);assert.equal(closed,2);
+   assert.equal(status(),'AUTOMATIC SCORE ACTIVE');
+   assert.deepEqual(calls,['board-10','best','start',350,'board-10','best','start',600,'board-10','best','start']);
+   return;
+  }
+  if(scenario==='manual refresh'){
+   manual=true;x.args.doc.visibilityState='visible';x.listeners.get('focus')();await flush();checkBoard(700);
+  }
+  if(scenario==='account while settling'){
+   const zero=frames('over',0,25);await flush();
+   assert.equal(status(),'ZERO SCORE · GETTING NEXT GAME READY');
+   id='other';x.listeners.get('storage')({key:null});await flush();
+   assert.equal(closed,1);
+   cancel.resolve(true);await zero;
+  }
+  if(scenario==='dispose')c.dispose();
+  if(scenario==='account change'){id='other';x.listeners.get('storage')({key:null});await flush();}
+  if(scenario==='later higher final'){
+   frames('playing',600,2);await frames('over',600,25);
+   checkBoard(600);checkBest(600);
+  }
+  if(scenario==='after zero')await frames('over',0,25);
+  const diagnostic=x.stage.attrs['data-ccg-arena-result'];
+  if(scenario==='best first'){
+   best.resolve(personal(350));await flush();checkBest(350);checkBoard(100);
+  }else{
+   board.resolve(rows(350));await flush();
+   if(scenario==='board first'){checkBoard(350);checkBest(100);}
+  }
+  board.resolve(rows(350));best.resolve(personal(350));await pending;
+  assert.equal(closed,1,'previous transport released exactly once');
+  assert.equal(x.stage.attrs['data-ccg-arena-result'],diagnostic,'earlier receipt cannot replace the current diagnostic');
+  if(scenario==='manual refresh'){checkBoard(700);checkBest(350);return;}
+  if(scenario==='dispose'||scenario.startsWith('account')){
+   checkBoard(100);
+   if(scenario==='dispose')assert(!panel.children.some(el=>el.textContent.startsWith('PERSONAL BEST')));
+   else checkBest(200);
+   return;
+  }
+  if(scenario==='later higher final'){
+   checkBoard(600);checkBest(600);assert.equal(status(),'SCORE ACCEPTED · SEE TOP 10');return;
+  }
+  if(scenario!=='after zero'){
+   assert.equal(status(),'AUTOMATIC SCORE ACTIVE');
+   await frames('over',0,25);
+  }
+  assert.equal(status(),'ZERO SCORE · NOT RANKED');
+  checkBoard(350);checkBest(350);
+  assert.deepEqual(calls,['board-10','best','start',350,'board-10','best','start','cancel']);
+ });
+}
+
+import {createArenaSupabaseTransport} from '../js/ccg-c64/arena/client/arena-supabase-transport.mjs';
+
+function mountedParadroidTransport(t,{stallReads=false,failFirstLookup=false,limitFirst=false,lostFinish=false,refusal=null}={}){
+ t.mock.timers.enable({apis:limitFirst?['setTimeout','Date']:['setTimeout'],now:Date.now()});
+ const x=setup(),win=x.args.doc.defaultView,flush=()=>new Promise(resolve=>setImmediate(resolve));
+ const id='11111111-1111-4111-8111-111111111111',sid='22222222-2222-4222-8222-222222222222';
+ win.CCG_SUPABASE_URL='https://lcslgxpgmttaexsorxik.supabase.co';
+ win.CCG_SUPABASE_ANON_KEY='sb_publishable_fixture';
+ const payload={sub:id,session_id:sid,role:'authenticated',aud:'authenticated',iss:win.CCG_SUPABASE_URL+'/auth/v1',exp:Math.floor(Date.now()/1000)+600};
+ const session={user:{id},access_token:'e30.'+Buffer.from(JSON.stringify(payload)).toString('base64url')+'.fixture'};
+ let fail=failFirstLookup;
+ win.ccgSupabase.getClient=async()=>({auth:{getSession:async()=>{
+  if(fail){fail=false;return {error:Error('membership unavailable')};}
+  return {data:{session}};
+ }}});
+ win.ccgCommunityAuth={getProfile:()=>({id,display_name:'Pilot'})};
+ win.localStorage={getItem:()=>'yes'};
+ const calls=[],reads={board:0,best:0},verification='community-unverified';
+ const json=v=>new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json'}});
+ const fetchImpl=async(url,opts)=>{
+  const body=JSON.parse(opts.body),action=body.p_request?.action;
+  const kind=action??(url.endsWith('_board')?'board':'best');
+  calls.push(kind);
+  assert.equal(body.p_game_key,'c64-paradroid');
+  assert.equal(opts.headers.Authorization,kind==='board'?undefined:'Bearer '+session.access_token);
+  const attemptId=calls.filter(a=>a==='start').length===1?'33333333-3333-4333-8333-333333333333':'44444444-4444-4444-8444-444444444444';
+  if(action==='start'&&limitFirst){
+   limitFirst=false;
+   return json({status:'rate-limited',retryAfterSeconds:61,publicRankingUpdated:false});
+  }
+  if(action==='start')return json({status:'started',attemptId,nonce:'a'.repeat(64),expiresAt:new Date(Date.now()+60000).toISOString(),verification,publicRankingUpdated:false});
+  if(action==='status'&&refusal){
+   assert.equal(body.p_request.attemptId,attemptId);
+   return json({status:'cancelled',attemptId,verification,publicRankingUpdated:false});
+  }
+  if(action==='status'&&lostFinish){
+   assert.equal(body.p_request.attemptId,attemptId);
+   return calls.filter(a=>a==='status').length===1?json(null):json({status:'recorded',attemptId,verification,publicRankingUpdated:false});
+  }
+  if(action==='finish'){
+   assert.equal(body.p_request.score,350);
+   if(refusal==='transient'&&calls.filter(a=>a==='finish').length===1)return json({status:'busy'});
+   if(refusal==='busy'||refusal==='delayed busy')return json({status:'busy'});
+   if(lostFinish||refusal==='cancelled')return json(null);
+   return json({status:'recorded',attemptId,verification,publicRankingUpdated:true});
+  }
+  if(action==='cancel'&&refusal==='delayed busy')return json(null);
+  if(action==='cancel')return json({status:'cancelled',publicRankingUpdated:false});
+  if(++reads[kind]===2&&stallReads)return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason),{once:true}));
+  const point={score:reads[kind]===1?100:350,achievedAt:'2026-12-28T12:00:00Z'};
+  return json(kind==='board'?[{displayName:'Pilot',...point}]:point);
+ };
+ const c=mountParadroidRankedCabinet({...x.args,makeController:undefined,
+  makeTransport:options=>createArenaSupabaseTransport({...options,fetchImpl})});
+ t.after(()=>c.dispose());
+ const frames=paradroidFrames(c),panel=x.stage.children[0];
+ return {x,win,flush,calls,reads,c,frames,panel};
+}
+test('Paradroid settled timeout only after a second FIRE and zero finish',async t=>{
+ const {x,flush,calls,reads,c,frames,panel}=mountedParadroidTransport(t,{stallReads:true});
+ const fire=async previous=>{
+  frames('ready',previous,25);assert.equal(c.filterNativeFire(239),255);
+  await flush();assert.equal(c.filterNativeFire(255),239);frames('playing',0,10);
+ };
+ await flush();await fire(0);frames('playing',350,2);
+ const earlier=frames('over',350,25);await flush();
+ assert.deepEqual(reads,{board:2,best:2});
+ await fire(350);await frames('over',0,25);
+ assert.deepEqual(calls.filter(a=>!['board','best'].includes(a)),['start','finish','start','cancel']);
+ t.mock.timers.tick(10000);await earlier;
+ assert.deepEqual(reads,{board:3,best:3});
+ assert.equal(calls.length,10);
+ for(const el of [x.board,x.phoneBoard,x.lowerBoard])
+  assert.equal(el.children[1].children[0].children[1].textContent,'350');
+ assert(panel.children.some(el=>el.textContent==='PERSONAL BEST · 350 POINTS'));
+ assert.equal(panel.children.find(el=>el.attrs.role==='status').textContent,'ZERO SCORE · NOT RANKED');
+});
+
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ for(const route of ['focus','lower replay','late read','pending higher']){
+  test(gameKey+' best refresh gap / '+route,async t=>{
+   const x=setup(),{doc}=x.args,win=doc.defaultView;
+   win.Event=Event;x.stage.dispatchEvent=()=>true;
+   let member='a',result={score:600},requested;
+   const participation={getState:()=>member?{mode:'ranked',memberId:member,displayName:'Same name'}:{mode:'guest'},async refresh(){}};
+   const entry=createArenaAutomaticEntryPanel({doc,stage:x.stage,game:gameKey,gameKey,win,participation,checkStatus(){},
+    makeBestTransport:()=>({close(){},async personalBest({expectedMemberId}){
+     requested=expectedMemberId;return result;
+    }})});
+   t.after(()=>entry.dispose());
+   const panel=x.stage.children[0],label=panel.children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&!el.attrs.role);
+   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+   const focus=async value=>{result=value;x.listeners.get('focus')();await flush();};
+   const check=score=>{
+    if(member)assert.equal(requested,member);
+    assert.equal(panel.ccgPersonalBest,score);
+    assert.equal(label.hidden,score===null);
+    assert.equal(label.textContent,score===null?'':'PERSONAL BEST · '+score+' POINTS');
+   };
+   const finish=score=>{
+    entry.status('starting','STARTING');entry.sync(true,true);entry.finish(score);
+    entry.status('submitting','SUBMITTING',score);entry.status('recorded','ACCEPTED',score);
+   };
+   await flush();check(600);
+   finish(route==='pending higher'?750:100);
+   const delayed=entry.captureBest();
+   await focus(null);check(null);
+   if(route==='lower replay'){
+    finish(200);entry.status('recorded','ACCEPTED',200,350);
+   }else if(route==='late read')delayed(350);
+   else await focus({score:route==='pending higher'?650:350});
+   check(null);
+   await focus({score:route==='pending higher'?750:600});check(route==='pending higher'?750:600);
+   await focus({score:900});check(900);
+   await focus(null);check(null);
+   member='b';result={score:50};entry.paint();await flush();check(50);
+   member=null;entry.paint();check(null);
+  });
+ }
+}
+
+for(const gameKey of ['c64-dropzone','c64-paradroid','c64-crossfire-sierra-online']){
+ for(const order of ['focus before best','focus after best','lower replay result','focus after lower replay']){
+  test(gameKey+' stale personal best / '+order,async t=>{
+   const x=setup(),reads=[];
+   let member='a';
+   const participation={getState:()=>member?{mode:'ranked',memberId:member,displayName:'Same name'}:{mode:'guest'},async refresh(){}};
+   const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:gameKey,gameKey,
+    win:x.args.doc.defaultView,participation,checkStatus(){},makeBestTransport:()=>({
+     close(){},personalBest({expectedMemberId}){
+      const d=Promise.withResolvers();reads.push({...d,expectedMemberId});return d.promise;
+     }
+    })});
+   t.after(()=>entry.dispose());
+   const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&!el.attrs.role);
+   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+   const focus=async score=>{
+    x.listeners.get('focus')();await flush();reads.at(-1).resolve({score});await flush();
+   };
+   const finish=(score,status)=>{
+    entry.status('starting','STARTING');entry.sync(true,true);entry.finish(score);
+    entry.status('submitting','SUBMITTING',score);entry.status(status,'ACCEPTED',score);
+   };
+   reads[0].resolve({score:200});await flush();
+   finish(600,'recorded');
+   if(order==='focus before best'){
+    await focus(200);
+    assert.equal(label.textContent,'PERSONAL BEST · 200 POINTS','a receipt alone cannot supply a best');
+   }
+   entry.status('recorded','ACCEPTED',600,600);
+   if(order==='focus after best')await focus(200);
+   if(order==='lower replay result'){
+    finish(100,'not-ranked');entry.status('not-ranked','ACCEPTED',100,200);
+   }
+   if(order==='focus after lower replay'){
+    finish(100,'not-ranked');entry.status('not-ranked','ACCEPTED',100,600);
+    await focus(200);
+   }
+   assert.equal(label.textContent,'PERSONAL BEST · 600 POINTS'+(order==='focus after lower replay'?' · UNCHANGED BY THIS GAME':''));
+   await focus(750);
+   assert.equal(label.textContent,'PERSONAL BEST · 750 POINTS');
+   member='b';entry.paint();assert.equal(label.hidden,true);
+   assert.equal(reads.at(-1).expectedMemberId,'b');
+   reads.at(-1).resolve({score:50});await flush();
+   assert.equal(label.textContent,'PERSONAL BEST · 50 POINTS');
+   member=null;entry.paint();assert.equal(label.hidden,true);assert.equal(label.textContent,'');
+   assert.equal(reads.length,order==='lower replay result'?3:4);
+  });
+ }
+}
+
+for(const gameKey of ['c64-dropzone','c64-paradroid','c64-crossfire-sierra-online']){
+ test(gameKey+' rejected score cannot block a private update or hide a refusal',async t=>{
+  const x=setup(),reads=[];
+  const participation={getState:()=>({memberId:'a',mode:'ranked',displayName:'Pilot'}),async refresh(){}};
+  const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:gameKey,gameKey,
+   win:x.args.doc.defaultView,participation,checkStatus(){},
+   makeBestTransport:()=>({close(){},async personalBest(){return reads.shift();}})});
+  t.after(()=>entry.dispose());
+  const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&!el.attrs.role);
+  const focus=async value=>{
+   reads.push(value);x.listeners.get('focus')();await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(reads.length,0);
+  };
+  await new Promise(resolve=>setImmediate(resolve));
+  entry.status('starting','STARTING');entry.status('submitting','SUBMITTING',900);
+  entry.status('rejected','NOT ACCEPTED',900);
+  await focus({score:350});assert.equal(label.textContent,'PERSONAL BEST · 350 POINTS');
+  await focus(null);assert.equal(label.hidden,true);assert.equal(label.textContent,'');
+ });
+}
+
+import {mountFutureCabinet} from '../js/ccg-c64/arena/view/future-cabinet.mjs';
+
+// Drive both production presentation layers and the FIRE controller. No frame
+// follows the delayed acknowledgement, as when the emulator is paused.
+for(const [outcome,note] of [
+ ['recorded','SCORE ACCEPTED'],['not-ranked','SCORE RECEIVED · TOP 10 UNCHANGED'],
+ ['rejected','SCORE NOT ACCEPTED'],['unknown','CHECKING SCORE RECEIPT'],
+ ['zero','ZERO SCORE · NOT RANKED'],['departed','LOCAL · NOT SUBMITTED'],
+ ['recovered','SCORE ACCEPTED'],['disposed',null],['switched',null]
+]){
+ test('Paradroid paused final / '+outcome,async t=>{
+  const x=setup(),{doc,stage}=x.args,win=doc.defaultView,flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const pending=Promise.withResolvers(),calls=[];
+  let current=true;
+  if(outcome==='recovered')t.mock.timers.enable({apis:['setTimeout']});
+  const toggle=doc.createElement('button'),mobile={querySelector:()=>toggle,classList:{contains:()=>true}};
+  stage.closest=()=>mobile;
+  stage.hasAttribute=k=>k in stage.attrs;stage.getAttribute=k=>stage.attrs[k];stage.removeAttribute=k=>delete stage.attrs[k];
+  win.matchMedia=()=>({matches:true});
+  win.CCG_SUPABASE_URL='https://fixture.invalid';
+  win.ccgSupabase.getClient=async()=>({auth:{getSession:async()=>({data:{session:{user:{id:'fixture'}}}})}});
+  win.ccgCommunityAuth={getProfile:()=>({id:'fixture',display_name:'Pilot'})};
+  win.localStorage={getItem:()=>'yes'};
+  const receipt=status=>({status,verification:'community-unverified',publicRankingUpdated:status==='recorded'});
+  const score=outcome==='zero'?0:75;
+  const makeTransport=()=>({
+   enabled:true,close(){},async status(){calls.push('status');return {...receipt('recorded'),publicRankingUpdated:false};},
+   async start(){calls.push('start');return receipt('started');},
+   async finish(final){calls.push(final.score);return pending.promise;},
+   async cancel(){calls.push('cancel');return pending.promise;},
+   async board(limit){calls.push('board-'+limit);return [];},
+   async personalBest(){calls.push('best');return null;}
+  });
+  const regs=new Uint8Array(64);regs[0x11]=16;regs[0x16]=200;regs[0x18]=45;
+  const machine={mem:{},vic2:{regs},cia2:{vicBank:0x4000}};
+  const entry={id:'owner-crt-more-paradroid',title:'Paradroid',format:'crt',filename:'paradroid.crt',
+   url:'/emulator/c64/media/cartridge-replacements/paradroid.crt',bytes:65728,approved:true,
+   sha256:'996dce6db737481d2df473cc61247499cb19ce1c33597f4a01e3cf75314a18d8'};
+  const c=await mountFutureCabinet({entry,bytes:new Uint8Array(entry.bytes),subtle:{digest:async()=>Buffer.from(entry.sha256,'hex')},
+   doc,stage,load:async()=>({remove(){}}),isCurrent:()=>current,getMachine:()=>machine,rankedEnabled:true,
+   loadRanked:async()=>({mountParadroidRankedCabinet:opts=>mountParadroidRankedCabinet({...opts,makeTransport})})});
+  t.after(()=>{c.dispose();pending.resolve(null);});
+  const frames=paradroidFrames({filterNativeFire:c.filterNativeFire,observe({ram,meta}){machine.mem.ram=ram;c.observe(ram,meta);}});
+  const desktop=x.created.find(el=>el.className==='ccg-future-local-score');
+  const phone=x.created.find(el=>el.className==='ccg-future-phone-score');
+  const notes=()=>[desktop.children[2].textContent,phone.children[3].textContent];
+  await flush();frames('ready',0,25);assert.equal(c.filterNativeFire(239),255);
+  await flush();assert.equal(c.filterNativeFire(255),239);frames('playing',0,10);
+  if(score)frames('playing',score,2);
+  frames('over',score,25);await flush();
+  const waiting=score?'SUBMITTING SCORE':'SETTLING ZERO SCORE';
+  assert.deepEqual(notes(),[waiting,waiting]);
+  if(outcome==='departed')frames('ready',score,25);
+  if(outcome==='disposed')c.dispose();
+  if(outcome==='switched')current=false;
+  const late=['departed','disposed','switched'].includes(outcome);
+  const uncertain=outcome==='unknown'||outcome==='recovered';
+  pending.resolve(uncertain?null:outcome==='zero'?true:receipt(late?'recorded':outcome));
+  await flush();
+  if(outcome==='disposed'||outcome==='switched'){
+   assert.deepEqual(notes(),[waiting,waiting],'do not repaint a retired display');
+   assert.deepEqual(calls,['board-10','best','start',score]);
+   return;
+  }
+  const refresh=['recorded','not-ranked','departed'].includes(outcome)?['board-10','best']:[];
+  if(outcome==='recovered'){
+   assert.deepEqual(notes(),['CHECKING SCORE RECEIPT','CHECKING SCORE RECEIPT']);
+   t.mock.timers.tick(5000);await flush();
+   refresh.push('status','board-10','best');
+  }
+  assert.deepEqual(calls,['board-10','best','start',score||'cancel',...refresh]);
+  assert.deepEqual(notes(),[note,note]);
+ });
+}
+
+test('Paradroid auth deadline / FIRE after zero needs a new press and refreshes once',async t=>{
+ const {x,win,flush,calls,reads,c,frames,panel}=mountedParadroidTransport(t);
+ await flush();
+ frames('ready',0,25);assert.equal(c.filterNativeFire(239),255);
+ await flush();assert.equal(c.filterNativeFire(255),239);frames('playing',0,10);
+ await frames('over',0,25);await flush();
+ frames('ready',0,25);
+ const getClient=win.ccgSupabase.getClient,client=await getClient();
+ const wait=Promise.withResolvers();
+ win.ccgSupabase.getClient=async()=>({auth:{getSession:()=>wait.promise}});
+ assert.equal(c.filterNativeFire(239),255);
+ await flush();t.mock.timers.tick(10000);await flush();
+ assert.equal(panel.children.find(el=>el.attrs.role==='status').textContent,
+  'SCORE SERVICE NOT READY · RETRY FIRE OR TURN AUTOMATIC LEADERBOARDS OFF FOR LOCAL PLAY');
+ win.ccgSupabase.getClient=getClient;
+ wait.resolve(await client.auth.getSession());await flush();
+ for(let i=0;i<3;i++)assert.equal(c.filterNativeFire(239),255,'held FIRE stays suppressed after timeout');
+ await flush();
+ assert.equal(c.filterNativeFire(255),255);
+ assert.deepEqual(calls.filter(a=>!['board','best'].includes(a)),['start','cancel']);
+ assert.equal(c.filterNativeFire(239),255);
+ await flush();assert.equal(c.filterNativeFire(255),239);
+ frames('playing',0,10);frames('playing',350,2);await frames('over',350,25);await flush();
+ assert.deepEqual(calls.filter(a=>!['board','best'].includes(a)),['start','cancel','start','finish']);
+ assert.deepEqual(reads,{board:2,best:2});
+ for(const el of [x.board,x.phoneBoard,x.lowerBoard])
+  assert.equal(el.children[1].children[0].children[1].textContent,'350');
+ assert(panel.children.some(el=>el.textContent==='PERSONAL BEST · 350 POINTS'));
+});
+
+test('Paradroid membership retry / failed lookup needs fresh FIRE after recovery',async t=>{
+ const {flush,calls,c,frames,panel}=mountedParadroidTransport(t,{failFirstLookup:true});
+ await flush();frames('ready',0,25);
+ assert.deepEqual(calls,['board']);
+ assert.equal(c.filterNativeFire(239),255);
+ await flush();
+ assert.deepEqual(calls,['board','best']);
+ assert(panel.children.some(el=>el.textContent==='AUTOMATIC LEADERBOARDS: ON'&&!el.hidden));
+ assert.equal(c.filterNativeFire(239),255);
+ assert.equal(c.filterNativeFire(255),255);
+ await flush();assert.deepEqual(calls,['board','best']);
+ assert.equal(c.filterNativeFire(239),255);
+ await flush();assert.equal(c.filterNativeFire(255),239);
+ frames('playing',0,10);frames('playing',350,2);await frames('over',350,25);await flush();
+ assert.deepEqual(calls.slice(0,4),['board','best','start','finish']);
+ assert.deepEqual(calls.slice(4).sort(),['best','board']);
+ assert(panel.children.some(el=>el.textContent==='PERSONAL BEST · 350 POINTS'));
+});
+
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ for(const scenario of ['zero then focus','prior result after higher finish','switch away and back','newer private best']){
+  test(gameKey+' retained best during replay / '+scenario,async t=>{
+   const x=setup(),flush=()=>new Promise(resolve=>setImmediate(resolve));
+   let member='a',snapshot=100;
+   const participation={getState:()=>member?{memberId:member,mode:'ranked',displayName:'Same name'}:{mode:'guest'},async refresh(){}};
+   const entry=createArenaAutomaticEntryPanel({doc:x.args.doc,stage:x.stage,game:gameKey,gameKey,
+    win:x.args.doc.defaultView,participation,checkStatus(){},makeBestTransport:()=>({
+     close(){},async personalBest(){return {score:snapshot};}
+    })});
+   t.after(()=>entry.dispose());
+   const label=x.stage.children[0].children.find(el=>el.tag==='p'&&el.className==='ccg-arena-entry__status'&&!el.attrs.role);
+   const finish=score=>{
+    entry.status('starting','STARTING');entry.sync(true,true);entry.finish(score);
+    entry.status(score?'submitting':'settling-zero','WAIT',score);
+    entry.status(score?'recorded':'zero-score','CURRENT',score);
+   };
+   await flush();finish(350);
+   const delayed=entry.captureBest();
+   finish(scenario==='prior result after higher finish'?600:0);
+   if(scenario==='switch away and back'){
+    member=null;entry.paint();assert.equal(label.hidden,true);
+    snapshot=150;member='a';entry.paint();await flush();
+   }else if(scenario!=='prior result after higher finish'){
+    snapshot=scenario==='newer private best'?700:200;
+    x.listeners.get('focus')();await flush();
+   }
+   const before=label.textContent;
+   delayed(350);
+   const expected=scenario==='switch away and back'?150:scenario==='zero then focus'?350:
+    scenario==='newer private best'?700:100;
+   assert.equal(label.textContent,'PERSONAL BEST · '+expected+' POINTS');
+   if(scenario==='zero then focus')assert.equal(before,'PERSONAL BEST · 100 POINTS');
+   if(scenario==='prior result after higher finish'){
+    entry.status('recorded','CURRENT',600,600);
+    assert.equal(label.textContent,'PERSONAL BEST · 600 POINTS');
+   }
+   assert.equal(x.stage.children[0].children.find(el=>el.attrs.role==='status').textContent,'CURRENT');
+  });
+ }
+}
+
+for(const scenario of ['expires','retry early','dispose']){
+ test('Paradroid ranked wait / '+scenario,async t=>{
+  const {c,panel,frames,calls,flush}=mountedParadroidTransport(t,{limitFirst:true});
+  const notice=()=>panel.children.find(el=>el.attrs.role==='status').textContent;
+  await flush();frames('ready',0,25);
+  assert.equal(c.filterNativeFire(239),255);await flush();
+  assert.equal(notice(),'RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 2 MIN');
+  const before=[...calls];
+  if(scenario==='dispose'){
+   c.dispose();const last=notice();t.mock.timers.tick(61000);await flush();
+   assert.equal(notice(),last);assert.deepEqual(calls,before);return;
+  }
+  if(scenario==='expires'){
+   t.mock.timers.tick(1000);
+   assert.equal(notice(),'RANKED LIMIT REACHED · TRY AGAIN IN ABOUT 1 MIN');
+   assert(panel.children.some(el=>el.textContent.includes('Turn off automatic leaderboards to play locally.')));
+   t.mock.timers.tick(59999);assert.match(notice(),/RANKED LIMIT/);
+   t.mock.timers.tick(1);await flush();
+   assert.equal(notice(),'PRESS FIRE TO RETRY RANKED PLAY');
+   assert(!panel.children.some(el=>el.textContent.includes('Turn off automatic leaderboards to play locally.')));
+   assert.equal(c.filterNativeFire(239),255);await flush();
+   assert.deepEqual(calls,before);
+  }
+  assert.equal(c.filterNativeFire(255),255);assert.equal(c.filterNativeFire(239),255);
+  await flush();assert.equal(c.filterNativeFire(255),239);
+  frames('playing',0,10);frames('playing',350,2);await frames('over',350,25);await flush();
+  t.mock.timers.tick(61000);await flush();
+  assert.equal(notice(),'SCORE ACCEPTED · SEE TOP 10');
+  assert.deepEqual(calls.filter(a=>!['board','best'].includes(a)),['start','start','finish']);
+ });
+}
+
+for(const outcome of ['recover','deadline','dispose']){
+ test('Paradroid receipt clock rollback / '+outcome,async t=>{
+  let elapsed=0,offset=0;
+  const wall=Date.now();
+  t.mock.method(Date,'now',()=>wall+elapsed+offset);
+  t.mock.method(performance,'now',()=>elapsed);
+  const {c,frames,panel,flush,calls,reads}=mountedParadroidTransport(t,{lostFinish:true});
+  const advance=async ms=>{elapsed+=ms;t.mock.timers.tick(ms);await flush();};
+  const attempts=()=>calls.filter(a=>a!=='board'&&a!=='best');
+  const notice=()=>panel.children.find(el=>el.attrs.role==='status').textContent;
+  await flush();frames('ready',0,25);
+  assert.equal(c.filterNativeFire(239),255);await flush();
+  assert.equal(c.filterNativeFire(255),239);frames('playing',0,10);frames('playing',350,2);
+  await frames('over',350,25);await flush();
+  assert.equal(notice(),'CHECKING SCORE RECEIPT AUTOMATICALLY');
+  await advance(5000);
+  assert.deepEqual(attempts(),['start','finish','status']);
+  offset=-7200000;
+  if(outcome==='dispose')c.dispose();
+  await advance(4999);assert.deepEqual(attempts(),['start','finish','status']);
+  if(outcome==='deadline'){
+   await advance(3600000-elapsed);
+   assert.equal(notice(),'SCORE NOT CONFIRMED · PRESS FIRE AT THE NEXT BRIEFING');
+   assert.deepEqual(attempts(),['start','finish','status']);
+   assert.equal(reads.best,1);
+  }else{
+   await advance(1);
+   if(outcome==='dispose'){
+    assert.deepEqual(attempts(),['start','finish','status']);return;
+   }
+   assert.deepEqual(attempts(),['start','finish','status','status']);
+   assert.equal(notice(),'SCORE ACCEPTED · SEE TOP 10');
+   assert.deepEqual(reads,{board:2,best:2});
+   assert(panel.children.some(el=>el.textContent==='PERSONAL BEST · 350 POINTS'));
+  }
+  frames('ready',350,25);
+  assert.equal(c.filterNativeFire(239),255);await flush();
+  assert.equal(c.filterNativeFire(255),239);
+  assert.equal(attempts().at(-1),'start');
+  assert.equal(attempts().filter(a=>a==='finish').length,1);
+ });
+}
+
+for(const refusal of ['busy','delayed busy','cancelled']){
+ test('Paradroid unsaved result / '+refusal,async t=>{
+  const {c,frames,panel,flush,calls,reads}=mountedParadroidTransport(t,{refusal});
+  const notice=()=>panel.children.find(el=>el.attrs.role==='status').textContent;
+  const instruction=()=>panel.children.find(el=>el.className==='ccg-arena-entry__message').textContent;
+  const attempts=()=>calls.filter(a=>a!=='board'&&a!=='best');
+  await flush();frames('ready',0,25);
+  assert.equal(c.filterNativeFire(239),255);await flush();
+  assert.equal(c.filterNativeFire(255),239);
+  frames('playing',0,10);frames('playing',350,2);frames('over',350,25);
+  const pending=instruction();
+  await flush();
+  if(refusal!=='cancelled'){
+   t.mock.timers.tick(250);await flush();t.mock.timers.tick(400);await flush();
+  }
+  if(refusal!=='busy'){
+   assert.equal(instruction(),'Wait for the result before pressing FIRE again.');
+   assert.doesNotMatch(notice(),/NOT SAVED|ACCEPTED/);
+   assert.equal(c.scoreNote({terminalDisplayStable:true,score:350}),'CHECKING SCORE RECEIPT');
+   t.mock.timers.tick(5000);await flush();
+  }
+  assert.equal(notice(),refusal==='cancelled'?'SCORE NOT SAVED · ATTEMPT CANCELLED':'SCORE NOT SAVED · SERVER BUSY');
+  assert.equal(pending,'Wait for the result before pressing FIRE again.');
+  assert.equal(instruction(),'Release FIRE, then press it again at the briefing.');
+  assert.equal(c.scoreNote({terminalDisplayStable:true,score:350}),'SCORE NOT SAVED');
+  const expected=refusal==='cancelled'?['start','finish','status']:['start','finish','finish','finish','cancel'];
+  if(refusal==='delayed busy')expected.push('status');
+  assert.deepEqual(attempts(),expected);assert.deepEqual(reads,{board:1,best:1});
+  frames('ready',350,25);assert.equal(c.filterNativeFire(239),255);await flush();
+  assert.equal(c.filterNativeFire(255),239);assert.deepEqual(attempts(),[...expected,'start']);
+  assert.doesNotMatch(notice(),/NOT SAVED/);
+ });
+}
+
+test('Paradroid transient busy / confirmed retry replaces waiting text and refreshes once',async t=>{
+ const {c,frames,panel,flush,calls,reads}=mountedParadroidTransport(t,{refusal:'transient'});
+ const shows=text=>panel.children.some(el=>el.textContent===text);
+ await flush();frames('ready',0,25);assert.equal(c.filterNativeFire(239),255);
+ await flush();assert.equal(c.filterNativeFire(255),239);frames('playing',0,10);
+ frames('playing',350,2);frames('over',350,25);await flush();
+ const wait='Wait for the result before pressing FIRE again.';
+ assert(shows(wait));assert(shows('RECORDING SCORE'));
+ t.mock.timers.tick(250);await flush();
+ assert(!shows(wait));assert(shows('SCORE ACCEPTED · SEE TOP 10'));
+ assert(shows('PERSONAL BEST · 350 POINTS'));
+ assert.deepEqual(calls.filter(a=>!['board','best'].includes(a)),['start','finish','finish']);
+ assert.deepEqual(reads,{board:2,best:2});
+});

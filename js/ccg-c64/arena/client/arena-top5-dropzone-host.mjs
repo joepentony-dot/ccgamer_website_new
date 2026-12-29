@@ -1,9 +1,9 @@
 /** Dropzone community mode: admit a receipt BEFORE a natural zero-score start.
  * No synthetic input, replay, external worker or polling. Exact CRT checked by mount.
  */
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1';
-import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261228_arena_refresh_v1';
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261228_arena_refresh_v1';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createSupabaseRankedRun,COMMUNITY_BOARD_LABEL} from './arena-supabase-ranked-run.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261228_arena_replay_v1';
 export {COMMUNITY_BOARD_LABEL};
 const GAME='c64-dropzone';
 import {arenaScoreProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
@@ -13,11 +13,11 @@ const idle=u=>u?.phase==='inactive'&&u.score===null||u?.phase==='completed'&&Num
 const active=u=>u?.phase==='active'&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const validTerminal=u=>['terminal','completed'].includes(u?.phase)&&Number.isInteger(u.score)&&u.score>=0&&u.score<=PROFILE.maxScore;
 const locked=new Set(['starting','booting','running','submitting','settling-zero','submission-unknown']);
-export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onDiagnostic=()=>{},now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
+export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()=>true,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},onDiagnostic=()=>{},captureBest,now=()=>Date.now(),makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  if(enabled!==true||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk')return null;
  let disposed=false,run=null,activeTransport=null,epoch=0,index=0,latest=null,armedAt=null,armedFrames=0,inGame=false,lastScore=0,boardReader=null,maxTerminalFrames=0;
  const current=()=>!disposed&&isCurrent();
- const make=()=>makeTransport({enabled:true,win,profile:PROFILE,fetchImpl});
+ const make=()=>makeTransport({enabled:true,win,profile:PROFILE,fetchImpl,refreshCurrent:current});
  boardReader=createArenaBoardReader({openTransport:make,isCurrent:current,onBoard});
  const canArm=()=>current()&&idle(latest)&&!locked.has(run?.phase);
  function snapshot(reason){
@@ -28,21 +28,38 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
   return snapshot(!inGame?'waiting-for-fresh-game':maxTerminalFrames>0?'terminal-match-not-confirmed':'no-terminal-match-observed');
  }
  function invalidate(reason='manual-or-lifecycle'){
+  boardReader.discardPrevious();
+  retire(reason,false);
+ }
+ function retire(reason,replay){
   const old=run,wasActive=old&&(['starting','booting','running'].includes(old.phase)||(old.phase==='local-only'&&inGame));
   const lifecycle=reason==='manual-or-lifecycle'||reason==='managed-teardown';
   const diagnostic=wasActive&&reason!=='zero-score-completed'?snapshot(lifecycle&&inGame?(maxTerminalFrames>0?'terminal-match-not-confirmed-on-exit':'no-terminal-match-observed-on-exit'):reason):null;
   // Local evidence must survive even when the mount is no longer current.
   if(diagnostic){try{onDiagnostic(diagnostic);}catch{}}
   epoch++;run=null;activeTransport=null;armedAt=null;armedFrames=0;inGame=false;index=0;lastScore=0;maxTerminalFrames=0;
-  if(old){if(!old.invalidate())old.close();if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:reason==='zero-score-completed'?{localScore:0}:{})});}
+  if(!old)return;
+  const retained=replay&&boardReader.retainPrevious(old);
+  if(!retained&&!old.invalidate())old.close();
+  if(current())onStatus({phase:'local-only',...(diagnostic?{diagnostic}:reason==='zero-score-completed'?{localScore:0}:{})});
  }
  function readBoard(){return boardReader.read();}
  async function start(publishName){
-  if(!canArm())return false;invalidate();const e=epoch;const t=make();if(!t)return false;
-  const next=makeRun({enabled:true,gameKey:GAME,dropzoneAdmission:true,transport:t,now,autoRecover:true,
+  if(!canArm())return false;
+  retire('replay',true);
+  const e=epoch,t=make();if(!t)return false;
+  let acceptBest;
+  const next=makeRun({enabled:true,gameKey:GAME,dropzoneAdmission:true,transport:t,now,autoRecover:true,refreshCurrent:current,
    prepareStart:()=>{if(!current()||e!==epoch||!idle(latest))return false;armedAt=now();return Number.isFinite(armedAt);},
-   onStatus:s=>{if(current()&&e===epoch)onStatus(s.phase==='running'&&!inGame?{...s,phase:'armed'}:s);},
-   onResult:diagnostic=>{if(current()&&e===epoch)onResult(diagnostic);},beginBoardRead:boardReader.beginRead,onBoard:(rows,order)=>{if(current()&&e===epoch){boardReader.publish(rows,order);}}});
+   onStatus:s=>{
+    if(!current())return;
+    if(e===epoch)onStatus(s.phase==='running'&&!inGame?{...s,phase:'armed'}:s);
+    else if(boardReader.isPrevious(next)&&Number.isSafeInteger(s.personalBest))acceptBest?.(s.personalBest);
+   },
+   onResult:diagnostic=>{if(current()&&e===epoch)onResult(diagnostic);},
+   beginBoardRead:()=>{acceptBest=captureBest?.();return boardReader.beginRead();},
+   onBoard:(rows,order)=>{if(current()&&(e===epoch||boardReader.isPrevious(next)))boardReader.publish(rows,order);}
+  });
   if(!next){t.close();return false;}run=next;activeTransport=t;
   return await next.start({publishName,consent:true});
  }
@@ -94,5 +111,5 @@ export function createDropzoneTop5Host({enabled=false,win,fetchImpl,isCurrent=()
  function dispose(){if(disposed)return;disposed=true;invalidate('managed-teardown');boardReader.dispose();win.removeEventListener?.('ccg:auth-changed',authChanged);}
  function authChanged(e){if(run&&activeTransport?.repeatsSignIn?.(e))return;if(e?.detail?.event!=='TOKEN_REFRESHED'||e.detail.session!==undefined)invalidate('membership-session-changed');}
  win.addEventListener?.('ccg:auth-changed',authChanged);
- return Object.freeze({start,reserve,observe,readBoard,invalidate,dispose,diagnose,checkStatus:()=>run?.checkStatus(),get canArm(){return canArm();},get phase(){return run?.phase==='running'&&!inGame?'armed':run?.phase??'idle';}});
+ return Object.freeze({start,reserve,observe,readBoard,invalidate,discardPrevious:boardReader.discardPrevious,dispose,diagnose,checkStatus:()=>run?.checkStatus(),get canArm(){return canArm();},get phase(){return run?.phase==='running'&&!inGame?'armed':run?.phase??'idle';}});
 }

@@ -249,7 +249,7 @@ const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
 // The verified local disk uses the existing cabinet and first-final reader.
 // This path never carries a catalogue identity or ranked/pilot admission.
-async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1")) {
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_replay_v1")) {
   if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
       mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
   const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
@@ -275,7 +275,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261228_arena_refresh_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261228_arena_replay_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -301,7 +301,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_refresh_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261228_arena_replay_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -326,7 +326,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261228_arena_refresh_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261228_arena_replay_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
