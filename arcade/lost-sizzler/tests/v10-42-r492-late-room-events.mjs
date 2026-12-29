@@ -173,3 +173,15 @@ for(const protect of [s=>s.run.floor=12,s=>s.players.push({id:"P2",health:4,x:49
 for(const lock of locks){a=scenario(.99,s=>{disperse(s);lock(s);});assert.deepEqual(a.messages,[]);assert.equal(a.host.enemies[0].searchMs,3500);assert.equal(a.host.nextEvent,1);}
 a=scenario(.72,s=>disperse(s));assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.host.enemies[0].searchMs,3500);
 console.log("R507 bounded distant patrol dispersal PASS");
+
+ // R507: both directions of ambient patrol changes share the protected roster.
+ a=scenario(.30,s=>{s.host.sigilDefenderIds=["e6"];s.host.enemies=[
+ patrolEnemy("e0",{arenaId:0}),patrolEnemy("e1",{championName:"Champion"}),
+ patrolEnemy("e2",{deathStalker:true}),patrolEnemy("e3",{passiveNpc:true}),
+ patrolEnemy("e4",{puzzleSpawn:true}),patrolEnemy("e5",{r500Miniboss:true}),
+ patrolEnemy("e6"),patrolEnemy("e7"),patrolEnemy("spawn-8",{generatorId:"gen4"}),
+ patrolEnemy("e9"),patrolEnemy("e10"),patrolEnemy("e11")];});
+ assert.deepEqual(a.host.enemies.filter(e=>e.aiState==="search").map(e=>e.id),["e7","spawn-8","e9","e10"]);
+ assert.equal(a.host.enemies[0].aiState,"idle");assert.equal(a.host.enemies[6].aiState,"idle");
+ assert.equal(a.host.enemies[11].aiState,"idle");assert.equal(a.run.alert,58);
+ console.log("R507 shared protected patrol roster PASS");

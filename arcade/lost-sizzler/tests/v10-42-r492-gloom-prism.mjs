@@ -19,11 +19,11 @@ assert.equal(at({...h,period:2000},0,1500).active,false);
 assert.equal(at({...h,cells:h.cells.map(q=>({...q,r485Length:3}))},0,1500).active,false);
 const play=read("game-play.js"),a1=play.indexOf("const canonicalPlayerDamage=hurtPlayer;"),b1=play.indexOf("const runtimeDeathRecovery=",a1),a2=play.indexOf("const r298HazardSamples="),b2=play.indexOf("function surroundingsTick(",a2);
 const native=new Function("SYS","hazard","players",`
- let authoritativeTrapDamageDepth=0,mode="playing",safe=false,updates=0;const hits=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:0,stats:{deaths:0},gold:7},world={},W={roomAt:()=>0},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},S={sfx(){}},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),sync=()=>updates++,CustomEvent=function(n,o){return {name:n,detail:o.detail}},dispatchEvent=e=>hits.push(e);
+ let authoritativeTrapDamageDepth=0,mode="playing",safe=false,briefing=false,updates=0;const r491InBriefing=()=>briefing;const hits=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:0,stats:{deaths:0},gold:7},world={},W={roomAt:()=>0},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},S={sfx(){}},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),sync=()=>updates++,CustomEvent=function(n,o){return {name:n,detail:o.detail}},dispatchEvent=e=>hits.push(e);
  const hurtPlayer=(p,n)=>{p.health-=n;};
  const base=SYS;SYS={...base,inSanctuary:()=>safe};
  `+play.slice(a1,b1)+play.slice(a2,b2)+`
- return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},hits,floats,updates:()=>updates,mode:v=>mode=v,safe:v=>safe=v,run};`);
+ return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},hits,floats,updates:()=>updates,mode:v=>mode=v,safe:v=>safe=v,briefing:v=>briefing=v,run};`);
 const player=(id="P1",torchMs=20000)=>({id,x:3,y:3,health:8,mana:12,torchMs,inventory:[{kind:"torch",qty:3}]});
 let cases=0;
 {
@@ -39,8 +39,8 @@ for(const t of [0,3000,5000,5001,NaN,Infinity]){
  const p=player("P1",t),api=native(SYS,make(),[p]);api.tick(1400);
  assert.equal(p.torchMs,Number.isFinite(t)&&t>5000?Math.max(5000,t-8000):t);assert.equal(p.health,8);assert.equal(p.inventory[0].qty,3);cases++;
 }
-for(const condition of ["paused","sanctuary","dead"]){
- const p=player(),api=native(SYS,make(),[p]);if(condition==="paused")api.mode("paused");if(condition==="sanctuary")api.safe(true);if(condition==="dead")p.health=0;
+for(const condition of ["paused","sanctuary","briefing","dead"]){
+ const p=player(),api=native(SYS,make(),[p]);if(condition==="paused")api.mode("paused");if(condition==="sanctuary")api.safe(true);if(condition==="briefing")api.briefing(true);if(condition==="dead")p.health=0;
  api.tick(1400);assert.equal(p.torchMs,20000);assert.equal(api.updates(),0);cases++;
 }
 let worlds=0,units=0;

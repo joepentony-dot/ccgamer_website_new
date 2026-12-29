@@ -2096,7 +2096,7 @@ function updateDedicatedHazards(dt){
         break;
       }
       if(hazard.type==="gloomPrism"){
-        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y))continue;
+        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p))continue;
         const playerId=String(p.id||p.name||"P1");
         if(!Array.isArray(hazard.r492GloomContacts))hazard.r492GloomContacts=[];
         let memo=hazard.r492GloomContacts.find(q=>q?.playerId===playerId);
@@ -2113,7 +2113,7 @@ function updateDedicatedHazards(dt){
         break;
       }
       if(hazard.type==="siphonGrate"){
-        if(p.health<=0||SYS.inSanctuary(world,p.x,p.y))continue;
+        if(mode!=="playing"||!(p.health>0)||SYS.inSanctuary(world,p.x,p.y)||r491InBriefing(p))continue;
         // An activation can drain each player once, even if they leave and
         // step onto a neighbouring cell while the same unit is charged.
         // Persist the contact in the floor state, so reloading during the
@@ -2427,15 +2427,18 @@ function r492LateRoomEvent(roll){
 }
 // Late-floor patrols can lose a distant trail. Let the canonical AI own the
 // actual search-to-idle transition and immediate reacquisition on sight.
-function r507DisperseSearch(living){
-  if(Number(run.floor)<13||!living.length||living.some(p=>!Number.isInteger(p.x)||!Number.isInteger(p.y)))return false;
-  const distance=Math.max(24,(Number(C.enemy?.torchSightRange)||20)+4);
-  const eligible=(host.enemies||[]).filter(e=>e?.alive===true&&e.aiState==="search"&&
-    Number.isFinite(e.searchMs)&&e.searchMs>500&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&
+function r507OrdinaryPatrol(e){
+  return e?.alive===true&&
     (/^e\d+$/.test(String(e.id))||(/^spawn-/.test(String(e.id))&&/^gen\d+$/.test(String(e.generatorId))))&&
     !e.sigilDefender&&!e.puzzleSpawn&&e.arenaId==null&&!e.follower&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&
     !e.r500Miniboss&&!e.deathStalker&&!e.championName&&!e.passiveNpc&&
-    !(Array.isArray(host.sigilDefenderIds)&&host.sigilDefenderIds.includes(e.id))&&
+    !(Array.isArray(host.sigilDefenderIds)&&host.sigilDefenderIds.includes(e.id));
+}
+function r507DisperseSearch(living){
+  if(Number(run.floor)<13||!living.length||living.some(p=>!Number.isInteger(p.x)||!Number.isInteger(p.y)))return false;
+  const distance=Math.max(24,(Number(C.enemy?.torchSightRange)||20)+4);
+  const eligible=(host.enemies||[]).filter(e=>r507OrdinaryPatrol(e)&&e.aiState==="search"&&
+    Number.isFinite(e.searchMs)&&e.searchMs>500&&Number.isInteger(e.x)&&Number.isInteger(e.y)&&
     living.every(p=>Math.hypot(p.x-e.x,p.y-e.y)>distance)).slice(0,3);
   if(!eligible.length)return false;
   for(const e of eligible)e.searchMs=500;
@@ -2452,7 +2455,7 @@ function updateRoomEvents(dt){
     (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return;
   host.nextEvent=(host.nextEvent||30000)-dt;if(host.nextEvent>0)return;host.nextEvent=42000+Math.random()*28000;const r=Math.random();
   if(r<.25){const live=(host.generators||[]).filter(g=>g?.alive===true&&g.powered===true&&/^gen\d+$/.test(String(g.id))&&g.roomId!==host.sigilRoomId&&Number.isFinite(g.spawnCooldown)&&g.spawnCooldown>0);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
-  else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of (host.enemies||[]).filter(e=>e?.alive===true&&e.aiState==="idle"&&(/^e\d+$/.test(String(e.id))||(/^spawn-/.test(String(e.id))&&/^gen\d+$/.test(String(e.generatorId))))&&!e.sigilDefender&&!e.puzzleSpawn&&!e.arenaId&&!e.follower&&!e.r492Bellkeeper&&!e.r492AshenDuelist&&!e.r500Miniboss).slice(0,4)){e.aiState="search";e.searchMs=3500}}
+  else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of (host.enemies||[]).filter(e=>r507OrdinaryPatrol(e)&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
   else if(r<.72){
     const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);
     const living=localPlayers().filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));

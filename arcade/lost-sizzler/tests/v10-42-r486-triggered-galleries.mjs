@@ -52,11 +52,11 @@ for(const type of ["counterweight","runeMine"]){
 // Execute the production damage and resource delivery path, not a mock of it.
 const play=read("game-play.js"),a1=play.indexOf("const canonicalPlayerDamage=hurtPlayer;"),b1=play.indexOf("const runtimeDeathRecovery=",a1),a2=play.indexOf("const r298HazardSamples="),b2=play.indexOf("function surroundingsTick(",a2);
 const native=new Function("SYS","W","world","hazard","players",`
- let authoritativeTrapDamageDepth=0;const damage=[],events=[],noise=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:100000},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},C={player:{ammoFlashMs:120}},S={sfx:n=>noise.push(n)},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),CustomEvent=function(n,options){return {name:n,detail:options.detail}},dispatchEvent=e=>events.push(e);
+ let authoritativeTrapDamageDepth=0,mode="playing",briefing=false;const r491InBriefing=()=>briefing;const damage=[],events=[],noise=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:100000},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},C={player:{ammoFlashMs:120}},S={sfx:n=>noise.push(n)},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),CustomEvent=function(n,options){return {name:n,detail:options.detail}},dispatchEvent=e=>events.push(e);
  let syncs=0;const sync=()=>syncs++;
  const hurtPlayer=(p,n,friendly,source)=>{if(authoritativeTrapDamageDepth!==1)throw new Error("noncanonical hazard damage");p.health-=n;p.__ccgLastDamageAt=(p.__ccgLastDamageAt||0)+1;damage.push([n,source])};
  `+play.slice(a1,b1)+play.slice(a2,b2)+`
- return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},damage,events,noise,floats,syncs:()=>syncs};`);
+ return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},damage,events,noise,floats,syncs:()=>syncs,mode:v=>mode=v,briefing:v=>briefing=v};`);
 {
  const h=make("counterweight"),p=player(3,3),q=player(4,3),api=native(SYS,W,world,h,[p,q]);
  api.tick(0);api.tick(1099);assert.equal(q.health,8);api.tick(1100);assert.equal(p.health,8);assert.equal(q.health,7);assert.equal(api.events[0].detail.type,"counterweight");
@@ -90,3 +90,16 @@ let frames=0;for(const type of types)for(const phase of ["idle","warning","activ
 }
 assert(render.includes('r486DrawGalleryCell(s,hazard,cell,state,reduced);continue'));
 console.log("R486 trigger hammers, expendable mines and resource-only grates: native runtime, persisted state, schedule and renderer PASS",{cases,roster:roster.length,frames});
+
+ for(const condition of ["paused","briefing","dead","invalid health"]){
+  const h=make("siphonGrate"),p=player(3,3,12),api=native(SYS,W,world,h,[p]);
+  if(condition==="paused")api.mode("paused");
+  if(condition==="briefing")api.briefing(true);
+  if(condition==="dead")p.health=0;
+  if(condition==="invalid health")p.health=NaN;
+  api.tick(1250);assert.equal(p.mana,12);assert.equal(h.r486SiphonContacts,undefined);assert.equal(api.syncs(),0);
+  api.mode("playing");api.briefing(false);p.health=8;
+  api.tick(1300);assert.equal(p.mana,9);assert.equal(api.syncs(),1);
+  api.tick(1400);assert.equal(p.mana,9);assert.equal(api.syncs(),1);
+ }
+ console.log("R507 siphon protection and same-charge recovery PASS");
