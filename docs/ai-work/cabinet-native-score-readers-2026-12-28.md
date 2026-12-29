@@ -1624,3 +1624,23 @@ be resolved, no repeat earlier identical probes. No PR, ref, cache,
 production, permission, score/rank, game or media changes. Master
 Control sole release owner; four Arena boards priority, FaceOff
 still excluded until owner-authorised 1541 DOS firmware. £0.
+
+## 29 December 2026 — single release batch (owner authorised; not live)
+
+The owner prioritised completing the existing eighteen-reader batch rather than
+adding more unreleased readers. Freeze new reader development until live
+acceptance. Reuse the existing development branch with exact source checkpoint
+`234dec129e1be308995341a41b568ac4583518e7` (tree
+`e68171515dddb5802e55e872921a2337c8b9336c`), accepted actual main
+`5a2d240191a5d82707c1c544f6ac9bc7f477ad77` (#3487, 5/5 postpush).
+The only integration changes are the public code cache v370 to v371 and
+these continuation notes. Keep all 18 reader implementations, 18 native
+replay files, 38 local unit results and original focused browser evidence
+unchanged; no repeat exploratory replay or new workflow. The existing full
+448-selection desktop, portrait and forced-zoom browser workflow, all other
+applicable exact-head CI, independent code/security reviews and renewed
+ready review remain mandatory, followed by guarded coordinated squash,
+exact Pages publication, published cabinet gate and live gameplay smoke.
+Only Uridium is live at preparation. No public score/rank/permission,
+media, game, Arena, geometry or physical handset claim; FaceOff stays
+excluded. Master Control alone owns the production release slot. £0.
