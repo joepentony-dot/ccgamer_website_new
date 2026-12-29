@@ -1,6 +1,6 @@
 ## 29 December 2026 · R514 landscape candidate
 
-R513 #3501 merged at 6a59f3fbf9 with nine green PR workflows and independent code and security reviews. Pages and production smoke verified V10.42 r513 and closed access at 19:55 GMT. All five push workflows passed. The R514 candidate on dungeon/r514-landscape-hud widens the phone view, restores both totals and shades the edges of the terrain. See docs/ai-work/dungeon-carnage-runtime.md for local evidence and remaining checks.
+R513 #3501 merged at 6a59f3fbf9 with nine green PR workflows and independent code and security reviews. Pages and production smoke verified V10.42 r513 and closed access at 19:55 GMT. All five push workflows passed. R514 #3503 on dungeon/r514-landscape-hud widens the phone view, restores both totals, shades terrain, fixes portal access and reduces torch map work. Joe authorised release after tests and both reviews pass. Requalify the revised commit. See docs/ai-work/dungeon-carnage-runtime.md for local evidence and remaining checks.
 
 ## 29 December 2026 · Uridium optional desktop Community Top 10
 

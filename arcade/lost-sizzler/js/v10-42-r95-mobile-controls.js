@@ -148,6 +148,15 @@
     return true
   }
 
+  let exitButton=null;
+  function portalAction(active){
+    if(!state.installed||(!active&&!exitButton))return;
+    const button=exitButton?.isConnected?exitButton:document.querySelector('#v104-touch-controls [data-action="door"]');
+    exitButton=active?button:null;
+    if(!button||button.hasAttribute("data-exit")===Boolean(active))return;
+    button.toggleAttribute("data-exit",Boolean(active));
+    button.querySelector("span").textContent=active?"EXIT":"DOOR";
+  }
   function runAction(button,event){
     const action=String(button?.dataset?.action||"");
     if(!action)return false;
@@ -279,7 +288,7 @@
       const pad=event.target?.closest?.(".v104-touch-pad");
       const button=event.target?.closest?.(".v104-touch-btn");
       if(pad&&root.contains(pad)){beginMovement(pad,event,button?.dataset?.key);return}
-      if(!button||!root.contains(button)||!button.dataset.action||button.dataset.action==="pause")return;
+      if(!button||!root.contains(button)||!button.dataset.action||button.dataset.action==="pause"||button.hasAttribute("data-exit"))return;
       activePointers.set(event.pointerId,{button,holdTimer:0,source:pointerSource(event.pointerId),inputPort:currentPort(),epoch:inputEpoch(),fireStarted:false});
       runAction(button,event);
       if(typeof mode!=="undefined"&&mode!=="playing")releaseAll();
@@ -287,6 +296,10 @@
     // Wait for the PAUSE click before revealing menu buttons under the finger.
     // Opening on pointerdown lets that same tap click Restart Training.
     root.addEventListener("click",event=>{
+      if(event.target?.closest?.('[data-action="door"][data-exit]')&&playing()&&
+         typeof r514OnOpenPortal==="function"&&r514OnOpenPortal()){
+        event.preventDefault();releaseAll();floorComplete(p1.name);return
+      }
       const button=event.target?.closest?.('.v104-touch-btn[data-action="pause"]');
       if(!button||!root.contains(button)||!playing())return;
       if(runAction(button,event))releaseAll();
@@ -321,5 +334,5 @@
   else install();
 
   window.addEventListener("ccg:dungeon-inventory-changed",()=>sync());
-  window.CCGLostSizzlerV142R95MobileControls=Object.freeze({state,install,sync,touchCapable,releaseAll});
+  window.CCGLostSizzlerV142R95MobileControls=Object.freeze({state,install,sync,touchCapable,releaseAll,portalAction});
 })();
