@@ -160,3 +160,55 @@ console.log("R486 trigger hammers, expendable mines and resource-only grates: na
   assert(render.includes('"aegisLattice","alarmConduit"].includes(hazard.type)'));
  }
  console.log("R507 alarm conduit timing, shared alert, protected contacts, reload ledger, layout and render path PASS");
+
+// Iron Maw. The two outside plates and the centre use the same saved
+// trigger, with independent warnings and no overlap between impacts.
+{
+ const maw=()=>({...make("ironMaw"),period:5000,warningMs:1250,activeMs:550});
+ const plan=new Function("W",src.slice(a,b)+"return r492GalleryTypes")(W);
+ const opts={seed:"R505-VARIETY-5",r505GalleryMix:1,r507AlarmMix:1,r511MawMix:1};
+ assert.deepEqual(plan(15,4,opts),["arrows","gloomPrism","arcRune","ironMaw"]);
+ for(const flag of ["daily","tutorial","tutorialSandbox","specialMode"])
+   assert(!plan(15,4,{...opts,[flag]:true}).includes("ironMaw"));
+ for(let segment=0;segment<3;segment++){
+   const h=maw(),p=player(3+segment,3),advance=t=>SYS.r486AdvanceGalleryTriggers(world,{hazardRooms:[h]},[p],t);
+   advance(100);
+   const restored=JSON.parse(JSON.stringify(h));
+   for(const [age,outer,inner] of [[0,"warning","armed"],[1249,"warning","armed"],[1250,"active","armed"],[1799,"active","armed"],[1800,"recover","warning"],[3049,"recover","warning"],[3050,"recover","active"],[3599,"recover","active"],[3600,"recover","recover"],[5000,"idle","idle"]]){
+     for(const q of [h,restored])for(let i=0;i<6;i++){
+       const state=at(q,i,age+100),expected=i>=3?"idle":i===1?inner:outer;
+       assert.equal(state.stage,expected);
+       assert.equal(state.active,expected==="active");
+       assert.equal(state.warning,expected==="warning");
+     }
+   }
+   advance(5100);advance(5400);assert.equal(at(h,0,5400).stage,"idle");
+   p.x=2;advance(5500);p.x=4;advance(5600);assert.equal(at(h,0,5600).cycle,2);
+   advance(100);assert(!at(h,0,6850).active,"rewound clock cannot replay a bite");
+ }
+ const h=maw(),left=player(3,3),centre={...player(4,3),id:"p2"},api=native(SYS,W,world,h,[left,centre]);
+ api.tick(0);api.tick(1249,1249);assert.equal(api.damage.length,0);
+ api.tick(1250,1);api.tick(1500,250);assert.deepEqual([left.health,centre.health],[7,8]);
+ left.y=2;api.tick(1800,300);api.tick(3050,1250);api.tick(3500,450);
+ assert.deepEqual([left.health,centre.health],[7,7]);assert.equal(api.events.length,2);
+ for(const problem of ["missing","duplicate","dead","sanctuary","stepped clear"]){
+   const hz=maw(),p=player(3,3);
+   if(problem==="missing")hz.cells.splice(1,1);
+   if(problem==="duplicate")hz.cells[1].r485Segment=0;
+   if(problem==="dead")p.health=0;
+   const w=problem==="sanctuary"?{...world,sanctuaryRooms:[0]}:world;
+   const session=native(SYS,W,w,hz,[p]);session.tick(0);
+   if(problem==="stepped clear")p.y--;
+   session.tick(1250,1250);session.tick(3050,1800);
+   assert.equal(session.damage.length,0,problem);
+ }
+ const paint=new Function("C","ctx",render.slice(rb,render.indexOf("function drawDedicatedHazards(",rb))+"return r485DrawGalleryCell")({tile:42},ctx);
+ assert.match(render,/\["ironMaw",[^\]]+\]\.includes\(hazard.type\)\)\{r485DrawGalleryCell/);
+ let samples=0;
+ for(const axis of ["h","v"])for(const reduced of [false,true])for(const t of [0,1250,1800,3050,3600,5000])for(let i=0;i<3;i++){
+   const state=at(h,i,t);calls=[];paint({x:0,y:0},h,{...h.cells[i],r485Axis:axis},state,reduced);
+   assert.equal(depth,0);assert.equal(calls.filter(v=>v[0]==="path").length,10);
+   assert.equal(calls.some(v=>v[0]==="border"),state.warning||state.active);samples++;
+ }
+ console.log("Iron Maw dual strike, escape, saved trigger, co-op and rendering PASS",samples,"frames");
+}

@@ -3078,9 +3078,22 @@ function initCompactCommunityShell() {
         community.appendChild(shell);
     }
 
-    shell.open = false;
-    if (rating) rating.open = false;
-    if (comments) comments.open = false;
+    // Preserve a panel the visitor opened while the game data was loading.
+    if (shell.dataset.communityRouting) return;
+    shell.dataset.communityRouting = "true";
+    function openCommunityTarget() {
+        const hash = window.location.hash;
+        const target = hash === "#ccg-community-comments-panel" ? comments
+            : hash === "#ccg-community-rating-panel" || hash === "#ccg-community-game-title" ? rating : null;
+        if (!target) return;
+        shell.open = true;
+        target.open = true;
+        requestAnimationFrame(() => {
+            if (location.hash === hash && target.open) target.scrollIntoView({block: "start"});
+        });
+    }
+    window.addEventListener("hashchange", openCommunityTarget);
+    openCommunityTarget();
 }
 
 function initSingleGameUX(state) {

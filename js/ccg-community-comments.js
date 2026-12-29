@@ -1,6 +1,3 @@
-// Community comments feature removed.
-// Compatibility shim retained to avoid merge conflicts on branches
-// that still reference this script.
 (function () {
   const IS_ADMIN_PATH = window.location.pathname.startsWith('/admin/');
   if (IS_ADMIN_PATH) {
@@ -136,6 +133,9 @@
   function notify(message, type) {
     if (window.ccgCommunityAuth && typeof window.ccgCommunityAuth.showToast === 'function') {
       window.ccgCommunityAuth.showToast(message, type || 'info');
+    } else {
+      const status = document.getElementById('ccg-review-notice');
+      if (status) status.textContent = message;
     }
   }
 
@@ -145,10 +145,10 @@
       return;
     }
     if (window.ccgCommunityAuth && typeof window.ccgCommunityAuth.goToLogin === 'function') {
-      window.ccgCommunityAuth.goToLogin(window.location.pathname + window.location.search + window.location.hash);
+      window.ccgCommunityAuth.goToLogin(window.location.pathname + window.location.search + '#ccg-community-comments-panel');
       return;
     }
-    window.location.href = '/auth/login.html?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+    window.location.href = '/auth/login.html?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search + '#ccg-community-comments-panel');
   }
 
   function resolveCommentIdentity(comment, context) {
@@ -201,12 +201,17 @@
       || message.includes('auth');
   }
 
+  // Generated game routes can render reviews without the optional auth dialog.
+  function escapeReview(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => '&#' + char.charCodeAt(0) + ';');
+  }
+
   function commentCard(comment, context, reportState) {
     const identity = resolveCommentIdentity(comment, context);
-    const username = window.ccgCommunityAuth.esc(identity.handle);
+    const username = escapeReview(identity.handle);
     const content = comment.deleted
       ? '<em>This review has been removed by moderation.</em>'
-      : window.ccgCommunityAuth.esc(comment.body || '');
+      : escapeReview(comment.body || '');
     const canDelete = identity.own && !comment.deleted;
     const reportDisabled = Boolean(reportState && reportState[comment.id]);
     const rating = Number(comment.rating);
@@ -221,13 +226,13 @@
       : 'Date unavailable';
 
     return '' +
-      '<article class="ccg-comment-card ccg-review-card" data-comment-id="' + comment.id + '">' +
+      '<article class="ccg-comment-card ccg-review-card" data-comment-id="' + escapeReview(comment.id) + '">' +
       '  <header class="ccg-comment-card__head ccg-review-card__head">' +
       '    <div class="ccg-comment-card__identity ccg-review-card__identity">' +
       '      <span class="ccg-comment-card__profile-link">@' + username + '</span>' +
              ratingBadge +
       '    </div>' +
-      '    <time datetime="' + window.ccgCommunityAuth.esc(comment.created_at || '') + '">' + window.ccgCommunityAuth.esc(dateLabel) + '</time>' +
+      '    <time datetime="' + escapeReview(comment.created_at || '') + '">' + escapeReview(dateLabel) + '</time>' +
       '  </header>' +
       '  <p class="ccg-comment-card__body">' + content + '</p>' +
       '  <div class="ccg-comment-card__actions">' +
@@ -432,9 +437,7 @@
     }
     const user = context.user;
     const canComment = Boolean(context.permissions && context.permissions.canComment);
-    if (!user) {
-      setDeferredMessage('Browsing comments as guest. Log in to join the discussion.');
-    }
+
 
     const contextKey = normalizeGameKey({ slug: slug, id: state.activeGameId });
     const pageResult = await fetchReviewPage(supabase, contextKey, context);
@@ -477,6 +480,8 @@
       });
     }
 
+    const draft = mount.querySelector('#ccg-comment-form textarea');
+    const draftText = user && draft?.dataset.author === user.id && draft.dataset.game === contextKey ? draft.value : '';
     const currentPage = Math.floor(state.reviewOffset / state.reviewPageSize) + 1;
     const pageCount = Math.max(1, Math.ceil(totalCount / state.reviewPageSize));
     const hasPrevious = state.reviewOffset > 0;
@@ -486,7 +491,7 @@
       '<div class="ccg-community-card ccg-community-reviews-card">' +
       '  <div class="ccg-community-card__heading ccg-review-heading">' +
       '    <div><p class="ccg-community-eyebrow">Member Reviews</p><h3>' + totalCount + (totalCount === 1 ? ' review' : ' reviews') + '</h3></div>' +
-      '    <p class="ccg-community-muted">' + (user ? ('Signed in as @' + window.ccgCommunityAuth.esc((context.profile && context.profile.username) || (window.CCG_AUTH && window.CCG_AUTH.username) || 'member')) : 'Anyone can read reviews. Sign in only to post or vote.') + '</p>' +
+      '    <p class="ccg-community-muted">' + (user ? ('Signed in as @' + escapeReview((context.profile && context.profile.username) || (window.CCG_AUTH && window.CCG_AUTH.username) || 'member')) : 'Anyone can read reviews. Sign in only to post or vote.') + '</p>' +
       '  </div>' +
       (user
         ? '<form id="ccg-comment-form" class="ccg-community-form ccg-review-form"><label>Write your review<textarea name="content" required maxlength="600" placeholder="What did you think of the game?"></textarea></label><div class="ccg-review-form__actions"><button type="submit" class="ccg-community-btn"' + (canComment ? '' : ' disabled') + '>Post review</button><span id="ccg-comment-status" class="ccg-community-muted" aria-live="polite"></span></div></form>'
@@ -511,15 +516,6 @@
         : '') +
       '</div>';
 
-    if (!user) {
-      const loginBtn = document.getElementById('ccg-login-to-comment');
-      if (loginBtn) loginBtn.addEventListener('click', function () {
-        routeToLogin();
-      });
-      resetRetries();
-      return;
-    }
-
     const sortSelect = document.getElementById('ccg-review-sort');
     if (sortSelect) sortSelect.addEventListener('change', function () {
       state.reviewSort = sortSelect.value || 'newest';
@@ -539,7 +535,22 @@
       runSafeInit('review-next');
     });
 
+    if (!user) {
+      const loginBtn = document.getElementById('ccg-login-to-comment');
+      if (loginBtn) loginBtn.addEventListener('click', function () {
+        routeToLogin();
+      });
+      resetRetries();
+      return;
+    }
+
     const form = document.getElementById('ccg-comment-form');
+    if (form) {
+      const textarea = form.querySelector('textarea');
+      textarea.dataset.author = user.id;
+      textarea.dataset.game = contextKey;
+      textarea.value = draftText;
+    }
     if (form) form.addEventListener('submit', async function (event) {
       event.preventDefault();
       const status = document.getElementById('ccg-comment-status');
@@ -550,74 +561,78 @@
         notify(status.textContent, 'error');
         return;
       }
-      status.textContent = 'Posting…';
-
-      let liveContext = null;
+      const submit = form.querySelector('[type=submit]');
+      if (submit.disabled) return;
+      submit.disabled = true;
       try {
-        await window.ccgSupabase.waitForAuth();
-        liveContext = await window.ccgSupabase.getCurrentUserContext();
-      } catch (_error) {
-        status.textContent = 'Not logged in';
-        return;
-      }
+        status.textContent = 'Posting…';
 
-      if (!liveContext || !liveContext.user) {
-        status.textContent = 'Not logged in';
-        routeToLogin();
-        return;
-      }
-
-      if (!liveContext.permissions || !liveContext.permissions.canComment) {
-        status.textContent = 'You do not have permission to post comments.';
-        notify(status.textContent, 'error');
-        return;
-      }
-
-      const { error: insertError } = await runQueryWithAuthRetry(function () {
-        return supabase.from('comments').insert({
-          user_id: liveContext.user.id,
-          game_key: normalizeGameKey({ slug: slug, id: state.activeGameId }),
-          page_type: 'game',
-          page_id: normalizeGameKey({ slug: slug, id: state.activeGameId }),
-          body: content
-        });
-      });
-
-      if (insertError) {
-        logCommentError('post-comment', insertError, { slug: slug });
-        if (isAuthError(insertError)) {
-          status.textContent = 'Login required';
+        let liveContext = null;
+        try {
+          await window.ccgSupabase.waitForAuth();
+          liveContext = await window.ccgSupabase.getCurrentUserContext();
+        } catch (_error) {
+          status.textContent = 'Not logged in';
           return;
         }
-        logEndpointFailure(COMMENT_ENDPOINTS.postComment, insertError);
-        status.textContent = classifyStatusMessage(insertError, explainError(insertError, 'Server error'));
-        notify(status.textContent, 'error');
-        scheduleRetry(isServerError(insertError) ? 2000 : 3000, 'post-error');
-        return;
+
+        if (!liveContext || !liveContext.user || liveContext.user.id !== user.id) {
+          status.textContent = 'Not logged in';
+          routeToLogin();
+          return;
+        }
+
+        if (!liveContext.permissions || !liveContext.permissions.canComment) {
+          status.textContent = 'You do not have permission to post comments.';
+          notify(status.textContent, 'error');
+          return;
+        }
+
+        const { error: insertError } = await runQueryWithAuthRetry(function () {
+          return supabase.from('comments').insert({
+            user_id: liveContext.user.id,
+            game_key: normalizeGameKey({ slug: slug, id: state.activeGameId }),
+            page_type: 'game',
+            page_id: normalizeGameKey({ slug: slug, id: state.activeGameId }),
+            body: content
+          });
+        });
+
+        if (insertError) {
+          logCommentError('post-comment', insertError, { slug: slug });
+          if (isAuthError(insertError)) {
+            status.textContent = 'Login required';
+            return;
+          }
+          logEndpointFailure(COMMENT_ENDPOINTS.postComment, insertError);
+          status.textContent = classifyStatusMessage(insertError, explainError(insertError, 'Server error'));
+          notify(status.textContent, 'error');
+          return;
+        }
+
+        form.reset();
+        state.reviewSort = 'newest';
+        state.reviewOffset = 0;
+        status.textContent = 'Posted.';
+        notify('Review posted.', 'success');
+        window.dispatchEvent(new CustomEvent('ccg:comments-updated', { detail: { gameSlug: slug } }));
+      } catch (_error) {
+        status.textContent = 'Could not confirm your review. Check before posting again.';
+      } finally {
+        submit.disabled = false;
       }
-
-      form.reset();
-      state.reviewSort = 'newest';
-      state.reviewOffset = 0;
-      status.textContent = 'Posted.';
-      notify('Comment posted successfully.', 'success');
-      window.dispatchEvent(new CustomEvent('ccg:comments-updated', { detail: { gameSlug: slug } }));
-      runSafeInit('comment-posted');
     });
 
-    const loginBtn = document.getElementById('ccg-login-to-comment');
-    if (loginBtn) loginBtn.addEventListener('click', function () {
-      routeToLogin();
-    });
-
-    mount.querySelectorAll('.ccg-comment-card button').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const card = btn.closest('.ccg-comment-card');
+    mount.querySelectorAll('.ccg-comment-card').forEach(function (card) {
+      card.addEventListener('click', async function (event) {
+        const btn = event.target.closest('button[data-action]');
+        if (!btn || btn.disabled) return;
         const commentId = String(card.getAttribute('data-comment-id') || '');
         const action = btn.getAttribute('data-action');
 
         if (action === 'report') {
           const reason = window.prompt('Report reason (optional):', '');
+          if (reason === null) return;
           const { error: reportError } = await runQueryWithAuthRetry(function () {
             return supabase.from('comment_reports').insert({
               reporter_user_id: user.id,
@@ -665,9 +680,9 @@
 
         if (action === 'edit') {
           const bodyEl = card.querySelector('.ccg-comment-card__body');
-          if (!bodyEl) return;
+          if (!bodyEl || bodyEl.querySelector('textarea')) return;
           const currentText = bodyEl.textContent || '';
-          bodyEl.innerHTML = '<textarea class="ccg-comment-inline-edit" maxlength="600">' + window.ccgCommunityAuth.esc(currentText) + '</textarea>' +
+          bodyEl.innerHTML = '<textarea class="ccg-comment-inline-edit" maxlength="600">' + escapeReview(currentText) + '</textarea>' +
             '<div class="ccg-comment-inline-actions"><button type="button" data-action="save-edit">Save</button><button type="button" data-action="cancel-edit">Cancel</button></div>';
           return;
         }
@@ -688,7 +703,7 @@
             notify(explainError(editResult.error, 'Unable to update comment.'), 'error');
             return;
           }
-          notify('Comment updated.', 'success');
+          notify('Review updated.', 'success');
           runSafeInit('comment-edit');
           return;
         }
@@ -726,6 +741,8 @@
       return;
     }
 
+    // Authentication may have yielded to another request for the same panel.
+    if (state.renderInFlight) return state.renderInFlight;
     const game = getGameContext();
     if (!game.slug) {
       setDeferredMessage('Preparing comments… waiting for game details.');
@@ -818,6 +835,12 @@
     state.initStarted = true;
 
     const panel = getCommentsPanel();
+    if (panel) {
+      const notice = document.createElement('div');
+      notice.id = 'ccg-review-notice';
+      notice.setAttribute('role', 'status');
+      panel.insertBefore(notice, getMount());
+    }
     refreshSummaryCount();
 
     if (panel) {

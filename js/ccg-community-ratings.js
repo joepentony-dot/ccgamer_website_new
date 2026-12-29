@@ -1,6 +1,3 @@
-// Community ratings feature removed.
-// Compatibility shim retained to avoid merge conflicts on branches
-// that still reference this script.
 (function () {
   const IS_ADMIN_PATH = window.location.pathname.startsWith('/admin/');
   if (IS_ADMIN_PATH) {
@@ -26,16 +23,16 @@
   function getGameSlug() {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('id');
-    if (fromQuery) return fromQuery;
+
     const bodySlug = document.body.getAttribute('data-game-slug');
     if (bodySlug) return bodySlug;
     const canonical = document.getElementById('game-canonical');
     if (canonical) {
       const href = canonical.getAttribute('href') || '';
       const match = href.match(/\/games\/([^/]+)\/?$/);
-      if (match) return match[1];
+      if (match && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(match[1])) return match[1];
     }
-    return null;
+    return fromQuery || null;
   }
 
   function isNotConfiguredError(error) {
@@ -74,19 +71,16 @@
     return code === '0' || message.includes('network') || message.includes('failed to fetch') || message.includes('load failed');
   }
 
-  function logRating(scope, payload) {
-    console.info('[CCG-RATING] ' + scope, payload || '');
-  }
   function routeToLogin() {
     if (IS_ADMIN_PATH) {
       // Admin pages are governed by admin/js/guard.js only
       return;
     }
     if (window.ccgCommunityAuth && typeof window.ccgCommunityAuth.goToLogin === 'function') {
-      window.ccgCommunityAuth.goToLogin(window.location.pathname + window.location.search + window.location.hash);
+      window.ccgCommunityAuth.goToLogin(window.location.pathname + window.location.search + '#ccg-community-rating-panel');
       return;
     }
-    window.location.href = '/auth/login.html?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+    window.location.href = '/auth/login.html?returnTo=' + encodeURIComponent(window.location.pathname + window.location.search + '#ccg-community-rating-panel');
   }
   async function refreshAuthSession(supabase) {
     try {
@@ -120,7 +114,20 @@
   }
 
   function renderUnavailable(mount) {
-    mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p>Community rating is currently unavailable.</p></div>';
+    const meta = document.getElementById('ccg-rating-summary-meta');
+    if (meta) {
+      meta.hidden = false;
+      meta.textContent = 'Unavailable';
+      meta.removeAttribute('title');
+    }
+    mount.innerHTML = '<div class="ccg-community-card"><p role="status">Couldn’t load the community rating.</p>' +
+      '<button type="button" id="ccg-rating-retry" class="ccg-community-btn">Try again</button></div>';
+    const retry = mount.querySelector('#ccg-rating-retry');
+    retry.addEventListener('click', function () {
+      retry.disabled = true;
+      retry.textContent = 'Loading…';
+      render();
+    }, { once: true });
   }
 
   function meterMarkup(averageValue, count) {
@@ -219,64 +226,44 @@
     }
   }
 
+  let generation = 0;
+  let savedRating = '';
   async function render() {
+    const current = ++generation;
     const mount = document.getElementById('ccg-community-rating');
     if (!mount) return;
 
     const slug = getGameSlug();
-    const readiness = await window.ccgSupabase.checkCommunityReadiness();
-    if (!readiness.ready) {
-      renderUnavailable(mount);
-      return;
-    }
-
+    let context;
+    let supabase;
+    let summary;
+    let yourRating = '';
     try {
+      const readiness = await window.ccgSupabase.checkCommunityReadiness();
+      if (!readiness.ready || !slug) throw Error('Rating unavailable');
       await window.ccgSupabase.waitForAuth();
-    } catch (_error) {
-      mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p class="ccg-community-muted">Network issue</p></div>';
-      return;
-    }
-
-    if (!slug) {
-      mount.innerHTML = '<div class="ccg-community-card"><p>Community rating is unavailable for this page.</p></div>';
-      return;
-    }
-
-    let context = null;
-    let supabase = null;
-    try {
       context = await window.ccgSupabase.getCurrentUserContext();
       supabase = await window.ccgSupabase.getClient();
+      summary = await runQueryWithAuthRetry(function () {
+        return fetchRatingSummary(supabase, slug);
+      }, supabase);
+      if (current !== generation) return;
+      if (summary.error) throw summary.error;
+      if (context.user) {
+        const yourRes = await runQueryWithAuthRetry(function () {
+          return supabase.from('ratings').select('rating').eq('game_key', slug).eq('user_id', context.user.id).maybeSingle();
+        }, supabase);
+        if (current !== generation) return;
+        if (yourRes.error) throw yourRes.error;
+        if (yourRes.data && yourRes.data.rating) yourRating = String(yourRes.data.rating);
+      }
     } catch (_error) {
-      mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p class="ccg-community-muted">Network issue</p></div>';
+      if (current === generation) renderUnavailable(mount);
       return;
     }
 
     const user = context.user;
-    const summary = await runQueryWithAuthRetry(function () {
-      return fetchRatingSummary(supabase, slug);
-    }, supabase);
-
-    if (summary.error && isNotConfiguredError(summary.error)) {
-      renderUnavailable(mount);
-      return;
-    }
-
-    if (summary.error) {
-      mount.innerHTML = '<div class="ccg-community-card"><h3>Community Rating</h3><p class="ccg-community-muted">' + toUserMessage(summary.error) + '</p></div>';
-      return;
-    }
-
     updateRatingMeta(summary.averageValue, summary.count);
-
-    let yourRating = '';
-    if (user) {
-      const yourRes = await runQueryWithAuthRetry(function () {
-        return supabase.from('ratings').select('rating').eq('game_key', slug).eq('user_id', user.id).maybeSingle();
-      }, supabase);
-      if (yourRes.data && yourRes.data.rating) yourRating = String(yourRes.data.rating);
-    }
-
     mount.innerHTML = '' +
       '<div class="ccg-community-card ccg-community-rating-card">' +
       '  <div class="ccg-community-card__heading">' +
@@ -315,6 +302,10 @@
     const form = document.getElementById('ccg-rating-form');
     if (!form) return;
 
+    if (savedRating && savedRating === yourRating) {
+      document.getElementById('ccg-rating-status').textContent = 'Saved to your account. ' + yourRating + '/10';
+    }
+    savedRating = '';
     let isSubmitting = false;
 
     form.addEventListener('submit', async function (event) {
@@ -329,6 +320,7 @@
 
       status.textContent = 'Saving…';
       isSubmitting = true;
+      form.querySelector('button').disabled = true;
       try {
         try {
           await window.ccgSupabase.waitForAuth();
@@ -340,36 +332,39 @@
 
         let activeUser = null;
         const authRes = await supabase.auth.getUser();
-      activeUser = authRes && authRes.data ? authRes.data.user : null;
-      if (!activeUser || activeUser.id !== user.id) {
-        const refreshed = await refreshAuthSession(supabase);
-        if (refreshed) {
-          const refreshedRes = await supabase.auth.getUser();
-          activeUser = refreshedRes && refreshedRes.data ? refreshedRes.data.user : null;
+        activeUser = authRes && authRes.data ? authRes.data.user : null;
+        if (!activeUser || activeUser.id !== user.id) {
+          const refreshed = await refreshAuthSession(supabase);
+          if (refreshed) {
+            const refreshedRes = await supabase.auth.getUser();
+            activeUser = refreshedRes && refreshedRes.data ? refreshedRes.data.user : null;
+          }
         }
-      }
 
-      if (!activeUser || activeUser.id !== user.id) {
-        status.textContent = 'Not logged in';
-        routeToLogin();
-        return;
-      }
+        if (!activeUser || activeUser.id !== user.id) {
+          status.textContent = 'Not logged in';
+          routeToLogin();
+          return;
+        }
 
-      const { error } = await runQueryWithAuthRetry(function () {
-        return supabase
-          .from('ratings')
-          .upsert({ user_id: activeUser.id, game_key: slug, rating: rating }, { onConflict: 'user_id,game_key' });
-      }, supabase);
+        const { error } = await runQueryWithAuthRetry(function () {
+          return supabase
+            .from('ratings')
+            .upsert({ user_id: activeUser.id, game_key: slug, rating: rating }, { onConflict: 'user_id,game_key' });
+        }, supabase);
 
-      if (error) {
-        status.textContent = toUserMessage(error);
-        return;
-      }
+        if (error) {
+          status.textContent = toUserMessage(error);
+          return;
+        }
 
-      status.textContent = 'Saved to your account.';
-      logRating('saved', { gameSlug: slug, userId: activeUser.id, rating: rating });
-      window.dispatchEvent(new CustomEvent('ccg:rating-updated', { detail: { gameSlug: slug } }));
+        status.textContent = 'Saved to your account.';
+        savedRating = String(rating);
+        window.dispatchEvent(new CustomEvent('ccg:rating-updated', { detail: { gameSlug: slug } }));
+      } catch (_error) {
+        status.textContent = 'Could not confirm your score. Please try again.';
       } finally {
+        form.querySelector('button').disabled = false;
         isSubmitting = false;
       }
     });
@@ -382,15 +377,14 @@
     }
     const panel = getRatingPanel();
     if (panel) {
-      panel.open = false;
-      panel.removeAttribute('open');
+      if (!['#ccg-community-rating-panel', '#ccg-community-game-title'].includes(location.hash)) panel.open = false;
       panel.dataset.ccgCompactDefault = 'true';
       panel.addEventListener('toggle', function () {
-        if (panel.open) render();
+        if (panel.open && savedRating) render();
       });
     }
 
-    // Populate the subtle collapsed score even before the accordion is opened.
+    // Populate once, including the collapsed score. Opening the panel reuses it.
     render();
 
     window.addEventListener('ccg:auth-ready', function () { render(); });

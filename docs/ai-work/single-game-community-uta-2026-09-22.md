@@ -1,3 +1,19 @@
+## 29 December 2026 · Ratings #3490 on the R511 release
+
+#3495 merged at 13:06:52 GMT while #3490 was still qualifying. The 8e73b484e9 squash tree matches dbb4d1675e exactly. R511 passed all ten workflows after retrying the failed browser jobs in 52520751141. The 320 × 568 inventory and both quest journal profiles passed on retry. R510 completed 5/5 post-deployment workflows.
+
+Retain all 17 non-document files from 276bd490f6 including the three-member threshold and v374 cache and test. Combine both histories on the existing ratings branch. Confirm R511 deployment and post-deployment results, independent reviews, open threads and all checks on the combined revision before protected release. Keep the game closed and #3496 paused. No member data changes.
+
+## 29 December 2026 · Ratings #3490 after R510
+
+Joe chose #3494 before ratings. #3493 completed 10/10 postpush. R510 #3494 passed all ten workflows and both independent reviews. Squash 703d978bd598636e84a06996b3b788e030185b9d matched the reviewed content of all 14 changed files. Pages 162477587263 confirmed the served commit and production smoke 162477608486 confirmed V10.42 r510 / 20261229r510 and closed member access at 12:11 GMT. Confirm all five postpush workflows before releasing ratings.
+
+Preserve R510 and both histories. Retain the 17 non-document paths from 08968113eb, including the three-vote ranking minimum, public-code v374 and paired assertion. Require checks and reviews against the integrated revision before protected release. R511 #3495 remains a separate draft after ratings. £0.
+
+## 29 December 2026 · #3490 reconciliation on published cabinet batch 2
+
+Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509, with exact Pages and published cabinet coverage reported at 11:40 GMT. All 20 local readers published; 8/10 push workflows observed successful, remaining Dungeon Full 52510575407 and Lighthouse 52510575530 not yet accepted. Candidate retains all current main runtime and test changes including R508 shop timing, original 19-path community scope, three-vote chart threshold, public-code v374 and matching exact Arena test assertion. Require predecessor acceptance, fresh exact-head checks, independent code/security and readiness reviews, protected expected-head squash and published verification. £0.
+
 ## 28 December 2026 · Cabinet score and launch candidate
 
 Generator scripts/link-c64-emulator-games.js pins Sierra Crossfire, Dropzone, Paradroid, Aztec Challenge (ordinary CRT only) and Uridium to their specific approved editions. Crossfire page, play-links.json and /play/crossfire/ regenerated consistently. Five-route sample passes direct and short-link verification. Full canonical generation and hosted launch validation required before release.
@@ -202,3 +218,17 @@ PR #2248 has merged as the shared compact individual-game baseline. A later hand
 2. Mark PR #2227 ready and merge only if that exact head remains fully green and mergeable.
 3. Monitor Reliable Games Publishing on `main`; its best-effort UTA refresh may expand both the confident mapping and the manual-review queue without making UTA availability a publishing blocker.
 4. Reconcile the generated `data/uta-manual-review.json` queue before manually promoting any additional release.
+
+## 29 December 2026 · 01:33 GMT · Community chart and review repair
+
+Owner approved a three-vote threshold and review/release once clear at £0. Branch fix/community-ratings-reviews-20261229 from 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Separate one- and two-vote games before limiting the chart to 30. Reuse the game index for titles and lazy artwork. Use the same non-deleted review fields as Home. Direct links open the matching game panel. Guest paging/sort, signed-in edit actions, draft retention during sorting, post guarding and save feedback repaired. Preserve existing membership, writes, moderation and editorial scores.
+
+Local Chromium 140 via node tests/community-verdicts-browser.mjs with intercepted requests and simulated users passed at widths 320, 360, 412, 844, 901 and 1280. Included four one-vote examples, mixed scores, partial read, long text, guest sort and paging, rating refresh, edit/cancel/save and double submit. Corrected a mobile implicit grid track measured at 750px inside a 320px viewport. Home discovery 9, owner disk/cache 11, three focused single-game community checks and single-refresh, summary and position guards passed. No live account, device or Lighthouse result claimed. Cache v372 and matching test require reconciliation after #3489 v371. Require fresh main, hosted checks, independent code/security reviews, Master Control slot, Pages and published verification.
+
+### #3490 · 29 December 2026 · Review recovery
+
+Review 5080819379 on 83ea2e46cf identified that a failed background rating read stranded visitors. Reproduced with a 503 from the rating summary. Provide a Try again button and clear the stale loading label. Ignore obsolete results after an auth change. The added case failed before the repair, then the full community browser test passed on the staged HTML with the repository header normaliser at six widths. Exactly two summary requests including the manual retry. Rating refresh guard and three focused single-game contracts passed. Live baseline showed four one-vote games. The Workers preview responds with HTTP 405 for pages, so verify via the published Pages route after release. Keep #3489 coordination and all exact-commit gates.
+
+## 29 December 2026 · Master Control reconciliation
+
+#3489 live acceptance receipt 8177121522 and 9/9 postpush workflows verified. Reconcile this existing PR on f55acfc58a13a8e06c0abe5e1fedf868fdb23747, preserving the original 19-path scope and v372 matching exact cache pin. All non-overlapping candidate code is unchanged. Prior 24/25 workflow results and resolved retry finding remain historical; new exact-head qualification and reviews required. No production writes, merge or spend.
