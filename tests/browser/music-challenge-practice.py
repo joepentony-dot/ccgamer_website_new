@@ -58,9 +58,13 @@ def play(page, width, origin, unavailable=False):
     if width == 390:
         page.get_by_role("radio", name="Guess the Composer").check()
         expect(page.locator("#samples button").first).to_contain_text("Nova Circuit")
+    elif width == 1280:
+        page.get_by_role("radio", name="Name That Year").check()
+        expect(page.locator("#samples button").first).to_contain_text("1985")
     page.get_by_role("button", name="Start challenge").click()
     expect(page.get_by_role("radio", name="Guess the Game")).to_be_disabled()
     expect(page.get_by_role("radio", name="Guess the Composer")).to_be_disabled()
+    expect(page.get_by_role("radio", name="Name That Year")).to_be_disabled()
     if unavailable:
         expect(page.locator("#status")).to_contain_text("Audio unavailable")
     else:

@@ -5,7 +5,7 @@ import {practiceAvailable} from './release-config.mjs';
 const id=name=>document.getElementById(name);
 if(practiceAvailable(location)){
   const start=id('start'),replay=id('replay'),hint=id('hint'),next=id('next'),answers=id('answers'),samples=id('samples'),status=id('status');
-  const modeInputs=[id('mode-game'),id('mode-composer')];
+  const modeInputs=Object.keys(FIXTURE_MODES).map(mode=>id('mode-'+mode));
   let mode='game';
   let game,state,timer,context,nodes=[],lastPhase='',lastRound=-1,generation=0,closed=false;
   const stop=()=>{for(const node of nodes){try{node.stop();}catch{}}nodes=[];};

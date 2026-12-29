@@ -8,7 +8,7 @@ import {createSessionClient} from '../scripts/music-challenge/session-client.mjs
 import {openPracticeReceiptStore} from '../scripts/music-challenge/practice-receipts.mjs';
 
 test('mode catalogue strict and fictional labels distinct for same signal',()=>{
-  assert.deepEqual(Object.keys(FIXTURE_MODES),['game','composer']);
+  assert.deepEqual(Object.keys(FIXTURE_MODES),['game','composer','year']);
   for(const invalid of ['__proto__','toString','ranked','',null,1]){
     assert.equal(validFixtureMode(invalid),false);
     assert.throws(()=>createFixtureChallenge({mode:invalid}),/Invalid challenge mode/);
@@ -16,7 +16,7 @@ test('mode catalogue strict and fictional labels distinct for same signal',()=>{
   for(const mode of Object.keys(FIXTURE_MODES))
     assert.equal(new Set(FIXTURES.map(f=>fixtureLabel(f,mode))).size,FIXTURES.length);
 });
-test('both modes use the same authoritative unique question engine and reveal correct matching labels',()=>{
+test('all three modes use the same authoritative unique question engine and reveal correct matching labels',()=>{
   for(const mode of Object.keys(FIXTURE_MODES)){
     const engine=createFixtureChallenge({mode,clock:()=>100,random:()=>.5}),seen=new Set();
     for(let i=0;i<5;i++){
@@ -64,4 +64,14 @@ test('composer completes actual preview HTTP flow, stores only generic non-ranke
     assert.deepEqual(db.get(state.sessionId),state.receipt);
     const fresh=await client.start('new','game');assert.equal(fresh.mode,'game');assert.equal(fresh.score,0);
   }finally{await server.close();db.close();}
+});
+
+test('year session preserves mode and rejects cross-mode retry',()=>{
+  const api=createSessionAuthority({authenticate:()=>({kind:'guest',id:'year-guest'}),clock:()=>100,random:()=>.5});
+  const s=api.start(null,'year-request','year');
+  assert.equal(s.mode,'year');assert.deepEqual(api.start(null,'year-request','year'),s);
+  assert.throws(()=>api.start(null,'year-request','composer'),{code:'REQUEST_MODE_CONFLICT'});
+  assert.equal(api.resume(null).mode,'year');
+  assert.equal(new Set(s.options.map(o=>o.title)).size,4);
+  assert.ok(s.options.every(o=>/^19[89]\d$/.test(o.title)));
 });

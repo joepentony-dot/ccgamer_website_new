@@ -1,3 +1,7 @@
+## 29 December 2026 · Music Challenge Name That Year (detached)
+
+Extended 3842966ab4f253486974be296f50262407760440 with third fictional practice mode across existing website, rehearsal and local overlay. 195 isolated engine/controller assertions passed; full Node, hosted native browser, OBS and independent review remain pending. No public release flag, rights, account, score or cache change. Arena #3504 owns next production release. Reconcile accepted main and both cache pins before advancing #3460. See docs/ai-work/music-challenge.md.
+
 ## 29 December 2026 · Music Challenge website practice composer mode
 
 Detached successor of 51b54e9a4c98e2691d473b6d1551731200134db6 extends existing default-off practice UI with fictional composer mode and mode-lock/restart checks. 93 simulated DOM assertions passed; full Node and Chromium qualification remain pending. No public flag or real audio change. See docs/ai-work/music-challenge.md. Arena #3504 retains release ownership; do not advance this branch or reserve cache until current accepted main is reconciled.

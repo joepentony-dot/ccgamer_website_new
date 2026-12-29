@@ -1,5 +1,5 @@
 // OBS-compatible local browser-source view: silent and read-only.
-const FIXTURE_MODES={game:{label:'Guess the Game',prompt:'Which fictional game uses this signal?'},composer:{label:'Guess the Composer',prompt:'Which fictional composer made this signal?'}};
+const FIXTURE_MODES={game:{label:'Guess the Game',prompt:'Which fictional game uses this signal?'},composer:{label:'Guess the Composer',prompt:'Which fictional composer made this signal?'},year:{label:'Name That Year',prompt:'Which fictional release year matches this signal?'}};
 const byId=id=>document.getElementById(id),ticket=location.hash.slice(1);
 let busy=false,closed=false,timer;
 function waiting(message){
