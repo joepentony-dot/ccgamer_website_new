@@ -319,11 +319,20 @@
     };
   }
 
+  let touchWardTarget=null;
   if(baseSync){
     sync=function(...args){
       const work=()=>{const result=baseSync(...args);try{
         const player=currentPlayer(),state=player?banishmentStateV142(player):null;
-        if(state?.ready&&UI?.banishAlertText){const name=label(state.nearest).toUpperCase(),tiles=Math.max(0,Math.round(dist(state.nearest,player)));UI.banishAlertText.textContent=`${name} ${tiles} TILE${tiles===1?"":"S"} AWAY — PRESS B TO BREAK WARD`}
+        if(state?.ready&&UI?.banishAlertText){
+          const name=label(state.nearest).toUpperCase(),tiles=Math.max(0,Math.round(dist(state.nearest,player)));
+          const target=`${name} ${tiles} TILE${tiles===1?"":"S"} AWAY`;
+          UI.banishAlertText.textContent=`${target} — PRESS B TO BREAK WARD`;
+          if(document.body.classList.contains("v104-touch-device")){
+            if(!touchWardTarget?.isConnected)touchWardTarget=document.querySelector(".touch-ward-target");
+            if(touchWardTarget&&touchWardTarget.textContent!==target)touchWardTarget.textContent=target;
+          }
+        }
         const flaskCount=player?PROG.inventoryKindCount(player,"banishment"):0;if(UI?.quickSpecials&&flaskCount>0){const text=(typeof r492HudText==="function"?r492HudText(UI.quickSpecials):String(UI.quickSpecials.textContent||"")).replace(/BANISH/g,"WARD BREAK");if(typeof r492WriteHudText==="function")r492WriteHudText(UI.quickSpecials,text);else if(UI.quickSpecials.textContent!==text)UI.quickSpecials.textContent=text}
       }catch(_){}return result};
       return typeof r492WithHudReadouts==="function"?r492WithHudReadouts(typeof UI!=="undefined"?UI:null,work):work();

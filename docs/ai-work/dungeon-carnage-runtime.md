@@ -1,3 +1,11 @@
+## 29 December 2026 · R512 mobile controls and stability
+
+Branch dungeon/r512-mobile-ward on 4b8ec35545. Owner authorises independent reviews, testing and protected release only after clearance. Both entries, bootstrap and manifest use V10.42 r512 / 20261229r512. Preserve access controls, all Arena and ratings work, existing saves and distribution. No new dependencies, network requests or assets.
+
+The active phone HUD uses the quest row for the Ward Break prompt, retains the timer and highlights BANISH. Portrait menu suggests turning sideways. The shop stays in one constrained grid with a scrollable stock list. Continue clears stale attack deduplication while preserving in-play cadence. Quest Basics opens from its actual button and checks the document and active lesson. The R56 and R494 failures now include firing history or panel geometry. The causes of the intermittent hosted failures are unconfirmed.
+
+Partial checkout, Chromium 140 with local fonts. Ran node --check on changed scripts and git diff --check. R56 attack liveness passed 24 gun and sword cycles. R494 merchant guidance passed both phone sizes and rotations after a purchase. R492 desktop quest journal passed. An extra phone check at 568×320, 844×390 and 915×412 rotated from portrait, launched Death Stalker, moved the player from the briefing room to the authored practice position, tapped the real BANISH button, confirmed one charge spent and the ward broken, and checked quest text returned. No physical handset claim. Require full CI, fresh independent reviews and verification of the merge SHA on Pages and production smoke.
+
 ## 29 December 2026 · R511 #3495 seeded gallery check
 
 Both independent reviews cleared on 8966304e34. R485 expected Rune Mine on the third floor 15 seed for every run. Keep that assertion for pre-Maw saves, add separate new-run expectations including Iron Maw, and retain legacy schedules. No runtime changes. Local R485 passed 46 worlds, 294 units, 120 layout cases and 560 timing states. Global activation, Echo and Flame, Prism survey, Aegis and Gloom passed. The wider 16-seed audit covered 240 floors, 640 galleries and all 15 mechanisms. No observed placement failures or blocked adjacent squares among 1,186 friendly placements. Repeat reviews and main-based qualification.

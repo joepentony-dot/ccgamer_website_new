@@ -119,7 +119,8 @@ try{
     const rotated={width:viewport.height,height:viewport.width};
     async function checkStock(size){
       await page.setViewportSize(size);
-      await page.waitForFunction(()=>getComputedStyle(document.querySelector("#shop-panel .shop-panel-card")).transform==="none");
+      await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height&&
+        getComputedStyle(document.querySelector("#shop-panel .shop-panel-card")).transform==="none",size);
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const geometry=await shop.evaluate(panel=>{
         const card=panel.querySelector(".shop-panel-card"),view=panel.querySelector("#shop-scroll");
@@ -127,7 +128,8 @@ try{
         return {inside:r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1,
           oneList:card.scrollHeight<=card.clientHeight+1&&grid.scrollHeight<=grid.clientHeight+2&&
             view.scrollWidth<=view.clientWidth+1&&getComputedStyle(view).overflowY==="auto",
-          height:view.clientHeight};
+          height:view.clientHeight,viewport:[innerWidth,innerHeight],
+          bounds:[r.left,r.top,r.right,r.bottom],panelScroll:[panel.scrollLeft,panel.scrollTop]};
       });
       assert.ok(geometry.inside&&geometry.oneList&&geometry.height>size.height*.5,JSON.stringify({size,geometry}));
       await shop.locator("#shop-close").tap({trial:true});

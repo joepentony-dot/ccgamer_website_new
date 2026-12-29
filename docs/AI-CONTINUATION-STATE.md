@@ -1,3 +1,7 @@
+## 29 December 2026 · Dungeon Carnage R512 mobile controls and stability
+
+Joe authorised development, independent reviews, qualification, merge and deployment after clearance. Based on 4b8ec35545 after #3495, #3490 and #3497. The #3497 push failed Dungeon browser checks for Quest Basics, merchant rotation and firing after pause. Branch dungeon/r512-mobile-ward addresses those paths and the obstructed phone BANISH control. See docs/ai-work/dungeon-carnage-runtime.md. Require current-head code and security reviews, green checks and an uncontested main before release. Preserve the closed member gate.
+
 ## 29 December 2026 · #3497 owner launch evidence
 
 Both manual game links loaded their original cartridges in desktop Chromium with the correct artwork, video active and SCORING CLOSED. Local launch only. Keep the pilot and both public boards disabled through deployment. Record live verification separately.

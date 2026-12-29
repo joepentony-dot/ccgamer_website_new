@@ -994,12 +994,18 @@
 @media (max-width:700px), (max-height:540px), (pointer:coarse) and (max-width:1100px){
   #shop-panel.overlay{
     box-sizing:border-box!important;
+    /* Constrain the grid to the new safe area while the stock list reflows. */
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,1fr)!important;
+    place-items:stretch!important;
     padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important;
     overflow:hidden!important;
+    overflow:clip!important;
   }
   #shop-panel .shop-panel-card{
     box-sizing:border-box!important;width:100%!important;max-width:100%!important;
     height:100%!important;max-height:100%!important;min-height:0!important;min-width:0!important;
+    margin:0!important;transform:none!important;
     padding:7px!important;gap:5px!important;
   }
   #shop-panel .shop-panel-head{gap:6px!important;padding:2px 4px!important}

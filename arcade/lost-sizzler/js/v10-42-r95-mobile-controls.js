@@ -260,6 +260,17 @@
       </div>`;
     area.appendChild(root);
 
+    // Use the existing quest row, outside both thumb zones. Keep the keyboard
+    // alert and quest text intact so they can resume without a HUD rebuild.
+    const mission=document.querySelector(".ccg-game > .v102-mission");
+    if(mission&&!mission.querySelector(".touch-ward-prompt")){
+      const prompt=document.createElement("span");
+      prompt.className="touch-ward-prompt";
+      prompt.setAttribute("role","status");
+      prompt.innerHTML="<b>Tap BANISH<span class='touch-ward-explanation'> to break the ward</span></b><span class='touch-ward-target'></span>";
+      mission.insertBefore(prompt,mission.querySelector("#timed-chamber-countdown"));
+    }
+
     /* One delegated touch owner lives on the stable control root. Child buttons may
      * be replaced by presentation/runtime repairs without losing gameplay input. */
     root.addEventListener("pointerdown",event=>{
