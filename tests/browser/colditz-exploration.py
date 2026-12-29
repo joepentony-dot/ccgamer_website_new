@@ -61,7 +61,7 @@ def wait_for_receipt(page, predicate, timeout_ms=30000):
         page.wait_for_timeout(min(25, remaining_ms))
 
 
-def run_page(browser, origin, folder, width, success=False, stub=False, oversized=None, interrupt=False):
+def run_page(browser, origin, folder, width, success=False, stub=False, oversized=None, interrupt=False, silent_reset=False):
     context = browser.new_context(viewport={"width": width, "height": 900},
                                   accept_downloads=True, service_workers="block")
     # Observe revocation independently of CSP (fetch would be blocked anyway).
@@ -122,7 +122,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
             expect(page.locator("#status")).to_contain_text("Select just the clean")
             expect(page.locator("#download")).to_be_hidden()
             expect(page.locator("#folder")).to_be_enabled()
-        if interrupt:
+        if interrupt or silent_reset:
             assert success
             # Real directory selection/File read (including the actual 48-file
             # original folder only when explicitly enabled locally). Dispatch
@@ -143,13 +143,22 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
             page.locator("#folder").set_input_files(str(folder))
             page.locator("#build").click()
             wait_for_receipt(page, "() => typeof window.releaseDraftRead === 'function'")
-            page.evaluate("""() => {
-                document.dispatchEvent(new Event('freeze'));
-                document.dispatchEvent(new Event('resume'));
-                window.releaseDraftRead();
-            }""")
+            if silent_reset:
+                # Clearing a native file input programmatically is silent:
+                # no change event can cancel the prior asynchronous read.
+                page.evaluate("""() => {
+                    document.getElementById('folder').value='';
+                    window.releaseDraftRead();
+                }""")
+            else:
+                page.evaluate("""() => {
+                    document.dispatchEvent(new Event('freeze'));
+                    document.dispatchEvent(new Event('resume'));
+                    window.releaseDraftRead();
+                }""")
             wait_for_receipt(page, "() => window.finishedDraftRead === true")
-            expect(page.locator("#status")).to_contain_text("Choose the original game folder again")
+            expect(page.locator("#status")).to_contain_text(
+                "selection changed" if silent_reset else "Choose the original game folder again", timeout=3000)
             expect(page.locator("#folder")).to_be_enabled()
             expect(page.locator("#build")).to_be_disabled()
             expect(page.locator("#download")).to_be_hidden()
@@ -181,7 +190,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
                     assert len(archive.namelist()) == 48
                     assert "COLDITZ.EXE" not in archive.namelist()
                     assert hashlib.sha256(archive.read(FIXED_EXE)).hexdigest() == FIXED_SHA
-                    if interrupt:
+                    if interrupt or silent_reset:
                         assert page.evaluate("window.draftReadCount") == 49
 
             # Completed output must also be revoked on interruption.
@@ -195,6 +204,22 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
                 page.evaluate("document.dispatchEvent(new Event('resume'))")
                 expect(page.locator("#folder")).to_be_enabled()
                 expect(page.locator("#build")).to_be_disabled()
+                page.locator("#folder").set_input_files(str(folder))
+                page.locator("#build").click()
+                expect(page.locator("#download")).to_be_visible()
+            if silent_reset:
+                # Native input reset emits no event, including after package
+                # generation. Activation must cancel the stale download.
+                old_url = page.locator("#download").get_attribute("href")
+                assert page.evaluate("""() => {
+                    document.getElementById('folder').value='';
+                    return !document.getElementById('download').dispatchEvent(
+                        new MouseEvent('click', {bubbles:true,cancelable:true}));
+                }""")
+                expect(page.locator("#download")).to_be_hidden()
+                expect(page.locator("#status")).to_contain_text("selection changed")
+                expect(page.locator("#build")).to_be_disabled()
+                assert page.evaluate("url => window.__revokedPilotUrls.includes(url)", old_url)
                 page.locator("#folder").set_input_files(str(folder))
                 page.locator("#build").click()
                 expect(page.locator("#download")).to_be_visible()
@@ -222,7 +247,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
 
 
 
-def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None, interrupt=False, reselect=False):
+def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None, interrupt=False, reselect=False, silent_reset=False):
     """Isolated browser-local picker transaction, without a Wine/game runtime."""
     context = browser.new_context(service_workers="block")
     page = context.new_page()
@@ -302,7 +327,7 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         expect(picker).to_be_enabled()
         assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
         assert page.evaluate("window.pickerHandoffs") == 0
-        if interrupt or reselect:
+        if interrupt or reselect or silent_reset:
             assert success_folder is not None
             # Controlled lifecycle events in native Chromium, not an assertion
             # that the browser actually entered its frozen process state.
@@ -321,11 +346,14 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
             }""")
             picker.set_input_files(str(success_folder))
             wait_for_receipt(page, "() => typeof window.releaseFixtureRead === 'function'")
-            if reselect:
+            if reselect or silent_reset:
                 # A second native file selection can be delivered while the
                 # old File read is pending. Exercise it in the real browser,
                 # without claiming this is a physical picker interaction.
-                picker.set_input_files(str(wrong_folder))
+                if silent_reset:
+                    picker.evaluate("node => node.value=''")
+                else:
+                    picker.set_input_files(str(wrong_folder))
                 page.evaluate("window.releaseFixtureRead()")
                 wait_for_receipt(page, "() => window.finishedFixtureRead === true")
                 expect(status).to_contain_text("selection changed", timeout=3000)
@@ -426,6 +454,8 @@ def main():
                         print(f"{width}px: actual local game ZIP verified (not gameplay)", flush=True)
                 run_page(browser, origin, fixture, 390, success=True, stub=True, interrupt=True)
                 print("Draft picker: controlled native freeze/resume revokes stale read and completed ZIP", flush=True)
+                run_page(browser, origin, fixture, 390, success=True, stub=True, silent_reset=True)
+                print("Draft picker: silent native reset rejects stale synthetic read and download", flush=True)
                 wrong = Path(directory, "wrong")
                 wrong.mkdir()
                 (wrong / "unrelated.txt").write_text("synthetic negative folder")
@@ -437,6 +467,8 @@ def main():
                 print("Private picker: controlled native freeze/resume rejects in-flight synthetic handoff", flush=True)
                 run_private_picker(browser, origin, wrong, fixture, stub=True, reselect=True)
                 print("Private picker: native reselection discards older synthetic package and permits fresh retry", flush=True)
+                run_private_picker(browser, origin, wrong, fixture, stub=True, silent_reset=True)
+                print("Private picker: silent native reset rejects stale synthetic handoff", flush=True)
                 if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
                     original = Path(original).resolve()
                     run_page(browser, origin, original, 390, success=True, interrupt=True)
@@ -447,6 +479,10 @@ def main():
                     print("Private picker: fresh genuine local folder retry and exact guarded handoff verified (not gameplay)", flush=True)
                     run_private_picker(browser, origin, wrong, original, reselect=True)
                     print("Private picker: genuine File read superseded; fresh original selection verified exact guarded package", flush=True)
+                    run_page(browser, origin, original, 390, success=True, silent_reset=True)
+                    print("Draft picker: silent native FileList reset stops reads; exact fresh package verified", flush=True)
+                    run_private_picker(browser, origin, wrong, original, silent_reset=True)
+                    print("Private picker: silent native FileList reset stops reads; exact fresh guarded package verified", flush=True)
             finally:
                 browser.close()
     finally:

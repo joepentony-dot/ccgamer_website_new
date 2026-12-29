@@ -30,7 +30,7 @@ test('local-only browser picker is explicit, single use, and has no network tran
   const source = await readFile(new URL('../scripts/colditz-browser-local-folder.mjs',import.meta.url),'utf8');
   assert.match(source,/picker\.addEventListener\('change', onChange\)/);
   assert.match(source,/picker\.removeEventListener\('change', onChange\)/);
-  assert.match(source,/await prepareFolder\(files, \{signal\}\)/);
+  assert.match(source,/await prepareFolder\(files, \{signal, checkSelection:assertSelection\}\)/);
   assert.match(source,/await guardFullDrop\(executable.bytes\)/);
   assert.match(source,/requested = true/);
   assert.doesNotMatch(source,/\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB|serviceWorker)\b/);
@@ -422,4 +422,26 @@ test('document freeze during genuine original-folder read stops reads and refuse
   assert.equal(picker.files.length,0);
   assert.equal(listeners.size,0);
   assert.match(status.textContent,/interrupted/i);
+});
+
+test('private silent picker reset stops further genuine original reads before rejecting handoff', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async t=>{
+  const {picker,status,result,change}=await pickerFixture(t);
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  let reads=0,release,handoffs=0;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const files=await Promise.all(sourceFiles.map(async spec=>{
+    const b=await readFile(join(root,spec.path));
+    return {webkitRelativePath:'original/'+spec.path,size:b.length,arrayBuffer:async()=>{
+      reads++;if(reads===1)await gate;return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
+    }};
+  }));
+  result.then(()=>handoffs++);
+  picker.files=files;const pending=change();assert.equal(reads,1);
+  picker.value=''; // deliberately no change event
+  release();await pending;
+  assert.equal(reads,1);assert.equal(handoffs,0);
+  assert.match(status.textContent,/selection changed/i);assert.equal(picker.disabled,false);
+  picker.files=files;await change();const bytes=await result;
+  assert.equal(reads,49);assert.equal(handoffs,1);
+  assert.equal(sha(bytes),'bd8dee937f2dab2b2280cde4d90f35d1c2fd0f95046268c9c1dfd494d5a38c0a');
 });

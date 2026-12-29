@@ -42,25 +42,31 @@ export function prepareBrowserLocalApp() {
         // asynchronous read is finishing. Never hand off the old package or
         // read the new selection automatically. A duplicate event for the
         // same FileList is harmless; require a fresh selection after abort.
-        if (files !== active.files) active.controller.abort();
+        if (!active.sameSelection()) active.controller.abort();
         return;
       }
       if (picker.disabled || !files.length) return;
       const controller = new AbortController();
       const {signal} = controller;
-      const own = {files, controller};
+      const count = files.length;
+      // Clearing a native input can mutate the same live FileList in place.
+      // Do not enumerate an oversized selection before the verifier rejects it.
+      const selected = count <= 500 ? Array.from(files) : null;
+      const sameSelection = () => picker.files === files && files.length === count &&
+        (!selected || selected.every((file,i)=>files[i] === file));
+      const own = {sameSelection, controller};
       active = own;
       function assertSelection() {
         // Also check across each async boundary if an input reset/replacement
         // did not deliver a change event. The browser read itself is not
         // cancellable, but its bytes cannot reach the guest.
-        if (picker.files !== files) controller.abort();
+        if (!sameSelection()) controller.abort();
         signal.throwIfAborted();
       }
       picker.disabled = true;
       status.textContent = 'Verifying original files…';
       try {
-        const entries = await prepareFolder(files, {signal});
+        const entries = await prepareFolder(files, {signal, checkSelection:assertSelection});
         assertSelection();
         const executable = entries.find(entry => entry.path === fixedName);
         executable.bytes = await guardFullDrop(executable.bytes);
@@ -76,7 +82,7 @@ export function prepareBrowserLocalApp() {
         resolve(bytes);
       } catch {
         if (completed) return; // An interrupted operation cannot re-enable the picker.
-        const replaced = signal.aborted || picker.files !== files;
+        const replaced = signal.aborted || !sameSelection();
         picker.value = '';
         status.textContent = replaced
           ? 'Folder rejected because the selection changed. Choose your original folder again.'

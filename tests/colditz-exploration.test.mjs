@@ -289,3 +289,48 @@ test('draft freeze during genuine original read aborts and a fresh selection rep
   assert.equal(bytes.length,1707445);
   assert.equal(await digest(bytes),'6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b');
 });
+
+test('draft silent picker reset during genuine read discards the abandoned package and stops reading', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER},async t=>{
+  const {input,build,download,status,created}=await draftPickerFixture(t);
+  const root=process.env.COLDITZ_ORIGINAL_FOLDER;
+  let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const data=await Promise.all(sourceFiles.map(spec=>readFile(join(root,spec.path))));
+  const files=sourceFiles.map((spec,i)=>({webkitRelativePath:'original/'+spec.path,size:data[i].length,
+    async arrayBuffer(){reads++;if(reads===1)await gate;const b=data[i];return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);}}));
+  input.files=files;input.fire('change');const pending=build.fire('click');
+  assert.equal(reads,1);
+  input.value=''; // native programmatic clear does not dispatch change
+  release();await pending;
+  assert.equal(reads,1,'no further original-file reads after silent reset');
+  assert.equal(download.hidden,true);assert.equal(created.size,0);
+  assert.equal(build.disabled,true);assert.equal(input.disabled,false);
+  assert.match(status.textContent,/selection changed/i);
+  input.files=files;input.fire('change');await build.fire('click');
+  assert.equal(reads,49);
+  assert.equal(await digest(new Uint8Array(await (await fetch(download.href)).arrayBuffer())),
+    '6476ac0b0b327c196f04b6cd0de5481464306ecaa1aa7fe0c1d8555de39a172b');
+});
+
+test('shared original verifier observes selection loss before opening another file',async()=>{
+  const controller=new AbortController();let reads=0,release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const files=sourceFiles.map(spec=>({webkitRelativePath:'original/'+spec.path,size:spec.size,
+    async arrayBuffer(){reads++;await gate;return new ArrayBuffer(spec.size);}}));
+  let active=true;
+  const checkSelection=()=>{if(!active)controller.abort();controller.signal.throwIfAborted();};
+  const pending=prepareFolder(files,{signal:controller.signal,checkSelection});
+  assert.equal(reads,1);active=false;release();
+  await assert.rejects(pending,{name:'AbortError'});assert.equal(reads,1);
+});
+
+test('a silently cleared selection invalidates an already prepared draft download before activation',async t=>{
+  const {input,build,download,status,created}=await draftPickerFixture(t,true);
+  input.files=[{arrayBuffer:async()=>Uint8Array.of(3).buffer},{arrayBuffer:async()=>Uint8Array.of(4).buffer}];
+  input.fire('change');await build.fire('click');assert.equal(created.size,1);
+  input.value='';let prevented=false;
+  download.fire('click',{preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);assert.equal(created.size,0);
+  assert.equal(download.hidden,true);assert.equal(download.href,undefined);
+  assert.equal(build.disabled,true);assert.match(status.textContent,/selection changed/i);
+});
