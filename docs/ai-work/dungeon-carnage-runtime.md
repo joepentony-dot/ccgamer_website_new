@@ -1,3 +1,9 @@
+## 29 December 2026 · R506 phone messages above the map
+
+On dungeon/r506-training-directions after b8148dbf8a. Reproduced the hidden quest banner at 390×844. Its parent is below the map. Show mobile quest completions and major reports, including score-halved respawns, in the fullscreen shell one level above the map (6 → 7 portrait and 17 → 18 landscape). Reserve the control area and pass touches through. Allow at least 10 seconds, paginate by whole lines and pause the quest clock during a major alert. Keep the desktop duration and original accessible notification rail. Same unreleased R506 cache token.
+
+Local node tests/browser/v10-42-r506-mobile-reports.mjs passed at 390×844, 320×568, 844×390 and 568×320 in Chromium with local service mocks, including a real campaign penalty and respawn with assisted damage, layer hit tests, pause, final page, resumption and cleanup. R492 quest journal passed desktop and CCG_MOBILE=1. R491 full course passed 21 assisted objectives and 20 keyboard crossings. Node R491 quest contracts, retained toast, mobile notifications, R93/R95, R506 routes and four site route/access checks passed. Hosted qualification, independent reviews and explicit release approval pending. No production, access or spend change.
+
 ## 28 December 2026 · R506 training directions on verified R505
 
 R505 #3487 merged at 5a2d240191a5d82707c1c544f6ac9bc7f477ad77 on #3486. 22/22 checks and 10/10 workflows, code, security and ready reviews clear. Exact merged tree f5da60adc0333ac808dad55cfe62c19d3f516284. Pages job 161985768261 and smoke 161985768259 verified the deployment and closed access. All six postpush workflows and 16 checks passed. Do not repeat that release.

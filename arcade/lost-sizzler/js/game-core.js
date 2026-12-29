@@ -1593,6 +1593,77 @@ function r492CurrentContracts(runState){
   for(const id of Object.keys(residents))if(id===key||id.startsWith(key+":"))add(id,residents[id],"Sanctuary resident");
   return rows;
 }
+// Use the fullscreen shell as the stacking parent. The portrait radar (6)
+// otherwise covers even a fixed banner inside the battlefield (5).
+function r506MobileReports(){
+  return typeof document!=="undefined"&&document.body?.classList?.contains("v104-touch-device")&&!document.body.dataset.specialMode&&
+    document.body.dataset?.runActive==="true"&&run&&document.querySelector(".ccg-game");
+}
+function r506ReadReport(panel,copy,minimum){
+  const shell=r506MobileReports();
+  if(!shell)return false;
+  const owner=run,floor=owner.floor,quest=panel.id==="r492-quest-complete";
+  shell.append(panel);
+  panel.classList.add("r506-report");
+  clearTimeout(panel.r506Timer);
+  let last=performance.now(),elapsed=0,page=0,pages=1,height=0,full=0,layout="",duration=minimum;
+  function read(){
+    if(!panel.isConnected)return;
+    if(owner!==run||floor!==run.floor||!r506MobileReports()){panel.remove();return}
+    const now=performance.now(),delta=now-last;last=now;
+    // Pause the reading clock in menus, background tabs and while an urgent
+    // report is occupying the same space. No listeners on the touch pad.
+    const hidden=document.hidden||mode!=="playing"||(quest&&!!document.getElementById("r506-important"));
+    if(panel.hidden!==hidden)panel.hidden=hidden;
+    if(!hidden){
+      const text=copy.textContent,signature=innerWidth+"x"+innerHeight+text;
+      if(layout!==signature){
+        layout=signature;page=0;elapsed=0;
+        const map=shell.querySelector(".tactical-zone"),radar=map?.getBoundingClientRect();
+        // Landscape docks the map on the side at a different level.
+        panel.style.zIndex=String((map&&parseInt(getComputedStyle(map).zIndex,10)||6)+1);
+        const controls=document.getElementById("v104-touch-controls")?.getBoundingClientRect();
+        const top=shell.querySelector(".mission")?.getBoundingClientRect().bottom||28;
+        panel.style.top=Math.max(4,top+3)+"px";
+        copy.style.height="auto";copy.scrollTop=0;
+        const line=parseFloat(getComputedStyle(copy).lineHeight);
+        const bottom=Math.min(radar?.height?radar.bottom:innerHeight*.49,controls?.top||innerHeight);
+        const space=bottom-top-8-(panel.offsetHeight-copy.offsetHeight);
+        height=Math.max(1,Math.floor(space/line))*line;
+        // Ignore subpixel glyph overhang when counting whole lines.
+        full=Math.round(copy.getBoundingClientRect().height/line)*line;
+        pages=Math.max(1,Math.ceil(full/height));
+        if(pages>1)copy.style.height=height+"px";
+        duration=Math.max(minimum,Math.min(24000,2500+text.length*55),pages*6000);
+      }else elapsed+=Math.min(delta,300);
+      if(elapsed>=duration){panel.remove();return}
+      const next=Math.floor(elapsed*pages/duration);
+      if(page!==next){
+        page=next;
+        copy.style.height=Math.min(height,full-height*page)+"px";
+        copy.scrollTop=height*page;
+      }
+      const label=(page+1)+" / "+pages;
+      if(pages>1&&panel.dataset.page!==label)panel.dataset.page=label;
+      if(pages===1&&panel.dataset.page)delete panel.dataset.page;
+    }
+    panel.r506Timer=setTimeout(read,150);
+  }
+  read();return true;
+}
+function r506ImportantReport(title,text,tone,ms){
+  if(!r506MobileReports())return;
+  const quest=document.getElementById("r492-quest-complete");
+  if(quest?.classList.contains("r506-report"))quest.hidden=true;
+  const panel=document.getElementById("r506-important")||document.createElement("div");
+  panel.id="r506-important";panel.dataset.tone=tone;
+  // The original live region already announces the full text.
+  panel.setAttribute("aria-hidden","true");
+  const heading=document.createElement("strong"),copy=document.createElement("div");
+  heading.textContent=title;copy.textContent=text;
+  panel.replaceChildren(heading,copy);
+  r506ReadReport(panel,copy,Math.max(10000,ms+3000));
+}
 function r492NotifyQuestComplete(q,giverAvailable=true){
   if(typeof document==="undefined"||!document.createElement||!run)return;
   const detail=q.claimed===true?"Reward collected.":q.name?(giverAvailable?"Return to "+q.name+" to claim your reward.":"Questgiver unavailable. Your completed objective remains recorded."):q.detail||"Objective completed.";
@@ -1608,7 +1679,9 @@ function r492NotifyQuestComplete(q,giverAvailable=true){
   const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.r492Quest=q;line.textContent=q.title+" · "+(q.name&&giverAvailable&&q.claimed!==true?"Return to "+q.name:detail);copy.append(line);
   // Object identity also distinguishes simultaneous completions in the same clock tick.
   const marker={};banner.r492Marker=marker;
-  setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
+  if(typeof r506ReadReport!=="function"||!r506ReadReport(banner,copy,10000)){
+    setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
+  }
   try{S.sfx("win")}catch(error){console.warn("[Dungeon Carnage] Quest completion audio failed safely",error)}
 }
 // Payment resolves the original return instruction, not a second objective.

@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {chromium} from "playwright";
+const here=path.dirname(fileURLToPath(import.meta.url)),repo=path.resolve(here,"../../../..");
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".ogg":"audio/ogg",".mp3":"audio/mpeg"};
+const sockets=new Set();
+const server=http.createServer((req,res)=>{
+  try{
+    const pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname),file=path.resolve(repo,"."+(pathname.endsWith("/")?pathname+"index.html":pathname));
+    if(!file.startsWith(repo+path.sep)){res.writeHead(403).end();return}
+    fs.readFile(file,(error,data)=>{if(error){res.writeHead(404,{connection:"close"}).end();return}res.writeHead(200,{"content-type":mime[path.extname(file).toLowerCase()]||"application/octet-stream","cache-control":"no-store",connection:"close"}).end(data)});
+  }catch(error){res.writeHead(500).end(String(error))}
+});
+server.on("connection",s=>{sockets.add(s);s.on("close",()=>sockets.delete(s))});
+await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
+const origin="http://127.0.0.1:"+server.address().port;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
+
+
+try{
+ for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390},{width:568,height:320}]){
+  const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
+  await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
+  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
+  try{
+    await page.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
+    await page.waitForFunction(()=>document.body.dataset.releaseReady==="true",null,{timeout:90000});
+    assert.equal(await page.evaluate(()=>beginRun({seed:"r491-orphan-journal-native"})),true);
+    await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
+    await page.waitForTimeout(350);
+    const controls=page.locator("#v104-touch-controls"),before=await controls.boundingBox();
+    async function aboveMap(id){
+      const result=await page.locator(id).evaluate(panel=>{
+        const map=document.querySelector(".tactical-zone"),r=panel.getBoundingClientRect(),m=map.getBoundingClientRect();
+        const x=(Math.max(r.left,m.left)+Math.min(r.right,m.right))/2,y=(Math.max(r.top,m.top)+Math.min(r.bottom,m.bottom))/2;
+        const transparent=getComputedStyle(panel).pointerEvents==="none";
+        // Test actual paint order, including ancestors that form stacking contexts.
+        panel.style.pointerEvents="auto";
+        const front=panel.contains(document.elementFromPoint(x,y));
+        panel.style.removeProperty("pointer-events");
+        return {front,transparent,above:Number(getComputedStyle(panel).zIndex)===Number(getComputedStyle(map).zIndex)+1,
+          fits:r.left>=0&&r.right<=innerWidth&&r.top>=document.querySelector(".mission").getBoundingClientRect().bottom&&
+            r.bottom<=document.querySelector("#v104-touch-controls").getBoundingClientRect().top+1&&panel.scrollWidth<=panel.clientWidth};
+      });
+      assert.deepEqual(result,{front:true,transparent:true,above:true,fits:true});
+      assert.deepEqual(await controls.boundingBox(),before);
+    }
+    const quest="#r492-quest-complete",important="#r506-important";
+    await page.evaluate(()=>r492NotifyQuestComplete({title:"FLOOR CHALLENGE — SURVEY THE THRESHOLD",detail:"Explore at least half the floor before confronting the Guardian. +350 score. Side quests do not add pickup XP."}));
+    await aboveMap(quest);
+    if(viewport.width===320){
+      await page.waitForTimeout(5000);
+      await aboveMap(quest);
+    }
+    if(viewport.width===390){
+      // Exercise the real penalty, confirmation and notification path.
+      const death=await page.evaluate(()=>{
+        p1.invuln=0;p1.xp=p1.totalXp=1000;score=7640;
+        hurtPlayer(p1,9999);
+        const pending=mode==="respawning";
+        return {pending,confirmed:finishPendingDeathRespawn(),score};
+      });
+      assert.deepEqual(death,{pending:true,confirmed:true,score:3820});
+      assert.match(await page.locator(important).innerText(),/RESPAWNS — SCORE HALVED/i);
+    }else await page.evaluate(()=>showToast("CCG PLAYER RESPAWNS — SCORE HALVED","OBJECTIVE: Explore the Threshold 56% / 70% and defeat its guardian. 300 XP moved to the death box. Your current level was retained. Your death box holds 3,820 score, 300 XP and dropped loot. Recover it before another death or the whole cache is destroyed.","red",10000));
+    await aboveMap(important);
+    assert.equal(await page.locator(quest).isVisible(),false);
+    if(viewport.width===320){
+      assert.match(await page.locator(important).getAttribute("data-page"),/^1 \/ [2-9]/);
+      await page.evaluate(()=>pause());
+      await page.waitForSelector(important,{state:"hidden",timeout:3000});
+      await page.evaluate(()=>pause());
+      await page.waitForSelector(important);
+      await page.waitForTimeout(10300);
+      await aboveMap(important);
+      await page.waitForFunction(()=>{
+        const c=document.querySelector("#r506-important>div");
+        return c&&c.scrollTop>0&&c.scrollTop+c.clientHeight>=c.scrollHeight-1;
+      });
+      await page.waitForSelector(quest,{state:"visible"});
+      await aboveMap(quest);
+      await page.waitForSelector(quest,{state:"detached"});
+    }
+    await page.evaluate(()=>showToast("FLOOR MUTATION","A new floor effect is active.","gold",6500));
+    await aboveMap(important);
+    await page.evaluate(()=>quitToMenu());
+    await page.waitForSelector(".r506-report",{state:"detached",timeout:3000});
+    assert.deepEqual(errors,[]);
+    console.log("Readable quest, respawn and major reports PASS",viewport);
+  }finally{await context.close()}
+ }
+}finally{await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

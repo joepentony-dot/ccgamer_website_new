@@ -97,6 +97,7 @@
     panel.querySelector(".major-copy span").textContent=String(text||"");
     panel.dataset.visible="true";document.body.dataset.ccgMajorNotification="true";state.majorUntil=performance.now()+ms;
     clearTimeout(state.majorTimer);state.majorTimer=setTimeout(closeMajor,ms);
+    if(typeof r506ImportantReport==="function")r506ImportantReport(title,text,panel.dataset.tone,ms);
     return true;
   }
 
@@ -106,7 +107,7 @@
     const original=window.showToast;state.originalToast=original;
     const wrapped=function showToastV141Priority(title,text,tone,duration){
       const priority=majorPriority(title),now=performance.now(),retain=Boolean(arguments[4]?.retain);
-      if(priority>=100){
+      if(priority>=100||(/ RESPAWNS — SCORE HALVED$/i.test(title)&&typeof r506MobileReports==="function"&&r506MobileReports())){
         // Major events bypass the ordinary pickup queue and immediately own the top notification area.
         return showMajor(title,text,tone,duration||8000);
       }

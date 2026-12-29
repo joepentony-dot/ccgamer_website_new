@@ -1414,3 +1414,36 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
 #v104-touch-controls .v104-touch-pad{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
 #v104-touch-controls .r215-thumb-indicator{display:none;position:absolute;z-index:25;left:50%;top:50%;width:36%;aspect-ratio:1;pointer-events:none;border:2px solid rgba(141,219,255,.94);border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(128,216,255,.68),rgba(30,56,90,.67));box-shadow:0 0 12px rgba(93,186,240,.45),inset 0 0 6px rgba(255,255,255,.26);transform:translate(calc(-50% + var(--r215-x,0%)),calc(-50% + var(--r215-y,0%)))}
 #v104-touch-controls .v104-touch-pad.r215-thumb-active>.r215-thumb-indicator{display:block}
+
+/* R506. Mobile notices occupy the radar's space without changing its grid
+   track. Keep input transparent and the mission and touch controls clear. */
+.ccg-game>.r506-report:is(#r492-quest-complete,#r506-important){
+  position:fixed;z-index:7;left:50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(630px,96vw);max-width:none;
+  padding:8px 10px;pointer-events:none;text-align:center;
+  background:#0c1915fa;color:#fff8e1;border:2px solid #bce19f;
+  border-radius:8px;box-shadow:0 4px 14px #0009;
+}
+.ccg-game>.r506-report[hidden]{display:none!important}
+.ccg-game>#r506-important.r506-report{background:#211a0efc;border-color:#ffda80;color:#fff3cf}
+.ccg-game>#r506-important[data-tone="red"]{background:#240f16fc;border-color:#ff898c}
+.ccg-game>#r506-important[data-tone="cyan"]{background:#0a1821fc;border-color:#8ee6ff}
+.ccg-game>#r506-important strong{display:block;font:800 16px/1.2 system-ui,sans-serif;overflow-wrap:anywhere;color:#ffe5a0}
+.ccg-game>#r506-important[data-tone="red"] strong{color:#ffb9b9}
+.ccg-game>#r492-quest-complete.r506-report strong{font-size:26px}
+.ccg-game>.r506-report:is(#r492-quest-complete,#r506-important)>div{
+  margin:4px 0 0;overflow:hidden;overflow-wrap:anywhere;
+  font:600 14px/18px system-ui,sans-serif;white-space:normal;
+}
+.ccg-game>.r506-report[data-page]::after{
+  content:attr(data-page);position:absolute;bottom:-12px;right:6px;
+  padding:1px 6px;background:#11151c;color:#fff5cc;
+  border:1px solid currentColor;border-radius:4px;font:700 10px/12px system-ui,sans-serif;
+}
+@media (orientation:landscape) and (max-height:360px){
+  .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important){padding:2px 6px}
+  .ccg-game>#r492-quest-complete.r506-report strong{font-size:18px}
+  .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important)>strong{padding-inline:40px}
+  .ccg-game>.r506-report[data-page]::after{top:3px;bottom:auto}
+  .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important)>div{margin:0;font:600 13px/16px system-ui,sans-serif}
+}
