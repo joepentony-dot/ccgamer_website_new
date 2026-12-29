@@ -1,3 +1,7 @@
+## 29 December 2026 · Uridium optional desktop Community Top 10
+
+Development on development/uridium-optional-community-top10-20261229 from 697a0eb232. Joe chose a closed community board. Preserve the #3497 Dropzone and Paradroid owner-test priority and all scoring gates. Uridium stays local-only with an optional closed panel. No pilot, backend, mobile layout or artwork changes. See docs/ai-work/browser-c64-emulator.md for scope and release dependencies.
+
 ## 29 December 2026 · R513 touch pause
 
 R512 #3500 merged at 697a0eb232. All nine PR and five push workflows passed, with closed access verified on production. Joe authorised R513 after tests and independent reviews. Branch dungeon/r513-touch-pause prevents a single phone tap on PAUSE also activating Restart Training. Keep the member gate and distribution unchanged. See docs/ai-work/dungeon-carnage-runtime.md for evidence and release checks.

@@ -56,6 +56,8 @@ async function publicFile(path,expected,attempts=3,delay=3000){
 const files=new Map();
 const paths=["/js/ccg-c64/artwork/mobile-cabinet.mjs","/js/ccg-c64/app.js",
   "/js/ccg-c64/coi-bootstrap.js","/js/ccg-c64/game-catalog.js",manifest,
+  "/js/ccg-c64/arena/view/arena-board.mjs","/js/ccg-c64/arena/arena-board-capacity.mjs",
+  "/js/ccg-c64/arena/arena-community-name.mjs",
   "/resources/css/ccg-c64-desktop-cabinets.css","/resources/css/ccg-c64-emulator.css",
   ...["desktop-cabinet","mobile-bezel-artwork","mobile-bezel-geometry","mobile-bezel-observer",
      "cabinet-scores","mobile-bezel-score-view","mobile-bezel-scores","turrican-selection"].map(n=>"/js/ccg-c64/artwork/"+n+".mjs")];
@@ -313,6 +315,33 @@ for(const {mobile,width,height,scale,zoom} of [
       const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","pole-position","congo-bongo","commando","bomb-jack","radar-rat-race"].includes(slug);
       if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong","bcs-quest-for-tires","arkanoid"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
+      const toggle=stage.querySelector(".ccg-uridium-toggle"),board=stage.querySelector(".ccg-uridium-board");
+      if(uridium&&!mobile){
+        if(!toggle||!board||!board.hidden||board.childElementCount||
+          toggle.getAttribute("aria-expanded")!=="false"||toggle.getAttribute("aria-controls")!==board.id)
+          throw Error("Uridium Top 10 must start closed");
+        toggle.click();
+        const deadline=performance.now()+5000;
+        while(!board.querySelector(".ccg-arena-compact-status")){
+          if(performance.now()>deadline)throw Error("Missing Uridium community renderer");
+          await new Promise(r=>setTimeout(r,20));
+        }
+        if(board.hidden||toggle.getAttribute("aria-expanded")!=="true"||
+          document.activeElement!==stage.querySelector("canvas")||
+          board.querySelector(".ccg-arena-compact-title").textContent!=="COMMUNITY TOP 10"||
+          board.querySelector(".ccg-arena-compact-status").textContent!=="SCORING CLOSED"||
+          board.querySelectorAll("li").length!==10||board.ccgPublicBoard!==null||
+          [...board.querySelectorAll("li")].some((li,i)=>li.textContent!=="#"+(i+1)+" ——"))
+          throw Error("Uridium must show only a closed community board and return focus");
+        if([board,toggle,...board.querySelectorAll("*")].some(n=>
+          n.scrollWidth>n.clientWidth+1||n.scrollHeight>n.clientHeight+1))
+          throw Error("Uridium Top 10 content clipped");
+        const side=[...status(),board,toggle].map(node=>node.getBoundingClientRect());
+        if(side.some((r,i)=>!r.height||r.left<screen.right||r.right>bounds.right+1||
+          r.bottom>bounds.bottom||r.top<(i?side[i-1].bottom:bounds.top))||
+          JSON.stringify(screen)!==JSON.stringify(screenBezel.getBoundingClientRect()))
+          throw Error("Uridium side panel overlaps or moves game");
+      }else if(toggle||board)throw Error("Unexpected Uridium board on "+slug);
       const checkBatchPoints=async(start,steps)=>{
         for(const [end,expected] of steps){
           await nativeFrames(start,end);
@@ -580,8 +609,17 @@ for(const {mobile,width,height,scale,zoom} of [
         await verifyBCTerminal();
         await verifyBatchTerminal();
         await verifyArkanoidTerminal();
+        if(uridium){
+          const local=status().map(n=>n.textContent);
+          toggle.click();
+          if(!board.hidden||toggle.getAttribute("aria-expanded")!=="false"||
+            status().some((n,i)=>n.textContent!==local[i]))throw Error("Closing Top 10 affected local scores");
+          toggle.click();
+          if(board.hidden||board.querySelectorAll("li").length!==10)throw Error("Uridium reopen failed");
+        }
         handle.dispose();
       }
+      if(board?.isConnected||toggle?.isConnected)throw Error("Uridium board survived disposal");
       if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
     };
   },{mobile,zoom,focus});
