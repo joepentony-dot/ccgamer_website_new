@@ -1,3 +1,7 @@
+## 29 December 2026 · R511 #3495 seeded gallery check
+
+Both independent reviews cleared on 8966304e34. R485 expected Rune Mine on the third floor 15 seed for every run. Keep that assertion for pre-Maw saves, add separate new-run expectations including Iron Maw, and retain legacy schedules. No runtime changes. Local R485 passed 46 worlds, 294 units, 120 layout cases and 560 timing states. Global activation, Echo and Flame, Prism survey, Aegis and Gloom passed. The wider 16-seed audit covered 240 floors, 640 galleries and all 15 mechanisms. No observed placement failures or blocked adjacent squares among 1,186 friendly placements. Repeat reviews and main-based qualification.
+
 ## 29 December 2026 · R510 verified and R511 #3495 integration
 
 R510 #3494 on #3493 passed 22 checks, 10 workflows, independent code and security reviews on f39751ca39 and all 10 predecessor workflows. Squash 703d978bd598636e84a06996b3b788e030185b9d matches reviewed tree 17eef4c58e5a00421abfe520a8e832236324fc70. Pages 162477587263 and production smoke 162477608486 verified V10.42 r510 / 20261229r510 with access closed at 12:11 GMT. The revised Alchemist test waits for the reopened panel scale to settle and passed on the final candidate. No voiceover added. Check postpush before moving #3495 out of draft.
