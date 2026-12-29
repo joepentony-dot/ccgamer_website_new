@@ -30,6 +30,38 @@ try{
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e.stack||e)));
   const tap=async l=>{await l.scrollIntoViewIfNeeded();await l.tap()};
   const shop=page.locator("#shop-panel"),coach=shop.locator(".r494-merchant-coach"),tab=id=>shop.locator('[data-merchant-tab="'+id+'"]'),buy=id=>shop.locator('[data-shop-buy="'+id+'"]');
+
+  // R507: the actual visible modal must own touch scrolling, never its squeezed stock grid.
+  const assertShopScroll=async(requireOverflow=false)=>{
+    await page.waitForFunction(()=>{const p=document.querySelector("#shop-panel:not(.hidden) .shop-panel-card");return p&&getComputedStyle(p).transform==="none"},null,{timeout:5000});
+    await shop.locator(".shop-panel-card").evaluate(p=>{p.scrollTop=0});
+    const fit=await page.evaluate(()=>{
+      const p=document.querySelector("#shop-panel .shop-panel-card"),g=document.querySelector("#shop-items"),h=p.querySelector(".shop-panel-head"),s=document.querySelector("#shop-status"),r=p.getBoundingClientRect(),hr=h.getBoundingClientRect(),sr=s.getBoundingClientRect();
+      return {height:p.clientHeight,scroll:p.scrollHeight,width:p.clientWidth,scrollWidth:p.scrollWidth,gridHeight:g.clientHeight,gridScroll:g.scrollHeight,overflow:getComputedStyle(p).overflowY,gridOverflow:getComputedStyle(g).overflowY,left:r.left,right:r.right,top:r.top,bottom:r.bottom,viewportWidth:innerWidth,viewportHeight:innerHeight,headBottom:hr.bottom,statusTop:s.classList.contains("hidden")?r.bottom:sr.top};
+    });
+    assert.equal(fit.overflow,"auto",JSON.stringify(fit));
+    assert.equal(fit.gridOverflow,"visible",JSON.stringify(fit));
+    assert.ok(fit.gridHeight>=fit.gridScroll-2&&fit.scrollWidth<=fit.width+2,JSON.stringify(fit));
+    assert.ok(fit.left>=-1&&fit.right<=fit.viewportWidth+1&&fit.top>=-1&&fit.bottom<=fit.viewportHeight+1,JSON.stringify(fit));
+    assert.equal(await shop.locator(".r507-shop-scroll-hint").isVisible(),true);
+    if(requireOverflow)assert.ok(fit.scroll>fit.height+2,JSON.stringify(fit));
+    if(fit.scroll>fit.height+2){
+      const session=await context.newCDPSession(page);
+      try{
+        const x=(fit.left+fit.right)/2,y=Math.min(fit.bottom-12,fit.statusTop-12),end=Math.max(fit.headBottom+10,y-120);
+        assert.ok(y-end>30,JSON.stringify(fit));
+        await session.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+        for(let i=1;i<=8;i++){await session.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y+(end-y)*i/8}]});await page.waitForTimeout(16)}
+        await session.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+        await page.waitForFunction(()=>document.querySelector("#shop-panel .shop-panel-card").scrollTop>0,null,{timeout:4000});
+      }finally{await session.detach()}
+      const last=shop.locator("#shop-items button:enabled").last();
+      if(await last.count()){await last.evaluate(e=>e.scrollIntoView({block:"nearest"}));await last.tap({trial:true})}
+    }
+    // Leave Shop is always reachable without navigating back through the stock.
+    await shop.locator("#shop-close").tap({trial:true});
+    return fit;
+  };
   const snapshot=()=>page.evaluate(()=>({gold:run.gold,score,potion:PGR.inventoryKindCount(p1,"potion"),sacks:PGR.magicSackTier(p1),stage:host.trainingFixture.merchantStage}));
   const stage=async(n,label)=>{
     await page.waitForFunction(n=>host.trainingFixture.merchantStage===n,n,{timeout:8000});
@@ -72,6 +104,7 @@ try{
       await page.waitForTimeout(70);
     }
     await page.waitForFunction(()=>mode==="shop"&&activeShop.id===host.trainingFixture.shopId,null,{timeout:10000});
+    await assertShopScroll(true);
     const initial=await snapshot();assert.equal(initial.stage,0);assert.equal(initial.gold,12);
     await tap(tab("upgrade"));
     // Prove an early sack purchase cannot irreversibly spend the budget.
@@ -114,6 +147,17 @@ try{
     await tap(buy("magicSack"));
     const ordinary=await page.evaluate(()=>({gold:run.gold,score,sacks:PGR.magicSackTier(p1)}));
     assert.deepEqual(ordinary,{gold:90,score:1234,sacks:1});
+    // Rotate while the ordinary shop is open; retain the active merchant and all balances.
+    await page.setViewportSize({width:viewport.height,height:viewport.width});
+    await assertShopScroll(true);
+    assert.deepEqual(await page.evaluate(()=>({gold:run.gold,score,sacks:PGR.magicSackTier(p1)})),ordinary);
+    await page.evaluate(()=>{closeShop();const alchemist=host.shops.find(s=>s.v142Alchemist||String(s.title||"").includes("ALCHEMIST"));if(!alchemist)throw Error("Expected real floor alchemist");openShop(alchemist,p1)});
+    assert.match(await shop.locator("#shop-title").innerText(),/ALCHEMIST/i);
+    await assertShopScroll(false);
+    await page.setViewportSize(viewport);
+    await assertShopScroll(false);
+    await shop.locator("#shop-close").tap();await page.waitForFunction(()=>mode==="playing");
+    assert.deepEqual(await page.evaluate(()=>({gold:run.gold,score,sacks:PGR.magicSackTier(p1)})),ordinary);
     assert.deepEqual(errors,[]);console.log("MERCHANT lesson legitimate path and actions, progression 0–3/3, doorway to Lesson 4 PASS",viewport,state);
   }finally{await context.close()}
  }
