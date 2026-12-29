@@ -10,6 +10,8 @@ A separate opt-in read-only archive locator checks the existing private
 resumption pins without acquiring, launching, or extracting anything. A
 separate explicit POSIX private backup mode can preserve the exact recorded
 runtime and independently pinned original checkpoint locally, never uploaded.
+An explicit confirmation mode can resynchronise an already-existing exact
+private backup after an interrupted successful link, without copying it.
 An explicit private restore mode re-verifies every recovered file and never
 extracts archive-controlled paths or launches the recovered program.
 """
@@ -732,6 +734,78 @@ def backup_recorded_resumption(runtime, checkpoint, checkpoint_sha, destination)
             os.close(directory_fd)
 
 
+def confirm_recorded_resumption_backup(source, checkpoint_sha):
+    """Explicitly verify/sync a previously selected existing portable backup.
+
+    A failed post-link operation may leave a complete archive. Do not repeat
+    the write or accept a mere existing filename as success. Require a private
+    canonical archive, no remaining hard-link alias, the actual eight pinned
+    canonical members, and successful file/directory sync. Never alter the
+    archive or remove aliases. This is not browser, game or rights evidence.
+    """
+    if os.name != "posix":
+        raise ValueError("Private backup confirmation requires the POSIX rehearsal host")
+    if not isinstance(checkpoint_sha, str) or not SHA.fullmatch(checkpoint_sha):
+        raise ValueError("An independently recorded checkpoint SHA-256 is required")
+    source = _resumption_path(source)
+    parent = source.parent
+    repo = Path(__file__).resolve().parents[1]
+    if source.suffix.lower() != ".zip" or parent == repo or repo in parent.parents:
+        raise ValueError("Select an existing private ZIP outside the CCG checkout")
+    parent_info = parent.lstat()
+    initial = source.lstat()
+    identity = _resumption_identity(initial)
+
+    def private_directory(info):
+        return (stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                and stat.S_IMODE(info.st_mode) == 0o700
+                and os.path.samestat(parent_info, info))
+
+    def private_archive(info):
+        return (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                and stat.S_IMODE(info.st_mode) == 0o600 and info.st_nlink == 1
+                and 0 < info.st_size <= RESUMPTION_ARCHIVE_LIMIT
+                and _resumption_identity(info) == identity)
+
+    if not private_directory(parent_info) or not private_archive(initial):
+        raise ValueError("Select an owned private backup with no unresolved staging alias")
+    with ExitStack() as stack:
+        directory_fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        stack.callback(os.close, directory_fd)
+        stream = stack.enter_context(os.fdopen(os.open(source.name,
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd), "rb"))
+
+        def check():
+            if (source.resolve(strict=True) != source
+                    or not private_directory(parent.lstat())
+                    or not private_directory(os.fstat(directory_fd))
+                    or not private_archive(os.fstat(stream.fileno()))
+                    or not private_archive(os.stat(source.name, dir_fd=directory_fd,
+                                                    follow_symlinks=False))):
+                raise ValueError("Private backup or its destination changed during confirmation")
+
+        check()
+        receipt = locate_resumption_archive(source, checkpoint_sha)
+        if not receipt["allPinsLocated"]:
+            raise ValueError("Existing private backup lacks exact recorded pins")
+        check()
+        # Confirmation is for the actual portable writer format. The separate
+        # generic locator/restore can inspect renamed archive members instead.
+        count, _ = bounded_resumption_directory(stream, initial.st_size)
+        with zipfile.ZipFile(BoundedResumptionArchive(stream, initial.st_size)) as archive:
+            names = archive.namelist()
+            expected = {"runtime/" + pin["path"]: pin["matches"] for pin in receipt["runtime"]}
+            expected["checkpoint.sav"] = receipt["checkpoint"]["matches"]
+            if (count != len(expected) or len(names) != count or set(names) != set(expected)
+                    or any(index not in expected[name] for index, name in enumerate(names, 1))):
+                raise ValueError("Existing private backup is not the exact portable archive layout")
+        check()
+        os.fsync(stream.fileno())
+        os.fsync(directory_fd)
+        check()
+    return {**receipt, "backupConfirmed": True}
+
+
 def restore_recorded_resumption(source, checkpoint_sha, destination):
     """Restore only the exact reviewed runtime and independently pinned save.
 
@@ -942,6 +1016,9 @@ def main():
     mode.add_argument("--backup-recorded-resumption", nargs=4,
                       metavar=("RUNTIME_DIR", "CHECKPOINT", "CHECKPOINT_SHA256", "NEW_PRIVATE_ZIP"),
                       help="Explicit local-only exact backup to an owned private directory outside the checkout")
+    mode.add_argument("--confirm-recorded-resumption-backup", nargs=2,
+                      metavar=("EXISTING_PRIVATE_ZIP", "CHECKPOINT_SHA256"),
+                      help="Recheck and sync an existing exact private portable ZIP without rewriting it")
     mode.add_argument("--restore-recorded-resumption", nargs=3,
                       metavar=("ZIP", "CHECKPOINT_SHA256", "NEW_PRIVATE_DIR"),
                       help="Restore exact locally verified pins to a new owned private directory outside the checkout")
@@ -953,6 +1030,16 @@ def main():
     parser.add_argument("--local-identity", type=Path)
     parser.add_argument("--local-fsfs", type=Path)
     args = parser.parse_args()
+    if args.confirm_recorded_resumption_backup:
+        if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
+            parser.error("Private backup confirmation cannot be combined with acquisition options")
+        try:
+            report = confirm_recorded_resumption_backup(*args.confirm_recorded_resumption_backup)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, EOFError,
+                zipfile.BadZipFile, struct.error, zlib.error):
+            parser.error("Private backup confirmation not verified; leave the existing archive untouched")
+        print(json.dumps(report, indent=2))
+        return 0
     if args.restore_recorded_resumption:
         if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
             parser.error("Private restoration cannot be combined with acquisition options")

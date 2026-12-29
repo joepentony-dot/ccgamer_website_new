@@ -896,6 +896,102 @@ class PrivateResumptionBackup(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.backup()
 
+    def test_confirm_existing_backup_after_interrupted_directory_sync(self):
+        original_sync = MOD.os.fsync
+        def fail_directory(fd):
+            if MOD.stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("synthetic directory sync interruption")
+            return original_sync(fd)
+        with patch.object(MOD.os, "fsync", side_effect=fail_directory):
+            with self.assertRaises(OSError):
+                self.backup()
+        self.assertTrue(self.destination.is_file())
+        before = self.destination.read_bytes()
+        with self.assertRaises(FileExistsError):
+            self.backup()
+        synced = []
+        def sync(fd):
+            synced.append(MOD.stat.S_IFMT(os.fstat(fd).st_mode))
+            return original_sync(fd)
+        with patch.object(MOD.os, "fsync", side_effect=sync), \
+                patch.object(MOD, "receive", side_effect=AssertionError("No network")), \
+                patch.object(MOD.os, "link", side_effect=AssertionError("No new link")):
+            receipt = MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        self.assertTrue(receipt["backupConfirmed"])
+        self.assertTrue(receipt["allPinsLocated"])
+        self.assertEqual(synced, [MOD.stat.S_IFREG, MOD.stat.S_IFDIR])
+        self.assertEqual(self.destination.read_bytes(), before)
+        self.assertNotIn(str(self.root), json.dumps(receipt))
+        self.assertTrue(self.restore()["allPinsRestored"])
+
+    def test_confirm_refuses_unsafe_or_unverified_existing_backup(self):
+        self.backup()
+        original = self.destination.read_bytes()
+        alias = self.root / "staging-alias.zip"
+        os.link(self.destination, alias)
+        with self.assertRaises(ValueError):
+            MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        self.assertEqual(alias.read_bytes(), original)
+        alias.unlink()
+        alias.symlink_to(self.destination)
+        with self.assertRaises(ValueError):
+            MOD.confirm_recorded_resumption_backup(alias, self.pin)
+        self.destination.chmod(0o644)
+        with self.assertRaises(ValueError):
+            MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        self.destination.chmod(0o600)
+        with self.assertRaises(ValueError):
+            MOD.confirm_recorded_resumption_backup(self.destination, "0" * 64)
+        self.assertEqual(self.destination.read_bytes(), original)
+
+    def test_confirmation_refuses_replaced_named_backup_or_failed_sync(self):
+        self.backup()
+        original = self.destination.read_bytes()
+        replacement = self.root / "replacement.zip"
+        replacement.write_bytes(original)
+        replacement.chmod(0o600)
+        locate = MOD.locate_resumption_archive
+        def replace_after_readback(path, sha):
+            receipt = locate(path, sha)
+            os.replace(replacement, self.destination)
+            return receipt
+        with patch.object(MOD, "locate_resumption_archive", side_effect=replace_after_readback):
+            with self.assertRaises(ValueError):
+                MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        with patch.object(MOD.os, "fsync", side_effect=OSError("synthetic failed sync")):
+            with self.assertRaises(OSError):
+                MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        self.assertEqual(self.destination.read_bytes(), original)
+
+    def test_confirm_rejects_locatable_noncanonical_archive_and_public_parent(self):
+        self.backup()
+        with zipfile.ZipFile(self.destination, "a") as archive:
+            archive.writestr("unrelated", b"do not certify as portable writer output")
+        self.assertTrue(MOD.locate_resumption_archive(self.destination, self.pin)["allPinsLocated"])
+        with self.assertRaisesRegex(ValueError, "layout"):
+            MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        self.destination.unlink()
+        self.backup()
+        self.root.chmod(0o755)
+        try:
+            with self.assertRaises(ValueError):
+                MOD.confirm_recorded_resumption_backup(self.destination, self.pin)
+        finally:
+            self.root.chmod(0o700)
+
+    def test_confirm_command_rejects_incomplete_without_private_path_or_receipt(self):
+        import subprocess
+        import sys
+        self.destination.write_bytes(b"not a ZIP")
+        self.destination.chmod(0o600)
+        result = subprocess.run([sys.executable, str(SCRIPT),
+            "--confirm-recorded-resumption-backup", str(self.destination), self.pin],
+            text=True, capture_output=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Private backup confirmation not verified", result.stderr)
+        self.assertNotIn(str(self.root), result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def restore(self, source=None, target=None, pin=None):
         with patch.object(MOD, "receive", side_effect=AssertionError("No network")):
             return MOD.restore_recorded_resumption(

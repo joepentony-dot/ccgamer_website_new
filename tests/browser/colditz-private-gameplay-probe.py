@@ -706,6 +706,9 @@ def offer_resumption_backup(runtime, checkpoint, receipt, operator, verify_bound
             print("Exact portable private resumption backup verified (seven runtime files and the preserved save).")
             return True
         print("Private backup not verified; the existing checkpoint is unchanged. "
+              "If a previous link left an existing ZIP, separately use the explicit "
+              "--confirm-recorded-resumption-backup command with the selected ZIP and "
+              "independently recorded save digest; never overwrite it. "
               "Select a different new private target or skip.")
 
 
