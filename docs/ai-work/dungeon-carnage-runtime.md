@@ -1,3 +1,9 @@
+## 29 December 2026 · R513 touch pause
+
+R512 #3500 merged as 697a0eb232. Pages and production smoke verified the closed gate and V10.42 r512 at 18:15 GMT. Full qualification passed. A follow-up touch-only test at 320×568 found pointerdown on PAUSE opened the menu and the resulting click hit Restart Training. A separate trace confirmed the same sequence. The new regression failed on R512. R513 opens the menu on the PAUSE button's click. Directional, combat and other touch actions retain their existing timing. Both HTML entries, bootstrap and manifest use V10.42 r513 / 20261229r513.
+
+On the partial local checkout with Chromium 140 and local fonts, the new regression passed through PAUSE, rotation, Continue, first FIRE and ward break. A separate touch exercise passed 12 pause/rotation/resume cycles across 320×568, 390×844 and 412×915 and their landscape counterparts, including 2.625 device scale. Each first tap fired once. The Node R95 HUD, R293 cardinal movement and R301 controller pause checks passed, as did node --check on changed scripts and git diff --check. No physical device claim. Require independent code and security review on the final revision, green CI, a clear main and Pages and production smoke verification on the merge SHA. Keep access closed and leave itch and monitoring unchanged.
+
 ## 29 December 2026 · R512 mobile controls and stability
 
 Branch dungeon/r512-mobile-ward on 4b8ec35545. Owner authorises independent reviews, testing and protected release only after clearance. Both entries, bootstrap and manifest use V10.42 r512 / 20261229r512. Preserve access controls, all Arena and ratings work, existing saves and distribution. No new dependencies, network requests or assets.
