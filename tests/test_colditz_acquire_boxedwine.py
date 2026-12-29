@@ -896,5 +896,143 @@ class PrivateResumptionBackup(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.backup()
 
+    def restore(self, source=None, target=None, pin=None):
+        with patch.object(MOD, "receive", side_effect=AssertionError("No network")):
+            return MOD.restore_recorded_resumption(
+                source or self.destination, pin or self.pin,
+                target or self.root / "restored")
+
+    def test_restore_exact_backup_with_fixed_names_and_private_modes(self):
+        self.backup()
+        before = self.destination.read_bytes()
+        receipt = self.restore()
+        target = self.root / "restored"
+        self.assertTrue(receipt["allPinsRestored"])
+        self.assertEqual(set(x.name for x in target.iterdir()), {"runtime", "checkpoint.sav"})
+        self.assertEqual((target / "checkpoint.sav").read_bytes(), self.checkpoint.read_bytes())
+        for pin in self.recorded["files"]:
+            restored = target / "runtime" / pin["path"]
+            self.assertEqual(restored.read_bytes(), (self.runtime / pin["path"]).read_bytes())
+            self.assertEqual(restored.stat().st_mode & 0o777, 0o600)
+        self.assertEqual((target / "checkpoint.sav").stat().st_mode & 0o777, 0o600)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((target / "runtime").stat().st_mode & 0o777, 0o700)
+        self.assertEqual(self.destination.read_bytes(), before)
+        self.assertNotIn(str(self.root), json.dumps(receipt))
+        with self.assertRaises(FileExistsError):
+            self.restore()
+
+    def test_restore_only_canonical_names_from_renamed_archive(self):
+        with zipfile.ZipFile(self.destination, "w", compression=zipfile.ZIP_DEFLATED) as backup:
+            for i, pin in enumerate(self.recorded["files"]):
+                backup.writestr("../arbitrary-private-" + str(i), (self.runtime / pin["path"]).read_bytes())
+            backup.writestr("/absolute-private-save", self.checkpoint.read_bytes())
+            backup.writestr("../not-restored", b"unrelated")
+        receipt = self.restore()
+        self.assertTrue(receipt["allPinsRestored"])
+        self.assertFalse((self.root / "not-restored").exists())
+        self.assertEqual(set(x.name for x in (self.root / "restored/runtime").iterdir()), set(MOD.CORE) | {"fsfs.js", MOD.ROOT_NAME})
+        self.assertNotIn("arbitrary-private", json.dumps(receipt))
+
+    def test_restore_rejects_missing_or_wrong_pin_before_destination(self):
+        self.backup()
+        target = self.root / "restored"
+        with self.assertRaises(ValueError):
+            self.restore(pin="0" * 64)
+        self.assertFalse(target.exists())
+        alias = self.root / "alias.zip"
+        alias.symlink_to(self.destination)
+        with self.assertRaises(ValueError):
+            self.restore(source=alias)
+        self.assertFalse(target.exists())
+        self.root.chmod(0o755)
+        try:
+            with self.assertRaises(ValueError):
+                self.restore()
+            self.assertFalse(target.exists())
+        finally:
+            self.root.chmod(0o700)
+
+    def test_restore_source_replacement_after_locator_refuses_original(self):
+        self.backup()
+        replacement = self.root / "replacement.zip"
+        replacement.write_bytes(self.destination.read_bytes())
+        original = MOD.locate_resumption_archive
+        def replaced(path, sha):
+            result = original(path, sha)
+            os.replace(replacement, path)
+            return result
+        with patch.object(MOD, "locate_resumption_archive", side_effect=replaced):
+            with self.assertRaises(ValueError):
+                self.restore()
+        self.assertFalse((self.root / "restored").exists())
+
+    def test_restore_exclusive_destination_race_preserves_competitor(self):
+        self.backup()
+        target = self.root / "restored"
+        original = MOD.locate_resumption_archive
+        def competing(path, sha):
+            report = original(path, sha)
+            target.mkdir()
+            (target / "existing").write_bytes(b"untouched")
+            return report
+        with patch.object(MOD, "locate_resumption_archive", side_effect=competing):
+            with self.assertRaises(FileExistsError):
+                self.restore()
+        self.assertEqual(list(target.iterdir()), [target / "existing"])
+        self.assertEqual((target / "existing").read_bytes(), b"untouched")
+
+    def test_restore_incomplete_write_never_returns_success_or_overwrites(self):
+        self.backup()
+        target = self.root / "restored"
+        original_open = MOD.zipfile.ZipFile.open
+        def interrupt(archive, entry, *args, **kwargs):
+            if target.exists():
+                raise OSError("synthetic read interruption")
+            return original_open(archive, entry, *args, **kwargs)
+        with patch.object(MOD.zipfile.ZipFile, "open", interrupt):
+            with self.assertRaises(OSError):
+                self.restore()
+        self.assertTrue(target.is_dir())
+        with self.assertRaises(FileExistsError):
+            self.restore()
+        self.assertTrue(MOD.locate_resumption_archive(self.destination, self.pin)["allPinsLocated"])
+
+    def test_restore_final_readback_refuses_replaced_even_identical_output(self):
+        self.backup()
+        target = self.root / "restored"
+        original = MOD.os.open
+        replaced = False
+        def replace_on_read(name, flags, *args, **kwargs):
+            nonlocal replaced
+            if name == MOD.CORE[0] and not flags & os.O_CREAT and not replaced:
+                replaced = True
+                output = target / "runtime" / name
+                replacement = self.root / "same-bytes"
+                replacement.write_bytes(output.read_bytes())
+                replacement.chmod(0o600)
+                os.replace(replacement, output)
+            return original(name, flags, *args, **kwargs)
+        with patch.object(MOD.os, "open", side_effect=replace_on_read):
+            with self.assertRaisesRegex(ValueError, "identity changed"):
+                self.restore()
+        self.assertTrue(replaced)
+        self.assertTrue(target.is_dir())
+        self.assertTrue(MOD.locate_resumption_archive(self.destination, self.pin)["allPinsLocated"])
+
+    def test_restore_command_incomplete_has_no_output_or_private_name_in_receipt(self):
+        import subprocess
+        import sys
+        with zipfile.ZipFile(self.destination, "w") as archive:
+            archive.writestr("irrelevant", b"fixture")
+        target = self.root / "private-new-target"
+        result = subprocess.run([sys.executable, str(SCRIPT),
+            "--restore-recorded-resumption", str(self.destination), self.pin, str(target)],
+            text=True, capture_output=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(target.exists())
+        self.assertNotIn(str(self.root), result.stderr)
+        self.assertEqual(result.stdout, "")
+
 if __name__ == "__main__":
     unittest.main()

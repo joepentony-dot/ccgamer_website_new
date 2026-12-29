@@ -10,8 +10,11 @@ A separate opt-in read-only archive locator checks the existing private
 resumption pins without acquiring, launching, or extracting anything. A
 separate explicit POSIX private backup mode can preserve the exact recorded
 runtime and independently pinned original checkpoint locally, never uploaded.
+An explicit private restore mode re-verifies every recovered file and never
+extracts archive-controlled paths or launches the recovered program.
 """
 import argparse
+from contextlib import ExitStack
 import hashlib
 import http.client
 import json
@@ -729,6 +732,206 @@ def backup_recorded_resumption(runtime, checkpoint, checkpoint_sha, destination)
             os.close(directory_fd)
 
 
+def restore_recorded_resumption(source, checkpoint_sha, destination):
+    """Restore only the exact reviewed runtime and independently pinned save.
+
+    This is an explicit local POSIX operation. The chosen destination MUST be
+    a new directory in private durable storage outside the checkout. On an
+    interruption after exclusive creation, leave the private directory for
+    inspection; never overwrite it or claim successful recovery.
+    """
+    if os.name != "posix":
+        raise ValueError("Private restoration requires the POSIX rehearsal host")
+    if not isinstance(checkpoint_sha, str) or not SHA.fullmatch(checkpoint_sha):
+        raise ValueError("An independently recorded checkpoint SHA-256 is required")
+    source = _resumption_path(source)
+    source_info = source.lstat()
+    source_identity = _resumption_identity(source_info)
+    if (not stat.S_ISREG(source_info.st_mode)
+            or not 0 < source_info.st_size <= RESUMPTION_ARCHIVE_LIMIT):
+        raise ValueError("Select a bounded regular private ZIP")
+    destination = Path(destination)
+    if ".." in destination.parts or not destination.name:
+        raise ValueError("Select a new private directory without aliases")
+    parent = _resumption_path(destination.parent)
+    destination = parent / destination.name
+    repo = Path(__file__).resolve().parents[1]
+    if parent == repo or repo in parent.parents:
+        raise ValueError("Never restore private runtime/save bytes into the CCG checkout")
+    parent_info = parent.lstat()
+
+    def private_directory(info, original):
+        return (stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                and stat.S_IMODE(info.st_mode) == 0o700
+                and os.path.samestat(original, info))
+
+    if not private_directory(parent_info, parent_info):
+        raise ValueError("Choose an existing owned private directory (0700)")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("Refusing to replace an existing private directory")
+
+    recorded = recorded_resumption_manifest()
+    pins = recorded["files"]
+    names = (*CORE, "fsfs.js", ROOT_NAME)
+    if (len(pins) != len(names) or {pin["path"] for pin in pins} != set(names)
+            or any(type(pin["size"]) is not int or pin["size"] <= 0
+                   or not SHA.fullmatch(pin["sha256"]) for pin in pins)
+            or sum(pin["size"] for pin in pins) + 100202 + 65536 > RESUMPTION_ARCHIVE_LIMIT):
+        raise ValueError("Invalid recorded resumption bundle")
+    # No output at all for incomplete/mismatching input. Member numbers refer
+    # to the inspected central directory; no member pathname becomes a path.
+    receipt = locate_resumption_archive(source, checkpoint_sha)
+    if not receipt["allPinsLocated"]:
+        raise ValueError("Private backup lacks one or more exact recorded pins")
+    if (source.resolve(strict=True) != source
+            or _resumption_identity(source.lstat()) != source_identity):
+        raise ValueError("Private backup changed after location")
+    if ([{k: item[k] for k in ("path", "size", "sha256")} for item in receipt["runtime"]] != pins
+            or receipt["checkpoint"]["size"] != 100202
+            or receipt["checkpoint"]["sha256"] != checkpoint_sha):
+        raise ValueError("Located pins differ from the recorded manifest")
+    output_pins = [(pin["path"], pin, item["matches"][0], True)
+                   for pin, item in zip(pins, receipt["runtime"])]
+    output_pins.append(("checkpoint.sav", {"size": 100202, "sha256": checkpoint_sha},
+                        receipt["checkpoint"]["matches"][0], False))
+
+    with ExitStack() as stack:
+        def open_directory(name, dir_fd=None):
+            fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+            stack.callback(os.close, fd)
+            return fd
+
+        parent_fd = open_directory(parent)
+
+        def check_parent():
+            if (parent.resolve(strict=True) != parent
+                    or not private_directory(os.fstat(parent_fd), parent_info)
+                    or not private_directory(parent.lstat(), parent_info)):
+                raise ValueError("Private restoration parent changed")
+
+        source_stream = stack.enter_context(os.fdopen(
+            os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"))
+
+        def check_source():
+            if (source.resolve(strict=True) != source
+                    or _resumption_identity(source.lstat()) != source_identity
+                    or _resumption_identity(os.fstat(source_stream.fileno())) != source_identity):
+                raise ValueError("Private backup changed during restoration")
+
+        check_parent()
+        check_source()
+        count, directory = bounded_resumption_directory(source_stream, source_info.st_size)
+        archive = stack.enter_context(zipfile.ZipFile(
+            BoundedResumptionArchive(source_stream, source_info.st_size)))
+        entries = archive.infolist()
+        if len(entries) != count:
+            raise ValueError("ZIP count mismatch")
+        selected = []
+        for name, pin, index, runtime_member in output_pins:
+            if not 1 <= index <= count:
+                raise ValueError("Invalid recorded member number")
+            entry = entries[index - 1]
+            mode = (entry.external_attr >> 16) if entry.create_system == 3 else 0
+            if (entry.file_size != pin["size"] or entry.is_dir()
+                    or stat.S_IFMT(mode) not in (0, stat.S_IFREG) or entry.flag_bits & 1
+                    or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                    or entry.header_offset < 0 or entry.header_offset + entry.compress_size > directory):
+                raise ValueError("Located member no longer meets its recorded bounds")
+            selected.append((name, pin, entry, runtime_member))
+        if sum(max(entry.file_size, entry.compress_size) for _, _, entry, _ in selected) > RESUMPTION_INSPECTION_BUDGET:
+            raise ValueError("Restoration exceeds bounded inspection budget")
+        check_source()
+        check_parent()
+        # mkdir is exclusive; we cannot replace another directory even if it
+        # appears after location. Partial output is private and never trusted.
+        os.mkdir(destination.name, mode=0o700, dir_fd=parent_fd)
+        target_info = os.stat(destination.name, dir_fd=parent_fd, follow_symlinks=False)
+        target_fd = open_directory(destination.name, parent_fd)
+        check_parent()
+        if (destination.resolve(strict=True) != destination
+                or not private_directory(os.fstat(target_fd), target_info)
+                or not private_directory(os.stat(destination.name, dir_fd=parent_fd,
+                                                    follow_symlinks=False), target_info)):
+            raise ValueError("New private directory changed before restoration")
+        os.mkdir("runtime", mode=0o700, dir_fd=target_fd)
+        runtime_info = os.stat("runtime", dir_fd=target_fd, follow_symlinks=False)
+        runtime_fd = open_directory("runtime", target_fd)
+
+        def check_outputs():
+            check_parent()
+            if (destination.resolve(strict=True) != destination
+                    or not private_directory(os.fstat(target_fd), target_info)
+                    or not private_directory(os.stat(destination.name, dir_fd=parent_fd,
+                                                        follow_symlinks=False), target_info)
+                    or not private_directory(os.fstat(runtime_fd), runtime_info)
+                    or not private_directory(os.stat("runtime", dir_fd=target_fd,
+                                                        follow_symlinks=False), runtime_info)):
+                raise ValueError("Private restored directory changed")
+
+        written = []
+        for name, pin, entry, runtime_member in selected:
+            check_outputs()
+            check_source()
+            fd = runtime_fd if runtime_member else target_fd
+            with os.fdopen(os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                                   0o600, dir_fd=fd), "wb") as out:
+                os.fchmod(out.fileno(), 0o600)
+                remaining = pin["size"]
+                h = hashlib.sha256()
+                with archive.open(entry, "r") as member:
+                    while remaining:
+                        chunk = member.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            raise ValueError("Incomplete private backup member")
+                        remaining -= len(chunk)
+                        h.update(chunk)
+                        out.write(chunk)
+                    if member.read(1) or h.hexdigest() != pin["sha256"]:
+                        raise ValueError("Private backup member failed exact readback")
+                out.flush()
+                os.fsync(out.fileno())
+                info = os.fstat(out.fileno())
+                if (not stat.S_ISREG(info.st_mode) or info.st_size != pin["size"]
+                        or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600):
+                    raise ValueError("Private recovered member has unexpected metadata")
+                written.append((fd, name, pin, _resumption_identity(info)))
+            check_source()
+
+        # Independent readback of every named output by descriptor. A successful
+        # receipt is about the verified local bytes, not rights or guest launch.
+        for fd, name, pin, identity in written:
+            check_outputs()
+            with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                                   dir_fd=fd), "rb") as restored:
+                if _resumption_identity(os.fstat(restored.fileno())) != identity:
+                    raise ValueError("Private restored member identity changed")
+                remaining = pin["size"]
+                h = hashlib.sha256()
+                while remaining:
+                    chunk = restored.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        raise ValueError("Incomplete restored member")
+                    remaining -= len(chunk)
+                    h.update(chunk)
+                if (restored.read(1) or h.hexdigest() != pin["sha256"]
+                        or _resumption_identity(os.fstat(restored.fileno())) != identity
+                        or _resumption_identity(os.stat(name, dir_fd=fd, follow_symlinks=False)) != identity):
+                    raise ValueError("Restored private file failed final verification")
+        if (set(os.listdir(target_fd)) != {"checkpoint.sav", "runtime"}
+                or set(os.listdir(runtime_fd)) != set(names)):
+            raise ValueError("Unexpected contents in restored private directory")
+        os.fsync(runtime_fd)
+        os.fsync(target_fd)
+        os.fsync(parent_fd)
+        check_source()
+        check_outputs()
+        for fd, name, _, identity in written:
+            if _resumption_identity(os.stat(name, dir_fd=fd, follow_symlinks=False)) != identity:
+                raise ValueError("Private restored member changed after readback")
+    return {"variant": recorded["variant"], "allPinsRestored": True,
+            "runtime": len(pins), "checkpoint": {"size": 100202, "sha256": checkpoint_sha}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -739,6 +942,9 @@ def main():
     mode.add_argument("--backup-recorded-resumption", nargs=4,
                       metavar=("RUNTIME_DIR", "CHECKPOINT", "CHECKPOINT_SHA256", "NEW_PRIVATE_ZIP"),
                       help="Explicit local-only exact backup to an owned private directory outside the checkout")
+    mode.add_argument("--restore-recorded-resumption", nargs=3,
+                      metavar=("ZIP", "CHECKPOINT_SHA256", "NEW_PRIVATE_DIR"),
+                      help="Restore exact locally verified pins to a new owned private directory outside the checkout")
     parser.add_argument("--local-root", type=Path)
     core_sources = parser.add_mutually_exclusive_group()
     core_sources.add_argument("--local-build", type=Path)
@@ -747,6 +953,16 @@ def main():
     parser.add_argument("--local-identity", type=Path)
     parser.add_argument("--local-fsfs", type=Path)
     args = parser.parse_args()
+    if args.restore_recorded_resumption:
+        if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
+            parser.error("Private restoration cannot be combined with acquisition options")
+        try:
+            report = restore_recorded_resumption(*args.restore_recorded_resumption)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, EOFError,
+                zipfile.BadZipFile, struct.error, zlib.error):
+            parser.error("Private restoration not verified; any newly created directory remains private and must not be used until independently verified; select a new destination for retry")
+        print(json.dumps(report, indent=2))
+        return 0
     if args.backup_recorded_resumption:
         if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
             parser.error("Private backup cannot be combined with acquisition options")
