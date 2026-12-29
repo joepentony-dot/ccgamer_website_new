@@ -16,9 +16,15 @@
       "title": "1983. Your brother. And trouble waiting to happen.",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Unowned-computer opening: two boys in a modest family room, TV warming, older brother in adjoining doorway; absolutely no C64 yet.",
-      "plannedPath": "resources/images/adventure/scenes/s001.webp"
+      "plannedPath": "resources/images/adventure/scenes/s001.webp",
+      "alt": "A younger brother in a navy jumper looks towards his older brother in the doorway of their 1983 sitting room.",
+      "artBytes": {
+        "large": 130494,
+        "small": 34804
+      },
+      "visualReview": "Candidate inspected: scene-specific, no generated hardware or recognisable publication art; owner and browser acceptance pending."
     },
     {
       "id": "s002",
@@ -38,9 +44,15 @@
       "title": "A newsagent full of impossible dreams",
       "theme": "news",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Busy period British newsagent, magazines on racks beside football comics, protagonist awkwardly unfolding a poster; no copied publication covers.",
-      "plannedPath": "resources/images/adventure/scenes/s003.webp"
+      "plannedPath": "resources/images/adventure/scenes/s003.webp",
+      "alt": "A boy unfolds a space-themed poster in a 1980s newsagent while the shopkeeper watches.",
+      "artBytes": {
+        "large": 132900,
+        "small": 35036
+      },
+      "visualReview": "Candidate inspected: scene-specific, no generated hardware or recognisable publication art; owner and browser acceptance pending."
     },
     {
       "id": "s004",

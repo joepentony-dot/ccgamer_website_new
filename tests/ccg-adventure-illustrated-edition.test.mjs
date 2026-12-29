@@ -17,7 +17,11 @@ function fixture(art=null){
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
   });
   let body=src.replace(/render\(st\.steps\?'story':'cover'\);\s*$/,'');
-  if(art!==null)body=body.replace('const SCENE_ART=Object.freeze({});','const SCENE_ART=Object.freeze('+JSON.stringify(art)+');');
+  if(art!==null){
+    const registry=/const SCENE_ART=Object\.freeze\(\{[\s\S]*?\}\);/;
+    assert.match(body,registry);
+    body=body.replace(registry,()=> 'const SCENE_ART=Object.freeze('+JSON.stringify(art)+');');
+  }
   vm.runInContext(body+'\nrender=()=>{};globalThis.probe={renderCover,currentPage,go,back,modal,artSection,sceneIllustration,sceneArt:SCENE_ART,photoCard,photos:PHOTOS,story:STORY,findEnding:k=>discovered.push(k),state:()=>st};',context);
   return {...context.probe,getModal:()=>modal,storage};
 }
@@ -64,6 +68,10 @@ test('scene artwork registry equals the integrated ledger and uses real budgeted
   assert.deepEqual(Object.keys(p.sceneArt).sort(),entries.map(s=>s.id).sort());
   for(const entry of entries){
     assert.ok(p.sceneArt[entry.id].trim());
+    assert.equal(p.sceneArt[entry.id],entry.alt);
+    const markup=p.artSection(story[entry.id],entry.id);
+    assert.ok(markup.includes('/adventure/scenes/'+entry.id+'.webp'));
+    assert.match(markup,/loading="lazy"/);
     assert.equal(entry.plannedPath,'resources/images/adventure/scenes/'+entry.id+'.webp');
     for(const [path,max] of [[entry.plannedPath,ledger.sceneArtProfile.largeMaxBytes],[entry.plannedPath.replace(/\.webp$/,'-480.webp'),ledger.sceneArtProfile.smallMaxBytes]]){
       const buf=readFileSync(new URL(path,root));assert.equal(buf.toString('ascii',0,4),'RIFF');assert.equal(buf.toString('ascii',8,12),'WEBP');assert.ok(buf.length<=max);
@@ -115,4 +123,11 @@ test('discovered ending gallery lazily requests only its registered small illust
   const absent=fixture({});absent.findEnding(first.id);absent.modal('journal');
   assert.doesNotMatch(absent.getModal(),/ending-art-thumb/);assert.ok(absent.getModal().includes(first.title));
   for(const key of Object.keys(p.photos))assert.match(p.photoCard(key),/loading="lazy"/);
+});
+
+test('actual opening and newsagent illustrations follow the selected path',()=>{
+  const p=fixture();assert.match(p.currentPage(),/\/scenes\/s001\.webp/);
+  p.go(1);assert.equal(p.state().current,'s003');assert.match(p.currentPage(),/\/scenes\/s003\.webp/);
+  p.back();assert.match(p.currentPage(),/\/scenes\/s001\.webp/);
+  p.go(0);assert.equal(p.state().current,'s002');assert.doesNotMatch(p.currentPage(),/edition-scene-art/);
 });

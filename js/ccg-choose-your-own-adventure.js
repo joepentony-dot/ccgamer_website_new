@@ -91,7 +91,7 @@ function scenePhotoCodes(scene){
 }
 // Only reviewed, locally present scene assets belong in this registry.
  // Queued scenes keep the existing illustrations without speculative requests.
-const SCENE_ART=Object.freeze({});
+const SCENE_ART=Object.freeze({"s001":"A younger brother in a navy jumper looks towards his older brother in the doorway of their 1983 sitting room.","s003":"A boy unfolds a space-themed poster in a 1980s newsagent while the shopkeeper watches."});
 function sceneArtAlt(id){
   if(!/^(?:s\d{3}|e\d{2})$/.test(id)||!Object.hasOwn(STORY,id)||!Object.hasOwn(SCENE_ART,id))return '';
   const alt=SCENE_ART[id];
