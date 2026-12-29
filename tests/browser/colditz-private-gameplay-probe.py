@@ -630,7 +630,49 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary, *
     return None
 
 
-def offer_resumption_backup(runtime, checkpoint, receipt, operator, verify_boundary, backup):
+def dispatch_private_backup(page, evidence, operation):
+    """Run only the explicit bounded local copy off the Playwright owner thread.
+
+    Keep interception/console dispatch and terminal checks alive while the
+    runtime ZIP is copied, hashed and synced. Even when the browser closes
+    or a terminal boundary fails, join the already selected filesystem
+    operation before unwinding: no orphan writer, no receipt or retry on a
+    failed browser boundary. An already linked private ZIP is left intact.
+    """
+    result = queue.Queue(maxsize=1)
+
+    def copy():
+        try:
+            result.put((True, operation()))
+        except BaseException as exc:
+            result.put((False, exc))
+
+    def check():
+        if page.is_closed():
+            raise RuntimeError("Private gameplay page closed during private backup")
+        evidence.assert_clean()
+
+    check()
+    worker = threading.Thread(target=copy, name="colditz-private-backup")
+    worker.start()
+    try:
+        while True:
+            # Pump at least once even for a fast copy. Only the owner thread
+            # ever calls Playwright; the worker has only the local operation.
+            page.wait_for_timeout(100)
+            check()
+            try:
+                success, value = result.get_nowait()
+            except queue.Empty:
+                continue
+            if not success:
+                raise value
+            return value
+    finally:
+        worker.join()
+
+
+def offer_resumption_backup(runtime, checkpoint, receipt, operator, verify_boundary, backup, *, dispatch):
     """Offer a full private continuation bundle after a verified local Save.
 
     The operator selects each new durable ZIP. The existing acquisition
@@ -644,15 +686,17 @@ def offer_resumption_backup(runtime, checkpoint, receipt, operator, verify_bound
             return False
         if not await_checkpoint_boundary(verify_boundary, operator):
             return False
-        try:
-            result = backup(runtime, checkpoint, receipt["sha"], Path(target))
-            verified = result.get("allPinsLocated") is True
-        except Exception as exc:
-            # This is an optional local backup, not a guest boundary. A
-            # failure must not prompt another in-game Save or hide a
-            # separate browser failure; report the class without paths.
-            print("Private portable backup failed:", type(exc).__name__)
-            verified = False
+        def attempt_local_backup():
+            try:
+                result = backup(runtime, checkpoint, receipt["sha"], Path(target))
+                return result.get("allPinsLocated") is True
+            except Exception as exc:
+                # Only local filesystem failures are optional. Browser
+                # dispatch/terminal failures must stay outside this catch.
+                print("Private portable backup failed:", type(exc).__name__)
+                return False
+
+        verified = dispatch(attempt_local_backup)
         # Local copying has no guest interaction. Recheck the browser before
         # continuing to the next gameplay interval, even after failure.
         if not await_checkpoint_boundary(verify_boundary, operator):
@@ -834,8 +878,10 @@ def run(args):
                                 # The immutable in-memory snapshot has already
                                 # been dropped; re-read only the verified local
                                 # file via the bounded portable backup helper.
-                                offer_resumption_backup(args.runtime, saved_target, receipt, operator,
-                                                        lambda: evidence.verify_boundary(page), backup)
+                                offer_resumption_backup(
+                                    args.runtime, saved_target, receipt, operator,
+                                    lambda: evidence.verify_boundary(page), backup,
+                                    dispatch=lambda work: dispatch_private_backup(page, evidence, work))
                                 saved_target = None
                             if audio_token is not None:
                                 # Existing checkpoint boundary, no extra

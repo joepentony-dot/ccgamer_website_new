@@ -1107,7 +1107,10 @@ class SaveBoundary(unittest.TestCase):
                     lambda:{"variant":"synthetic fixture","files":pins}}):
                 self.assertTrue(PROBE.offer_resumption_backup(runtime,checkpoint,
                     {"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha},lambda _:str(target),
-                    lambda:None,backup))
+                    lambda:None,backup,
+                    dispatch=lambda work:PROBE.dispatch_private_backup(
+                        SimpleNamespace(is_closed=lambda:False,wait_for_timeout=lambda _:None),
+                        SimpleNamespace(assert_clean=lambda:None),work)))
                 result=backup.__globals__["locate_resumption_archive"](target,sha)
                 self.assertTrue(result["allPinsLocated"])
             with zipfile.ZipFile(target) as archive:
@@ -1142,15 +1145,100 @@ class SaveBoundary(unittest.TestCase):
         boundary=Mock()
         replies=iter(["/private/existing.zip","/private/new.zip"])
         self.assertTrue(PROBE.offer_resumption_backup("/private/runtime",checkpoint,receipt,
-            lambda _:next(replies),boundary,backup))
+            lambda _:next(replies),boundary,backup,dispatch=lambda work:work()))
         self.assertEqual([c.args for c in backup.call_args_list],[
             ("/private/runtime",checkpoint,receipt["sha"],pathlib.Path("/private/existing.zip")),
             ("/private/runtime",checkpoint,receipt["sha"],pathlib.Path("/private/new.zip"))])
         self.assertEqual(boundary.call_count,4)
         backup.reset_mock()
         self.assertFalse(PROBE.offer_resumption_backup("/private/runtime",checkpoint,receipt,
-            lambda _:"",boundary,backup))
+            lambda _:"",boundary,backup,dispatch=lambda work:work()))
         backup.assert_not_called()
+
+    def test_backup_copy_keeps_browser_dispatcher_on_its_owner_thread(self):
+        import threading
+        owner = threading.get_ident()
+        work_can_finish = threading.Event()
+        observations = []
+
+        def backup(*args):
+            self.assertNotEqual(threading.get_ident(), owner)
+            observations.append("copy")
+            self.assertTrue(work_can_finish.wait(2), "browser dispatcher stopped during local copy")
+            return {"allPinsLocated": True}
+
+        def pump(ms):
+            self.assertEqual(threading.get_ident(), owner)
+            self.assertGreater(ms, 0)
+            observations.append("pump")
+            work_can_finish.set()
+
+        def check():
+            self.assertEqual(threading.get_ident(), owner)
+            observations.append("clean")
+
+        page=SimpleNamespace(is_closed=lambda:False, wait_for_timeout=pump)
+        evidence=SimpleNamespace(assert_clean=check)
+        receipt={"sha":"a"*64}
+        self.assertTrue(PROBE.offer_resumption_backup("runtime",pathlib.Path("slot.sav"),
+            receipt,lambda _:"/private/backup.zip",check,backup,
+            dispatch=lambda work:PROBE.dispatch_private_backup(page,evidence,work)))
+        self.assertIn("copy",observations)
+        self.assertIn("pump",observations)
+        self.assertEqual(observations[-1],"clean")
+
+    def test_backup_dispatch_terminal_failure_joins_copy_and_does_not_retry(self):
+        import threading
+        owner=threading.get_ident()
+        work_can_finish=threading.Event()
+        completed=threading.Event()
+        closed=False
+        def backup(*_):
+            self.assertTrue(work_can_finish.wait(2))
+            completed.set()
+            return {"allPinsLocated":True}
+        def pump(_):
+            nonlocal closed
+            self.assertEqual(threading.get_ident(), owner)
+            closed=True
+            work_can_finish.set()
+        page=SimpleNamespace(is_closed=lambda:False,wait_for_timeout=pump)
+        def clean():
+            self.assertEqual(threading.get_ident(),owner)
+            if closed:
+                raise RuntimeError("terminal browser isolation failure")
+        evidence=SimpleNamespace(assert_clean=clean)
+        prompts=[]
+        def operator(prompt):
+            prompts.append(prompt)
+            if len(prompts)>1:
+                self.fail("terminal browser failure became an optional backup retry")
+            return "/private/backup.zip"
+        with self.assertRaisesRegex(RuntimeError,"terminal browser isolation failure"):
+            PROBE.offer_resumption_backup("runtime",pathlib.Path("slot.sav"),
+                {"sha":"a"*64},operator,lambda:None,backup,
+                dispatch=lambda work:PROBE.dispatch_private_backup(page,evidence,work))
+        self.assertTrue(completed.is_set())
+        self.assertEqual(len(prompts),1)
+
+    def test_backup_dispatch_page_closure_is_terminal_even_if_copy_succeeds(self):
+        import threading
+        release=threading.Event()
+        closed=False
+        completed=threading.Event()
+        def pump(_):
+            nonlocal closed
+            closed=True
+            release.set()
+        def copy():
+            self.assertTrue(release.wait(2))
+            completed.set()
+            return True
+        page=SimpleNamespace(is_closed=lambda:closed,wait_for_timeout=pump)
+        evidence=SimpleNamespace(assert_clean=lambda:None)
+        with self.assertRaisesRegex(RuntimeError,"closed during private backup"):
+            PROBE.dispatch_private_backup(page,evidence,copy)
+        self.assertTrue(completed.is_set())
 
     def test_backup_failure_does_not_swallow_terminal_browser_boundary(self):
         from unittest.mock import Mock
@@ -1159,7 +1247,7 @@ class SaveBoundary(unittest.TestCase):
         boundary=Mock(side_effect=[None,RuntimeError("terminal isolation failure")])
         with self.assertRaisesRegex(RuntimeError,"terminal isolation failure"):
             PROBE.offer_resumption_backup("/private/runtime",pathlib.Path("/private/actual.sav"),
-                receipt,lambda _:"/private/new.zip",boundary,backup)
+                receipt,lambda _:"/private/new.zip",boundary,backup,dispatch=lambda work:work())
         self.assertEqual(backup.call_count,1)
 
     def test_browser_local_resume_request_boundary(self):
