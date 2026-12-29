@@ -202,3 +202,9 @@ PR #2248 has merged as the shared compact individual-game baseline. A later hand
 2. Mark PR #2227 ready and merge only if that exact head remains fully green and mergeable.
 3. Monitor Reliable Games Publishing on `main`; its best-effort UTA refresh may expand both the confident mapping and the manual-review queue without making UTA availability a publishing blocker.
 4. Reconcile the generated `data/uta-manual-review.json` queue before manually promoting any additional release.
+
+## 29 December 2026 · 01:33 GMT · Community chart and review repair
+
+Owner approved a three-vote threshold and review/release once clear at £0. Branch fix/community-ratings-reviews-20261229 from 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Separate one- and two-vote games before limiting the chart to 30. Reuse the game index for titles and lazy artwork. Use the same non-deleted review fields as Home. Direct links open the matching game panel. Guest paging/sort, signed-in edit actions, draft retention during sorting, post guarding and save feedback repaired. Preserve existing membership, writes, moderation and editorial scores.
+
+Local Chromium 140 via node tests/community-verdicts-browser.mjs with intercepted requests and simulated users passed at widths 320, 360, 412, 844, 901 and 1280. Included four one-vote examples, mixed scores, partial read, long text, guest sort and paging, rating refresh, edit/cancel/save and double submit. Corrected a mobile implicit grid track measured at 750px inside a 320px viewport. Home discovery 9, owner disk/cache 11, three focused single-game community checks and single-refresh, summary and position guards passed. No live account, device or Lighthouse result claimed. Cache v372 and matching test require reconciliation after #3489 v371. Require fresh main, hosted checks, independent code/security reviews, Master Control slot, Pages and published verification.

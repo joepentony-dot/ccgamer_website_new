@@ -9,22 +9,23 @@
   <link rel="stylesheet" href="../resources/css/auth.css" />
   <link rel="stylesheet" href="../resources/css/community-account.css" />
 </head>
-<body>
+<body class="verdicts">
   <main class="auth-shell">
-    <section class="auth-card">
+    <nav class="verdict-nav" aria-label="Community">
+      <a href="/community/index.html">Community hub</a>
+      <a href="/">Home</a>
+    </nav>
+    <header>
       <h1>Top Rated Games</h1>
-      <p class="auth-subtitle">Member ratings out of 10, with real vote counts.</p>
-
-      <div id="topRatedMessage" class="auth-message" aria-live="polite"></div>
-
-      <div class="profile-list" id="topRatedList"></div>
-
-      <div class="profile-actions">
-        <a class="auth-btn" href="/games/">Find a game to rate</a>
-        <a class="auth-btn" href="/community/index.html">Community hub</a>
-        <a class="auth-btn" href="/">Home</a>
-      </div>
-    </section>
+      <nav class="verdict-tabs" aria-label="Game ratings and reviews">
+        <a href="/community/top-rated.html" aria-current="page">Top rated</a>
+        <a href="/community/latest-comments.html">Latest reviews</a>
+      </nav>
+      <p>Games enter the chart after 3 votes. Highest average wins, then most votes.</p>
+      <a class="verdict-find" href="/games/">Find a game to rate →</a>
+    </header>
+    <div id="topRatedMessage" role="status">Loading community ratings…</div>
+    <div id="topRatedList" class="verdict-list"></div>
   </main>
 
   <script src="../js/ccg-supabase-config.js" defer></script>

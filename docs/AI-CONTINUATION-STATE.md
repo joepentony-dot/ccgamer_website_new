@@ -3442,3 +3442,7 @@ Keep #2705 draft and unmerged. Main has advanced beyond the earlier checkpoint; 
 - Crossfire starts independently of member-service latency and supports another ranked attempt after the previous receipt settles. The focused Arena Node suite passed. Public activation still depends on the HelioHost release. See [the Arena workstream](ai-work/high-score-arena-crossfire.md).
 
 - Dropzone now has an approved-board and opt-in GAME OVER submission candidate on the same PR. Backend source PR #16 merged with independent per-game release flags. The HelioHost runtime and public release are pending.
+
+## 29 December 2026 · Community ratings and reviews
+
+Candidate on fix/community-ratings-reviews-20261229, based on 5a2d240191. Three votes required for a chart position. See [community workstream](ai-work/single-game-community-uta-2026-09-22.md). Coordinate service-worker cache and exact test pin with #3489 before release. No deployment or live member writes.

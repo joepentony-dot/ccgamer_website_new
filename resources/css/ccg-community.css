@@ -1652,3 +1652,27 @@
 .ccg-community-form .ccg-signup-notifications label { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0; }
 .ccg-community-form .ccg-signup-notifications input { width: auto; flex: 0 0 auto; margin-top: 0.2rem; accent-color: #7de6ff; }
 .ccg-signup-notifications p { font-size: 0.82rem; line-height: 1.35; margin: 0.5rem 0 0; }
+
+/* Direct links from the chart and review feed land below the sticky header. */
+.ccg-community-game-section .ccg-comments-panel { scroll-margin-top: 6rem; }
+.ccg-community-game-section :is(.ccg-community-compact-body, .ccg-comments-panel,
+  .ccg-community-card, .ccg-review-form, .ccg-rating-fieldset, .ccg-comment-list,
+  .ccg-review-card, .ccg-review-card__identity, .ccg-community-card__heading > *) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ccg-community-game-section .ccg-rating-overview { flex-wrap: wrap; }
+.ccg-community-game-section .ccg-rating-choice span { min-height: 44px; }
+.ccg-community-game-section :is(button, select, textarea) {
+  max-width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ccg-community-game-section .ccg-comment-card__body { white-space: pre-wrap; }
+#ccg-review-notice:not(:empty) { padding: .5rem; color: #e2f4ff; }
+@media (max-width: 760px) {
+  .ccg-community-game-section .ccg-rating-choice-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .ccg-community-game-section .ccg-comments-panel__summary { flex-wrap: wrap; }
+  .ccg-community-game-section .ccg-community-card { padding: 8px; }
+}
