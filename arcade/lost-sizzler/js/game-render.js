@@ -6557,7 +6557,11 @@ function dungeonCameraZoom(v,p){
   try{
     const roomId=p?W.roomAt(world,p.x,p.y):-1,room=world.rooms?.[roomId],mem=host.memoryPuzzle;
     if(mem&&!mem.solved&&p&&roomId===mem.roomId)return 1;
-    const viewportWidth=Number(window.innerWidth||0),coarse=Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+    // Match the two thumb zones even with a mouse paired to a wide phone.
+    const viewportWidth=Number(window.innerWidth||0),height=window.innerHeight;
+    if(viewportWidth>=540&&viewportWidth>height&&height<=550&&
+       document.body?.classList?.contains("v104-touch-device")&&!document.body.dataset?.specialMode)return 1.44;
+    const coarse=Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
     if(coarse||(viewportWidth>0&&viewportWidth<=900))return 1.6;
     if(document.fullscreenElement){
       const preferred=1.2;
@@ -6571,13 +6575,34 @@ function dungeonCameraZoom(v,p){
   }catch(_){}
   return 1
 }
+// A single gradient in unit coordinates follows the viewport on rotation.
+// Tint only the stone layer, before objects, actors, danger cues and fog.
+let r514StoneLight;
+function r514ShadeTerrain(area){
+  ctx.save();
+  try{
+    ctx.translate(area.x+area.w/2,area.y+area.h/2);
+    ctx.scale(area.w/2,area.h/2);
+    if(!r514StoneLight){
+      const shade=ctx.createRadialGradient(0,0,0,0,0,Math.SQRT2);
+      shade.addColorStop(0,"rgba(255,177,89,0)");
+      shade.addColorStop(.29,"rgba(255,177,89,.055)");
+      shade.addColorStop(.46,"rgba(51,27,82,0)");
+      shade.addColorStop(.73,"rgba(22,12,48,.22)");
+      shade.addColorStop(1,"rgba(6,4,20,.52)");
+      r514StoneLight=shade;
+    }
+    ctx.fillStyle=r514StoneLight;
+    ctx.fillRect(-1,-1,2,2);
+  }finally{ctx.restore()}
+}
 function renderView(p,v){
   retireDungeonStoneReliefWorld(); // Also retire old resources in severe quality.
   const zoom=dungeonCameraZoom(v,p),logical=zoom>1?{x:v.x,y:v.y,w:v.w/zoom,h:v.h/zoom}:v;
   view=logical;focus=p;cam=camFor(p,logical);
   const priorMobileLabels=r286MobileLabels;
   const npcHints=[];
-  r286MobileLabels=zoom>=1.6?{bounds:logical,rows:[],occupied:[],centerX:logical.x+logical.w/2,centerY:logical.y+logical.h/2}:null;
+  r286MobileLabels=zoom>=1.44?{bounds:logical,rows:[],occupied:[],centerX:logical.x+logical.w/2,centerY:logical.y+logical.h/2}:null;
   window.__ccgDungeonCamera={zoom,viewportWidth:v.w,viewportHeight:v.h,logicalWidth:logical.w,logicalHeight:logical.h,tile:C.tile};
   ctx.save();
   try{
@@ -6596,6 +6621,7 @@ function renderView(p,v){
     }finally{objectiveArt?.endFrameOverlay?.()}
     // Fast terrain rendering skips the normal drawTile hook.
     if(severe&&host?.rareVortexPit)window.CCGLostSizzlerEnvironmentalV121?.drawVisiblePit?.();
+    if(!severe&&zoom===1.44)r514ShadeTerrain(logical);
     drawR289SceneryShadows();
     // Render tall objective scenery only after every terrain tile has settled.
     // A failing optional presentation owner must not interrupt gameplay frames.

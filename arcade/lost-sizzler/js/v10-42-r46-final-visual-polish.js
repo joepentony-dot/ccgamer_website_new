@@ -78,11 +78,11 @@
     if(!viewBox||!profile)return null;
     const available=Number(viewBox.w)-24,availableHeight=Number(viewBox.h)-24;
     if(available<100||availableHeight<(profile.landmark?58:44))return null;
-    const mobile=zoom>=1.6,w=Math.min(available,mobile?Math.min(260,Math.max(160,Math.floor(viewBox.w*.40))):Math.min(430,Math.max(250,viewBox.w*.58)));
+    const mobile=zoom>=1.44,w=Math.min(available,mobile?Math.min(260,Math.max(160,Math.floor(viewBox.w*.40))):Math.min(430,Math.max(250,viewBox.w*.58)));
     return{x:viewBox.x+12,y:viewBox.y+12,w,h:profile.landmark?58:44};
   }
   function entryNoticeBounds(player,viewBox,zoom=1){
-    if(!active()||zoom<1.6)return null;
+    if(!active()||zoom<1.44)return null;
     const profile=roomProfile(player);if(!profile)return null;
     noteEntry(player,profile);
     const entry=entries.get(String(player.id||(player===globalThis.p2?"P2":"P1")));

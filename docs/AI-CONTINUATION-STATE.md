@@ -1,3 +1,7 @@
+## 29 December 2026 · R514 landscape candidate
+
+R513 #3501 merged at 6a59f3fbf9 with nine green PR workflows and independent code and security reviews. Pages and production smoke verified V10.42 r513 and closed access at 19:55 GMT. All five push workflows passed. The R514 candidate on dungeon/r514-landscape-hud widens the phone view, restores both totals and shades the edges of the terrain. See docs/ai-work/dungeon-carnage-runtime.md for local evidence and remaining checks.
+
 ## 29 December 2026 · Uridium optional desktop Community Top 10
 
 Development on development/uridium-optional-community-top10-20261229 from 697a0eb232. Joe chose a closed community board. Preserve the #3497 Dropzone and Paradroid owner-test priority and all scoring gates. Uridium stays local-only with an optional closed panel. No pilot, backend, mobile layout or artwork changes. See docs/ai-work/browser-c64-emulator.md for scope and release dependencies.

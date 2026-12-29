@@ -66,6 +66,29 @@ async function checkTouchPause(screen){
  }finally{await lesson.dispose()}
 }
 
+async function checkLandscapeHud(screen){
+ await screen.waitForFunction(()=>window.__ccgDungeonCamera?.zoom===1.44,null,{timeout:5000});
+ const result=await screen.evaluate(()=>{
+   const before={score,gold:run.gold};
+   try{
+     score=1234567;run.gold=321;sync();
+     const ids=["health","p2","mana","weapon","score","gold"];
+     const cells=ids.map(id=>document.getElementById("hud-"+id).parentElement);
+     const visible=cells.every((cell,i)=>{
+       const r=cell.getBoundingClientRect(),label=cell.querySelector("span"),value=cell.querySelector("b");
+       const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+       return cell.contains(top)&&r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+         r.top>=document.getElementById("game").getBoundingClientRect().bottom-1&&
+         (!i||r.left>=cells[i-1].getBoundingClientRect().right-1)&&
+         [label,value].every(n=>n.offsetHeight>0&&n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().bottom<=r.bottom+1);
+     });
+     return {visible,score:UI.score.innerText,gold:document.getElementById("hud-gold").innerText};
+   }finally{score=before.score;run.gold=before.gold;sync()}
+ });
+ assert.deepEqual(result,{visible:true,score:"1234567",gold:"321"});
+ console.log("Landscape camera and six live HUD cells PASS",screen.viewportSize());
+}
+
 async function checkTouchWardBreak(screen){
  await screen.evaluate(()=>quitToMenu());
  const toggle=screen.locator("#training-grounds-toggle");
@@ -74,7 +97,11 @@ async function checkTouchWardBreak(screen){
  await screen.locator("#training-death-stalker-btn").tap();
  await screen.getByRole("button",{name:"Begin practice",exact:true}).tap();
  await screen.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="death-stalker");
- if(screen.viewportSize().width===320)await checkTouchPause(screen);
+ if(screen.viewportSize().width===320){
+   await screen.waitForFunction(()=>window.__ccgDungeonCamera?.zoom===1.6);
+   await checkTouchPause(screen);
+ }
+ await checkLandscapeHud(screen);
  // Independent lessons open in the briefing annex. Move to the authored practice
  // spawn. The real line of sight, charge, Warden and touch input own the result.
  await screen.evaluate(()=>{
