@@ -1,4 +1,5 @@
-import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_refresh_v1';
+import {arenaRateLimitMessage} from '../client/arena-rate-limit.mjs';
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
 import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
 const GUEST_MEMBERSHIP_MESSAGE='To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.';
 const REGISTRATION_LINK_TEXT='REGISTER / CHECK AVAILABILITY';
@@ -69,7 +70,7 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
 }
 
 /** Compact, persistent participation switch; no per-game name or compete input. */
-export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,startHint='Press F1 to play.',fetchImpl,makeBestTransport=createArenaSupabaseTransport}){
+export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,isCurrent=()=>true,onRankedWait=()=>{},onPreviousReceipt=()=>{},startHint='Press F1 to play.',fetchImpl,makeBestTransport=createArenaSupabaseTransport}){
  const panel=doc.createElement('section');panel.className='ccg-arena-entry';
  panel.setAttribute('data-ccg-arena-entry',game);
  const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),register=doc.createElement('a'),guestControls=doc.createElement('div'),check=doc.createElement('button'),disclosure=doc.createElement('p');
@@ -81,8 +82,35 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
  disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
  const bestLabel=doc.createElement('p');bestLabel.className='ccg-arena-entry__status';bestLabel.hidden=true;
  check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,guestControls,disclosure,check,status,bestLabel);
- let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null;
- let bestMember=null,best=null,bestEpoch=0,bestTransport=null,receiptMember=null,receiptBestBefore=null,newerBestRead=false;
+ let phase='idle',playing=false,final=null,words='',disposed=false,runSequence=0,receiptSequence=null,receiptScore=null;
+ let bestRevision=0,bestMember=null,best=null,bestEpoch=0,bestTransport=null,receiptMember=null,receiptBestBefore=null,newerBestRead=false;
+ // A confirmed result can outlive its FIRE attempt. Use it only to
+ // reject stale private reads, never as the displayed personal best.
+ const retainsReplay=gameKey==='c64-dropzone'||gameKey==='c64-paradroid';
+ let pendingBestFloor=0;
+ // This is a display deadline only. A fresh FIRE still needs server admission.
+ let rankedWait=null;
+ function clearRankedWait(){
+  if(!rankedWait)return;
+  clearTimeout(rankedWait.timer);
+  rankedWait=null;
+  words='';
+ }
+ function updateRankedWait(wait){
+  if(disposed||rankedWait!==wait||!isCurrent())return;
+  // Account for sleep without extending a wait if the wall clock moves back.
+  const elapsed=Math.max(0,Date.now()-wait.start,(win?.performance?.now?.()??0)-wait.tick);
+  const left=Math.max(0,wait.duration-Math.floor(elapsed));
+  wait.expired=!left;
+  if(!left)words='PRESS FIRE TO RETRY RANKED PLAY';
+  else{
+   words=left<=30000?'RANKED LIMIT REACHED · TRY AGAIN SHORTLY':arenaRateLimitMessage(Math.ceil(left/1000));
+   const next=left>60000?(left%60000||60000):left>30000?left-30000:left;
+   wait.timer=setTimeout(()=>updateRankedWait(wait),next);
+   wait.timer?.unref?.();
+  }
+  paint();onRankedWait(words);
+ }
  const phoneMedia=win?.matchMedia?.("(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px)");
  const mobileConsole=stage.closest?.('.ccg-c64-console');
  const mobileToggle=mobileConsole?.querySelector?.('[data-mobile-arena-toggle]');
@@ -98,12 +126,14 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
  const profile=arenaScoreProfile(gameKey);
  function cancelBestRead(){bestEpoch++;bestTransport?.close();bestTransport=null;}
  function setBest(score,settledScore=null){best=profile&&Number.isSafeInteger(score)&&score>=profile.minScore&&score<=profile.maxScore?score:null;bestLabel.hidden=best===null;
+  if(best!==null&&best>=pendingBestFloor)pendingBestFloor=0;
   if(stage.dispatchEvent && doc.defaultView?.Event){
    panel.ccgPersonalBest=best;
    stage.dispatchEvent(new doc.defaultView.Event('ccg-board-paint'));
   }
   const unchanged=best!==null&&Number.isSafeInteger(settledScore)&&(settledScore<best||(settledScore===best&&receiptBestBefore===best));bestLabel.textContent=best===null?'':'PERSONAL BEST · '+best.toLocaleString('en-GB')+' POINTS'+(unchanged?' · UNCHANGED BY THIS GAME':'');}
- function clearBest(){cancelBestRead();receiptMember=null;receiptBestBefore=null;setBest(null);}
+ const previousReceipt=text=>'PREVIOUS RANKED GAME · '+receiptScore.toLocaleString('en-GB')+' POINTS · '+text;
+ function clearBest(){pendingBestFloor=0;bestRevision++;cancelBestRead();receiptMember=null;receiptBestBefore=null;setBest(null);}
  async function refreshBest(){
   if(disposed||!profile||!bestMember)return;
   const member=bestMember,epoch=++bestEpoch;
@@ -115,7 +145,20 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
    if(disposed||epoch!==bestEpoch||participation.getState().memberId!==member)return;
    // Starting a run cancels all earlier reads. A successful new focus
    // read can outlive the settlement read or return before it.
-   if(receiptMember===member&&Number.isSafeInteger(result?.score)&&result.score>=profile.minScore&&result.score<=profile.maxScore)newerBestRead=true;
+   if(Number.isSafeInteger(result?.score)&&result.score>=profile.minScore&&result.score<=profile.maxScore){
+    // A stale snapshot cannot demote this member or veto the pending
+    // private read. An accepted score is a lower bound, never a best source.
+    if(result.score<pendingBestFloor||(best!==null&&result.score<best))return;
+    if(receiptMember===member){
+     if(['recorded','not-ranked'].includes(phase)&&Number.isSafeInteger(receiptScore)&&result.score<receiptScore)return;
+     newerBestRead=true;
+    }
+    bestRevision++;
+   }else if(retainsReplay&&best!==null){
+    // Hide an unavailable best, but reject older snapshots for this member
+    // until a private read confirms at least the last known best.
+    pendingBestFloor=Math.max(pendingBestFloor,best);
+   }
    // An unchanged focus refresh must preserve the last game's explanation.
    if(result?.score!==best)setBest(result?.score);
   }catch{}finally{transport?.close();if(bestTransport===transport)bestTransport=null;}
@@ -127,11 +170,85 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
   const member=p.memberId||null;if(member!==bestMember){clearBest();bestMember=member;void refreshBest();}
   title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
   message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?GUEST_MEMBERSHIP_MESSAGE:p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
+  // FIRE cannot reserve another game while this result is unsettled.
+  // Never give restart instructions for an older receipt during local play.
+  if(retainsReplay&&p.mode==='ranked'&&receiptSequence===runSequence){
+   if(['submitting','settling-zero','submission-unknown'].includes(phase)){
+    message.textContent='Wait for the result before pressing FIRE again.';
+   }else if(phase==='busy-cancelled'||phase==='cancelled'){
+    message.textContent=gameKey==='c64-dropzone'
+     ?'Release FIRE, then press it again at the title screen.'
+     :'Release FIRE, then press it again at the briefing.';
+   }
+  }
+  if(rankedWait&&!rankedWait.expired&&p.mode==='ranked')message.textContent='Ranked starts are temporarily limited. Turn off automatic leaderboards to play locally.';
   toggle.hidden=!signed;toggle.disabled=playing||busy();toggle.textContent=p.mode==='ranked'?'AUTOMATIC LEADERBOARDS: ON':'ENABLE AUTOMATIC LEADERBOARDS';toggle.setAttribute('aria-pressed',String(p.mode==='ranked'));
   login.hidden=p.mode!=='guest';guestControls.hidden=register.hidden=login.hidden;disclosure.hidden=!signed||p.mode==='ranked';check.hidden=phase!=='submission-unknown';status.textContent=words;paintVisibility();
  }
  const toggleClick=()=>{if(!toggle.disabled&&!toggle.hidden){participation.setEnabled(participation.getState().mode!=='ranked');paint();}};
  const focus=()=>{const member=bestMember;void participation.refresh().then(()=>{if(!disposed&&member===bestMember&&!busy()&&!bestTransport)void refreshBest();});};toggle.addEventListener('click',toggleClick);check.addEventListener('click',()=>{if(!check.hidden)checkStatus();});win?.addEventListener?.('focus',focus);
  stage.insertAdjacentElement('beforebegin',panel);paint();
- return Object.freeze({paint,placeInTouchPanel(container){if(disposed)return;const next=Boolean(container);if(next===inTouchPanel)return;inTouchPanel=next;if(next)container.append(panel);else stage.insertAdjacentElement('beforebegin',panel);paintVisibility();},refreshMember:()=>participation.refresh(),sync(_ready,nextPlaying){nextPlaying=Boolean(nextPlaying);if(nextPlaying===playing)return;if(nextPlaying){closePhone();final=null;runSequence++;setBest(best);}playing=nextPlaying;paint();},finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},status(next,text,localScore,personalBest){if(next==='starting'){newerBestRead=false;receiptMember=bestMember;receiptBestBefore=best;cancelBestRead();setBest(best);}if(['local-only','closed'].includes(next)){receiptMember=null;receiptBestBefore=null;setBest(best);}if(['recorded','not-ranked'].includes(next)&&receiptMember&&receiptMember===bestMember&&receiptMember===participation.getState().memberId&&profile&&Number.isSafeInteger(personalBest)&&personalBest>=profile.minScore&&personalBest<=profile.maxScore&&Number.isSafeInteger(localScore)&&localScore>=profile.minScore&&localScore<=personalBest&&(!newerBestRead||best===personalBest)){setBest(personalBest,localScore);}if(['submitting','settling-zero'].includes(next))receiptSequence=runSequence;phase=next;words=next==='not-ranked'?'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED':text||'';if(receiptSequence!==null&&receiptSequence!==runSequence&&Number.isSafeInteger(localScore)&&['recorded','not-ranked','rejected','review-required','submission-unknown','busy-cancelled','zero-score','expired','cancelled'].includes(next))words='PREVIOUS RANKED GAME · '+localScore.toLocaleString('en-GB')+' POINTS · '+words;paint();return words;},reset(){phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;receiptMember=null;receiptBestBefore=null;setBest(best);paint();},dispose(){if(disposed)return;disposed=true;close.removeEventListener('click',closePhone);visibilityObserver?.disconnect();phoneMedia?.removeEventListener?.('change',paintVisibility);clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
+ return Object.freeze({paint,clearRankedWait,get hasRankedWait(){return rankedWait!==null;},placeInTouchPanel(container){if(disposed)return;const next=Boolean(container);if(next===inTouchPanel)return;inTouchPanel=next;if(next)container.append(panel);else stage.insertAdjacentElement('beforebegin',panel);paintVisibility();},refreshMember:()=>participation.refresh(),
+  // A completed game's read can outlive the next FIRE. Newer reads
+  // and membership changes take priority. Never change the current notice.
+  captureBest(){
+   const member=receiptMember,revision=bestRevision;
+   return score=>{
+    if(disposed||!member||member!==bestMember||member!==participation.getState().memberId||
+       revision!==bestRevision||!profile||!Number.isSafeInteger(score)||
+       score<profile.minScore||score>profile.maxScore||score<pendingBestFloor||(best!==null&&score<=best))return;
+    bestRevision++;setBest(score);
+    if(receiptMember===member)receiptBestBefore=score;
+   };
+  },
+  sync(_ready,nextPlaying){
+   nextPlaying=Boolean(nextPlaying);
+   if(nextPlaying===playing)return;
+   if(nextPlaying){
+    closePhone();final=null;
+    // A local replay can start between the receipt and its private best read.
+    // Move the notice immediately, even if the read never returns.
+    if(receiptSequence===runSequence&&Number.isSafeInteger(receiptScore)&&words){
+     words=previousReceipt(words);
+     onPreviousReceipt(words);
+    }
+    runSequence++;setBest(best);
+   }
+   playing=nextPlaying;paint();
+  },
+  finish(score){if(Number.isSafeInteger(score)&&score>=0){final=score;playing=false;paint();}},
+  status(next,text,localScore,personalBest,retryAfterSeconds){
+   clearRankedWait();
+   if(next==='starting'){
+    receiptSequence=null;receiptScore=null;newerBestRead=false;
+    receiptMember=bestMember;receiptBestBefore=best;cancelBestRead();setBest(best);
+   }
+   if(['local-only','closed'].includes(next)){
+    receiptSequence=null;receiptScore=null;receiptMember=null;receiptBestBefore=null;setBest(best);
+   }
+   if(['submitting','settling-zero'].includes(next)){
+    receiptSequence=runSequence;receiptScore=localScore;
+   }
+   const previous=receiptSequence!==null&&receiptSequence!==runSequence;
+   const accepted=['recorded','not-ranked'].includes(next)&&receiptMember&&receiptMember===bestMember&&
+      receiptMember===participation.getState().memberId&&profile&&Number.isSafeInteger(localScore)&&
+      localScore>=profile.minScore&&localScore<=profile.maxScore;
+   if(retainsReplay&&accepted&&receiptScore===localScore&&(best===null||localScore>best)){
+    pendingBestFloor=Math.max(pendingBestFloor,localScore);
+   }
+   if(accepted&&Number.isSafeInteger(personalBest)&&personalBest>=pendingBestFloor&&
+      personalBest<=profile.maxScore&&localScore<=personalBest&&
+      (best===null||personalBest>=best)&&(!newerBestRead||best===personalBest)){
+    // The member still owns this best. Only its originating game owns the explanation.
+    bestRevision++;setBest(personalBest,previous?null:localScore);
+   }
+   phase=next;words=next==='not-ranked'?'SCORE ACCEPTED · COMMUNITY TOP 10 UNCHANGED':text||'';
+   if(previous&&Number.isSafeInteger(localScore)&&Number.isSafeInteger(receiptScore))words=previousReceipt(words);
+   if(next==='local-only'&&retainsReplay&&arenaRateLimitMessage(retryAfterSeconds)){
+    rankedWait={start:Date.now(),tick:win?.performance?.now?.()??0,duration:retryAfterSeconds*1000,timer:null,expired:false};
+    updateRankedWait(rankedWait);
+   }else paint();
+   return words;
+  },
+  reset(){clearRankedWait();phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;receiptScore=null;receiptMember=null;receiptBestBefore=null;setBest(best);paint();},dispose(){if(disposed)return;disposed=true;clearRankedWait();close.removeEventListener('click',closePhone);visibilityObserver?.disconnect();phoneMedia?.removeEventListener?.('change',paintVisibility);clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
 }

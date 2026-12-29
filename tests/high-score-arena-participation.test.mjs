@@ -101,3 +101,51 @@ for(const change of ['same session','opt out','opt out and back in','rename','di
   assert(!JSON.stringify(p.getState()).includes(sid));
  });
 }
+
+const flushRetry=()=>new Promise(resolve=>setImmediate(resolve));
+for(const stalled of ['client','session','profile','confirmation']){
+ test('membership retry / replaces stalled '+stalled+' only after ten seconds',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:100000});
+  const wait=Promise.withResolvers();
+  let clients=0,sessions=0,profiles=0;
+  const answer={data:{session:{user:{id:'a'}}}},profile={id:'a',display_name:'Fixture'};
+  const client={auth:{getSession:async()=>{
+   sessions++;
+   if(stalled==='session'&&sessions===1||stalled==='confirmation'&&sessions===2)return wait.promise;
+   return answer;
+  }}};
+  const win={ccgSupabase:{getClient:async()=>++clients===1&&stalled==='client'?wait.promise:client},
+   ccgCommunityAuth:{getProfileReady:async()=>++profiles===1&&stalled==='profile'?wait.promise:profile},
+   localStorage:{getItem:()=>'yes'}};
+  const p=createArenaParticipation({win});
+  t.after(()=>p.dispose());
+  const first=p.refresh();await flushRetry();
+  t.mock.timers.tick(9999);p.retryMembership();await flushRetry();
+  assert.equal(clients,1);assert.equal(p.getState().mode,'checking');
+  t.mock.timers.tick(1);p.retryMembership();p.retryMembership();await flushRetry();
+  assert.equal(clients,2);assert.equal(p.getState().mode,'ranked');
+  const counts=[clients,sessions,profiles];
+  wait.resolve(stalled==='client'?client:stalled==='profile'?profile:{data:{session:null}});
+  assert.equal(await first,false);
+  p.retryMembership();await flushRetry();
+  assert.deepEqual([clients,sessions,profiles],counts);
+  assert.equal(p.getState().mode,'ranked');
+ });
+}
+test('membership retry / throttle errors and discard a late reply after sign-out',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:100000});
+ let reads=0;
+ const wait=Promise.withResolvers();
+ const win=Object.assign(new EventTarget(),{ccgSupabase:{getClient:async()=>({auth:{
+  getSession:async()=>++reads===1?{error:Error('offline')}:reads===2?wait.promise:{data:{session:null}}
+ }})}});
+ const p=createArenaParticipation({win});t.after(()=>p.dispose());
+ p.retryMembership();await flushRetry();
+ p.retryMembership();await flushRetry();assert.equal(reads,1);
+ t.mock.timers.tick(1000);p.retryMembership();await flushRetry();assert.equal(reads,2);
+ win.dispatchEvent(new CustomEvent('ccg:auth-changed',{detail:{event:'SIGNED_OUT'}}));
+ await flushRetry();assert.equal(p.getState().mode,'guest');
+ wait.resolve({data:{session:{user:{id:'a'}}}});await flushRetry();
+ assert.equal(p.getState().mode,'guest');
+ p.dispose();t.mock.timers.tick(10000);p.retryMembership();await flushRetry();assert.equal(reads,3);
+});
