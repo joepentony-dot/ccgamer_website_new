@@ -62,20 +62,29 @@
   function roomCells(room,key){
     const cells=[];
     if(!room||!world?.map)return cells;
+    const blocked=SYS.lootForbiddenCells(host);
     for(let y=room.y+2;y<=room.y+room.h-2;y++)for(let x=room.x+2;x<=room.x+room.w-2;x++){
       if(world.map[y]?.[x]!==0)continue;
-      if(!W.walkable(world.map,x,y,host)||tooCloseToDoor(x,y)||occupiedCell(x,y))continue;
+      if(!W.walkable(world.map,x,y,host)||tooCloseToDoor(x,y)||occupiedCell(x,y)||blocked.has(x+","+y))continue;
       cells.push({x,y});
     }
     cells.sort((a,b)=>hashSort(a,b,key));
     return cells;
   }
 
+  // Local campaign simulation has no network session. Never promote a remote
+  // client to host, or let a campaign encounter enter a training room.
+  function ownsEncounter(){
+    if(!run||!host||run.tutorialSandbox||world?.r413Training||host.trainingFixture)return false;
+    if(typeof net!=="undefined"&&net!=null)return net.isHost===true;
+    return !run.daily&&(playMode==="solo"||playMode==="split");
+  }
+
   function armFloor(seed,checkpointRestore=false){
     state.floorKey=floorKeyFor(seed);state.spawned=false;state.armed=false;state.plan=null;state.lastVisual.clear();
-    if(checkpointRestore)return;
-    const rooms=eligibleRooms();if(!rooms.length)return;
+    if(checkpointRestore||!ownsEncounter())return;
     if(unit(`${state.floorKey}|chance`)>=SPAWN_CHANCE)return;
+    const rooms=eligibleRooms();if(!rooms.length)return;
     const room=rooms[hash32(`${state.floorKey}|room`)%rooms.length],cells=roomCells(room,`${state.floorKey}|spawn`);
     if(!cells.length)return;
     state.plan={roomId:room.id,preferred:{...cells[0]},delayMs:3500+Math.floor(unit(`${state.floorKey}|delay`)*5000)};
@@ -98,7 +107,7 @@
   }
 
   function spawnElf(){
-    if(!state.armed||state.spawned||!net?.isHost||!host?.enemies)return false;
+    if(!state.armed||state.spawned||!ownsEncounter()||!host?.enemies)return false;
     if(host.enemies.some(e=>e?.gildedElf)){state.spawned=true;state.armed=false;return false}
     const q=pickSpawnCell();if(!q)return false;
     const elf={
@@ -110,35 +119,23 @@
       lastHitGoldAt:-999999,hitCount:0,quipCooldownMs:0,maxRoamTiles:currentTwoScreenTiles(),spawnFloor:run?.floor||1
     };
     host.enemies.push(elf);state.spawned=true;state.armed=false;state.lastVisual.set(elf.id,{x:q.x,y:q.y});host.revision=(host.revision||0)+1;
-    try{S.sfx("pickup");burst(q.x,q.y,P.gold,24,1.45);ring(q.x,q.y,P.gold,38);floatText(q.x,q.y,"GILDED ELF!",P.gold,{life:1250});showToast("GILDED ELF!","Catch the little sod before he disappears! You have 30 seconds. He drops 10 gold while fleeing and whenever you land a hit.","gold",9000);broadcastWorld()}catch(_){}
+    try{S.sfx("pickup");burst(q.x,q.y,P.gold,24,1.45);ring(q.x,q.y,P.gold,38);floatText(q.x,q.y,"GILDED ELF!",P.gold,{life:1250});showToast("GILDED ELF!","Catch the little sod before he disappears! You have 30 seconds. He drops 10 gold while fleeing and whenever you land a hit.","gold",9000);if(typeof broadcastWorld==="function")broadcastWorld()}catch(_){}
     return true;
   }
 
-  function safeCoinCells(x,y,key,count){
-    const cells=[];
-    for(let radius=0;radius<=4;radius++)for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
-      if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;
-      const q={x:x+dx,y:y+dy};if(!world?.map?.[q.y]||!W.walkable(world.map,q.x,q.y,host))continue;
-      if((host?.blockingDecor||[]).some(d=>d.x===q.x&&d.y===q.y))continue;
-      cells.push(q);
-    }
-    cells.sort((a,b)=>hashSort(a,b,key));
-    if(!cells.length)cells.push({x,y});
-    const out=[];for(let i=0;i<count;i++)out.push(cells[i%cells.length]);return out;
-  }
-
-  function singleDropCell(elf){
-    const fx=Math.sign(elf?.facing?.x||0),fy=Math.sign(elf?.facing?.y||0),behind={x:elf.x-fx,y:elf.y-fy};
-    if((fx||fy)&&world?.map?.[behind.y]&&W.walkable(world.map,behind.x,behind.y,host)&&!(host?.blockingDecor||[]).some(d=>d.x===behind.x&&d.y===behind.y))return behind;
-    return{x:elf.x,y:elf.y};
-  }
-
   function dropGold(elf,count=1,reason="trail"){
-    if(!net?.isHost||!elf||!host?.items)return;
+    if(!ownsEncounter()||!elf||!host?.items)return;
+    const player=nearestPlayer(elf);
+    if(!player)return;
     elf.goldDropSerial=(elf.goldDropSerial||0)+1;
-    const cells=count===1?[singleDropCell(elf)]:safeCoinCells(elf.x,elf.y,`${elf.id}|${reason}|${elf.goldDropSerial}`,count);
-    cells.forEach((q,i)=>host.items.push({id:`elf-gold-${elf.id}-${elf.goldDropSerial}-${i}`,...q,kind:"credits",gildedElfCoin:true,scoreValue:10,active:true,title:"10 GOLD",source:"Gilded Elf"}));
-    host.revision=(host.revision||0)+1;
+    const origin={x:elf.x-Math.sign(elf.facing?.x||0),y:elf.y-Math.sign(elf.facing?.y||0)};
+    const cells=[];
+    for(let i=0;i<count;i++){
+      const item={id:`elf-gold-${elf.id}-${elf.goldDropSerial}-${i}`,kind:"credits",gildedElfCoin:true,scoreValue:10,active:true,title:"10 GOLD",source:"Gilded Elf"};
+      // The campaign owner rejects doors, traps and occupied tiles, and
+      // retains the reward for a retry if no reachable tile is available.
+      if(r434PlaceGuaranteedLoot(origin,player,item))cells.push(host.items.at(-1));
+    }
     try{S.sfx("pickup");for(const q of cells.slice(0,3)){ring(q.x,q.y,P.gold,22);burst(q.x,q.y,P.gold,8,.7)}}catch(_){}
   }
 
@@ -148,17 +145,18 @@
     for(let i=0;i<n;i++)particles.push({x:cx+(Math.random()-.5)*14,y:cy+(Math.random()-.5)*8,vx:-dx*(.4+Math.random()*1.1)+(Math.random()-.5)*1.2,vy:-dy*(.4+Math.random()*1.1)-Math.random()*.7,life:(heavy?520:300)+Math.random()*(heavy?600:420),col:i%4===0?P.gold:(i%2?"#a97845":"#d0a56d"),size:1+Math.random()*(heavy?3.6:2.3),drag:.95,glow:i%4===0?4:0});
   }
 
-  function validElfStep(elf,x,y){
-    if(!world?.map||!W.walkable(world.map,x,y,host)||!withinTether(elf,x,y))return false;
+  function validElfStep(elf,x,y,blocked){
+    if(!world?.map||!W.walkable(world.map,x,y,host)||!withinTether(elf,x,y)||blocked.has(x+","+y))return false;
     if(occupiedCell(x,y,elf))return false;
     return true;
   }
 
   function moveElfStep(elf,target){
     if(!elf?.alive||!target)return false;
+    const blocked=SYS.lootForbiddenCells(host);
     const dirs=[[1,0],[-1,0],[0,1],[0,-1]],limit=roamLimit(elf),currentDistance=Math.hypot(elf.x-target.x,elf.y-target.y),candidates=[];
     for(const [dx,dy] of dirs){
-      const x=elf.x+dx,y=elf.y+dy;if(!validElfStep(elf,x,y))continue;
+      const x=elf.x+dx,y=elf.y+dy;if(!validElfStep(elf,x,y,blocked))continue;
       const away=Math.hypot(x-target.x,y-target.y),home=Math.hypot(x-elf.x0,y-elf.y0),margin=limit-home;
       let value=away*100+margin*1.8;
       if(away<currentDistance)value-=120;
@@ -171,14 +169,14 @@
   }
 
   function nearestPlayer(elf){
-    const players=(typeof allPlayers==="function"?allPlayers():[]).filter(p=>p&&Number(p.health||1)>0);
+    const players=(typeof allPlayers==="function"?allPlayers():[]).filter(p=>p&&Number(p.health)>0);
     return players.sort((a,b)=>Math.hypot(elf.x-a.x,elf.y-a.y)-Math.hypot(elf.x-b.x,elf.y-b.y))[0]||null;
   }
 
   function escapeElf(elf){
     if(!elf?.alive)return;elf.alive=false;elf.hp=Math.max(0,elf.hp);elf.gildedResolved="escaped";
     try{dustAt(elf.x,elf.y,0,0,true);burst(elf.x,elf.y,P.gold,28,1.55);ring(elf.x,elf.y,P.gold,46);floatText(elf.x,elf.y,"TOO SLOW!",P.gold,{life:1300});S.sfx("warp");showToast("GILDED ELF ESCAPED","Too slow. The elf vanishes in a cloud of dust; any gold already dropped is still yours to collect.","gold",7600)}catch(_){}
-    host.revision=(host.revision||0)+1;try{broadcastWorld()}catch(_){}
+    host.revision=(host.revision||0)+1;try{if(typeof broadcastWorld==="function")broadcastWorld()}catch(_){}
   }
 
   function updateElfHost(elf,dt){
@@ -201,18 +199,23 @@
   }
 
   function updateGildedElf(dt){
-    if(!host||!run||mode!=="playing")return;
+    if(mode!=="playing"||!host||!run||run.tutorialSandbox||world?.r413Training||host.trainingFixture)return;
+    if(!state.armed&&!state.lastVisual.size&&playMode==="solo")return;
+    if(host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
+      (host.r114BossFight?.triggered&&!host.r114BossFight.cleared)||
+      (host.timedRooms||[]).some(t=>t.triggered&&!t.cleared)||
+      (host.arenas||[]).some(a=>a?.triggered&&!a.cleared))return;
     if((host.enemies||[]).some(e=>e?.gildedElf)){state.spawned=true;state.armed=false}
-    if(net?.isHost&&state.armed&&!state.spawned&&state.plan&&Number(host.floorElapsed||0)>=state.plan.delayMs){
-      const entered=(typeof allPlayers==="function"?allPlayers():[]).some(p=>p&&W.roomAt(world,p.x,p.y)===state.plan.roomId);
+    if(ownsEncounter()&&state.armed&&!state.spawned&&state.plan&&Number(host.floorElapsed||0)>=state.plan.delayMs){
+      const entered=(typeof allPlayers==="function"?allPlayers():[]).some(p=>p&&p.health>0&&W.roomAt(world,p.x,p.y)===state.plan.roomId);
       if(entered)spawnElf();
     }
-    if(net?.isHost)for(const elf of host.enemies.filter(e=>e?.gildedElf&&e.alive))updateElfHost(elf,dt);
+    if(ownsEncounter())for(const elf of host.enemies.filter(e=>e?.gildedElf&&e.alive))updateElfHost(elf,dt);
     updateVisualTrails();
   }
 
   function gildedHit(elf,power,attacker){
-    if(!elf?.alive)return;
+    if(!elf?.alive||!ownsEncounter())return;
     const now=performance.now(),damage=Math.max(1,Number(power)||1);elf.flash=170;elf.hpBarMs=3000;elf.hitCount=(elf.hitCount||0)+1;elf.moveTimerMs=0;
     if(now-Number(elf.lastHitGoldAt||-999999)>=HIT_DROP_COOLDOWN_MS){elf.lastHitGoldAt=now;dropGold(elf,1,"hit")}
     let left=damage;
@@ -224,7 +227,7 @@
     }
     elf.hp=0;elf.alive=false;elf.gildedResolved="caught";dropGold(elf,10,"jackpot");
     try{S.sfx("elite");dustAt(elf.x,elf.y,0,0,true);burst(elf.x,elf.y,P.gold,42,2);ring(elf.x,elf.y,P.gold,58);floatText(elf.x,elf.y,"100 GOLD JACKPOT!",P.gold,{life:1500});showToast("GILDED ELF CAUGHT","The Gilded Elf drops a 100 gold jackpot. Grab the ten 10-gold coins before moving on.","gold",8200)}catch(_){}
-    host.revision=(host.revision||0)+1;try{broadcastWorld()}catch(_){}
+    host.revision=(host.revision||0)+1;try{if(typeof broadcastWorld==="function")broadcastWorld()}catch(_){}
   }
 
   function drawGildedElf(elf){

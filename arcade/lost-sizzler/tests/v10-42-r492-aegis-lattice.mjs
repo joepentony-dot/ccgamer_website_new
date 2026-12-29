@@ -54,5 +54,5 @@ const draw=new Function("C","ctx",render.slice(ra,rb)+"return r485DrawGalleryCel
 let frames=0;for(const phase of ["idle","warning","active","recover"])for(const q of make().cells)for(const reduced of [true,false]){
  calls=0;draw({x:0,y:0},{type:"aegisLattice"},q,{warning:phase==="warning",active:phase==="active",stage:phase,progress:.5},reduced);assert.equal(depth,0);assert(calls>=6);frames++;
 }
-assert(render.includes('"gloomPrism","aegisLattice"].includes(hazard.type)){r485DrawGalleryCell'));
+assert(render.includes('"gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell'));
 console.log("R492 Aegis Lattice actual timing, protection, generated floor, renderer PASS",{states,contacts,worlds,units,frames});
