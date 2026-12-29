@@ -1,3 +1,11 @@
+## 29 December 2026 · R508 mobile shop and scrolling
+
+Owner authorised the mobile shop PR, standard code/security reviews and refresh, then protected release only once cleared with Master Control at £0. Branch dungeon/r508-mobile-shop on f55acfc58a13a8e06c0abe5e1fedf868fdb23747 (#3489, 9/9 postpush). #3488 R506 merged 6ffbcc6687. Reserve R507 for the separate campaign-room branch. Carry its independent work forward when integrating, preserving the newest build identity. Keep access closed.
+
+Reproduced 6px stock height for the Supply Desk and Alchemist at 844×390. Keep the portrait, merchant, wallet, Leave Shop and transaction results above one touch list. Trading help follows stock. Add sticky sections, a proportional scroll indicator, page buttons, reachable training and distillation actions, safe-area spacing and 44px controls. No pricing, save or inventory rules changed.
+
+Local checks passed in Chromium 140 with a local executable and fonts. Node shop feedback contract and R55 desktop browser test (executable path only), R508 mobile shop browser test on the canonical route (844×390, 390×844, 320×568, 568×320, 768×354), three real practice trades, native touch scroll on two Alchemist sizes, section changes, paging, reopening and blocked transaction feedback. Shop scroll heights 276, 718, 442, 206 and 240px respectively. JS syntax and git diff --check passed. No physical device or production writes. Require fresh hosted qualification, independent reviews including ready review, current base, coordinated squash and published verification.
+
 ## 29 December 2026 · R506 #3488 Count Veyr browser coverage
 
 On 3ec0d4a580 the five original workflow failures cleared. The staged music request was aborted once. Local package verification, matching exploration.wav hashes, full PCM read and local Solo/Tutorial browser smoke passed. GitHub failed-job retry cleared the unchanged package gate. Both independent reviews clear on that commit. Chromium groups 3 and 5 still expected the old rendered name and playback of the retired spoken name. Reproduced both locally.
