@@ -58,7 +58,7 @@ function itemHelp(kind){
   if(kind==="torch")return `Found torches ignite automatically; purchased and reserve torches can be stored. Base stack is ${PGR.stackLimit({kind:"torch"})}; Magic Sacks increase stack limits. Q gives ${C.player.torchRadius*2}-tile light for about ${Math.ceil(C.player.torchMs/1000)}s.`;
   if(kind==="teleport")return `Stored spell. Up to ${PGR.stackLimit({kind:"teleport"})} Warps fit in a single slot (plus one per Magic Sack, maximum ${PGR.stackLimit({kind:"teleport"},{magicSacks:3})}). Press R or use it from inventory to warp to a safe explored room. Teleport is disabled inside sealed challenge rooms.`;
   return {
-    health:"Restores 3 HP immediately.",ammo:"Restores roughly 30 shots (more with Scavenger).",mana:"Restores ammunition.",mapReveal:"Rare Cartographer's Eye. Use it from TAB to reveal the whole current floor and every known map icon.",magicSack:"Rare permanent run upgrade. Each Sack adds one per stack for potions, torches, Teleport Spells and Cartographer's Eyes. Maximum: three Sacks.",banishment:`Distil a Banishment Flask from Banishment Essence at a Banishment Alchemist. When a Death Stalker or Count Loadula is within ${C.stalker.banishPromptDistance||8} tiles, a flashing B prompt permanently destroys that nearby threat. Q always remains Torch.`,inventorySlot:`Permanently expands this run's inventory by one slot, up to ${C.player.inventorySlots}. Locked slots are shown in TAB and can be bought at dungeon shops.`,bronze:"Opens one optional bronze door or locked chest.",key:"Main vault key used by the floor objective.",exitSigil:"Mandatory exit key exposed only after every Sigil defender is defeated.",armour:"Absorbs incoming damage before HP.",weapon:"Equips a randomized weapon/upgrade.",rapid:"Temporary faster firing rate.",game:"C64 rescue collectible; bank it by clearing/extracting. Any granted ability is announced above your character.",credits:"Gold score coin.",chest:"Contains randomized gear or supplies.",shrine:"One-use blessing, sometimes with a drawback.",deathCache:"Your missing half-score, lost XP and dropped carried loot. Recover it before another death erases it.",artefact:`Banishment Essence harvested from major threats and rare supernatural rewards. Current V10.42 runs store it in the Vessel rather than an inventory slot; legacy physical Artefacts are still accepted by the Alchemist.`
+    health:"Restores 3 HP immediately.",ammo:"Restores roughly 30 shots (more with Scavenger).",mana:"Restores ammunition.",mapReveal:"Rare Cartographer's Eye. Use it from TAB to reveal the whole current floor and every known map icon.",magicSack:"Rare permanent run upgrade. Each Sack adds one per stack for potions, torches, Teleport Spells and Cartographer's Eyes. Maximum: three Sacks.",banishment:`Distil a Banishment Flask from Banishment Essence at a Banishment Alchemist. When a Death Stalker or Count Veyr is within ${C.stalker.banishPromptDistance||8} tiles, a flashing B prompt permanently destroys that nearby threat. Q always remains Torch.`,inventorySlot:`Permanently expands this run's inventory by one slot, up to ${C.player.inventorySlots}. Locked slots are shown in TAB and can be bought at dungeon shops.`,bronze:"Opens one optional bronze door or locked chest.",key:"Main vault key used by the floor objective.",exitSigil:"Mandatory exit key exposed only after every Sigil defender is defeated.",armour:"Absorbs incoming damage before HP.",weapon:"Equips a randomized weapon/upgrade.",rapid:"Temporary faster firing rate.",game:"C64 rescue collectible; bank it by clearing/extracting. Any granted ability is announced above your character.",credits:"Gold score coin.",chest:"Contains randomized gear or supplies.",shrine:"One-use blessing, sometimes with a drawback.",deathCache:"Your missing half-score, lost XP and dropped carried loot. Recover it before another death erases it.",artefact:`Banishment Essence harvested from major threats and rare supernatural rewards. Current V10.42 runs store it in the Vessel rather than an inventory slot; legacy physical Artefacts are still accepted by the Alchemist.`
   }[kind]||"Dungeon item or objective object."
 }
 function itemIconSVG(kind,label="",item=null){
@@ -229,8 +229,8 @@ function trainingChamberPlan(chamber){
   if(chamber==="memory-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"MEMORY VAULT TRAINING",copy:"Walk onto the purple rune. Watch the pads flash, then walk onto them in that order. If you miss one, replay the pattern for hints."};
   if(chamber==="torch-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"TORCH SEQUENCE TRAINING",copy:"Walk onto the torches clockwise from North. Follow the direction in the objective. A wrong turn resets the flames."};
   if(chamber==="alchemy-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"BANISHMENT ALCHEMY TRAINING",copy:"Step on each shrine to gather Banishment Essence. Defeating champions, destroying generators and clearing arenas can also fill your Vessel. Take it to the Alchemist and distil a Ward-Break Charge."};
-  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Loadula";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then fire your equipped Pulse Blaster. The charge alone does not kill."}}
-  if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Find the stranded scout. Stay close and lead the scout itself into the lit Sanctuary."};
+  if(chamber==="death-stalker"||chamber==="count-loadula"){const name=chamber==="death-stalker"?"Death Stalker":"Count Veyr";return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:name.toUpperCase()+" TRAINING",copy:"Use your Ward-Break Charge in sight of "+name+", then fire your equipped Pulse Blaster. The charge alone does not kill."}}
+  if(chamber==="rescue-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"SCOUT RESCUE TRAINING",copy:"Follow the gold arrows to the Scout. Walk together into the lit Sanctuary. Take another step inside so the Scout can cross the threshold."};
   if(chamber==="trap-basics")return {id:chamber,seed:"CCG-TRAINING-COMBAT-01",title:"BLADE TRAINING",copy:"Cross three blade banks from left to right. The outer banks take turns with the middle one. Wait on bare stone between them, then reach the torch without taking a hit."};
   if(chamber==="merchant-basics")return {id:chamber,seed:"CCG-TRAINING-MERCHANT-01",title:"MERCHANT TRAINING",copy:"Walk to the supply merchant and move towards him from an adjacent tile. His checklist shows each trade: use SELL to sell exactly one Restoration Potion, then BUY one potion, then UPGRADE to buy a Magic Sack. Only the required transaction spends your practice Gold. Return to the game when all three are done."};
   if(chamber==="equipment-basics")return {id:chamber,seed:"CCG-TRAINING-EQUIPMENT-01",title:"EQUIPMENT TRAINING",copy:"Open Items and choose Equip Jacket. It raises your armour limit by 2."};
@@ -441,8 +441,11 @@ function trainingRescueObjective(run,host,player){
   if(r.rescued&&!r.following&&SYS.inSanctuary(world,r.x,r.y))f.complete=true;
   if(f.complete)return "TRAINING COMPLETE · Returning to menu";
   if(r.r348WaitingAtDeath)return "SCOUT PRACTICE · Return to the death box and recover the scout";
-  if(r.following)return "SCOUT PRACTICE · Escort the scout into Sanctuary";
-  return "SCOUT PRACTICE · Approach the stranded scout";
+  if(r.following){
+    if(SYS.inSanctuary(world,player.x,player.y))return "SCOUT PRACTICE · Step further inside so the scout can follow";
+    return "SCOUT PRACTICE · Escort the scout to the lit Sanctuary";
+  }
+  return "SCOUT PRACTICE · Approach the scout along the gold arrows";
 }
 // R362: reuse the generated Wardens, rather than creating competing boss actors.
 function prepareTrainingWarden(world,host,run){
@@ -1290,6 +1293,7 @@ function r491ScheduleTrainingCompletion(owner,fixtureHost){
     if(next===R491_TRAINING_ORDER.length){
       r491CourseRetryIndex=null;
       try{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")}catch(_){}
+      try{window.CCGLostSizzlerAchievementsV129?.award("LS_TUTORIAL_GRADUATE")}catch(error){console.warn("[Dungeon Carnage] Graduation notification unavailable",error)}
       const banner=document.createElement("div");banner.id="ccg-tutorial-complete-banner";banner.setAttribute("role","status");
       const heading=document.createElement("b");heading.textContent="TUTORIAL COMPLETE";const detail=document.createElement("span");detail.textContent="All 21 practical lessons completed. You are ready for the dungeon.";
       banner.append(heading,detail);document.getElementById(banner.id)?.remove();UI.note?.parentElement?.append(banner);
@@ -1590,6 +1594,79 @@ function r492CurrentContracts(runState){
   for(const id of Object.keys(residents))if(id===key||id.startsWith(key+":"))add(id,residents[id],"Sanctuary resident");
   return rows;
 }
+// Use the fullscreen shell as the stacking parent. The portrait radar (6)
+// otherwise covers even a fixed banner inside the battlefield (5).
+function r506MobileReports(){
+  return typeof document!=="undefined"&&document.body?.classList?.contains("v104-touch-device")&&!document.body.dataset.specialMode&&
+    document.body.dataset?.runActive==="true"&&run&&document.querySelector(".ccg-game");
+}
+function r506ReadReport(panel,copy,minimum){
+  const shell=r506MobileReports();
+  if(!shell)return false;
+  const owner=run,floor=owner.floor,quest=panel.id==="r492-quest-complete";
+  shell.append(panel);
+  panel.classList.add("r506-report");
+  clearTimeout(panel.r506Timer);
+  let last=performance.now(),elapsed=0,page=0,pages=1,height=0,full=0,layout="",duration=minimum;
+  function read(){
+    if(!panel.isConnected)return;
+    if(owner!==run||floor!==run.floor||!r506MobileReports()){panel.remove();return}
+    const now=performance.now(),delta=now-last;last=now;
+    // Pause the reading clock in menus, background tabs and while an urgent
+    // report is occupying the same space. No listeners on the touch pad.
+    const hidden=document.hidden||mode!=="playing"||(quest&&!!document.getElementById("r506-important"));
+    if(panel.hidden!==hidden)panel.hidden=hidden;
+    if(!hidden){
+      const text=copy.textContent,signature=innerWidth+"x"+innerHeight+text;
+      if(layout!==signature){
+        layout=signature;page=0;elapsed=0;
+        const map=shell.querySelector(".tactical-zone"),radar=map?.getBoundingClientRect();
+        // Landscape docks the map on the side at a different level.
+        panel.style.zIndex=String((map&&parseInt(getComputedStyle(map).zIndex,10)||6)+1);
+        const controls=document.getElementById("v104-touch-controls")?.getBoundingClientRect();
+        const top=shell.querySelector(".mission")?.getBoundingClientRect().bottom||28;
+        panel.style.top=Math.max(4,top+3)+"px";
+        copy.style.height="auto";copy.scrollTop=0;
+        const line=parseFloat(getComputedStyle(copy).lineHeight);
+        const sidePads=getComputedStyle(shell).getPropertyValue("--dc-left");
+        const bottom=sidePads?shell.querySelector(".canvas-wrap").getBoundingClientRect().bottom:
+          Math.min(radar?.height?radar.bottom:innerHeight*.49,controls?.top||innerHeight);
+        const space=bottom-top-8-(panel.offsetHeight-copy.offsetHeight);
+        height=Math.max(1,Math.floor(space/line))*line;
+        // Ignore subpixel glyph overhang when counting whole lines.
+        full=Math.round(copy.getBoundingClientRect().height/line)*line;
+        pages=Math.max(1,Math.ceil(full/height));
+        if(pages>1)copy.style.height=height+"px";
+        duration=Math.max(minimum,Math.min(24000,2500+text.length*55),pages*6000);
+      }else elapsed+=Math.min(delta,300);
+      if(elapsed>=duration){panel.remove();return}
+      const next=Math.floor(elapsed*pages/duration);
+      if(page!==next){
+        page=next;
+        copy.style.height=Math.min(height,full-height*page)+"px";
+        copy.scrollTop=height*page;
+      }
+      const label=(page+1)+" / "+pages;
+      if(pages>1&&panel.dataset.page!==label)panel.dataset.page=label;
+      if(pages===1&&panel.dataset.page)delete panel.dataset.page;
+    }
+    panel.r506Timer=setTimeout(read,150);
+  }
+  read();return true;
+}
+function r506ImportantReport(title,text,tone,ms){
+  if(!r506MobileReports())return;
+  const quest=document.getElementById("r492-quest-complete");
+  if(quest?.classList.contains("r506-report"))quest.hidden=true;
+  const panel=document.getElementById("r506-important")||document.createElement("div");
+  panel.id="r506-important";panel.dataset.tone=tone;
+  // The original live region already announces the full text.
+  panel.setAttribute("aria-hidden","true");
+  const heading=document.createElement("strong"),copy=document.createElement("div");
+  heading.textContent=title;copy.textContent=text;
+  panel.replaceChildren(heading,copy);
+  r506ReadReport(panel,copy,Math.max(10000,ms+3000));
+}
 function r492NotifyQuestComplete(q,giverAvailable=true){
   if(typeof document==="undefined"||!document.createElement||!run)return;
   const detail=q.claimed===true?"Reward collected.":q.name?(giverAvailable?"Return to "+q.name+" to claim your reward.":"Questgiver unavailable. Your completed objective remains recorded."):q.detail||"Objective completed.";
@@ -1605,7 +1682,9 @@ function r492NotifyQuestComplete(q,giverAvailable=true){
   const copy=banner.querySelector(".r492-quest-complete-copy"),line=document.createElement("div");line.r492Quest=q;line.textContent=q.title+" · "+(q.name&&giverAvailable&&q.claimed!==true?"Return to "+q.name:detail);copy.append(line);
   // Object identity also distinguishes simultaneous completions in the same clock tick.
   const marker={};banner.r492Marker=marker;
-  setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
+  if(typeof r506ReadReport!=="function"||!r506ReadReport(banner,copy,10000)){
+    setTimeout(()=>{if(banner.r492Marker===marker)banner.remove()},4400);
+  }
   try{S.sfx("win")}catch(error){console.warn("[Dungeon Carnage] Quest completion audio failed safely",error)}
 }
 // Payment resolves the original return instruction, not a second objective.
@@ -2082,7 +2161,7 @@ function buyShopItem(id){
   {if(!["potion","torch","teleport","inventorySlot","ammo","armour","weapon"].includes(id))return false;const goldMerchant=r297MerchantUsesGold(),price=goldMerchant?r297MerchantGoldPrice(activeShop):shopScorePrice(activeShop);if(id==="inventorySlot"&&PGR.inventoryCapacity(p1)>=C.player.inventorySlots){showToast("INVENTORY FULLY EXPANDED",`All ${C.player.inventorySlots} inventory slots are already open.`,"cyan",5200);return false}if((goldMerchant?PGR.merchantGoldBalance(run):score)<price){const currency=goldMerchant?"Gold":"Score";showToast("NOT ENOUGH "+currency.toUpperCase(),`${id.toUpperCase()} costs ${price.toLocaleString()} ${currency}.`,"red",6000);return false}if(["potion","torch","teleport"].includes(id)&&!PGR.inventoryCanAdd(p1,{kind:id})){showToast("INVENTORY FULL",`The ${id} cannot fit under its stack rule. Free or expand a slot.`,"red",6000);return false}if(id==="ammo"&&p1.mana>=p1.maxMana||id==="armour"&&p1.armor>=(PGR.armourCap?.(p1)||12)){showToast("ALREADY FULL","No purchase was necessary.","cyan");return false}if(goldMerchant)run.gold=PGR.merchantGoldBalance(run)-price;else score-=price;let boughtName=id.toUpperCase();if(id==="potion"){PGR.inventoryAdd(p1,{kind:"potion",name:"Restoration Potion",short:"POTION"});boughtName="Restoration Potion"}else if(id==="torch"){PGR.inventoryAdd(p1,{kind:"torch",name:"Flaming Torch",short:"TORCH"});boughtName="Flaming Torch"}else if(id==="teleport"){PGR.inventoryAdd(p1,{kind:"teleport",name:"Teleport Spell",short:"WARP"});boughtName="Teleport Spell"}else if(id==="inventorySlot"){p1.inventorySlots=Math.min(C.player.inventorySlots,PGR.inventoryCapacity(p1)+1);boughtName=`Inventory Expansion (${p1.inventorySlots} slots)`}else if(id==="ammo"){const before=p1.mana;p1.mana=Math.min(p1.maxMana,p1.mana+50);p1.ammoFlashMs=C.player.ammoFlashMs;boughtName=`Ammo Crate (+${p1.mana-before})`}else if(id==="armour"){const before=p1.armor||0,cap=PGR.armourCap?.(p1)||12;p1.armor=Math.min(cap,before+3);boughtName=`Armour Repair (+${p1.armor-before})`}else if(id==="weapon"){const w=PGR.generateWeapon(6+(run.floor||1)*2,run.floor||1,Math.random,.08);equipWeapon(p1,w);boughtName="Weapon Cache"}else return false;if(goldMerchant){activeShop.goldPurchases=(activeShop.goldPurchases||0)+1;if(run?.tutorialSandbox&&host?.trainingFixture)noteTrainingMerchant(run,host,activeShop,"buy",id)}else activeShop.scorePurchases=(activeShop.scorePurchases||0)+1;S.sfx("pickup");showToast("SHOP PURCHASE",`${boughtName} purchased for ${price.toLocaleString()} ${goldMerchant?"Gold":"score"}.`,"green",7500)}host.revision++;try{window.CCGLostSizzlerV142Stage7NpcMerchant?.noteTransaction?.(activeShop,id)}catch(_){}renderShop();sync();return true}
 
 function itemInfoDetails(it){
-  if(!it)return{name:"EMPTY SLOT",kind:"empty",desc:"Free inventory slot.",why:"Nothing is being carried here."};const name=PGR.inventoryLabel(it),kind=inventoryVisualKind(it),desc=itemHelp(it.kind),why=it.kind==="artefact"?`BANISHMENT ESSENCE: current runs store this in the Vessel instead of a slot. Distil the current Essence cost at a Banishment Alchemist for one Flask; Score cannot buy it.`:it.kind==="torch"?`TORCHES MATTER: Q is always Torch. Current stack limit: ${PGR.stackLimit({kind:"torch"},p1)} per slot.`:it.kind==="banishment"?`BANISHMENT MATTERS: Q never consumes it. Move within ${C.stalker.banishPromptDistance||8} tiles of a Death Stalker or Count Loadula and use the flashing B prompt.`:it.kind==="potion"?`POTIONS MATTER: current stack limit is ${PGR.stackLimit({kind:"potion"},p1)} per slot. Press E for a fast heal without opening this screen.`:it.kind==="teleport"?`TELEPORT MATTERS: current stack limit is ${PGR.stackLimit({kind:"teleport"},p1)} per slot. Press R to cast outside sealed challenge rooms.`:it.kind==="mapReveal"?`MAP REVEALS MATTER: current stack limit is ${PGR.stackLimit({kind:"mapReveal"},p1)} per slot. Use from TAB to reveal the current floor.`:`This item occupies one of ${PGR.inventoryCapacity(p1)} current slots. The late-game weight bridge still requires the entire inventory to be empty.`;return{name,kind,desc,why}
+  if(!it)return{name:"EMPTY SLOT",kind:"empty",desc:"Free inventory slot.",why:"Nothing is being carried here."};const name=PGR.inventoryLabel(it),kind=inventoryVisualKind(it),desc=itemHelp(it.kind),why=it.kind==="artefact"?`BANISHMENT ESSENCE: current runs store this in the Vessel instead of a slot. Distil the current Essence cost at a Banishment Alchemist for one Flask; Score cannot buy it.`:it.kind==="torch"?`TORCHES MATTER: Q is always Torch. Current stack limit: ${PGR.stackLimit({kind:"torch"},p1)} per slot.`:it.kind==="banishment"?`BANISHMENT MATTERS: Q never consumes it. Move within ${C.stalker.banishPromptDistance||8} tiles of a Death Stalker or Count Veyr and use the flashing B prompt.`:it.kind==="potion"?`POTIONS MATTER: current stack limit is ${PGR.stackLimit({kind:"potion"},p1)} per slot. Press E for a fast heal without opening this screen.`:it.kind==="teleport"?`TELEPORT MATTERS: current stack limit is ${PGR.stackLimit({kind:"teleport"},p1)} per slot. Press R to cast outside sealed challenge rooms.`:it.kind==="mapReveal"?`MAP REVEALS MATTER: current stack limit is ${PGR.stackLimit({kind:"mapReveal"},p1)} per slot. Use from TAB to reveal the current floor.`:`This item occupies one of ${PGR.inventoryCapacity(p1)} current slots. The late-game weight bridge still requires the entire inventory to be empty.`;return{name,kind,desc,why}
 }
 function showItemInfo(index){const it=p1?.inventory?.[index];if(!it||!UI.itemInfo)return;const d=itemInfoDetails(it);UI.itemInfoTitle.textContent=d.name;UI.itemInfoIcon.innerHTML=itemIconSVG(d.kind,d.name,it);UI.itemInfoText.innerHTML=`<p>${esc(d.desc)}</p><h3>WHY IT MATTERS</h3><p>${esc(d.why)}</p>`;UI.itemInfo.classList.remove("hidden")}
 function hideItemInfo(){UI.itemInfo?.classList.add("hidden")}

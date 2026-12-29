@@ -88,7 +88,7 @@ function renderTable(){
 }
 function render(){renderSummary();renderBreakdown();renderTable();}
 async function loadRatings(){
-  status('Refreshing Lost Sizzler ratings…');
+  status('Refreshing Dungeon Carnage ratings…');
   try{
     const [ratingResult,dismissResult]=await Promise.all([
       supabase.from('game_play_events')
@@ -111,7 +111,7 @@ async function loadRatings(){
     status(`Loaded ${ratings.length} submitted rating${ratings.length===1?'':'s'} · ${when(new Date().toISOString())}`,'success');
   }catch(error){
     console.error('[lost-sizzler-ratings]',error);
-    status(error?.message||'Unable to load Lost Sizzler ratings.','error');
+    status(error?.message||'Unable to load Dungeon Carnage ratings.','error');
   }
 }
 function bindUi(){
@@ -129,4 +129,4 @@ async function init(){
   bindUi();
   await loadRatings();
 }
-init().catch(error=>{console.error('[lost-sizzler-ratings] init failed',error);status(error?.message||'Unable to initialise Lost Sizzler ratings.','error');});
+init().catch(error=>{console.error('[lost-sizzler-ratings] init failed',error);status(error?.message||'Unable to initialise Dungeon Carnage ratings.','error');});

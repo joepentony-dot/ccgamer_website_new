@@ -129,7 +129,7 @@
   if(typeof permanentlyBanish==="function"){
     permanentlyBanish=function(target,p){
       if(!target||!p||!host||!run)return false;
-      const name=target===host.stalker?(C.stalker.name||"Count Loadula"):"Death Stalker";
+      const name=target===host.stalker?(C.stalker.name||"Count Veyr"):"Death Stalker";
       if(target===host.stalker){
         target.awake=false;
         target.near=false;

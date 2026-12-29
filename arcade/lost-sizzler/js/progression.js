@@ -35,7 +35,7 @@ window.CCGProgression=(()=>{
     {id:"EXTRA_DARK",name:"EXTRA DARK",desc:"Normal vision is reduced by one tile radius."},
     {id:"ARMOURED_ENEMIES",name:"ARMOURED ENEMIES",desc:"Enemies have extra health."},
     {id:"DOUBLE_TREASURE",name:"DOUBLE TREASURE",desc:"More valuable chests appear deeper in the floor."},
-    {id:"STALKER_ACTIVE",name:"COUNT LOADULA ACTIVE",desc:"The stalker enters this floor much earlier."},
+    {id:"STALKER_ACTIVE",name:"COUNT VEYR ACTIVE",desc:"The stalker enters this floor much earlier."},
     {id:"RESTLESS_DUNGEON",name:"RESTLESS DUNGEON",desc:"Generators and room events activate more often."}
   ];
   const objectiveNames={keys:"Recover the three main vault keys",generators:"Destroy the monster generators",rescue:"Find and escort the trapped CCG follower",explore_guardian:"Map 70% of the floor and defeat its guardian",guardian:"Defeat the Zzap! Citadel guardian"};
@@ -355,7 +355,7 @@ window.CCGProgression=(()=>{
   // A charm absorbs one valid ordinary hostile hit, never environmental
   // damage, friendly fire or mandatory ward-dependent hunter attacks.
   function absorbGuardianCharm(player,damage,friendly,source,environment){
-    if(player?.r314GuardianCharm!==true||!Number.isFinite(damage)||damage<=0||friendly||environment||/death stalker|count loadula|ward[- ]?break|boulder|lava|poison|burn|hazard/i.test(String(source||"")))return false;
+    if(player?.r314GuardianCharm!==true||!Number.isFinite(damage)||damage<=0||friendly||environment||/death stalker|count veyr|count loadula|ward[- ]?break|boulder|lava|poison|burn|hazard/i.test(String(source||"")))return false;
     player.r314GuardianCharm=false;return true;
   }
   function tickTacticalSupplies(player,dt){

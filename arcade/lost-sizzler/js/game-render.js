@@ -1686,7 +1686,7 @@ function drawChests(){
 // priority, and keep text clear of existing health/status rectangles.
 let r286MobileLabels=null;
 function r286MobileLabelPriority(text){
-  return /^(FLOOR EXIT|FINAL EXIT|COUNT LOADULA)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
+  return /^(FLOOR EXIT|FINAL EXIT|COUNT VEYR)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
 }
 function r286MobileLabelRect(row,bounds,occupied){
   const pad=3,left=bounds.x+pad,top=bounds.y+pad,right=bounds.x+bounds.w-pad,bottom=bounds.y+bounds.h-pad;
@@ -3727,8 +3727,8 @@ function drawEnemy(e){
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
   if(e.champion||e.guardian){const pct=Math.max(0,e.hp/e.maxHp);ctx.fillStyle="#1a0b12";ctx.fillRect(s.x+3,s.y+C.tile+2,C.tile-6,3);ctx.fillStyle=e.guardian?P.red:P.cyan;ctx.fillRect(s.x+3,s.y+C.tile+2,(C.tile-6)*pct,3)}
 }
-// Original 0x72 necromancer frames beneath Count Loadula's own emblems.
-// R295 Count Loadula: drain animation follows the real score/XP drain event.
+// Original 0x72 necromancer frames beneath Count Veyr's own emblems.
+// R295 Count Veyr: drain animation follows the real score/XP drain event.
 // Keep this state cosmetic and independent of saved encounters.
 const r295CountDrainMotion=new WeakMap();
 function r295RecordCountDrain(count,now){
@@ -3794,7 +3794,7 @@ function drawStalker(){
   ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(0,18,25,8,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,18,18,4,0,0,Math.PI*2);ctx.fill();ctx.translate(0,21);ctx.scale(1.4*(drain?.scale||1),1.4*(drain?.scale||1));ctx.translate(0,-21);ctx.shadowColor=col;ctx.shadowBlur=0;
   if(drain&&!severe)r295DrawCountDrain(ctx,drain,col,still);
-  // Orbiting clock fragments reinforce Count Loadula's unnatural persistence.
+  // Orbiting clock fragments reinforce Count Veyr's unnatural persistence.
   if(!severe){
     ctx.save();try{
       ctx.globalAlpha=.30+.12*pulse;ctx.strokeStyle=col;ctx.lineWidth=1.1;ctx.shadowBlur=0;ctx.translate(0,15);ctx.scale(1,.36);ctx.rotate(t*.12);
@@ -5405,35 +5405,72 @@ function drawAmbientMotes(){
     }
   }finally{ctx.restore()}
 }
-// Follow walkable cells to the threshold, even after the player backtracks.
-// Recompute only on a tile change in a completed guided room.
+// These three lessons teach a route and an interaction. Keep timing,
+// memory and other puzzle solutions out of the guide.
+function r506PracticeTarget(f){
+  if(f.id==="rescue-basics"){
+    const scout=host.rescue;
+    if(!scout||scout.id!==f.scoutId||scout.rescued)return null;
+    if(!scout.following)return scout;
+    // The scout trails by one tile. Aim inside the room, not at its edge.
+    const refuge=world.rooms.find(r=>r.id===f.roomId&&r.sanctuary);
+    return refuge&&{x:refuge.x+2,y:f.target.y};
+  }
+  if(f.id==="alchemy-basics"&&f.earnEssence){
+    return p1.banishmentEssence>=f.essenceCost
+      ?host.shops.find(s=>s.id===f.shopId&&s.active)
+      :host.shrines.find(s=>s.active);
+  }
+  if(f.id==="secret-basics"&&f.bronzeId){
+    const door=host.doors.find(d=>d.id===f.doorId);
+    if(!door||door.opening)return null;
+    if(!door.open)return door;
+    if(!p1.bronzeKeys)return host.items.find(i=>i.id===f.bronzeId&&i.active);
+    return host.chests.find(c=>c.id===f.chestId&&!c.opened);
+  }
+  return null;
+}
+// Cache on the current training fixture or exit, never on campaign objects.
+// A change of objective may happen while the player stands still.
 function r505DrawCourseArrows(p){
-  const out=host?.r504CourseExit;
-  if(!out||!world?.r413Training||!host.trainingFixture?.complete||!p)return;
-  const key=(x,y)=>x+","+y,from=key(p.x,p.y);
-  if(out.r505From!==from){
+  if(!world?.r413Training||!run?.tutorialSandbox||!p||p!==p1)return;
+  const f=host?.trainingFixture;
+  if(!f||f.id!==run.trainingChamber)return;
+  const practice=!f.complete;
+  const target=practice?r506PracticeTarget(f):host.r504CourseExit;
+  if(!target)return;
+  const out=practice?f:target;
+  const key=(x,y)=>x+","+y,from=key(p.x,p.y),routeKey=from+">"+key(target.x,target.y);
+  if(out.r505From!==routeKey){
     const blocked=new Set();
     for(const h of host.hazardRooms||[])for(const q of h.cells||[])blocked.add(key(q.x,q.y));
     const queue=[{x:p.x,y:p.y}],seen=new Set([from]);
-    out.r505From=from;out.r505Path=[];
+    out.r505From=routeKey;out.r505Path=[];
     for(let i=0;i<queue.length;i++){
       const q=queue[i];
-      if(q.x===out.x&&q.y===out.y){
+      if(q.x===target.x&&q.y===target.y){
         for(let node=q;node;node=node.parent)out.r505Path.push({x:node.x,y:node.y});
         out.r505Path.reverse();break;
       }
       for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
         const x=q.x+dx,y=q.y+dy,k=key(x,y);
-        if(seen.has(k)||blocked.has(k)||!r417PlayerWalkable(world.map,x,y,host))continue;
+        // A solid interaction (e.g. bumping the Alchemist) can only
+        // terminate the route. Never continue through it or through walls.
+        const interaction=practice&&x===target.x&&y===target.y&&
+          (target===host.rescue||(target.id&&(target.id===f.doorId||target.id===f.shopId)));
+        if(seen.has(k)||blocked.has(k)||(!interaction&&!r417PlayerWalkable(world.map,x,y,host)))continue;
         seen.add(k);queue.push({x,y,parent:q});
       }
     }
   }
   const path=out.r505Path;
-  ctx.save();ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#102421";ctx.fillStyle="#72ffbd";
+  if(path.length<2)return;
+  ctx.save();ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#102421";ctx.fillStyle=practice?"#ffd064":"#72ffbd";
   for(let i=1;i<path.length;i++){
     const q=path[i],next=path[i+1]||q,prev=path[i+1]?q:path[i-1],s=ws(q.x,q.y);
     ctx.save();ctx.translate(s.x+C.tile/2,s.y+C.tile/2);ctx.rotate(Math.atan2(next.y-prev.y,next.x-prev.x));
+    // Keep the key, character and shrine visible under the last marker.
+    if(practice&&i===path.length-1){ctx.translate(-C.tile*.45,0);ctx.scale(.72,.72)}
     ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(3,-9);ctx.lineTo(12,0);ctx.lineTo(3,9);ctx.lineTo(-9,9);ctx.lineTo(0,0);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
   }
   ctx.restore();
@@ -6404,6 +6441,11 @@ function renderRadarPanel(p){
     if(!room?.sanctuary||!sanctuaryIds.has(Number(room.id))||(!visited.has(Number(room.id))&&!revealAll))continue;
     const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};if(inside(q))drawRadarCross(radarCtx,px(q),py(q),"#64ffa2",5)
   }
+  const pit=host.rareVortexPit?.cells?.[0];
+  if(pit&&inside(pit)&&ex.has(`${pit.x},${pit.y}`)){
+    radarCtx.save();radarCtx.beginPath();radarCtx.arc(px(pit)+sc/2,py(pit)+sc/2,Math.max(3,sc*.52),0,Math.PI*2);
+    radarCtx.fillStyle="#140521";radarCtx.fill();radarCtx.strokeStyle="#ff80ff";radarCtx.lineWidth=2;radarCtx.stroke();radarCtx.restore();
+  }
   // Radar knowledge is earned, never globally revealed.
   const key=(host.items||[]).find(i=>i.active&&i.kind==="key");if(key&&ex.has(`${key.x},${key.y}`)&&inside(key)){const x=px(key),y=py(key);radarCtx.save();radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.arc(x,y,3.2,0,Math.PI*2);radarCtx.fill();radarCtx.stroke();radarCtx.restore()}
   const sigil=(host.items||[]).find(i=>i.active&&i.kind==="exitSigil");if(sigil&&(ex.has(`${sigil.x},${sigil.y}`)||visibleTo(p,sigil.x,sigil.y)))host.radarSigilSeen={x:sigil.x,y:sigil.y};
@@ -6473,6 +6515,8 @@ function renderView(p,v){
     try{
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)(severe?drawTilePerformance:drawTile)(x,y);
     }finally{objectiveArt?.endFrameOverlay?.()}
+    // Fast terrain rendering skips the normal drawTile hook.
+    if(severe&&host?.rareVortexPit)window.CCGLostSizzlerEnvironmentalV121?.drawVisiblePit?.();
     drawR289SceneryShadows();
     // Render tall objective scenery only after every terrain tile has settled.
     // A failing optional presentation owner must not interrupt gameplay frames.

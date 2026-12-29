@@ -151,6 +151,8 @@
       if(item.kind==="exitSigil"&&(visibleKnowledge(ex,item)||host?.radarSigilSeen))drawMarker(context,item,"#b978ff","diamond");
     }
 
+    const vortex=host?.rareVortexPit?.cells?.[0];
+    if(visibleKnowledge(ex,vortex))drawMarker(context,vortex,"#df54ff","ring","VORTEX");
     const visited=new Set((host?.enteredRoomIds||[]).map(Number));for(const room of world.rooms||[])if(room?.sanctuary&&(visited.has(Number(room.id))||revealAll)){const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};drawMarker(context,q,"#64ffa2","plus")}
     for(const cache of host?.deathCaches||[])if(cache?.active)drawMarker(context,cache,"#ff6076","cross");
     for(const shop of host?.shops||[])if(shop?.active&&(shop?.discovered||revealAll))drawMarker(context,shop,"#ffd85a","shop");
@@ -197,6 +199,9 @@
     ensureStyle();
     const panel=ensurePanel();
     if(!panel?.isConnected)return false;
+    const subtitle=panel.querySelector(".ccg-full-map-title>span");
+    if(subtitle)subtitle.textContent=host?.rareVortexPit?.lane?
+      "VORTEX ON THIS FLOOR · PURPLE RING ONCE EXPLORED":"EXPLORED GROUND ONLY · UNDISCOVERED AREAS REMAIN DARK";
     state.previousMode=mode;state.pausedByMap=true;state.open=true;
     document.body.dataset.ccgSoloMapOpen="true";
     panel.classList.remove("hidden");
