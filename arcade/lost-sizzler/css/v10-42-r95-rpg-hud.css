@@ -1505,12 +1505,35 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="dash"]{order:2!important;background:#163b58!important;border-color:#79cdff!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="pause"],body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="map"]{order:-1!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-btn:active{background:#544061!important}
-  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub{position:relative!important;inset:auto!important;grid-area:3/1!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;padding:3px!important}
-  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats{display:grid!important;grid-template-columns:repeat(3,1fr) 1.5fr!important;width:100%!important;height:100%!important;gap:4px!important}
-  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats>.hub-stat{display:flex!important;align-items:center!important;justify-content:space-between!important;height:100%!important;min-height:0!important;min-width:0!important;padding:2px 5px 6px!important;gap:2px!important}
-  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats>.hub-stat>span{font-size:10px!important}
-  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats>.hub-stat>b{font-size:clamp(11px,1.7vw,16px)!important;white-space:normal!important;line-height:1.05!important}
-  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>:not(.core-stats){display:none!important}
+  /* R514: share the existing footer with the canonical run totals. */
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub{
+    position:relative!important;inset:auto!important;grid-area:3/1!important;
+    display:grid!important;grid-template-columns:minmax(0,1fr) clamp(160px,21vw,210px)!important;
+    grid-template-rows:minmax(0,1fr)!important;gap:4px!important;
+    width:100%!important;height:100%!important;min-height:0!important;padding:3px!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>:not(.core-stats,.hub-progress){display:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats{
+    grid-area:1/1!important;display:grid!important;grid-template-columns:1fr .8fr 1fr 1.85fr!important;
+    width:100%!important;height:100%!important;gap:4px!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.hub-progress{
+    grid-area:1/2!important;display:grid!important;grid-template-columns:minmax(86px,1.25fr) minmax(0,1fr)!important;gap:4px!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.hub-progress>:not(:has(>#hud-score,>#hud-gold)){display:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub :is(.hub-stat,.run-stat){
+    display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+    height:100%!important;min-height:0!important;min-width:0!important;padding:1px 2px 6px!important;gap:2px!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub :is(.hub-stat,.run-stat)>span{
+    color:#c6b7cd!important;font-size:10px!important;letter-spacing:.5px!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub :is(.hub-stat,.run-stat)>b{
+    text-align:center!important;font-size:clamp(11px,1.7vw,16px)!important;white-space:nowrap!important;
+    line-height:1.05!important;margin:0!important;letter-spacing:0!important;font-variant-numeric:tabular-nums!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub .run-stat>#hud-score{color:#82e9ff!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub .run-stat>#hud-gold{color:var(--r95-gold)!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub .core-stats>.hub-stat::before{bottom:3px!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub .core-stats>.hub-stat::after{bottom:2px!important}
   body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #pickup-toast.pickup-toast,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #ccg-major-notification{
@@ -1699,4 +1722,36 @@ body.v104-touch-device[data-run-active="true"] .ccg-game.banish-ready:has(#v104-
     text-align:center;
     font:600 13px/1.3 system-ui,sans-serif;
   }
+}
+
+/* Keep the choices visible even with long quest and Warden reports. */
+body.v104-touch-device #floor-complete:not(.hidden){
+  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;
+  grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr)!important;
+}
+body.v104-touch-device #floor-complete>.panel{
+  display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important;
+  width:min(100%,590px)!important;height:100%!important;max-height:520px!important;
+  box-sizing:border-box!important;min-width:0!important;min-height:0!important;
+  gap:8px!important;padding:10px!important;overflow:hidden!important;
+}
+body.v104-touch-device #floor-complete #floor-title{
+  font-size:clamp(16px,5vmin,24px)!important;line-height:1.15!important;margin:0!important;
+}
+body.v104-touch-device #floor-complete #floor-summary{
+  margin:0!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  touch-action:pan-y!important;font:15px/1.35 system-ui,sans-serif!important;padding:4px!important;
+}
+body.v104-touch-device #floor-complete .menu-buttons{
+  display:flex!important;flex-wrap:nowrap!important;gap:6px!important;margin:0!important;
+}
+body.v104-touch-device #floor-complete .menu-buttons>button{
+  flex:1 1 0!important;min-width:0!important;min-height:46px!important;height:auto!important;
+  white-space:normal!important;padding:5px!important;font:700 14px/1.15 system-ui,sans-serif!important;
+}
+@media (orientation:portrait){
+  body.v104-touch-device #floor-complete .menu-buttons{flex-direction:column!important}
+}
+body.v104-touch-device[data-run-active="true"] .ccg-game #v104-touch-controls .v104-touch-actions>.v104-touch-btn[data-exit]{
+  color:#96f7ff!important;border-color:#79dce9!important;background:#15394b!important;
 }

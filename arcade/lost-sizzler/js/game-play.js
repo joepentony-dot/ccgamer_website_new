@@ -2627,6 +2627,11 @@ function restrictTrainingEnemies(runState,worldState,h){
     h.enemies.splice(i,1);h.revision++;
   }
 }
+function r514OnOpenPortal(){
+  return mode==="playing"&&run&&!run.floorComplete&&!run.tutorialSandbox&&!run.specialMode&&
+    !p2&&p1?.health>0&&host?.exitOpen&&world?.exit&&!world.r413Training&&
+    p1.x===world.exit.x&&p1.y===world.exit.y;
+}
 function update(dt){
   if(mode==="questdialogue"){fireBuffer1=fireBuffer2=0;r418DialoguePad();return}
   if(mode!=="playing"){fireBuffer1=fireBuffer2=0;return}
@@ -2672,7 +2677,14 @@ function update(dt){
     }
     projectileCD=0
   }else if(projectileCD<=0){const liveProjectileWork=bullets.some(b=>b&&b.ttl>0)||enemyBullets.some(b=>b&&b.ttl>0);stepProjectiles();projectileCD=liveProjectileWork?70:0}if(enemyCD<=0){hostEnemyStep(C.enemy.thinkDelay);enemyCD=C.enemy.thinkDelay}if(sendCD<=0){sendCD=100}if(worldCD<=0){worldCD=350}
-  updateHazards(dt);updateDedicatedHazards(dt);updateEffects(dt);updateGenerators(dt);updateArena();updateTimed(dt);updateBossFight(dt);updateBoulder(dt);reconcileSequenceTorchOccupants();updateMemoryPuzzle(dt);updateRescue();updateBanishment(dt);updateStalker(dt);updateFloorObjective();updateAlert(dt);updateRoomEvents(dt);processAchievements();
+  updateHazards(dt);updateDedicatedHazards(dt);updateEffects(dt);updateGenerators(dt);updateArena();updateTimed(dt);updateBossFight(dt);updateBoulder(dt);reconcileSequenceTorchOccupants();updateMemoryPuzzle(dt);updateRescue();updateBanishment(dt);updateStalker(dt);updateFloorObjective();
+  // The guardian can die or the last room can be revealed while the player
+  // is already on the stairs. Stay on This Floor must not reopen the menu.
+  if(host.exitOpen&&r514OnOpenPortal()&&Number(run.v142BankedFloor)!==Number(run.floor)){
+    floorComplete(p1.name);
+    if(mode!=="playing")return;
+  }
+  updateAlert(dt);updateRoomEvents(dt);processAchievements();
   // Final exact-cell pass runs after room/encounter systems so an occupied tile
   // that turns ACTIVE cannot reach HUD synchronisation without HEALTH damage.
   updateActiveTrapContacts("simulation-post");
