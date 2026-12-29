@@ -1,3 +1,7 @@
+## 29 December 2026 · #3497 owner launch evidence
+
+Both manual game links loaded their original cartridges in desktop Chromium with the correct artwork, video active and SCORING CLOSED. Local launch only. Keep the pilot and both public boards disabled through deployment. Record live verification separately.
+
 ## 29 December 2026 · #3497 awaiting accepted main at 13:12 GMT
 
 Full fix 4c50e27a remains detached. Draft 7778e581 still needs hosted Node 22 confirmation of the Dropzone fix and fresh Dungeon qualification after quest journal and merchant viewport failures. 21/24 workflows passed. #3495 merged first as 8e73b484. Master Control has #3490 next, then #3497. See docs/ai-work/high-score-arena-crossfire.md for job links and reconciliation details. No release or access changes.
