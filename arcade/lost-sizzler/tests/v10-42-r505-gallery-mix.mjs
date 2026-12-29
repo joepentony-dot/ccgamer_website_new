@@ -11,11 +11,13 @@ function generate(seed,floor,kind="new"){
   const run=P.makeRun({seed,daily:kind==="daily"});
   run.floor=floor;
   if(kind==="legacy")delete run.r505GalleryMix;
+  if(kind==="r510")delete run.r511MawMix;
   if(kind==="r505")delete run.r507AlarmMix;
   if(kind==="reload"){
     const saved=JSON.parse(JSON.stringify(P.makeCheckpoint(run,null,null,0)));
     assert.equal(saved.run.r505GalleryMix,1);
     assert.equal(saved.run.r507AlarmMix,1);
+    assert.equal(saved.run.r511MawMix,1);
     Object.assign(run,saved.run);
   }
   const world=W.generate(P.floorSeed(run));world.floor=floor;
@@ -36,6 +38,20 @@ for(let i=0;i<8;i++)for(let floor=12;floor<=15;floor++){
     // These two fixtures exercise the new alarm option. All other rolls stay identical.
     if(i===0||i===4)expected[3]="alarmConduit";
     else assert.deepEqual(current.host.hazardRooms,previous.host.hazardRooms,label+" retained layout");
+  }
+  if(floor===15){
+    const previous=generate(seed,floor,"r510");
+    assert.deepEqual(types(previous),expected,label+" R510 save schedule");
+    if(i===5){
+      expected[3]="ironMaw";
+      const reload=generate(seed,floor,"reload"),daily=generate(seed,floor,"daily");
+      assert.deepEqual(reload.host.hazardRooms,current.host.hazardRooms,label+" jaw checkpoint");
+      assert.deepEqual(daily.host.hazardRooms,legacy.host.hazardRooms,label+" daily floor 15");
+      const maw=current.host.hazardRooms[3],forbidden=S.lootForbiddenCells(current.host);
+      assert.equal(maw.title,"IRON MAW GALLERY");
+      assert.equal(maw.cells.length,maw.groups*3);
+      assert.ok(maw.cells.every(c=>c.r485Length===3&&forbidden.has(c.x+","+c.y)));
+    }else assert.deepEqual(current.host.hazardRooms,previous.host.hazardRooms,label+" R510 layout retained");
   }
   assert.deepEqual(types(legacy),initial[floor],label+" old save schedule");
   assert.deepEqual(types(current),expected,label+" deterministic schedule");

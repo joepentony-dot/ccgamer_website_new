@@ -1,3 +1,9 @@
+## 29 December 2026 · Ratings #3490 on the R511 release
+
+#3495 merged at 13:06:52 GMT while #3490 was still qualifying. The 8e73b484e9 squash tree matches dbb4d1675e exactly. R511 passed all ten workflows after retrying the failed browser jobs in 52520751141. The 320 × 568 inventory and both quest journal profiles passed on retry. R510 completed 5/5 post-deployment workflows.
+
+Retain all 17 non-document files from 276bd490f6 including the three-member threshold and v374 cache and test. Combine both histories on the existing ratings branch. Confirm R511 deployment and post-deployment results, independent reviews, open threads and all checks on the combined revision before protected release. Keep the game closed and #3496 paused. No member data changes.
+
 ## 29 December 2026 · Ratings #3490 after R510
 
 Joe chose #3494 before ratings. #3493 completed 10/10 postpush. R510 #3494 passed all ten workflows and both independent reviews. Squash 703d978bd598636e84a06996b3b788e030185b9d matched the reviewed content of all 14 changed files. Pages 162477587263 confirmed the served commit and production smoke 162477608486 confirmed V10.42 r510 / 20261229r510 and closed member access at 12:11 GMT. Confirm all five postpush workflows before releasing ratings.
