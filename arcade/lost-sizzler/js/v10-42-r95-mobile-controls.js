@@ -279,10 +279,17 @@
       const pad=event.target?.closest?.(".v104-touch-pad");
       const button=event.target?.closest?.(".v104-touch-btn");
       if(pad&&root.contains(pad)){beginMovement(pad,event,button?.dataset?.key);return}
-      if(!button||!root.contains(button)||!button.dataset.action)return;
+      if(!button||!root.contains(button)||!button.dataset.action||button.dataset.action==="pause")return;
       activePointers.set(event.pointerId,{button,holdTimer:0,source:pointerSource(event.pointerId),inputPort:currentPort(),epoch:inputEpoch(),fireStarted:false});
       runAction(button,event);
       if(typeof mode!=="undefined"&&mode!=="playing")releaseAll();
+    });
+    // Wait for the PAUSE click before revealing menu buttons under the finger.
+    // Opening on pointerdown lets that same tap click Restart Training.
+    root.addEventListener("click",event=>{
+      const button=event.target?.closest?.('.v104-touch-btn[data-action="pause"]');
+      if(!button||!root.contains(button)||!playing())return;
+      if(runAction(button,event))releaseAll();
     });
     root.addEventListener("pointermove",moveThumb,{passive:false});
 

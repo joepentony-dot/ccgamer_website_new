@@ -38,6 +38,34 @@ async function launchQuestPractice(page){
  assert.deepEqual(started,{origin,chamber:"quest-basics",sandbox:true,training:true,active:"true"});
 }
 
+async function checkTouchPause(screen){
+ // At 320x568 the Pause hit point can also land on Restart Training in the
+ // newly opened panel. Exercise a real tap, including its compatibility click.
+ const fire=screen.locator('#v104-touch-controls [data-action="fire"]');
+ const pause=screen.locator('#v104-touch-controls [data-action="pause"]');
+ const resume=screen.locator("#resume-btn");
+ const ammo=await screen.evaluate(()=>p1.mana);
+ await fire.tap();
+ await screen.waitForFunction(n=>p1.mana===n-1,ammo,{timeout:2500});
+ const lesson=await screen.evaluateHandle(()=>run);
+ try{
+   await pause.tap();
+   await resume.waitFor({state:"visible",timeout:5000});
+   await screen.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.ok(await screen.evaluate(original=>mode==="paused"&&run===original,lesson),
+     "One PAUSE tap must leave the original lesson paused");
+   await screen.setViewportSize({width:568,height:320});
+   await screen.waitForFunction(()=>innerWidth===568&&innerHeight===320);
+   await resume.tap();
+   await screen.waitForFunction(()=>mode==="playing",null,{timeout:5000});
+   assert.ok(await screen.evaluate(original=>run===original,lesson));
+   assert.equal(await screen.evaluate(()=>p1.mana),ammo-1,"Rotation and Continue must not spend ammo");
+   await fire.tap();
+   await screen.waitForFunction(n=>p1.mana===n-2,ammo,{timeout:2500});
+   console.log("Touch PAUSE, rotation, Continue and first FIRE in the same lesson PASS");
+ }finally{await lesson.dispose()}
+}
+
 async function checkTouchWardBreak(screen){
  await screen.evaluate(()=>quitToMenu());
  const toggle=screen.locator("#training-grounds-toggle");
@@ -46,6 +74,7 @@ async function checkTouchWardBreak(screen){
  await screen.locator("#training-death-stalker-btn").tap();
  await screen.getByRole("button",{name:"Begin practice",exact:true}).tap();
  await screen.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="death-stalker");
+ if(screen.viewportSize().width===320)await checkTouchPause(screen);
  // Independent lessons open in the briefing annex. Move to the authored practice
  // spawn. The real line of sight, charge, Warden and touch input own the result.
  await screen.evaluate(()=>{
@@ -660,7 +689,7 @@ try{
        await assertBriefingTypography(screen,true);
        await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
        await screen.waitForFunction(()=>mode==="playing");
-       if(viewport.width>viewport.height)await checkTouchWardBreak(screen);
+       if(viewport.width>viewport.height||viewport.width===320)await checkTouchWardBreak(screen);
        assert.deepEqual(deviceErrors,[]);
      }finally{await device.close()}
    }
