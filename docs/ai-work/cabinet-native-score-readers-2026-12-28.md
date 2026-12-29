@@ -1679,3 +1679,11 @@ node tests/cabinet-batch2-native-display.mjs radar-rat-race
 node tests/cabinet-coverage-browser.mjs --bomb-jack-native
 node tests/cabinet-coverage-browser.mjs --radar-rat-race-native
 ```
+
+## 29 December 2026 · R508 test timing in #3493
+
+Workflow 52490821426 jobs 162400220149 and 162410167559 failed the Banishment button assertion at line 102. The first shop opening waited for the transform to finish. Reopening did not. A local Chromium 158 timing probe on the actual R508 panel at 320×568 measured 43.857px after 67ms and 44px after 160ms. The centre hit the button throughout and scrollTop remained zero. The test requires 43.9px. This reproduces an early measurement failure, though the hosted log contains no animation timestamp.
+
+After the immediate scroll reset assertion, wait for the same transform condition as on first opening. No altered threshold, timeout, automatic scrolling, gameplay or styling. The amended test passed 844×390, 390×844, 320×568, 568×320 and 768×354 plus both native swipes, practice trades, reopening and Alchemist feedback on a local checkout of the required scripts and styles. Hosted qualification remains mandatory.
+
+`CHROMIUM_PATH=/path/to/chrome node arcade/lost-sizzler/tests/browser/v10-42-r508-mobile-shop.mjs`

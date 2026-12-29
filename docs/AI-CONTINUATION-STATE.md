@@ -1,3 +1,7 @@
+## 29 December 2026 · Cabinet #3493 browser test correction
+
+Original dcb5cd5e85 passed 15/16 workflows, cabinet coverage at all three sizes, code, security and renewed review. Dungeon browser group 6 twice failed the Alchemist button geometry assertion after reopening. The test now waits for the existing panel animation to finish, preserving every assertion. The amended R508 test passed locally. All score code, gameplay, media and cache pins are unchanged from that candidate. Require fresh checks and reviews before Master Control releases the batch at £0.
+
 ## 29 December 2026 · Cabinet score batch 2 awaiting release
 
 Bomb Jack and Radar Rat Race add two first-round local score displays to the 18 published with #3489. Branch development/cabinet-native-scores-batch2-20261229 starts on R508 e35077c928b343429d51a242443c93b3a1e5a99a. Both native replays, all six focused Chromium profiles and 42 score tests passed. See docs/ai-work/cabinet-native-score-readers-2026-12-28.md. Master Control coordinates the approved £0 release after both reviews, hosted checks and predecessor verification. Keep the cache and its test aligned with the actual release order. This draft proposes v373 with #3490 targeting v372.
