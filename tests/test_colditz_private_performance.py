@@ -2238,6 +2238,114 @@ class PerformanceEvidence(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_manual_desktop_mobile_waits_for_foreground_and_rechecks_isolation(self):
+        from unittest.mock import patch
+        class ManualPage(FakePage):
+            def __init__(self, focus_after=0.3, lose_after_sample=False, fullscreen=False, failure=None):
+                super().__init__({"complete": True, "reason": "complete"}, fullscreen=fullscreen, failure=failure)
+                self.clock = 0
+                self.focus_after = focus_after
+                self.lose_after_sample = lose_after_sample
+                self.samples = 0
+                self.timeline = []
+            def evaluate(self, expression):
+                if expression == PROBE.WINDOWED_FOREGROUND_JS:
+                    self.timeline.append("observe")
+                    return {"visible": True, "focused": self.clock >= self.focus_after and
+                            not (self.lose_after_sample and self.samples), "fullscreen": self.fullscreen}
+                if expression == PROBE.SAMPLE:
+                    self.samples += 1
+                    self.timeline.append("sample")
+                return super().evaluate(expression)
+            def set_viewport_size(self, size):
+                self.timeline.append(("resize", self.clock, size))
+                super().set_viewport_size(size)
+            def wait_for_timeout(self, ms):
+                self.clock += ms / 1000
+                super().wait_for_timeout(ms)
+
+        page = ManualPage()
+        with patch("time.monotonic", lambda: page.clock):
+            receipt = PROBE.sample_manual_host_performance(page, lambda: page.timeline.append("boundary"))
+        self.assertTrue(receipt["available"])
+        self.assertEqual(len(receipt["samples"]), 3)
+        self.assertEqual(page.timeline[0], "boundary")
+        self.assertEqual(page.timeline[-1], "boundary")
+        self.assertTrue(all(row[1] >= 0.3 for row in page.timeline if isinstance(row, tuple)))
+        self.assertEqual(page.viewport_size, {"width": 900, "height": 600})
+
+        page = ManualPage(focus_after=100)
+        with patch("time.monotonic", lambda: page.clock):
+            receipt = PROBE.sample_manual_host_performance(page, lambda: page.timeline.append("boundary"))
+        self.assertEqual(receipt, {"available": False, "reason": "windowed-focus-timeout", "samples": []})
+        self.assertEqual(page.sizes, [])
+        self.assertEqual(page.samples, 0)
+        self.assertLessEqual(page.clock, 30.001)
+        self.assertEqual(page.timeline.count("boundary"), 2)
+
+        page = ManualPage(fullscreen=True)
+        with patch("time.monotonic", lambda: page.clock):
+            receipt = PROBE.sample_manual_host_performance(page, lambda: None)
+        self.assertEqual(receipt["reason"], "fullscreen-active")
+        self.assertEqual(page.sizes, [])
+
+        page = ManualPage(lose_after_sample=True)
+        with patch("time.monotonic", lambda: page.clock):
+            receipt = PROBE.sample_manual_host_performance(page, lambda: None)
+        self.assertTrue(receipt["available"])
+        self.assertEqual(receipt["samples"][0]["complete"], True)
+        self.assertEqual(receipt["samples"][1]["reason"], "windowed-focus-lost")
+        self.assertEqual(page.sizes, [{"width": 1024, "height": 768}, {"width": 900, "height": 600}])
+
+        for failure in (None, RuntimeError("private diagnostic details")):
+            page = ManualPage(failure=failure)
+            def verify():
+                if page.samples:
+                    raise RuntimeError("terminal isolation failure")
+            with patch("time.monotonic", lambda: page.clock), self.assertRaisesRegex(RuntimeError, "terminal isolation failure"):
+                PROBE.sample_manual_host_performance(page, verify)
+            self.assertEqual(page.viewport_size, {"width": 900, "height": 600})
+
+        page = ManualPage(failure=RuntimeError("private diagnostic details"))
+        with patch("time.monotonic", lambda: page.clock):
+            receipt = PROBE.sample_manual_host_performance(page, lambda: page.timeline.append("boundary"))
+        self.assertEqual(receipt, {"available": False, "reason": "host-sample-unavailable", "samples": []})
+        self.assertEqual(page.timeline[-1], "boundary")
+        self.assertNotIn("private diagnostic details", repr(receipt))
+
+    def test_manual_windowed_state_observation_cannot_implicitly_activate_sampling(self):
+        from unittest.mock import patch
+        from playwright.sync_api import Error
+        for state in (None, {}, {"visible": True, "focused": 1, "fullscreen": False},
+                      {"visible": True, "focused": True, "fullscreen": False, "extra": False},
+                      Error("private browser detail")):
+            with self.subTest(state=type(state).__name__):
+                calls = []
+                class Page:
+                    def evaluate(self, expression):
+                        self.assert_expression(expression)
+                        calls.append("observe")
+                        if isinstance(state, Exception):
+                            raise state
+                        return state
+                    def assert_expression(self, expression):
+                        if expression != PROBE.WINDOWED_FOREGROUND_JS:
+                            raise AssertionError("Unexpected browser evaluation")
+                    def set_viewport_size(self, _):
+                        raise AssertionError("An unqualified state cannot resize")
+                with patch("time.monotonic", return_value=0):
+                    result = PROBE.sample_manual_host_performance(Page(), lambda: calls.append("boundary"))
+                self.assertEqual(result, {"available": False, "reason": "windowed-focus-observation-unavailable", "samples": []})
+                self.assertEqual(calls, ["boundary", "observe", "boundary"])
+
+        class Unopened:
+            def evaluate(self, _):
+                raise AssertionError("Never observe after terminal preflight")
+        def terminal():
+            raise RuntimeError("isolation rejected")
+        with self.assertRaisesRegex(RuntimeError, "isolation rejected"):
+            PROBE.sample_manual_host_performance(Unopened(), terminal)
+
     def test_desktop_mobile_desktop_and_restore(self):
         page = FakePage({"complete":True,"reason":"complete"})
         result = PROBE.sample_host_performance(page)

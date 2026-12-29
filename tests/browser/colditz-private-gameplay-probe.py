@@ -829,12 +829,11 @@ def run(args):
                           "hold/release stability, numpad movement and audio. "
                           "No screenshots are collected; save export is explicit and local only.")
                     if args.sample_host_performance:
-                        operator("Enter actual gameplay first, then press Enter here to measure browser scheduling and viewport sizing (not guest FPS): ")
-                        try:
-                            print("Host browser samples (complete intervals only are comparable):",
-                                  perf_probe.sample_host_performance(page))
-                        except Exception as exc:
-                            print("Host scheduling qualification unavailable:", type(exc).__name__, str(exc))
+                        operator("Enter actual gameplay first, then press Enter here and return focus to the windowed browser within 30 seconds for host sizing measurements (not guest FPS). Keep the browser focused until the samples finish: ")
+                        result = perf_probe.sample_manual_host_performance(
+                            page, lambda: evidence.verify_boundary(page))
+                        print("Host browser samples (complete intervals only are comparable):", result)
+                        if not result["available"]:
                             print("Exit fullscreen if active; continue manual gameplay/save qualification.")
                         print("These samples measure browser scheduling, not actual guest FPS or input/audio latency.")
                     if args.sample_fullscreen_performance:

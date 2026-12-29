@@ -302,7 +302,28 @@ SAMPLE = """(mode) => new Promise(resolve => {
 })"""
 
 
-def sample_host_performance(page):
+# The operator has just used the terminal, so the game may still be
+# backgrounded. Observe actual browser focus before any optional resize.
+WINDOWED_FOREGROUND_JS = """() => ({
+  visible: document.visibilityState === 'visible',
+  focused: document.hasFocus(),
+  fullscreen: !!document.fullscreenElement
+})"""
+
+
+def windowed_foreground_reason(page):
+    state = page.evaluate(WINDOWED_FOREGROUND_JS)
+    if (not isinstance(state, dict) or set(state) != {"visible", "focused", "fullscreen"} or
+            any(type(value) is not bool for value in state.values())):
+        return "windowed-focus-observation-unavailable"
+    if state["fullscreen"]:
+        return "fullscreen-active"
+    if not state["visible"] or not state["focused"]:
+        return "windowed-focus-lost"
+    return None
+
+
+def sample_host_performance(page, *, require_foreground=False):
     """Restore the original viewport even on failure; never resize fullscreen."""
     initial = page.viewport_size
     if initial is None:
@@ -310,14 +331,24 @@ def sample_host_performance(page):
     if page.evaluate("() => !!document.fullscreenElement"):
         raise ValueError("Exit fullscreen before desktop/mobile sizing measurements")
     results = []
+    resized = False
     try:
         for viewport in ({"width":1024,"height":768},
                          {"width":390,"height":844},
                          {"width":1024,"height":768}):
             # A new fullscreen session can begin after the preceding sample
             # finishes. Recheck immediately before every controlled resize.
-            if page.evaluate("() => !!document.fullscreenElement"):
+            if require_foreground:
+                reason = windowed_foreground_reason(page)
+                if reason:
+                    results.append({"complete": False, "reason": reason,
+                                    "requestedViewport": viewport})
+                    break
+            elif page.evaluate("() => !!document.fullscreenElement"):
                 raise ValueError("Fullscreen entered before the next sizing measurement")
+            # A browser-side error can occur after applying the resize.
+            # Mark the attempted change so restoration remains mandatory.
+            resized = True
             page.set_viewport_size(viewport)
             page.wait_for_timeout(1000)
             sample = page.evaluate(SAMPLE)
@@ -333,9 +364,52 @@ def sample_host_performance(page):
     finally:
         # The browser may have entered fullscreen during a sample. Avoid
         # resizing even to the original size until the operator has exited.
-        if not page.is_closed() and not page.evaluate("() => !!document.fullscreenElement"):
+        if resized and not page.is_closed() and not page.evaluate("() => !!document.fullscreenElement"):
             page.set_viewport_size(initial)
     return results
+
+
+def sample_manual_host_performance(page, verify_boundary):
+    """Wait for normal operator focus, then measure windowed host geometry.
+
+    No forced focus, activation, fullscreen, guest input or visibility change.
+    An optional diagnostic failure may preserve manual play, but never mask
+    a separate document/transport/storage isolation failure.
+    """
+    import time
+
+    def unavailable(reason):
+        return {"available": False, "reason": reason, "samples": []}
+
+    verify_boundary()
+    deadline = time.monotonic() + 30
+    result = None
+    try:
+        while True:
+            reason = windowed_foreground_reason(page)
+            remaining_ms = (deadline - time.monotonic()) * 1000
+            if remaining_ms < 0 or (reason == "windowed-focus-lost" and remaining_ms <= 0):
+                result = unavailable("windowed-focus-timeout")
+                break
+            if reason is None:
+                break
+            if reason != "windowed-focus-lost":
+                result = unavailable(reason)
+                break
+            page.wait_for_timeout(min(100, remaining_ms))
+    except Exception:
+        result = unavailable("windowed-focus-observation-unavailable")
+    if result is None:
+        # Do not wrap this independent boundary check in the diagnostic
+        # exception handler. A late failure must stop the private session.
+        verify_boundary()
+        try:
+            result = {"available": True,
+                      "samples": sample_host_performance(page, require_foreground=True)}
+        except Exception:
+            result = unavailable("host-sample-unavailable")
+    verify_boundary()
+    return result
 
 
 def sample_manual_fullscreen(page, operator, verify_boundary):
