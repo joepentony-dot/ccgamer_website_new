@@ -6065,6 +6065,17 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
       rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
       rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
       if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="alarmConduit"){
+      // Brass bell inset, clapper silhouette and directional wire; no rapid flash.
+      const horizontal=cell.r485Axis!=="v";
+      if(horizontal){rect("#4f3d2d",0,.46,1,.08);rect("#bb8751",0,.48,1,.025)}
+      else{rect("#4f3d2d",.46,0,.08,1);rect("#bb8751",.48,0,.025,1)}
+      rect("#241d20",.18,.16,.64,.68);rect("#7a5c43",.21,.19,.58,.62);rect("#33272b",.25,.23,.50,.54);
+      const brass=active?"#f5ca84":warning?"#deb070":"#997448";
+      path(brass,.035,[[.30,.60],[.35,.52],[.38,.36],[.50,.29],[.62,.36],[.65,.52],[.70,.60],[.30,.60]],true);
+      path("#4a3026",.045,[[.32,.58],[.68,.58]]);circle(brass,.50,.67,.05);
+      if(active){circle("#ffd798",.5,.47,reduced?.29:.25+.08*progress,false);circle("#f1b46c",.5,.47,.33,false)}
+      rect(lamp,.16,.79,.09,.05);rect(lamp,.75,.79,.09,.05);
     }else if(hazard.type==="aegisLattice"){
       // Recessed copper-and-jade emitter, with a broken-shield charge cue.
       rect("#202d30",.12,.12,.76,.76);rect("#70634d",.16,.16,.68,.68);
@@ -6129,7 +6140,7 @@ function drawDedicatedHazards(){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 

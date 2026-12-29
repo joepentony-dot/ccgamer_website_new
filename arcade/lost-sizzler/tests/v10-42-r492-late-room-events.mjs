@@ -38,8 +38,7 @@ a=scenario(.88,s=>s.players.push({id:"P2",health:5,torchMs:34000,torchBonusMs:20
 assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.deepEqual(a.players.map(p=>p.torchMs),[16000,35000,0,10000,40000]);assert.equal(a.players[0].inventory[0].qty,2);assert.equal(a.players[1].inventory[0].qty,1);assert.equal(a.host.revision,1);
 a=scenario(.95,s=>s.players[0].torchMs=0);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].torchMs,0);
 for(const roll of [.72,.80,.88])for(const protect of [
- s=>s.run.floor=7,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
- s=>s.players[0].health=0]){
+ s=>s.run.floor=7,s=>s.players[0].health=0]){
  a=scenario(roll,s=>{s.host.generators=[gen("gen0",2000)];protect(s)});
  assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.host.generators[0].spawnCooldown,2000);assert.equal(a.players[0].torchMs,10000);
 }
@@ -61,8 +60,7 @@ for(const roll of [.96,.98,.989999]){
  a=scenario(roll,s=>{s.run.floor=15;s.players[0].armor=11;});assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.players[0].armor,12);
 }
 for(const protect of [
- s=>s.run.floor=9,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
- s=>s.players[0].health=0]){
+ s=>s.run.floor=9,s=>s.players[0].health=0]){
  a=scenario(.97,s=>{s.players[0].armor=5;protect(s)});assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);
 }
 for(const roll of [.99,.999999]){a=scenario(roll,s=>s.players[0].armor=5);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);}
@@ -149,3 +147,93 @@ for(const change of [s=>s.host.enteredRoomIds=[],s=>s.world.rooms[0].sanctuary=t
 }
 a=scenario(.6,s=>s.world.rooms.push({id:1,x:8,y:8,w:4,h:4}));assert.deepEqual(a.messages,["SUPPLY SIGNAL DETECTED"]);assert.equal(a.host.items.length,1);assert.equal(a.host.items[0].x,2);
 console.log("R505 patrol and visited reachable supply isolation PASS");
+
+// R507: only distant ordinary searchers can lose a trail. Preserve actual
+// chase, nearby threats, scripted rosters, resource state and search ownership.
+const distant=(id,extra={})=>({id,x:50,y:50,alive:true,aiState:"search",searchMs:3500,...extra});
+const disperse=s=>{s.run.floor=13;s.host.sigilDefenderIds=["e9"];s.host.enemies=[
+ distant("e0"),distant("spawn-1",{generatorId:"gen2"}),distant("e2"),distant("e3"),
+ distant("e4",{x:3,y:3}),distant("e5",{aiState:"chase"}),distant("e6",{searchMs:200}),
+ distant("e7",{r500Miniboss:true}),distant("e8",{arenaId:0}),distant("e9"),
+ distant("e10",{deathStalker:true}),distant("e11",{alive:false}),distant("spawn-2",{generatorId:"warden-gen"}),
+ distant("e12",{championName:"Named enemy"})];};
+for(const roll of [.99,.99999,.72]){
+ a=scenario(roll,s=>{disperse(s);if(roll===.72)s.run.alert=0;});
+ assert.deepEqual(a.messages,["PATROLS LOSE THE TRAIL"]);
+ assert.deepEqual(a.host.enemies.map(e=>e.searchMs),[500,500,500,3500,3500,3500,200,3500,3500,3500,3500,3500,3500,3500]);
+ assert.ok(a.host.enemies.slice(0,3).every(e=>e.aiState==="search"));
+ assert.equal(a.run.alert,roll===.72?0:40);assert.equal(a.players[0].torchMs,10000);assert.equal(a.host.revision,1);
+}
+for(const protect of [s=>s.run.floor=12,s=>s.players.push({id:"P2",health:4,x:49,y:49}),s=>s.players[0].health=0,s=>s.players[0].x=NaN,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={}]) {
+ a=scenario(.99,s=>{disperse(s);protect(s);});
+ assert.ok(!a.messages.includes("PATROLS LOSE THE TRAIL"));assert.equal(a.host.enemies[0].searchMs,3500);
+}
+for(const lock of locks){a=scenario(.99,s=>{disperse(s);lock(s);});assert.deepEqual(a.messages,[]);assert.equal(a.host.enemies[0].searchMs,3500);assert.equal(a.host.nextEvent,1);}
+a=scenario(.72,s=>disperse(s));assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.host.enemies[0].searchMs,3500);
+console.log("R507 bounded distant patrol dispersal PASS");
+
+ // R507: both directions of ambient patrol changes share the protected roster.
+ a=scenario(.30,s=>{s.host.sigilDefenderIds=["e6"];s.host.enemies=[
+ patrolEnemy("e0",{arenaId:0}),patrolEnemy("e1",{championName:"Champion"}),
+ patrolEnemy("e2",{deathStalker:true}),patrolEnemy("e3",{passiveNpc:true}),
+ patrolEnemy("e4",{puzzleSpawn:true}),patrolEnemy("e5",{r500Miniboss:true}),
+ patrolEnemy("e6"),patrolEnemy("e7"),patrolEnemy("spawn-8",{generatorId:"gen4"}),
+ patrolEnemy("e9"),patrolEnemy("e10"),patrolEnemy("e11")];});
+ assert.deepEqual(a.host.enemies.filter(e=>e.aiState==="search").map(e=>e.id),["e7","spawn-8","e9","e10"]);
+ assert.equal(a.host.enemies[0].aiState,"idle");assert.equal(a.host.enemies[6].aiState,"idle");
+ assert.equal(a.host.enemies[11].aiState,"idle");assert.equal(a.run.alert,58);
+ console.log("R507 shared protected patrol roster PASS");
+
+// R507: a partially restored tutorial must not run any campaign event band.
+// Every training ownership marker freezes the event clock and all resources.
+for(const mark of [s=>s.run.tutorialSandbox=true,s=>s.world.r413Training=true,s=>s.host.trainingFixture={id:"combat-basics"},s=>{s.run.tutorialSandbox=true;s.world.r413Training=true;s.host.trainingFixture={id:"count-loadula"};}]){
+ for(const roll of [.1,.3,.6,.72,.80,.88,.97,.999]){
+  a=scenario(roll,s=>{s.run.floor=15;s.host.generators=[gen("gen0",4000)];s.host.enemies=[patrolEnemy("e0")];s.players[0].armor=5;mark(s);},60000);
+  assert.deepEqual(a.messages,[]);assert.equal(a.host.nextEvent,1);assert.equal(a.host.revision,0);
+  assert.equal(a.run.alert,40);assert.equal(a.host.generators[0].spawnCooldown,4000);
+  assert.equal(a.host.enemies[0].aiState,"idle");assert.equal(a.host.items.length,0);
+  assert.equal(a.players[0].torchMs,10000);assert.equal(a.players[0].armor,5);assert.equal(a.players[0].health,5);
+ }
+}
+console.log("R507 independent training ownership freezes all eight campaign event bands PASS");
+
+ // R507: new recovery event uses real pickup ownership and an eligible
+ // survivor's reachable route, never a direct heal or inventory grant.
+ const needy=s=>{s.run.floor=13;Object.assign(s.players[0],{health:3,maxHealth:6,armor:4,gold:9,torchMs:10000,inventory:[{kind:"torch",qty:2}]});};
+ for(const floor of [13,14,15])for(const roll of [.80,.97,.99,.99999]){
+  a=scenario(roll,s=>{needy(s);s.run.floor=floor;if(roll===.97)s.players[0].armor=12;});
+  assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);
+  assert.deepEqual(a.host.items,[{id:"r507-restoration-cache-"+floor,x:2,y:2,kind:"potion",active:true,title:"Lost Apothecary's Potion"}]);
+  assert.equal(a.host.r507RestorationCacheIssued,true);
+  assert.equal(a.players[0].health,3);assert.equal(a.players[0].gold,9);assert.equal(a.players[0].armor,roll===.97?12:4);
+  assert.equal(a.players[0].torchMs,10000);assert.deepEqual(a.players[0].inventory,[{kind:"torch",qty:2}]);
+  assert.equal(a.host.revision,1);assert.equal(a.run.alert,40);
+ }
+ for(const reject of [
+  s=>s.run.floor=12,s=>s.run.floor=16,s=>s.players[0].health=4,s=>s.players[0].health=0,
+  s=>s.players[0].maxHealth=NaN,s=>s.players[0].inventory.push({kind:"potion",qty:1}),
+  s=>delete s.players[0].inventory,s=>s.players[0].x=NaN,s=>s.host.r507RestorationCacheIssued=true,
+  s=>s.host.items.push({id:"r507-restoration-cache-13",active:false}),s=>s.host.enteredRoomIds=[],
+  s=>s.world.rooms[0].optional=true,s=>s.world.rooms[0].sanctuary=true,s=>s.world.rooms[0].sigilRoom=true,
+  s=>s.world.rooms[0].dangerous=true,s=>s.world.rooms[0].dedicatedHazard=true,s=>s.world.exitRoomId=0,
+  s=>s.unreachable=true,s=>s.wrongRoom=true
+ ]){
+  a=scenario(.99,s=>{needy(s);reject(s);});
+  assert.ok(!a.messages.includes("LOST APOTHECARY'S CACHE"));
+  assert.ok(!a.host.items.some(i=>i.kind==="potion"&&i.active));
+ }
+ for(const protect of [...locks,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},s=>s.world.r413Training=true]){
+  a=scenario(.99,s=>{needy(s);protect(s);});
+  assert.deepEqual(a.messages,[]);assert.equal(a.host.items.length,0);assert.equal(a.host.nextEvent,1);
+ }
+ a=scenario(.99,s=>{needy(s);s.host.enemies=[distant("e0")];});
+ assert.deepEqual(a.messages,["PATROLS LOSE THE TRAIL"]);assert.equal(a.host.items.length,0);
+ a=scenario(.72,s=>needy(s));assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.host.items.length,0);
+ a=scenario(.80,s=>{needy(s);s.host.generators=[gen("gen0",4000)];});assert.deepEqual(a.messages,["NEST DORMANCY"]);assert.equal(a.host.items.length,0);
+ a=scenario(.88,s=>needy(s));assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.equal(a.host.items.length,0);
+ a=scenario(.97,s=>needy(s));assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.host.items.length,0);
+ a=scenario(.99,s=>{needy(s);s.players[0].health=6;s.players.push({id:"P2",x:1,y:1,health:2,maxHealth:6,inventory:[]});});
+ assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);assert.equal(a.players[1].health,2);
+ a=scenario(.99,s=>{needy(s);s.players[0].inventory.push({kind:"potion",qty:1});s.players.push({id:"P2",x:1,y:1,health:2,maxHealth:6,inventory:[]});});
+ assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);assert.equal(a.host.items.length,1);
+ console.log("R507 lost apothecary reachable recovery cache PASS");
