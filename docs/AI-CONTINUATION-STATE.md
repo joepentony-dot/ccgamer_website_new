@@ -1,3 +1,15 @@
+## 29 December 2026 · Community boards and public qualification
+
+The owner requested public Dropzone and Paradroid for eligible signed-in players without a new private window. Crossfire stays enabled. Uridium has no qualified terminal detector or server profile and stays local. Aztec remains off. Ordinary local scores cannot be adopted as receipts. Reuse the shared Arena compact board and automatic participation panel for future leaderboard titles.
+
+The standalone emulator omits the community profile modal. Reproduced stalled membership with a simulated signed-in session. If the helper is absent on the production origin, the existing client reads only the signed-in member ID and display name, rechecking the session before showing a choice. The standalone browser fixture now shows local play, opt-in and personal best with no attempt on opening. All 19 participation tests passed.
+
+Integrated the side-panel palette and two-axis sizing from cdd58b26f5, keeping expanded and mobile rules distinct. All 54 isolated desktop layouts passed on the combined CSS, including ten for the closed Uridium board. No new arcade media, network client or charge.
+
+This candidate follows Ko-fi #3422. It enables the two exact website switches, updates the release allow-list test, separates closed and unavailable play, and keeps member consent ahead of the scrolling phone Top 10. The public observer now uses the pinned manual LOAD URLs without a pilot. The original pilot diagnostics remain separately tested. No database change is made by this website release.
+
+See docs/ai-work/high-score-arena-crossfire.md for qualification and release boundaries. No public database activation or authenticated acceptance is implied.
+
 ## 29 December 2026 · Uridium optional desktop Community Top 10
 
 Development on development/uridium-optional-community-top10-20261229 from 697a0eb232. Joe chose a closed community board. Preserve the #3497 Dropzone and Paradroid owner-test priority and all scoring gates. Uridium stays local-only with an optional closed panel. No pilot, backend, mobile layout or artwork changes. See docs/ai-work/browser-c64-emulator.md for scope and release dependencies.

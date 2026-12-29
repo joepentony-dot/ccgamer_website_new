@@ -1,4 +1,4 @@
-@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261220_rate_limit_v4");
+@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261229_community_arena_v1");
 /* Cabinet art is scoped to the approved CRTs. Keep phones and fullscreen on
    the native play layout and fit tablets inside the existing touch deck. */
 @media (pointer: coarse) {
@@ -164,3 +164,13 @@
  }
 }
 
+
+/* Short phones can leave less than one line between the action bar and pad.
+   While expanded, keep the existing CLOSE SCORE key above the scrolling sheet. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:599px){
+ .ccg-c64-console.is-mobile-playing:has(.ccg-future-phone-score)>.ccg-c64-play-help{display:none}
+ .ccg-c64-console.is-mobile-playing .ccg-c64-screen-stage>.ccg-future-phone-score:not([hidden]){
+  position:fixed;inset:calc(54px + env(safe-area-inset-top,0px)) max(4%,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(4%,env(safe-area-inset-left,0px));
+  z-index:100;overscroll-behavior:contain;touch-action:pan-y;
+ }
+}
