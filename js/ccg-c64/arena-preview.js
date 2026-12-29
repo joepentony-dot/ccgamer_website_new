@@ -14,12 +14,12 @@ import { readSierraCrossfireScreenScores } from "./arena/read-sierra-crossfire-s
 import { SierraCrossfireLocalRunObserver } from "./arena/observe-sierra-crossfire-run.mjs?ccg_rev=20261216_terminal_v1";
 import { isSierraOneClickLaunchQuery, SierraOneClickStarter } from "./arena/sierra-one-click-launch.mjs";
 
-import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261228_arena_replay_v1";
+import { createArenaTop5Host, COMMUNITY_BOARD_LABEL } from "./arena/client/arena-top5-host.mjs?ccg_rev=20261229_community_arena_v1";
 
-import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261228_arena_replay_v1";
+import {createArenaAutomaticEntryPanel} from "./arena/view/arena-entry-panel.mjs?ccg_rev=20261229_community_arena_v1";
 import {createArenaNativeStartGate} from "./arena/client/arena-native-start-gate.mjs";
-import {createArenaParticipation} from "./arena/client/arena-participation.mjs?ccg_rev=20261228_arena_replay_v1";
-const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261220_rate_limit_v4";
+import {createArenaParticipation} from "./arena/client/arena-participation.mjs?ccg_rev=20261229_community_arena_v1";
+const STYLE_URL="/resources/css/ccg-high-score-arena-preview.css?ccg_rev=20261229_community_arena_v1";
 const GAME_KEY="c64-crossfire-sierra-online";
 const EXPECTED_CATALOG_ID="owner-crt-more-crossfiresierraonline-0c60e852f438";
 

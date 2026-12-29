@@ -101,6 +101,7 @@ on:
       - "js/ccg-c64/arena/view/future-cabinet.mjs"
       - "tests/high-score-arena-paradroid-ranked-cabinet.test.mjs"
       - "tests/high-score-arena-pilot-cabinet-mount.test.mjs"
+      - "tests/arena-public-release.test.mjs"
       - "tests/high-score-arena-dropzone-zero-replay.test.mjs"
       - "tests/high-score-arena-auto-refresh.test.mjs"
       - "tests/high-score-arena-preview-integration.test.mjs"
@@ -165,20 +166,11 @@ jobs:
           if grep -Ei 'supabase|service_role|anon_key|auth.users' js/ccg-c64/arena/client/heliohost-attempt.mjs js/ccg-c64/arena/client/heliohost-board.mjs js/ccg-c64/arena/client/auto-run-controller.mjs js/ccg-c64/arena/client/heliohost-member-session.mjs; then
             echo "Legacy transport must remain isolated from Supabase"; exit 1
           fi
-      - name: Verify Crossfire-only community release scope and absence of legacy networking in active overlays
+      - name: Verify Crossfire, Dropzone and Paradroid community release scope and absence of legacy networking in active overlays
         shell: bash
         run: |
           set -euo pipefail
-          test "$(grep -Fc 'window.CCG_ARENA_TOP5_ENABLED = true;' emulator/c64/index.html)" = 1
-          test "$(grep -Fc 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html)" = 1
-          test "$(grep -Fc 'window.CCG_ARENA_TOP5_AZTEC_ENABLED = false;' emulator/c64/index.html)" = 1
-          if grep -Eq 'window\.CCG_ARENA_TOP5_AZTEC_ENABLED\s*=\s*true' emulator/c64/index.html; then
-            echo 'Aztec activation is not allowed in this release'; exit 1
-          fi
-          if grep -Eq 'window\.CCG_ARENA_TOP5_ENABLED\s*=\s*false|window\.CCG_ARENA_TOP5_DROPZONE_ENABLED\s*=\s*true' emulator/c64/index.html; then
-            echo 'Unexpected Arena release flag'; exit 1
-          fi
-          grep -Fq 'window.CCG_ARENA_TOP5_DROPZONE_ENABLED = false;' emulator/c64/index.html
+          node --test tests/arena-public-release.test.mjs
           if grep -E 'readHelioHostCrtBoard|SierraHelioHostScoreBridge|watchWebsiteScoreMode|heliohost-score-login' js/ccg-c64/arena-preview.js js/ccg-c64/arena/games/dropzone/preview.mjs; then
             echo "Legacy network route must not be active in community overlays"; exit 1
           fi

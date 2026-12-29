@@ -1,4 +1,4 @@
-import {arenaIdentity,sameArenaSignIn,createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
+import {arenaIdentity,sameArenaSignIn,createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
 /** Browser-local, per-account Arena participation preference. Server authorization remains authoritative. */
 export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{}}){
  let identity=null,state=Object.freeze({mode:"checking"}),generation=0,disposed=false;
@@ -42,16 +42,28 @@ export function createArenaParticipation({win,onChange=()=>{},onInvalidate=()=>{
    const id=first.data?.session?.user?.id;
    if(!id){if(lastMember)invalidate();publish({mode:"guest"});return true;}
    const auth=win.ccgCommunityAuth;
-   const profile=auth?.getProfileReady?await auth.getProfileReady():auth?.getProfile?.();
+   // Standalone emulator pages load the shared client without the community
+   // modal. Never auto-create a missing profile or substitute a metadata name.
+   let profile,standalone=null;
+   if(auth?.getProfileReady)profile=await auth.getProfileReady();
+   else if(auth?.getProfile)profile=auth.getProfile();
+   else if(!auth&&win.location?.origin==='https://www.cheekycommodoregamer.co.uk'&&
+     win.CCG_SUPABASE_URL?.replace(/\/$/,'')==='https://lcslgxpgmttaexsorxik.supabase.co'){
+    standalone=arenaIdentity(first.data.session);
+    if(standalone&&client.from){
+     const result=await client.from('profiles').select('id,display_name').eq('id',id).maybeSingle();
+     if(!result?.error)profile=result?.data;
+    }
+   }
    if(disposed||g!==generation)return false;
    const again=await client.auth.getSession();
    if(disposed||g!==generation)return false;
-   if(again?.error||again?.data?.session?.user?.id!==id||profile?.id!==id||typeof profile.display_name!=="string"||!profile.display_name.trim()){
+   const next=arenaIdentity(again?.data?.session);
+   if(again?.error||again?.data?.session?.user?.id!==id||(standalone&&next?.sid!==standalone.sid)||profile?.id!==id||typeof profile.display_name!=="string"||!profile.display_name.trim()){
     invalidate();publish({mode:"checking"});return false;
    }
    const name=profile.display_name,consent=read(id);
    if(lastMember&&(lastMember.memberId!==id||lastMember.displayName!==name||(lastMember.consent&&!consent)))invalidate();
-   const next=arenaIdentity(again.data.session);
    if(identity&&(!next||next.sid!==identity.sid))invalidate();
    identity=next;
    publish({mode:consent?"ranked":"local",memberId:id,displayName:name,consent});return true;

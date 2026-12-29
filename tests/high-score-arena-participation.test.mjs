@@ -149,3 +149,40 @@ test('membership retry / throttle errors and discard a late reply after sign-out
  assert.equal(p.getState().mode,'guest');
  p.dispose();t.mock.timers.tick(10000);p.retryMembership();await flushRetry();assert.equal(reads,3);
 });
+
+test('standalone emulator uses the existing member session and only the current display name',async t=>{
+ const source='https://lcslgxpgmttaexsorxik.supabase.co';
+ const id='11111111-1111-4111-8111-111111111111';
+ let sid='22222222-2222-4222-8222-222222222222',signed=true;
+ function session(){
+  const v={sub:id,session_id:sid,role:'authenticated',aud:'authenticated',iss:source+'/auth/v1',exp:Math.floor(Date.now()/1000)+600};
+  return signed?{user:{id},access_token:'e30.'+Buffer.from(JSON.stringify(v)).toString('base64url')+'.fixture'}:null;
+ }
+ let row={id,display_name:'Test Member'},error=null,rotate=false;
+ const calls=[],store=new Map();
+ const client={auth:{getSession:async()=>({data:{session:session()}})},from(table){
+  return {select:cols=>({eq:(key,uid)=>({maybeSingle:async()=>{
+   calls.push([table,cols,key,uid]);
+   if(rotate)sid='33333333-3333-4333-8333-333333333333';
+   return {data:row,error};
+  }})})};
+ }};
+ const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},CCG_SUPABASE_URL:source,
+  ccgSupabase:{getClient:async()=>client},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}};
+ const p=createArenaParticipation({win});t.after(()=>p.dispose());
+ await p.refresh();
+ assert.deepEqual(calls,[['profiles','id,display_name','id',id]]);
+ assert.equal(p.getState().mode,'local');assert.equal(p.getState().displayName,'Test Member');
+ assert.equal(store.size,0);assert.equal(p.setEnabled(true),true);
+ await p.refresh();assert.equal(p.getState().mode,'ranked');
+ rotate=true;await p.refresh();assert.equal(p.getState().mode,'checking');
+ rotate=false;error={message:'unavailable'};await p.refresh();assert.equal(p.getState().mode,'checking');
+ error=null;row={id:'other',display_name:'Another'};await p.refresh();assert.equal(p.getState().mode,'checking');
+ row=null;await p.refresh();assert.equal(p.getState().mode,'checking');
+ const count=calls.length;
+ win.ccgCommunityAuth={getProfile:()=>null};await p.refresh();assert.equal(p.getState().mode,'checking');
+ delete win.ccgCommunityAuth;win.location.origin='https://example.invalid';
+ await p.refresh();assert.equal(p.getState().mode,'checking');
+ win.location.origin='https://www.cheekycommodoregamer.co.uk';signed=false;
+ await p.refresh();assert.equal(p.getState().mode,'guest');assert.equal(calls.length,count);
+});
