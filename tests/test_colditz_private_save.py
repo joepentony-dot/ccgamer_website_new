@@ -1066,6 +1066,102 @@ class SaveBoundary(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manual"):
             PROBE.private_host_command(args)
 
+    def test_backup_offer_requires_manual_checkpoint_export(self):
+        args = SimpleNamespace(original="/local/original", runtime="/local/runtime",
+            manifest="/local/pins.json", manual=True, sample_host_performance=False,
+            preload_generated_save=None, save_sha256=None, browser_local_folder=True,
+            experimental_audio=True, experimental_drop_guard=True, offer_resumption_backup=True)
+        with self.assertRaisesRegex(ValueError, "checkpoint export"):
+            PROBE.private_host_command(args)
+        args.offer_resumption_backup = False
+        self.assertIn("--reviewed-runtime-browser-folder-rehearsal", PROBE.private_host_command(args))
+
+    def test_backup_manifest_is_exact_reviewed_candidate(self):
+        expected=PROBE.REPO/"docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json"
+        with tempfile.TemporaryDirectory() as folder:
+            selected=pathlib.Path(folder)/"selected.json"
+            selected.write_bytes(expected.read_bytes())
+            self.assertEqual(PROBE.recorded_backup_manifest(selected),expected)
+            selected.write_bytes(expected.read_bytes()+b" ")
+            with self.assertRaisesRegex(ValueError,"exact recorded"):
+                PROBE.recorded_backup_manifest(selected)
+
+    def test_backup_offer_actual_portable_roundtrip_with_synthetic_pins(self):
+        from unittest.mock import patch
+        import zipfile
+        backup=PROBE.load_resumption_backup()
+        names=(*backup.__globals__["CORE"],"fsfs.js",backup.__globals__["ROOT_NAME"])
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            runtime=root/"runtime"; runtime.mkdir()
+            private=root/"durable"; private.mkdir(mode=0o700)
+            pins=[]
+            for index,name in enumerate(names):
+                data=bytes([index+1])*(10+index)
+                (runtime/name).write_bytes(data)
+                pins.append({"path":name,"size":len(data),"sha256":hashlib.sha256(data).hexdigest()})
+            checkpoint=private/"actual.sav"; data=bytes(MOD.SIZE-1)+b"x"
+            checkpoint.write_bytes(data); sha=hashlib.sha256(data).hexdigest()
+            target=private/"continuation.zip"
+            with patch.dict(backup.__globals__,{"recorded_resumption_manifest":
+                    lambda:{"variant":"synthetic fixture","files":pins}}):
+                self.assertTrue(PROBE.offer_resumption_backup(runtime,checkpoint,
+                    {"slot":MOD.SLOT,"size":MOD.SIZE,"sha":sha},lambda _:str(target),
+                    lambda:None,backup))
+                result=backup.__globals__["locate_resumption_archive"](target,sha)
+                self.assertTrue(result["allPinsLocated"])
+            with zipfile.ZipFile(target) as archive:
+                self.assertEqual(set(archive.namelist()),{"checkpoint.sav",*("runtime/"+n for n in names)})
+                self.assertEqual(archive.read("checkpoint.sav"),data)
+            self.assertEqual(checkpoint.read_bytes(),data)
+
+    def test_backup_handoff_uses_successful_retargeted_save_only(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            first=private/"first.sav"; second=private/"second.sav"
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            prepared=MOD.prepare_export_target(first,repo)
+            first.write_bytes(b"older checkpoint")
+            observed=[]
+            def on_preserved(path, receipt):
+                self.assertEqual(MOD.verify_generated_save(path,sha),data)
+                observed.append((path,receipt))
+            with patch.object(PROBE,"REPO",repo):
+                receipt=PROBE.preserve_verified_snapshot(prepared,data,sha,lambda _:str(second),
+                    lambda:None,on_preserved=on_preserved)
+            self.assertEqual(observed,[(second,receipt)])
+            self.assertEqual(first.read_bytes(),b"older checkpoint")
+
+    def test_backup_offer_explicit_paths_and_failed_backup_do_not_resave(self):
+        from unittest.mock import Mock
+        receipt={"slot":MOD.SLOT,"size":MOD.SIZE,"sha":"a"*64}
+        checkpoint=pathlib.Path("/private/actual.sav")
+        backup=Mock(side_effect=[FileExistsError("exists"),{"allPinsLocated":True}])
+        boundary=Mock()
+        replies=iter(["/private/existing.zip","/private/new.zip"])
+        self.assertTrue(PROBE.offer_resumption_backup("/private/runtime",checkpoint,receipt,
+            lambda _:next(replies),boundary,backup))
+        self.assertEqual([c.args for c in backup.call_args_list],[
+            ("/private/runtime",checkpoint,receipt["sha"],pathlib.Path("/private/existing.zip")),
+            ("/private/runtime",checkpoint,receipt["sha"],pathlib.Path("/private/new.zip"))])
+        self.assertEqual(boundary.call_count,4)
+        backup.reset_mock()
+        self.assertFalse(PROBE.offer_resumption_backup("/private/runtime",checkpoint,receipt,
+            lambda _:"",boundary,backup))
+        backup.assert_not_called()
+
+    def test_backup_failure_does_not_swallow_terminal_browser_boundary(self):
+        from unittest.mock import Mock
+        receipt={"slot":MOD.SLOT,"size":MOD.SIZE,"sha":"a"*64}
+        backup=Mock(side_effect=RuntimeError("synthetic optional backup failure"))
+        boundary=Mock(side_effect=[None,RuntimeError("terminal isolation failure")])
+        with self.assertRaisesRegex(RuntimeError,"terminal isolation failure"):
+            PROBE.offer_resumption_backup("/private/runtime",pathlib.Path("/private/actual.sav"),
+                receipt,lambda _:"/private/new.zip",boundary,backup)
+        self.assertEqual(backup.call_count,1)
+
     def test_browser_local_resume_request_boundary(self):
         origin = "http://127.0.0.1:12345"
         for url, method, expected in (

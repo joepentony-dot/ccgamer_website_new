@@ -103,6 +103,16 @@ audio_diagnostics = importlib.util.module_from_spec(audio_spec)
 audio_spec.loader.exec_module(audio_diagnostics)
 
 
+def recorded_backup_manifest(selection):
+    """Use the existing pinned 220ms manifest for this optional backup session."""
+    recorded = REPO / "docs/ai-work/colditz-boxedwine-164-keypad-audio220-candidate.json"
+    expected = recorded.read_bytes()
+    with Path(selection).open("rb") as stream:
+        if stream.read(len(expected) + 1) != expected:
+            raise ValueError("Resumption backup requires the exact recorded 220ms runtime manifest")
+    return recorded
+
+
 def private_host_command(args):
     if bool(args.preload_generated_save) != bool(args.save_sha256):
         raise ValueError("Provide both the private generated save and its independently recorded SHA-256")
@@ -112,6 +122,13 @@ def private_host_command(args):
         raise ValueError("Save transfer requires a private headed manual qualification")
     if getattr(args, "export_generated_save", None) and (not args.manual or not args.browser_local_folder):
         raise ValueError("Checkpoint export requires private manual browser-local-folder qualification")
+    manifest = args.manifest
+    if getattr(args, "offer_resumption_backup", False):
+        if not getattr(args, "export_generated_save", None):
+            raise ValueError("Resumption backup requires explicit manual checkpoint export")
+        # The private host receives the same fixed manifest as the existing
+        # portable backup tool, not a separately selectable candidate.
+        manifest = recorded_backup_manifest(manifest)
     if args.experimental_drop_guard and not args.experimental_audio:
         raise ValueError("Drop guard trial requires explicit experimental audio mode")
     if args.browser_local_folder:
@@ -120,11 +137,11 @@ def private_host_command(args):
         if not args.experimental_drop_guard or not args.experimental_audio:
             raise ValueError("Browser-local folder mode requires explicit audio and drop guard opt-in")
         return ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
-                "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime), str(args.manifest)]
+                "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime), str(manifest)]
     return ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
             ("--reviewed-runtime-drop-guard-rehearsal" if args.experimental_drop_guard else
              "--reviewed-runtime-audio-rehearsal" if args.experimental_audio else
-             "--reviewed-runtime-rehearsal"), str(args.original), str(args.runtime), str(args.manifest)]
+             "--reviewed-runtime-rehearsal"), str(args.original), str(args.runtime), str(manifest)]
 
 
 @contextmanager
@@ -572,7 +589,7 @@ def await_checkpoint_boundary(verify_boundary, operator):
                 return False
 
 
-def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
+def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary, *, on_preserved=None):
     """Retry the same verified immutable snapshot; never ask for another guest Save.
 
     The bytes stay in local process memory only until success or explicit skip.
@@ -585,15 +602,22 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
             return None
         try:
             if linked is not None:
-                return save_transfer.confirm_linked_checkpoint(
+                receipt = save_transfer.confirm_linked_checkpoint(
                     prepared[0], data, sha, REPO, prepared=prepared, linked=linked)
-            return save_transfer.preserve_checkpoint(
-                prepared[0], data, sha, REPO, prepared=prepared)
+            else:
+                receipt = save_transfer.preserve_checkpoint(
+                    prepared[0], data, sha, REPO, prepared=prepared)
         except save_transfer.UnverifiedLinkedCheckpoint as exc:
             linked = exc.linked
             print("Private export preservation failed:", type(exc).__name__, str(exc))
         except (OSError, ValueError) as exc:
             print("Private export preservation failed:", type(exc).__name__, str(exc))
+        else:
+            # Expose the successful selected target to a caller only after
+            # its receipt. Retargeted or confirmed-link retries use this path.
+            if on_preserved is not None:
+                on_preserved(prepared[0], receipt)
+            return receipt
         action = ("verify the already-linked checkpoint without creating another file"
                   if linked is not None else "retry the same destination")
         retry = operator(f"Verified snapshot retained in memory. Enter to {action}, "
@@ -606,6 +630,49 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary):
     return None
 
 
+def offer_resumption_backup(runtime, checkpoint, receipt, operator, verify_boundary, backup):
+    """Offer a full private continuation bundle after a verified local Save.
+
+    The operator selects each new durable ZIP. The existing acquisition
+    helper independently verifies all eight pins and refuses replacement.
+    A missing or failed backup does not invalidate the preserved save.
+    """
+    while True:
+        target = operator("Optional portable backup: enter a NEW private durable .zip path "
+                          "for this checkpoint and the exact runtime, or Enter to skip: ").strip()
+        if not target:
+            return False
+        if not await_checkpoint_boundary(verify_boundary, operator):
+            return False
+        try:
+            result = backup(runtime, checkpoint, receipt["sha"], Path(target))
+            verified = result.get("allPinsLocated") is True
+        except Exception as exc:
+            # This is an optional local backup, not a guest boundary. A
+            # failure must not prompt another in-game Save or hide a
+            # separate browser failure; report the class without paths.
+            print("Private portable backup failed:", type(exc).__name__)
+            verified = False
+        # Local copying has no guest interaction. Recheck the browser before
+        # continuing to the next gameplay interval, even after failure.
+        if not await_checkpoint_boundary(verify_boundary, operator):
+            print("Private backup browser-boundary recheck incomplete; no new qualification claimed.")
+            return False
+        if verified:
+            print("Exact portable private resumption backup verified (seven runtime files and the preserved save).")
+            return True
+        print("Private backup not verified; the existing checkpoint is unchanged. "
+              "Select a different new private target or skip.")
+
+
+def load_resumption_backup():
+    spec = importlib.util.spec_from_file_location(
+        "colditz_runtime_backup", REPO / "scripts/colditz-acquire-boxedwine.py")
+    acquisition = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(acquisition)
+    return acquisition.backup_recorded_resumption
+
+
 def run(args):
     from PIL import Image
     from playwright.sync_api import sync_playwright, expect
@@ -613,6 +680,7 @@ def run(args):
     perf_probe = importlib.util.module_from_spec(perf_spec)
     perf_spec.loader.exec_module(perf_probe)
     command = private_host_command(args)
+    backup = load_resumption_backup() if getattr(args, "offer_resumption_backup", False) else None
     prepared_export = (save_transfer.prepare_export_target(args.export_generated_save, REPO)
                        if args.export_generated_save else None)
     save_bytes = (save_transfer.verify_generated_save(args.preload_generated_save, args.save_sha256)
@@ -730,6 +798,12 @@ def run(args):
                         print("Fullscreen and returned-windowed host scheduling observations:", result)
                         print("Incomplete intervals are not comparable; visual game, controller and audio acceptance remain manual.")
                     if prepared_export is not None:
+                        saved_target = None
+
+                        def remember_preserved(path, _receipt):
+                            nonlocal saved_target
+                            saved_target = path
+
                         target = prepared_export
                         previous_sha = args.save_sha256
                         while target is not None:
@@ -746,7 +820,8 @@ def run(args):
                                 continue
                             try:
                                 receipt = preserve_verified_snapshot(
-                                    target, data, sha, operator, lambda: evidence.verify_boundary(page))
+                                    target, data, sha, operator, lambda: evidence.verify_boundary(page),
+                                    on_preserved=remember_preserved if backup is not None else None)
                             finally:
                                 # Do not retain private bytes beyond this export attempt.
                                 data = None
@@ -755,6 +830,13 @@ def run(args):
                             previous_sha = receipt["sha"]
                             print("Private original-slot snapshot preserved:", receipt)
                             print("Record genuine HUD/ordinary Load separately; this is not a gameplay or victory pass.")
+                            if backup is not None:
+                                # The immutable in-memory snapshot has already
+                                # been dropped; re-read only the verified local
+                                # file via the bounded portable backup helper.
+                                offer_resumption_backup(args.runtime, saved_target, receipt, operator,
+                                                        lambda: evidence.verify_boundary(page), backup)
+                                saved_target = None
                             if audio_token is not None:
                                 # Existing checkpoint boundary, no extra
                                 # interaction with the guest or save bytes.
@@ -807,6 +889,8 @@ if __name__ == "__main__":
     parser.add_argument("--experimental-controller", action="store_true", help="Opt-in private standard-gamepad bridge controls")
     parser.add_argument("--preload-generated-save", type=Path, help="Private exact first-slot save from your own isolated session; only before Start")
     parser.add_argument("--export-generated-save", type=Path, help="Explicit new .sav path in existing private 0700 directory outside repository; manual original-game first-slot Save only")
+    parser.add_argument("--offer-resumption-backup", action="store_true",
+                        help="After each verified local manual export, offer a new private portable ZIP using the exact recorded runtime; no upload")
     parser.add_argument("--save-sha256", help="Independently recorded SHA-256 of that generated save")
     parser.add_argument("--sample-host-performance", action="store_true", help="Manual actual gameplay: measure desktop/mobile browser scheduling and sizing, not guest FPS")
     parser.add_argument("--sample-fullscreen-performance", action="store_true", help="Manual native fullscreen and return-to-windowed host scheduling; never resizes or synthesises fullscreen")
