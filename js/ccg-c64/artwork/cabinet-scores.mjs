@@ -593,7 +593,70 @@ export function readRadarRatRaceDisplay(machine){
   return {score,high:null};
 }
 
+// The Bruce Lee attract game can earn points. Require the single-player
+// selection, real play flags, a live falls counter and the player's binary
+// total. The blinking 1UP label can be blank. TOP is a separate field.
+export function readBruceLeeDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0x8000||regs?.[17]!==27||regs[22]!==24||
+     regs[24]!==50||![3,15,19,31].includes(regs[21])||
+     ram[0x104]!==1||ram[0x105]!==0||ram[0x10d]!==0x2c||ram[0x10e]!==1)return null;
+  const base=0x8c00;
+  for(const [offset,glyphs] of [
+    [44,ram[base+44]===0?[0,0,0,0]:[17,53,48,0]],
+    [54,[0,0,52,47,48,0]], [66,[0,0,38,33,44,44,51,0,16]]
+  ])if(!glyphs.every((g,i)=>ram[base+offset+i]===g))return null;
+  if(ram[base+75]<17||ram[base+75]>20)return null;
+  let score=0;
+  for(let i=48;i<54;i++){
+    const digit=ram[base+i]-16;
+    if(digit<0||digit>9||(colors[i]&15)!==0)return null;
+    score=score*10+digit;
+  }
+  if(score!==ram[0x4375]*65536+ram[0x4376]*256+ram[0x4377])return null;
+  return {score,high:null};
+}
+
+// Bubble Bobble alternates screen banks. Read 1UP from the displayed
+// screen only. The first single-player credit leaves 9 on the counter.
+// Check the play state, rounds 1–3 and the packed score (in tens).
+export function readBubbleBobbleDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0x4000||regs?.[17]!==27||regs[22]!==216||
+     ![64,82].includes(regs[24])||regs[21]!==255||
+     ram[0x12]!==0x88||ram[0x13]!==0x28||ram[0x14]!==255||
+     ram[0xab]!==8||ram[0x10]>2||ram[0x409]!==ram[0x10])return null;
+  const base=regs[24]===64?0x5000:0x5400;
+  for(const [offset,glyphs] of [
+    [195,[1,53,48]], [475,[2,53,48]], [513,[32,32,32,32,32,0,0]],
+    [755,[52,47,48]], [953,[35,50,37,36,41,52,51]], [996,[9]]
+  ])if(!glyphs.every((g,i)=>ram[base+offset+i]===g))return null;
+  // The lives strip is replaced by GAME OVER before the numbers clear.
+  let lives=0;
+  for(let i=317;i<=319;i++){
+    if(ram[base+i]===29)lives++;
+    else if(lives||ram[base+i]!==32)return null;
+  }
+  let score=0;
+  for(let i=0;i<7;i++){
+    const pair=ram[0x400+(i>>1)];
+    const digit=i===6?0:i%2?pair&15:pair>>4;
+    const glyph=i<5&&score===0&&digit===0?32:digit;
+    if(digit>9||ram[base+233+i]!==glyph||(colors[233+i]&15)!==5)return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["bruce-lee",{id:"owner-crt-more-bruce-lee",sha256:"d694c167b227a734cced2ae8875c34c602e098e075c52c87f2d001ba6fceb39b",
+    bytes:90352,read:readBruceLeeDisplay,label:"PLAYER 1",highLabel:null}],
+  ["bubble-bobble",{id:"owner-crt-more-bubble-bobble",sha256:"4f067af34ff38792d2fa290d60abb5b8a3f4f1579eb3485a5a796916bd21600f",
+    bytes:82144,read:readBubbleBobbleDisplay,label:"PLAYER 1",highLabel:null}],
   ["bomb-jack",{id:"owner-crt-more-bomb-jack",sha256:"03e93900413cc785e4e45a94a43b25e4e97da035477f1ce6989c8a480c6937b9",
     bytes:90352,read:readBombJackDisplay,label:"GAME SCORE",highLabel:null}],
   ["radar-rat-race",{id:"owner-crt-radar-rat-race",sha256:"d42eb347789689daab789adc0b5501b4453413744a261ea177c4fad624e8d835",
