@@ -1,3 +1,7 @@
+## 29 December 2026 · #3490 reconciliation on published cabinet batch 2
+
+Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509, with exact Pages and published cabinet coverage reported at 11:40 GMT. All 20 local readers published; 8/10 push workflows observed successful, remaining Dungeon Full 52510575407 and Lighthouse 52510575530 not yet accepted. Candidate retains all current main runtime and test changes including R508 shop timing, original 19-path community scope, three-vote chart threshold, public-code v374 and matching exact Arena test assertion. Require predecessor acceptance, fresh exact-head checks, independent code/security and readiness reviews, protected expected-head squash and published verification. £0.
+
 ## 28 December 2026 · Cabinet score and launch candidate
 
 Generator scripts/link-c64-emulator-games.js pins Sierra Crossfire, Dropzone, Paradroid, Aztec Challenge (ordinary CRT only) and Uridium to their specific approved editions. Crossfire page, play-links.json and /play/crossfire/ regenerated consistently. Five-route sample passes direct and short-link verification. Full canonical generation and hosted launch validation required before release.
