@@ -909,10 +909,13 @@ def run(args):
                     if args.sample_host_performance:
                         operator("Enter actual gameplay first, then press Enter here and return focus to the windowed browser within 30 seconds for host sizing measurements (not guest FPS). Keep the browser focused until the samples finish: ")
                         result = perf_probe.sample_manual_host_performance(
-                            page, lambda: evidence.verify_boundary(page))
+                            page, lambda: evidence.verify_boundary(page), operator=operator)
                         print("Host browser samples (complete intervals only are comparable):", result)
                         if not result["available"]:
                             print("Exit fullscreen if active; continue manual gameplay/save qualification.")
+                        if result.get("viewportRestoration") not in (None, "restored"):
+                            print("Original controlled viewport not confirmed restored; "
+                                  "continue manual play/save without a host-sizing acceptance claim.")
                         print("These samples measure browser scheduling, not actual guest FPS or input/audio latency.")
                     if args.sample_fullscreen_performance:
                         # Explicit manual fullscreen only; this never clicks the

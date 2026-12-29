@@ -2313,6 +2313,129 @@ class PerformanceEvidence(unittest.TestCase):
         self.assertEqual(page.timeline[-1], "boundary")
         self.assertNotIn("private diagnostic details", repr(receipt))
 
+    def test_interrupted_mobile_resize_offers_windowed_restoration(self):
+        class Interrupted(FakePage):
+            def __init__(self):
+                super().__init__({"complete": True, "reason": "complete"})
+                self.timeline = []
+            def evaluate(self, expression):
+                if expression == PROBE.WINDOWED_FOREGROUND_JS:
+                    return {"visible": True, "focused": True, "fullscreen": self.fullscreen}
+                return super().evaluate(expression)
+            def set_viewport_size(self, size):
+                self.assert_windowed()
+                self.timeline.append(("resize", size))
+                super().set_viewport_size(size)
+            def assert_windowed(self):
+                if self.fullscreen:
+                    raise AssertionError("Never resize a fullscreen page")
+            def wait_for_timeout(self, _):
+                if self.viewport_size == {"width": 390, "height": 844}:
+                    self.fullscreen = True
+
+        for outcome in ("restore", "skip", "still-fullscreen", "unknown", "isolation-failed"):
+            with self.subTest(outcome=outcome):
+                page = Interrupted()
+                def operator(prompt):
+                    self.assertIn("original windowed viewport", prompt)
+                    self.assertTrue(page.fullscreen)
+                    self.assertEqual(page.viewport_size, {"width": 390, "height": 844})
+                    page.timeline.append("operator")
+                    if outcome == "skip":
+                        return "skip"
+                    if outcome != "still-fullscreen":
+                        page.fullscreen = False
+                    if outcome == "unknown":
+                        page.evaluate = lambda _: None
+                    return ""
+                def verify():
+                    page.timeline.append("boundary")
+                    if outcome == "isolation-failed" and "operator" in page.timeline:
+                        raise RuntimeError("terminal isolation failure")
+                if outcome == "isolation-failed":
+                    with self.assertRaisesRegex(RuntimeError, "terminal isolation failure"):
+                        PROBE.sample_manual_host_performance(page, verify, operator=operator)
+                    self.assertEqual(page.viewport_size, {"width": 390, "height": 844})
+                    continue
+                receipt = PROBE.sample_manual_host_performance(page, verify, operator=operator)
+                self.assertFalse(receipt["samples"][-1]["complete"])
+                self.assertEqual(receipt["samples"][-1]["reason"], "fullscreen-active")
+                self.assertEqual(page.timeline[-1], "boundary")
+                if outcome == "restore":
+                    self.assertEqual(receipt["viewportRestoration"], "restored")
+                    self.assertEqual(page.viewport_size, {"width": 900, "height": 600})
+                    self.assertEqual(page.sizes[-1], {"width": 900, "height": 600})
+                    self.assertGreater(page.timeline.index(("resize", {"width": 900, "height": 600})),
+                                       page.timeline.index("operator"))
+                else:
+                    self.assertEqual(receipt["viewportRestoration"],
+                                     {"skip": "declined", "still-fullscreen": "fullscreen-active",
+                                      "unknown": "fullscreen-observation-unavailable"}[outcome])
+                    self.assertEqual(page.viewport_size, {"width": 390, "height": 844})
+                    self.assertEqual(len(page.sizes), 2)
+
+        page = Interrupted()
+        receipt = PROBE.sample_manual_host_performance(page, lambda: None)
+        self.assertEqual(receipt["viewportRestoration"], "operator-required")
+        self.assertEqual(page.viewport_size, {"width": 390, "height": 844})
+
+    def test_interrupted_viewport_restoration_requires_exact_readback(self):
+        original = {"width": 900, "height": 600}
+        mobile = {"width": 390, "height": 844}
+        for scenario in ("already-restored", "resize-no-effect", "resize-failure", "fullscreen-reentered"):
+            with self.subTest(scenario=scenario):
+                page = FakePage({})
+                page.viewport_size = original if scenario == "already-restored" else mobile
+                def attempt(size):
+                    page.sizes.append(size)
+                    if scenario == "resize-failure":
+                        raise RuntimeError("private browser detail")
+                    if scenario == "fullscreen-reentered":
+                        page.viewport_size = size
+                        page.fullscreen = True
+                page.set_viewport_size = attempt
+                status = PROBE.restore_interrupted_windowed_viewport(
+                    page, original, lambda _: "", lambda: None)
+                self.assertEqual(status, {
+                    "already-restored": "restored",
+                    "resize-no-effect": "windowed-restoration-unconfirmed",
+                    "resize-failure": "windowed-restoration-unavailable",
+                    "fullscreen-reentered": "windowed-restoration-unconfirmed",
+                }[scenario])
+                self.assertEqual(len(page.sizes), 0 if scenario == "already-restored" else 1)
+
+    @unittest.skipUnless(os.environ.get("COLDITZ_NATIVE_PERF_FIXTURE"), "optional synthetic Chromium qualification")
+    def test_native_restore_mobile_viewport_after_operator_fullscreen_exit(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = launch_native_chromium(playwright)
+            try:
+                original = {"width": 900, "height": 600}
+                mobile = {"width": 390, "height": 844}
+                page = browser.new_page(viewport=original)
+                page.set_content("""<button id="enter">Fullscreen</button>
+                  <div class="emscripten_border"><canvas width="640" height="480"></canvas>
+                  <button id="exit">Exit</button></div>
+                  <script>
+                    document.querySelector('#enter').onclick=()=>document.querySelector('.emscripten_border').requestFullscreen();
+                    document.querySelector('#exit').onclick=()=>document.exitFullscreen();
+                  </script>""")
+                page.set_viewport_size(mobile)
+                page.click("#enter")
+                page.wait_for_function("() => !!document.fullscreenElement")
+                self.assertEqual(page.viewport_size, mobile)
+                def operator(_):
+                    self.assertTrue(page.evaluate("() => !!document.fullscreenElement"))
+                    page.click("#exit")
+                    page.wait_for_function("() => !document.fullscreenElement")
+                    return ""
+                self.assertEqual(PROBE.restore_interrupted_windowed_viewport(
+                    page, original, operator, lambda: None), "restored")
+                self.assertFalse(page.evaluate("() => !!document.fullscreenElement"))
+                self.assertEqual(page.viewport_size, original)
+            finally:
+                browser.close()
+
     def test_manual_windowed_state_observation_cannot_implicitly_activate_sampling(self):
         from unittest.mock import patch
         from playwright.sync_api import Error

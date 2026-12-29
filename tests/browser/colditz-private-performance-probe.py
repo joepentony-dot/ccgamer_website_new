@@ -364,12 +364,44 @@ def sample_host_performance(page, *, require_foreground=False):
     finally:
         # The browser may have entered fullscreen during a sample. Avoid
         # resizing even to the original size until the operator has exited.
-        if resized and not page.is_closed() and not page.evaluate("() => !!document.fullscreenElement"):
+        if resized and not page.is_closed() and page.evaluate("() => !!document.fullscreenElement") is False:
             page.set_viewport_size(initial)
     return results
 
 
-def sample_manual_host_performance(page, verify_boundary):
+def restore_interrupted_windowed_viewport(page, initial, operator, verify_boundary):
+    """Offer explicit recovery of a test resize deferred by fullscreen.
+
+    Do not silently resize an active fullscreen surface, request fullscreen
+    exit, or force focus. A receipt describes only the controlled viewport,
+    not guest rendering. All browser calls remain on the owning thread.
+    """
+    if operator is None:
+        return "operator-required"
+    choice = operator("The sizing test could not restore the original windowed viewport. "
+                      "Exit fullscreen normally, then press Enter here to restore it, "
+                      "or type 'skip' to keep playing without restoration: ").strip()
+    verify_boundary()
+    if choice != "":
+        return "declined"
+    try:
+        fullscreen = page.evaluate("() => !!document.fullscreenElement")
+        if type(fullscreen) is not bool:
+            return "fullscreen-observation-unavailable"
+        if fullscreen:
+            return "fullscreen-active"
+        if page.viewport_size != initial:
+            page.set_viewport_size(initial)
+        # A readback of the configured size and windowed state is needed.
+        # A successful resize call alone is not a restoration receipt.
+        if page.evaluate("() => !!document.fullscreenElement") is not False:
+            return "windowed-restoration-unconfirmed"
+        return "restored" if page.viewport_size == initial else "windowed-restoration-unconfirmed"
+    except Exception:
+        return "windowed-restoration-unavailable"
+
+
+def sample_manual_host_performance(page, verify_boundary, *, operator=None):
     """Wait for normal operator focus, then measure windowed host geometry.
 
     No forced focus, activation, fullscreen, guest input or visibility change.
@@ -403,11 +435,23 @@ def sample_manual_host_performance(page, verify_boundary):
         # Do not wrap this independent boundary check in the diagnostic
         # exception handler. A late failure must stop the private session.
         verify_boundary()
+        initial = page.viewport_size
+        # Preserve our own copy of the configured viewport before sampling.
+        if initial is not None:
+            initial = dict(initial)
         try:
             result = {"available": True,
                       "samples": sample_host_performance(page, require_foreground=True)}
         except Exception:
             result = unavailable("host-sample-unavailable")
+        # Fullscreen can interrupt the mobile sample, leaving a narrow
+        # configured viewport after normal fullscreen exit. The sampler
+        # correctly refuses an immediate restoration while fullscreen;
+        # offer a separate operator-approved, windowed-only restoration.
+        verify_boundary()
+        if initial is not None and page.viewport_size != initial:
+            result["viewportRestoration"] = restore_interrupted_windowed_viewport(
+                page, initial, operator, verify_boundary)
     verify_boundary()
     return result
 
