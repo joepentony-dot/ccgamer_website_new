@@ -605,9 +605,23 @@ def preserve_verified_snapshot(prepared, data, sha, operator, verify_boundary, *
     is observed again. A failed boundary never deletes an already-linked file.
     """
     linked = None
+    identity_reported = False
     while prepared is not None:
         if not await_checkpoint_boundary(verify_boundary, operator):
             return None
+        if not identity_reported:
+            # A terminal browser interruption can leave an intact local file
+            # while withholding its post-write qualification receipt. Preserve
+            # the independent, immutable snapshot identity BEFORE any disk
+            # dispatch, so the operator can locate/verify that file later.
+            # This is local terminal metadata only: no filename, save bytes,
+            # durable-file assertion, gameplay acceptance or upload.
+            save_transfer._require_verified_snapshot(data, sha)
+            print(f"Private snapshot identity: {len(data)} bytes, SHA-256 {sha} "
+                  "(not a durable-file or gameplay receipt). "
+                  "Keep this identity for private recovery if preservation is interrupted.",
+                  flush=True)
+            identity_reported = True
         def attempt_local_preservation():
             try:
                 if linked is not None:

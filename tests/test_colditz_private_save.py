@@ -1185,6 +1185,80 @@ class SaveBoundary(unittest.TestCase):
                 self.assertEqual(MOD.verify_generated_save(target,sha),data)
 
     @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_snapshot_identity_precedes_disk_dispatch_and_survives_terminal_failure(self):
+        from unittest.mock import patch
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            prepared=MOD.prepare_export_target(target,repo)
+            data=bytes(MOD.SIZE-1)+b"x"; sha=hashlib.sha256(data).hexdigest()
+            output=io.StringIO()
+            receipts=[]
+            def dispatch(operation):
+                # Before the potentially interruptible disk write, the owner
+                # must already have an independently computed identity.
+                line=output.getvalue()
+                self.assertIn(f"Private snapshot identity: {MOD.SIZE} bytes, SHA-256 {sha}",line)
+                self.assertIn("not a durable-file or gameplay receipt",line)
+                self.assertNotIn(str(target),line)
+                receipt,error=operation()
+                self.assertIsNone(error)
+                self.assertEqual(receipt["sha"],sha)
+                # Real local disk preservation succeeded, but the dispatcher
+                # observed a terminal failure before returning its result.
+                raise RuntimeError("terminal synthetic dispatch after local link")
+            with contextlib.redirect_stdout(output), patch.object(PROBE,"REPO",repo):
+                with self.assertRaisesRegex(RuntimeError,"terminal synthetic dispatch"):
+                    PROBE.preserve_verified_snapshot(prepared,data,sha,
+                        lambda _:self.fail("terminal failure must not prompt"),lambda:None,
+                        on_preserved=lambda *args:receipts.append(args),dispatch=dispatch)
+            self.assertEqual(receipts,[])
+            self.assertEqual(MOD.verify_generated_save(target,sha),data)
+            self.assertEqual(output.getvalue().count("Private snapshot identity:"),1)
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
+    def test_snapshot_identity_once_on_retry_and_never_for_invalid_or_blocked_snapshot(self):
+        from unittest.mock import patch
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder); repo=root/"repo"; repo.mkdir()
+            private=root/"private"; private.mkdir(mode=0o700)
+            target=private/"checkpoint.sav"
+            prepared=MOD.prepare_export_target(target,repo)
+            data=bytes(MOD.SIZE-1)+b"y"; sha=hashlib.sha256(data).hexdigest()
+            output=io.StringIO()
+            attempts=[]
+            def dispatch(operation):
+                attempts.append(True)
+                self.assertEqual(output.getvalue().count("Private snapshot identity:"),1)
+                if len(attempts)==1:
+                    return None,OSError("controlled local write interruption")
+                return operation()
+            with contextlib.redirect_stdout(output), patch.object(PROBE,"REPO",repo):
+                receipt=PROBE.preserve_verified_snapshot(prepared,data,sha,
+                    lambda _:"",lambda:None,dispatch=dispatch)
+            self.assertEqual(receipt["sha"],sha)
+            self.assertEqual(len(attempts),2)
+            self.assertEqual(output.getvalue().count("Private snapshot identity:"),1)
+            for scenario in ("bad-digest","blocked-boundary"):
+                with self.subTest(scenario=scenario):
+                    output=io.StringIO()
+                    def boundary():
+                        if scenario=="blocked-boundary":
+                            raise RuntimeError("terminal isolation")
+                    with contextlib.redirect_stdout(output):
+                        with self.assertRaises((ValueError,RuntimeError)):
+                            PROBE.preserve_verified_snapshot(prepared,data,
+                                "0"*64 if scenario=="bad-digest" else sha,
+                                lambda _:self.fail("must not prompt"),boundary,
+                                dispatch=lambda _:self.fail("must not dispatch"))
+                    self.assertNotIn("Private snapshot identity:",output.getvalue())
+
+    @unittest.skipUnless(MOD.os.name=="posix", "POSIX private checkpoint host")
     def test_checkpoint_disk_sync_pumps_browser_and_terminal_dispatch_joins_write(self):
         from unittest.mock import patch
         import threading
