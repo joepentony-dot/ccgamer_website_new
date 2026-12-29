@@ -20,6 +20,18 @@ Owner approved R510 review and protected release after clearance. Replace face-c
 
 Local Node R415, R487, R491 quest suite, R499 jacket, R68 voice, R36, R51 and release ownership passed. Chromium 140 R492 desktop and mobile quest checks and five-size briefings passed (one parallel browser lost a startup promise, clean isolated rerun). R508 mobile shopping passed. Assisted touch checks covered four approaches, decline, native scrolling and accepting a campaign item quest. Partial checkout with mocked services, no physical phone. Require fresh main, Master Control coordination, independent reviews, complete CI, deployed identity and postpush verification. No spend or itch changes.
 
+## 29 December 2026 · #3493 integration on R509
+
+The base advanced to #3492 at 61bb7964727ef51901cb99d2ceb65ce137d4b379. Preserved the two shared logs and the entire R509 runtime. All other batch files match f2230ebdb8676742a72f034ee54d8183aa76e3fe, including the R508 shop test correction. Cabinet job 162413547001 passed all three 448-selection profiles and six keyboard sizes on that earlier head. Require fresh hosted checks, reviews, protected merge and public verification on the integrated head. Master Control coordinates #3493 ahead of the ratings cache reconciliation.
+
+## 29 December 2026 · Cabinet #3493 browser test correction
+
+Original dcb5cd5e85 passed 15/16 workflows, cabinet coverage at all three sizes, code, security and renewed review. Dungeon browser group 6 twice failed the Alchemist button geometry assertion after reopening. The test now waits for the existing panel animation to finish, preserving every assertion. The amended R508 test passed locally. All score code, gameplay, media and cache pins are unchanged from that candidate. Require fresh checks and reviews before Master Control releases the batch at £0.
+
+## 29 December 2026 · Cabinet score batch 2 awaiting release
+
+Bomb Jack and Radar Rat Race add two first-round local score displays to the 18 published with #3489. Branch development/cabinet-native-scores-batch2-20261229 starts on R508 e35077c928b343429d51a242443c93b3a1e5a99a. Both native replays, all six focused Chromium profiles and 42 score tests passed. See docs/ai-work/cabinet-native-score-readers-2026-12-28.md. Master Control coordinates the approved £0 release after both reviews, hosted checks and predecessor verification. Keep the cache and its test aligned with the actual release order. This draft proposes v373 with #3490 targeting v372.
+
 ## 29 December 2026 · R509 #3492 training event regression
 
 On 50871662e3 the code, security and ready reviews cleared. Both Node jobs stopped at R415 line 141, which required the retired two-flag AND expression. Reproduced locally, then tested the actual room-event countdown under all eight combinations of run, world and host markers. R415 passed including 180 generated-floor contracts, resident, inventory and dialogue checks. R492 late events passed all event bands. No runtime changes. Fresh reviews and hosted qualification required before the approved protected release.
@@ -3554,3 +3566,8 @@ Keep #2705 draft and unmerged. Main has advanced beyond the earlier checkpoint; 
 - Crossfire starts independently of member-service latency and supports another ranked attempt after the previous receipt settles. The focused Arena Node suite passed. Public activation still depends on the HelioHost release. See [the Arena workstream](ai-work/high-score-arena-crossfire.md).
 
 - Dropzone now has an approved-board and opt-in GAME OVER submission candidate on the same PR. Backend source PR #16 merged with independent per-game release flags. The HelioHost runtime and public release are pending.
+
+## 29 December 2026 · R510 #3494 integration after #3493
+
+Preserve the reviewed R510 source from 1834155e9f, combine the shared records and keep #3493 c9f1ef9d6c including the R508 shop reopening test and v373 cache. The earlier focused Chromium job lost the page during quest training launch. Its isolated retry 162450367953 passed including desktop, portrait and five touch sizes. Check all current results, exact reviews, prior deployment and release slot before merging. R511 #3495 (694f4c3313) is a separate dependent draft with owner approval for protected release only after R510 is verified live. Apply only its delta after the squash. No access or distribution changes. £0.
+

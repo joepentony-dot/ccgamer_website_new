@@ -109,6 +109,8 @@ try{
     await page.evaluate(()=>openShop(host.shops.find(s=>s.v142Alchemist||s.title?.includes("ALCHEMIST")),p1));
     await settle();
     assert.equal(await view.evaluate(v=>v.scrollTop),0);
+    // Reopening restarts the panel scale animation. Measure the next touch target at full size.
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector("#shop-panel .shop-panel-card")).transform==="none");
   }
   await page.locator('[data-shop-buy="banishment"]').tap();
   assert.match(await page.locator("#shop-status").innerText(),/ESSENCE/i);

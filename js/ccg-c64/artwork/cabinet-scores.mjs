@@ -543,7 +543,61 @@ export function readCommandoDisplay(machine){
   return {score,high:null};
 }
 
+// Bomb Jack keeps the final digits and packed points after the play IRQ exits.
+// Only round 01 has been qualified on this cartridge.
+export function readBombJackDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0x4000||regs?.[17]!==27||regs[22]!==216||
+     regs[24]!==66||regs[21]!==255||regs[32]!==0||regs[33]!==0||
+     ram[0x314]!==0x2d||ram[0x315]!==0x16)return null;
+  const base=0x5000;
+  for(const [offset,glyphs] of [
+    [112,[11,20,15,17,14]], [351,[17,15,18,16,13,32,0,1]],
+    [471,[19,12,32,11,20,15,17,14]]
+  ])if(!glyphs.every((g,i)=>ram[base+offset+i]===g))return null;
+  let score=0;
+  for(let i=0;i<6;i++){
+    const digit=ram[base+192+i],pair=ram[0x122f+(i>>1)];
+    if(digit>9||digit!==(i%2?pair&15:pair>>4)||(colors[192+i]&15)!==1)return null;
+    score=score*10+digit;
+  }
+  return {score,high:null};
+}
+
+// Radar Rat Race shows the old score even on the title. Require the live
+// first-round maze and a complete facing animation, excluding collisions.
+export function readRadarRatRaceDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0||regs?.[17]!==27||regs[22]!==8||
+     regs[24]!==30||regs[21]!==15||regs[32]!==6||regs[33]!==1||
+     ram[0x314]!==255||ram[0x315]!==255||ram[0x209]!==6)return null;
+  const base=0x400,rat=ram[base+451];
+  if(![64,68,72,76].includes(rat)||ram[base+452]!==rat+1||
+     ram[base+491]!==rat+2||ram[base+492]!==rat+3)return null;
+  for(const [offset,glyphs] of [
+    [43,[20,9,13,5,32,58]], [183,[19,3,15,18,5]], [352,[14,5,24,20]],
+    [392,[13,5,1,12]], [752,[18,15,21,14,4]], [796,[49]]
+  ])if(!glyphs.every((g,i)=>ram[base+offset+i]===g))return null;
+  let score=0;
+  for(let i=223;i<=230;i++){
+    const code=ram[base+i];
+    if((colors[i]&15)!==6)return null;
+    if(i<=228&&code===32&&score===0)continue;
+    if(code<48||code>57||(i<=228&&score===0&&code===48)||(i>=229&&code!==48))return null;
+    score=score*10+code-48;
+  }
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["bomb-jack",{id:"owner-crt-more-bomb-jack",sha256:"03e93900413cc785e4e45a94a43b25e4e97da035477f1ce6989c8a480c6937b9",
+    bytes:90352,read:readBombJackDisplay,label:"GAME SCORE",highLabel:null}],
+  ["radar-rat-race",{id:"owner-crt-radar-rat-race",sha256:"d42eb347789689daab789adc0b5501b4453413744a261ea177c4fad624e8d835",
+    bytes:8272,read:readRadarRatRaceDisplay,label:"GAME SCORE",highLabel:null}],
   ["commando",{id:"owner-crt-more-commando",sha256:"7a63ec284863e5201f1843c88d85f27311c4623cdb21af2f87148b77be90d7df",
     bytes:90352,read:readCommandoDisplay,label:"GAME SCORE",highLabel:null}],
   ["arkanoid",{id:"owner-crt-more-arkanoid",sha256:"9a4a94db737546c13473dbe7d772aa8fb85b878b534e9397e4fa60db336a5040",
