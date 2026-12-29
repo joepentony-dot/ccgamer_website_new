@@ -2425,6 +2425,35 @@ function r492LateRoomEvent(roll){
   }
   return r507DisperseSearch(living);
 }
+// An unused late event can reveal one recovery cache for a wounded
+// survivor without a potion. Collection remains with the ordinary pickup owner.
+function r507RestorationCache(living){
+  if(Number(run.floor)<13||Number(run.floor)>15||host.r507RestorationCacheIssued||
+    (host.items||[]).some(i=>i?.id===`r507-restoration-cache-${run.floor}`))return false;
+  const needy=living.filter(p=>Number.isInteger(p.health)&&Number.isInteger(p.maxHealth)&&
+    p.health>0&&p.maxHealth>0&&p.health<=Math.floor(p.maxHealth/2)&&
+    Number.isInteger(p.x)&&Number.isInteger(p.y)&&Array.isArray(p.inventory)&&
+    !p.inventory.some(i=>i?.kind==="potion"));
+  if(!needy.length||!Array.isArray(host.items))return false;
+  const q=r507SupplySpot(needy);
+  if(!q)return false;
+  host.items.push({id:`r507-restoration-cache-${run.floor}`,...q,kind:"potion",active:true,title:"Lost Apothecary's Potion"});
+  host.r507RestorationCacheIssued=true;
+  showToast("LOST APOTHECARY'S CACHE","A restoration potion has been uncovered in a previously visited, reachable room. Collect it before using it.","green",6500);
+  return true;
+}
+// Both supply events use the same bounded, reachable ordinary-room owner.
+function r507SupplySpot(living){
+  const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);
+  if(!rooms.length||!living.length)return null;
+  const first=Math.floor(Math.random()*rooms.length);
+  for(let i=0;i<Math.min(3,rooms.length);i++){
+    const room=rooms[(first+i)%rooms.length],origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
+    const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);
+    if(q)return q;
+  }
+  return null;
+}
 // Late-floor patrols can lose a distant trail. Let the canonical AI own the
 // actual search-to-idle transition and immediate reacquisition on sight.
 function r507OrdinaryPatrol(e){
@@ -2459,23 +2488,14 @@ function updateRoomEvents(dt){
   if(r<.25){const live=(host.generators||[]).filter(g=>g?.alive===true&&g.powered===true&&/^gen\d+$/.test(String(g.id))&&g.roomId!==host.sigilRoomId&&Number.isFinite(g.spawnCooldown)&&g.spawnCooldown>0);if(live.length){live[Math.floor(Math.random()*live.length)].spawnCooldown=0;showToast("MONSTER NEST AWAKENS","A generator somewhere on the floor has accelerated its next spawn.","red",6500);try{window.CCGLostSizzlerVoice?.say?.("uneasySound")}catch(_){ }}}
   else if(r<.5){run.alert=Math.min(100,run.alert+18);showToast("PATROL SHIFT","You hear several doors and hurried footsteps. Dungeon alert has increased.","red",6500);for(const e of (host.enemies||[]).filter(e=>r507OrdinaryPatrol(e)&&e.aiState==="idle").slice(0,4)){e.aiState="search";e.searchMs=3500}}
   else if(r<.72){
-    const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);
     const living=localPlayers().filter(p=>p&&p.health>0&&Number.isInteger(p.x)&&Number.isInteger(p.y));
-    if(rooms.length&&living.length){
-      const first=Math.floor(Math.random()*rooms.length);
-      // A blocked random first room must not waste a supply event when a
-      // nearby candidate is reachable. Bound the full path-search budget.
-      for(let i=0;i<Math.min(3,rooms.length);i++){
-        const room=rooms[(first+i)%rooms.length],origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
-        const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);
-        if(!q)continue;
-        host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});
-        showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500);
-        break;
-      }
+    const q=r507SupplySpot(living);
+    if(q){
+      host.items.push({id:`supply-${Date.now()}`,...q,kind:"ammo",active:true,title:"Emergency Ammo Cache"});
+      showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500);
     }
   }
-  else if(r492LateRoomEvent(r)){/* handled by the bounded late-floor event owner */}
+  else if(r492LateRoomEvent(r)||r507RestorationCache(localPlayers().filter(p=>p&&p.health>0))){/* handled by the bounded late-floor event owner */}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }
 function processAchievements(){if(!run)return;PGR.checkAchievements(run,p1);const a=run.achievementQueue.shift();if(a)showToast("ACHIEVEMENT UNLOCKED",a.title,"gold",7600)}

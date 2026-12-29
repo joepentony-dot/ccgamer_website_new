@@ -196,3 +196,44 @@ for(const mark of [s=>s.run.tutorialSandbox=true,s=>s.world.r413Training=true,s=
  }
 }
 console.log("R507 independent training ownership freezes all eight campaign event bands PASS");
+
+ // R507: new recovery event uses real pickup ownership and an eligible
+ // survivor's reachable route, never a direct heal or inventory grant.
+ const needy=s=>{s.run.floor=13;Object.assign(s.players[0],{health:3,maxHealth:6,armor:4,gold:9,torchMs:10000,inventory:[{kind:"torch",qty:2}]});};
+ for(const floor of [13,14,15])for(const roll of [.80,.97,.99,.99999]){
+  a=scenario(roll,s=>{needy(s);s.run.floor=floor;if(roll===.97)s.players[0].armor=12;});
+  assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);
+  assert.deepEqual(a.host.items,[{id:"r507-restoration-cache-"+floor,x:2,y:2,kind:"potion",active:true,title:"Lost Apothecary's Potion"}]);
+  assert.equal(a.host.r507RestorationCacheIssued,true);
+  assert.equal(a.players[0].health,3);assert.equal(a.players[0].gold,9);assert.equal(a.players[0].armor,roll===.97?12:4);
+  assert.equal(a.players[0].torchMs,10000);assert.deepEqual(a.players[0].inventory,[{kind:"torch",qty:2}]);
+  assert.equal(a.host.revision,1);assert.equal(a.run.alert,40);
+ }
+ for(const reject of [
+  s=>s.run.floor=12,s=>s.run.floor=16,s=>s.players[0].health=4,s=>s.players[0].health=0,
+  s=>s.players[0].maxHealth=NaN,s=>s.players[0].inventory.push({kind:"potion",qty:1}),
+  s=>delete s.players[0].inventory,s=>s.players[0].x=NaN,s=>s.host.r507RestorationCacheIssued=true,
+  s=>s.host.items.push({id:"r507-restoration-cache-13",active:false}),s=>s.host.enteredRoomIds=[],
+  s=>s.world.rooms[0].optional=true,s=>s.world.rooms[0].sanctuary=true,s=>s.world.rooms[0].sigilRoom=true,
+  s=>s.world.rooms[0].dangerous=true,s=>s.world.rooms[0].dedicatedHazard=true,s=>s.world.exitRoomId=0,
+  s=>s.unreachable=true,s=>s.wrongRoom=true
+ ]){
+  a=scenario(.99,s=>{needy(s);reject(s);});
+  assert.ok(!a.messages.includes("LOST APOTHECARY'S CACHE"));
+  assert.ok(!a.host.items.some(i=>i.kind==="potion"&&i.active));
+ }
+ for(const protect of [...locks,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},s=>s.world.r413Training=true]){
+  a=scenario(.99,s=>{needy(s);protect(s);});
+  assert.deepEqual(a.messages,[]);assert.equal(a.host.items.length,0);assert.equal(a.host.nextEvent,1);
+ }
+ a=scenario(.99,s=>{needy(s);s.host.enemies=[distant("e0")];});
+ assert.deepEqual(a.messages,["PATROLS LOSE THE TRAIL"]);assert.equal(a.host.items.length,0);
+ a=scenario(.72,s=>needy(s));assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.host.items.length,0);
+ a=scenario(.80,s=>{needy(s);s.host.generators=[gen("gen0",4000)];});assert.deepEqual(a.messages,["NEST DORMANCY"]);assert.equal(a.host.items.length,0);
+ a=scenario(.88,s=>needy(s));assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.equal(a.host.items.length,0);
+ a=scenario(.97,s=>needy(s));assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.host.items.length,0);
+ a=scenario(.99,s=>{needy(s);s.players[0].health=6;s.players.push({id:"P2",x:1,y:1,health:2,maxHealth:6,inventory:[]});});
+ assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);assert.equal(a.players[1].health,2);
+ a=scenario(.99,s=>{needy(s);s.players[0].inventory.push({kind:"potion",qty:1});s.players.push({id:"P2",x:1,y:1,health:2,maxHealth:6,inventory:[]});});
+ assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);assert.equal(a.host.items.length,1);
+ console.log("R507 lost apothecary reachable recovery cache PASS");
