@@ -7,7 +7,9 @@ is a byte-identity record, not an independent security/licence/gameplay review.
 Run outside the repository. A previously acquired Wine root, exact official
 archive or explicitly selected verified individual core files may be reused.
 A separate opt-in read-only archive locator checks the existing private
-resumption pins without acquiring, launching, or extracting anything.
+resumption pins without acquiring, launching, or extracting anything. A
+separate explicit POSIX private backup mode can preserve the exact recorded
+runtime and independently pinned original checkpoint locally, never uploaded.
 """
 import argparse
 import hashlib
@@ -15,6 +17,7 @@ import http.client
 import json
 import os
 import re
+import secrets
 import stat
 import struct
 import tempfile
@@ -474,15 +477,18 @@ def hash_resumption_member(archive, entry):
     return h.hexdigest()
 
 
+def recorded_resumption_manifest():
+    # Only the existing seven-member 220ms candidate qualifies. No caller
+    # override and no automatic creation of pins from supplied bytes.
+    manifest_path = (Path(__file__).resolve().parents[1] / "docs/ai-work/"
+                     "colditz-boxedwine-164-keypad-audio220-candidate.json")
+    return json.loads(manifest_path.read_text())
+
+
 def locate_resumption_archive(source, checkpoint_sha):
     if not isinstance(checkpoint_sha, str) or not SHA.fullmatch(checkpoint_sha):
         raise ValueError("An independently recorded checkpoint SHA-256 is required")
-    # Only the already reviewed seven-member 220ms manifest qualifies for
-    # resumption of this particular checkpoint. No caller-supplied runtime
-    # manifest and no automatic generation of pins from candidate bytes.
-    manifest_path = (Path(__file__).resolve().parents[1] / "docs/ai-work/"
-                     "colditz-boxedwine-164-keypad-audio220-candidate.json")
-    recorded = json.loads(manifest_path.read_text())
+    recorded = recorded_resumption_manifest()
     runtime = [{**item, "matches": []} for item in recorded["files"]]
     checkpoint = {"size": 100202, "sha256": checkpoint_sha, "matches": []}
     pins = runtime + [checkpoint]
@@ -559,6 +565,170 @@ def locate_resumption_archive(source, checkpoint_sha):
     return report
 
 
+
+def _resumption_path(value):
+    path = Path(value)
+    if ".." in path.parts:
+        raise ValueError("Select a canonical private path without aliases")
+    path = Path(os.path.abspath(path))
+    if path.resolve(strict=True) != path:
+        raise ValueError("Select a canonical private path without aliases")
+    return path
+
+
+def _resumption_identity(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _write_resumption_member(archive, source, name, pin):
+    """Copy only a bounded, unchanged, independently pinned local member."""
+    source = _resumption_path(source)
+    before = source.lstat()
+    if not stat.S_ISREG(before.st_mode) or before.st_size != pin["size"]:
+        raise ValueError("Private resumption input is not an exact-sized regular file")
+    identity = _resumption_identity(before)
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(source, flags), "rb") as stream:
+        if (_resumption_identity(os.fstat(stream.fileno())) != identity
+                or _resumption_identity(source.lstat()) != identity):
+            raise ValueError("Private resumption input changed before reading")
+        h = hashlib.sha256()
+        remaining = pin["size"]
+        info = zipfile.ZipInfo(name)
+        info.create_system = 3
+        info.external_attr = (stat.S_IFREG | 0o600) << 16
+        # The Wine root is already compressed. Stored entries avoid expensive
+        # recompression and make CPU/memory/disk use predictable.
+        with archive.open(info, "w") as member:
+            while remaining:
+                chunk = stream.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    raise ValueError("Incomplete private resumption input")
+                remaining -= len(chunk)
+                h.update(chunk)
+                member.write(chunk)
+        if (stream.read(1) or h.hexdigest() != pin["sha256"]
+                or _resumption_identity(os.fstat(stream.fileno())) != identity
+                or _resumption_identity(source.lstat()) != identity
+                or source.resolve(strict=True) != source):
+            raise ValueError("Private resumption input changed or failed its recorded digest")
+
+
+def backup_recorded_resumption(runtime, checkpoint, checkpoint_sha, destination):
+    """Explicit local-only portable backup. No acquisition, launch or relocation.
+
+    The operator must choose a durable private destination outside the checkout.
+    This cannot make missing bytes available or certify runtime/asset rights.
+    """
+    if os.name != "posix":
+        raise ValueError("Private backup requires the POSIX rehearsal host")
+    if not isinstance(checkpoint_sha, str) or not SHA.fullmatch(checkpoint_sha):
+        raise ValueError("An independently recorded checkpoint SHA-256 is required")
+    runtime = _resumption_path(runtime)
+    checkpoint = _resumption_path(checkpoint)
+    if not runtime.is_dir():
+        raise ValueError("Select the existing private runtime directory")
+    destination = Path(destination)
+    if ".." in destination.parts or destination.suffix.lower() != ".zip":
+        raise ValueError("Select a new private ZIP without aliases")
+    parent = _resumption_path(destination.parent)
+    destination = parent / destination.name
+    repo = Path(__file__).resolve().parents[1]
+    if parent == repo or repo in parent.parents:
+        raise ValueError("Never place the private backup in the CCG checkout")
+    original_parent = parent.stat()
+
+    def private_directory(info):
+        return (stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+                and info.st_mode & 0o077 == 0 and os.path.samestat(original_parent, info))
+
+    if not private_directory(original_parent):
+        raise ValueError("Choose an existing owned private directory (0700)")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError("Refusing to replace an existing private backup")
+
+    recorded = recorded_resumption_manifest()
+    pins = recorded["files"]
+    names = (*CORE, "fsfs.js", ROOT_NAME)
+    if (len(pins) != len(names) or {pin["path"] for pin in pins} != set(names)
+            or any(type(pin["size"]) is not int or pin["size"] <= 0
+                   or not SHA.fullmatch(pin["sha256"]) for pin in pins)
+            or sum(pin["size"] for pin in pins) + 100202 + 65536 > RESUMPTION_ARCHIVE_LIMIT):
+        raise ValueError("Invalid recorded resumption bundle")
+    directory_fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    stage = ".colditz-resumption-" + secrets.token_hex(16)
+    staged = False
+    owned_stage = None
+
+    def assert_directory():
+        if (parent.resolve(strict=True) != parent
+                or not private_directory(os.fstat(directory_fd))
+                or not private_directory(parent.lstat())):
+            raise ValueError("Private backup destination changed")
+
+    try:
+        assert_directory()
+        fd = os.open(stage, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                     0o600, dir_fd=directory_fd)
+        staged = True
+        owned_stage = os.fstat(fd)
+        with os.fdopen(fd, "w+b") as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            with zipfile.ZipFile(stream, "w", allowZip64=False) as archive:
+                for pin in pins:
+                    _write_resumption_member(archive, runtime / pin["path"],
+                                             "runtime/" + pin["path"], pin)
+                _write_resumption_member(archive, checkpoint, "checkpoint.sav",
+                                         {"size": 100202, "sha256": checkpoint_sha})
+            stream.flush()
+            os.fsync(stream.fileno())
+            stage_info = os.fstat(stream.fileno())
+        # Reuse the existing independent bounded CRC/size/SHA archive locator.
+        # Do not link a partial or mismatched staging archive into the final name.
+        assert_directory()
+        result = locate_resumption_archive(parent / stage, checkpoint_sha)
+        named_stage = os.stat(stage, dir_fd=directory_fd, follow_symlinks=False)
+        if (not result["allPinsLocated"]
+                or _resumption_identity(named_stage) != _resumption_identity(stage_info)):
+            raise ValueError("Private staged backup failed exact archive readback")
+        assert_directory()
+        os.link(stage, destination.name, src_dir_fd=directory_fd,
+                dst_dir_fd=directory_fd, follow_symlinks=False)
+        # A completed link is never silently removed on later uncertainty.
+        # Keep the private file for explicit inspection if final verification fails.
+        if not os.path.samestat(owned_stage, os.stat(stage, dir_fd=directory_fd,
+                                                    follow_symlinks=False)):
+            raise ValueError("Private staging name changed after linking")
+        os.unlink(stage, dir_fd=directory_fd)
+        staged = False
+        os.fsync(directory_fd)
+        assert_directory()
+        final = os.stat(destination.name, dir_fd=directory_fd, follow_symlinks=False)
+        if (not os.path.samestat(stage_info, final) or final.st_size != stage_info.st_size
+                or not stat.S_ISREG(final.st_mode) or stat.S_IMODE(final.st_mode) != 0o600
+                or final.st_uid != os.getuid()):
+            raise ValueError("Private final backup identity changed")
+        receipt = locate_resumption_archive(destination, checkpoint_sha)
+        if (not receipt["allPinsLocated"]
+                or _resumption_identity(os.stat(destination.name, dir_fd=directory_fd,
+                                                follow_symlinks=False)) != _resumption_identity(final)):
+            raise ValueError("Private final backup failed exact readback")
+        assert_directory()
+        return receipt
+    finally:
+        try:
+            if staged and owned_stage is not None:
+                try:
+                    named = os.stat(stage, dir_fd=directory_fd, follow_symlinks=False)
+                    if os.path.samestat(owned_stage, named):
+                        os.unlink(stage, dir_fd=directory_fd)
+                except FileNotFoundError:
+                    pass
+        finally:
+            os.close(directory_fd)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -566,6 +736,9 @@ def main():
     mode.add_argument("--locate-recorded-resumption-archive", nargs=2,
                       metavar=("ZIP", "CHECKPOINT_SHA256"),
                       help="Private read-only exact member locator; no extraction or network")
+    mode.add_argument("--backup-recorded-resumption", nargs=4,
+                      metavar=("RUNTIME_DIR", "CHECKPOINT", "CHECKPOINT_SHA256", "NEW_PRIVATE_ZIP"),
+                      help="Explicit local-only exact backup to an owned private directory outside the checkout")
     parser.add_argument("--local-root", type=Path)
     core_sources = parser.add_mutually_exclusive_group()
     core_sources.add_argument("--local-build", type=Path)
@@ -574,6 +747,15 @@ def main():
     parser.add_argument("--local-identity", type=Path)
     parser.add_argument("--local-fsfs", type=Path)
     args = parser.parse_args()
+    if args.backup_recorded_resumption:
+        if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
+            parser.error("Private backup cannot be combined with acquisition options")
+        try:
+            report = backup_recorded_resumption(*args.backup_recorded_resumption)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile):
+            parser.error("Private backup not verified; do not rely on any resulting file until independently located")
+        print(json.dumps(report, indent=2))
+        return 0
     if args.locate_recorded_resumption_archive:
         if any((args.local_root, args.local_build, args.local_core, args.local_identity, args.local_fsfs)):
             parser.error("Archive location cannot be combined with acquisition options")

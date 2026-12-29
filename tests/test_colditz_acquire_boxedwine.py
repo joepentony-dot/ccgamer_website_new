@@ -754,5 +754,147 @@ class PrivateResumptionArchive(unittest.TestCase):
             self.assertEqual(result.stderr, "")
             self.assertNotIn(str(path), result.stdout)
 
+
+class PrivateResumptionBackup(unittest.TestCase):
+    """Synthetic pins are isolated to these tests; no private file is published."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.runtime = self.root / "runtime"
+        self.runtime.mkdir(mode=0o700)
+        self.checkpoint = self.root / "original.sav"
+        self.checkpoint.write_bytes(b"s" * 100202)
+        self.pin = hashlib.sha256(self.checkpoint.read_bytes()).hexdigest()
+        self.destination = self.root / "my-backup.zip"
+        self.recorded = {"variant": "synthetic-only", "files": []}
+        for index, name in enumerate((*MOD.CORE, "fsfs.js", MOD.ROOT_NAME), 1):
+            data = bytes([index]) * (100 + index)
+            (self.runtime / name).write_bytes(data)
+            self.recorded["files"].append({"path": name, "size": len(data),
+                                           "sha256": hashlib.sha256(data).hexdigest()})
+        self.mock = patch.object(MOD, "recorded_resumption_manifest", return_value=self.recorded,
+                                 create=True)
+        self.mock.start()
+        self.addCleanup(self.mock.stop)
+
+    def backup(self):
+        with patch.object(MOD, "receive", side_effect=AssertionError("No network")):
+            return MOD.backup_recorded_resumption(self.runtime, self.checkpoint,
+                                                 self.pin, self.destination)
+
+    def test_private_complete_zip_roundtrip_and_no_unrelated_files(self):
+        (self.runtime / "unrelated-private-file").write_bytes(b"do not include")
+        before = self.checkpoint.read_bytes()
+        receipt = self.backup()
+        self.assertTrue(receipt["allPinsLocated"])
+        self.assertEqual(self.destination.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(len(receipt["runtime"]), 7)
+        self.assertEqual(self.checkpoint.read_bytes(), before)
+        with zipfile.ZipFile(self.destination) as archive:
+            self.assertEqual(set(archive.namelist()),
+                             {"runtime/" + p["path"] for p in self.recorded["files"]}
+                             | {"checkpoint.sav"})
+            self.assertEqual(archive.read("checkpoint.sav"), before)
+            for pin in self.recorded["files"]:
+                self.assertEqual(archive.read("runtime/" + pin["path"]),
+                                 (self.runtime / pin["path"]).read_bytes())
+        self.assertTrue(MOD.locate_resumption_archive(self.destination, self.pin)["allPinsLocated"])
+        self.assertNotIn(str(self.root), json.dumps(receipt))
+        self.assertFalse(list(self.root.glob(".colditz-resumption-*")))
+
+    def test_wrong_missing_or_aliased_inputs_leave_no_backup(self):
+        item = self.runtime / MOD.CORE[0]
+        good = item.read_bytes()
+        item.write_bytes(b"x" * len(good))
+        with self.assertRaises(ValueError):
+            self.backup()
+        self.assertFalse(self.destination.exists())
+        item.unlink()
+        with self.assertRaises((OSError, ValueError)):
+            self.backup()
+        item.symlink_to(self.runtime / MOD.CORE[1])
+        with self.assertRaises(ValueError):
+            self.backup()
+        item.unlink()
+        item.write_bytes(good)
+        self.checkpoint.write_bytes(b"x" * 100202)
+        with self.assertRaises(ValueError):
+            self.backup()
+        self.assertFalse(self.destination.exists())
+        self.assertFalse(list(self.root.glob(".colditz-resumption-*")))
+
+    def test_existing_target_and_public_or_aliased_parent_rejected(self):
+        self.destination.write_bytes(b"untouched")
+        with self.assertRaises((OSError, ValueError)):
+            self.backup()
+        self.assertEqual(self.destination.read_bytes(), b"untouched")
+        self.destination.unlink()
+        self.destination.symlink_to(self.root / "nonexistent")
+        with self.assertRaises((OSError, ValueError)):
+            self.backup()
+        self.assertTrue(self.destination.is_symlink())
+        self.destination.unlink()
+        alias = self.root / "folder-alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            MOD.backup_recorded_resumption(self.runtime, self.checkpoint,
+                                           self.pin, alias / "backup.zip")
+        self.root.chmod(0o755)
+        with self.assertRaises(ValueError):
+            self.backup()
+        self.root.chmod(0o700)
+        self.assertFalse(self.destination.exists())
+
+    def test_stage_readback_failure_and_racing_target_never_replace(self):
+        with patch.object(MOD, "locate_resumption_archive", return_value={"allPinsLocated": False}):
+            with self.assertRaises(ValueError):
+                self.backup()
+        self.assertFalse(self.destination.exists())
+        original = MOD.locate_resumption_archive
+        def competing(path, pin):
+            result = original(path, pin)
+            if not self.destination.exists():
+                self.destination.write_bytes(b"another backup")
+            return result
+        with patch.object(MOD, "locate_resumption_archive", side_effect=competing):
+            with self.assertRaises((OSError, ValueError)):
+                self.backup()
+        self.assertEqual(self.destination.read_bytes(), b"another backup")
+        self.assertFalse(list(self.root.glob(".colditz-resumption-*")))
+
+    def test_source_replacement_during_read_leaves_no_verified_archive(self):
+        item = self.runtime / MOD.CORE[0]
+        replacement = self.root / "replacement"
+        replacement.write_bytes(item.read_bytes())
+        original = MOD.hashlib.sha256
+        def replace_on_digest(*args, **kwargs):
+            h = original(*args, **kwargs)
+            if replacement.exists():
+                os.replace(replacement, item)
+            return h
+        with patch.object(MOD.hashlib, "sha256", side_effect=replace_on_digest):
+            with self.assertRaises(ValueError):
+                self.backup()
+        self.assertFalse(self.destination.exists())
+        self.assertFalse(list(self.root.glob(".colditz-resumption-*")))
+
+    def test_final_readback_failure_retains_private_file_without_success_receipt(self):
+        original = MOD.locate_resumption_archive
+        def fail_final(path, pin):
+            if path == self.destination:
+                return {"allPinsLocated": False}
+            return original(path, pin)
+        with patch.object(MOD, "locate_resumption_archive", side_effect=fail_final):
+            with self.assertRaises(ValueError):
+                self.backup()
+        self.assertTrue(self.destination.is_file())
+        self.assertEqual(self.destination.stat().st_mode & 0o777, 0o600)
+        # Explicit independent recheck, never an automatic overwrite on retry.
+        self.assertTrue(original(self.destination, self.pin)["allPinsLocated"])
+        with self.assertRaises(FileExistsError):
+            self.backup()
+
 if __name__ == "__main__":
     unittest.main()
