@@ -172,6 +172,37 @@ START_MONITOR = """token => {
   // audible dropout; do not calculate a risk rate from these counts.
   const timingBin = () => ({pairs:0, starvationPairs:0, queueFailurePairs:0});
   const faultTimingPolls = {regular:timingBin(), late:timingBin(), unknown:timingBin()};
+  // The operator switches between terminal and game while saving or
+  // observing. A visible document need not have keyboard focus. Capture
+  // only numeric focus context; do not suspend, activate or alter audio.
+  const faultFocusPolls = {focused:timingBin(), unfocused:timingBin(),
+    transitionOrUnknown:timingBin()};
+  const focusObservable = typeof globalThis.addEventListener === 'function' &&
+    typeof globalThis.removeEventListener === 'function';
+  let focusEvents = 0, focusObservedChanges = 0, lastFocus, priorFocus = null;
+  const focusChanged = () => { if (active) focusEvents++; };
+  function focusReceipt() {
+    let focused = null;
+    try {
+      const observed = focusObservable ? document.hasFocus?.() : null;
+      if (typeof observed === 'boolean') focused = observed;
+    } catch (_) { /* Unavailable is distinct from unfocused. */ }
+    // Manual observations can expose an intervening state even without a
+    // delivered event. Include transitions to/from unavailable evidence.
+    if (lastFocus !== undefined && lastFocus !== focused) focusObservedChanges++;
+    lastFocus = focused;
+    return {focused, events:focusEvents, observedChanges:focusObservedChanges};
+  }
+  function inspectFaultFocus(pair, current) {
+    const stable = priorFocus && current.focused !== null &&
+      current.focused === priorFocus.focused && current.events === priorFocus.events &&
+      current.observedChanges === priorFocus.observedChanges;
+    const counts = faultFocusPolls[stable
+      ? current.focused ? 'focused' : 'unfocused' : 'transitionOrUnknown'];
+    counts.pairs++;
+    if (pair.starvation) counts.starvationPairs++;
+    if (pair.queueFailure) counts.queueFailurePairs++;
+  }
   function inspectFaultTiming(pair, now) {
     const elapsed = now === null || priorPollMs === null ? null : now-priorPollMs;
     const bin = elapsed === null || !Number.isFinite(elapsed) || elapsed < pollPeriodMs/2
@@ -201,6 +232,7 @@ START_MONITOR = """token => {
   function clearDeviceBaseline() {
     priorDevices = lastObservedDevices = null;
     priorPollMs = null;
+    priorFocus = null;
   }
   // The pinned snapshot's ready flag is !!device.node; closing can be true
   // while a device is still draining and its counters advance. Running
@@ -270,7 +302,7 @@ START_MONITOR = """token => {
     if (low) cadencePolls.belowHalfRatePairs++;
     if (high) cadencePolls.aboveOneAndHalfRatePairs++;
   }
-  function inspectDeviceCounters(audio, now) {
+  function inspectDeviceCounters(audio, now, focus) {
     const current = captureDeviceCounters(audio);
     let outcome = 'unavailable';
     if (current) {
@@ -286,6 +318,7 @@ START_MONITOR = """token => {
           if (pair.starvation) faultPolls.starvationPairs++;
           if (pair.queueFailure) faultPolls.queueFailurePairs++;
           inspectFaultTiming(pair,now);
+          inspectFaultFocus(pair,focus);
           inspectCadence(priorDevices,current,now);
         }
       }
@@ -293,6 +326,7 @@ START_MONITOR = """token => {
     devicePolls[outcome]++;
     priorDevices = lastObservedDevices = current;
     priorPollMs = current ? now : null;
+    priorFocus = current ? focus : null;
     return current;
   }
   function inspectQueueDepth(audio, current, now) {
@@ -404,7 +438,7 @@ START_MONITOR = """token => {
         typeof audio.state !== 'string') polls.unavailable++;
     else if (audio.failed || audio.state !== 'running') polls.notRunning++;
     else polls.running++;
-    const current = inspectDeviceCounters(audio, lastPollMs);
+    const current = inspectDeviceCounters(audio, lastPollMs, focusReceipt());
     inspectQueueDepth(audio, current, lastPollMs);
   }
   // Page lifecycle interruptions can occur between two successful periodic
@@ -445,6 +479,10 @@ START_MONITOR = """token => {
   document.addEventListener('resume', resume);
   globalThis.addEventListener?.('pagehide', pagehide);
   globalThis.addEventListener?.('pageshow', pageshow);
+  if (focusObservable) {
+    globalThis.addEventListener('focus', focusChanged);
+    globalThis.addEventListener('blur', focusChanged);
+  }
   poll();
   const timer = setInterval(poll, pollPeriodMs);
   globalThis.ccgPrivateAudioObservation = {
@@ -457,13 +495,16 @@ START_MONITOR = """token => {
       // A manual read is also evidence of a break, even between timer
       // ticks. Do not manufacture a fault pair across that observation.
       inspectManualDeviceCounters(audio);
+      const windowFocus = focusReceipt();
       const after = performance.now();
-      return {token, before, after, visibility:document.visibilityState,
+      return {token, before, after, visibility:document.visibilityState, windowFocus,
         visibilityChanges, lifecycleChanges, lifecycleSuspended:pageHidden || frozen,
         longTasks:observer ? {count,totalMs,maxMs} : null, audio, audioSnapshotFailed,
         backendPolls:{...polls, lastPollMs, pollPeriodMs, lateGapMs},
         deviceCounterPolls:{...devicePolls}, deviceFaultPolls:{...faultPolls},
         deviceFaultTimingPolls:Object.fromEntries(Object.entries(faultTimingPolls)
+          .map(([name,counts])=>[name,{...counts}])),
+        deviceFaultFocusPolls:Object.fromEntries(Object.entries(faultFocusPolls)
           .map(([name,counts])=>[name,{...counts}])),
         deviceCadencePolls:{...cadencePolls}, deviceQueuePolls:{...queuePolls},
         manualCounterBreaks, contextEvents};
@@ -478,6 +519,10 @@ START_MONITOR = """token => {
       document.removeEventListener('resume', resume);
       globalThis.removeEventListener?.('pagehide', pagehide);
       globalThis.removeEventListener?.('pageshow', pageshow);
+      if (focusObservable) {
+        globalThis.removeEventListener('focus', focusChanged);
+        globalThis.removeEventListener('blur', focusChanged);
+      }
       delete globalThis.ccgPrivateAudioObservation;
     }
   };
@@ -585,6 +630,8 @@ def timed_report(previous, current):
         "deviceCounterPolls": None,
         "deviceFaultPolls": None,
         "deviceFaultTimingPolls": None,
+        "windowFocus": None,
+        "deviceFaultFocusPolls": None,
         "deviceCadencePolls": None,
         "deviceQueuePolls": None,
         "manualCounterBreaks": None,
@@ -729,6 +776,51 @@ def timed_report(previous, current):
             result["deviceFaultTimingPolls"] = {
                 **delta, "regularGapMs": [500, 2000], "lateGapOverMs": 2000,
                 "observationGap": fault_delta["observationGap"] or bool(delta["unknown"]["pairs"])}
+    # Focus is independent contextual evidence. Audio may run while another
+    # window is focused. Keep arithmetic and existing visibility/lifecycle
+    # coverage unchanged; classify only observed worklet fault-bearing
+    # pairs, not cause, duration, acoustic glitches or physical latency.
+    wa, wb = previous.get("windowFocus"), current.get("windowFocus")
+    focus_keys = ("events", "observedChanges")
+
+    def valid_focus(row):
+        return (isinstance(row, dict) and set(row) == {"focused", *focus_keys} and
+                (row["focused"] is None or type(row["focused"]) is bool) and
+                all(safe_js_integer(row[k]) and row[k] >= 0 for k in focus_keys))
+
+    if valid_focus(wa) and valid_focus(wb) and all(wb[k] >= wa[k] for k in focus_keys):
+        changes = {k: wb[k] - wa[k] for k in focus_keys}
+        # The monitor reads focus at each endpoint. A different endpoint
+        # state with no observed change is an inconsistent receipt.
+        if wa["focused"] == wb["focused"] or changes["observedChanges"]:
+            result["windowFocus"] = {
+                "startFocused": wa["focused"], "endFocused": wb["focused"],
+                "observedEvents": changes["events"],
+                "observedChanges": changes["observedChanges"],
+                "focusContextGap": (foreground_gap or wa["focused"] is None or
+                                    wb["focused"] is None or bool(any(changes.values())))}
+    fsa, fsb = previous.get("deviceFaultFocusPolls"), current.get("deviceFaultFocusPolls")
+    focus_bins = ("focused", "unfocused", "transitionOrUnknown")
+
+    def valid_fault_focus(row, counters, faults):
+        return (isinstance(row, dict) and set(row) == set(focus_bins) and
+                all(isinstance(row[name], dict) and set(row[name]) == set(timing_keys) and
+                    all(safe_js_integer(row[name][k]) and row[name][k] >= 0 for k in timing_keys) and
+                    all(row[name][k] <= row[name]["pairs"] for k in fault_keys)
+                    for name in focus_bins) and
+                sum(row[name]["pairs"] for name in focus_bins) ==
+                counters["advanced"] + counters["stalled"] and
+                all(sum(row[name][k] for name in focus_bins) == faults[k] for k in fault_keys))
+
+    if (result["windowFocus"] is not None and fault_delta is not None and
+            valid_fault_focus(fsa, ca, fa) and valid_fault_focus(fsb, cb, fb) and
+            all(fsb[name][k] >= fsa[name][k] for name in focus_bins for k in timing_keys)):
+        delta = {name: {k: fsb[name][k] - fsa[name][k] for k in timing_keys}
+                 for name in focus_bins}
+        if valid_fault_focus(delta, counter_delta, fault_delta):
+            result["deviceFaultFocusPolls"] = {**delta,
+                "focusContextGap": (result["windowFocus"]["focusContextGap"] or
+                    fault_delta["observationGap"] or bool(delta["transitionOrUnknown"]["pairs"]))}
     # A positive counter delta is not necessarily close to real-time
     # advancement. These deliberately coarse (<0.5x and >1.5x) pair counts
     # describe observed counter cadence; a pair can hit both bins across
@@ -818,6 +910,8 @@ def timed_report(previous, current):
                     result["deviceFaultPolls"]["observationGap"] = True
                 if result["deviceFaultTimingPolls"] is not None:
                     result["deviceFaultTimingPolls"]["observationGap"] = True
+                if result["deviceFaultFocusPolls"] is not None:
+                    result["deviceFaultFocusPolls"]["focusContextGap"] = True
                 if result["deviceCadencePolls"] is not None:
                     result["deviceCadencePolls"]["observationGap"] = True
                 if result["deviceQueuePolls"] is not None:

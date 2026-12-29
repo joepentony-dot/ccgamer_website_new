@@ -658,6 +658,118 @@ end('b');
                     dict(starvationPairs=0,queueFailurePairs=-1)):
             self.assertIsNone(diag.timed_report(first,dict(second,deviceFaultPolls=bad))["deviceFaultPolls"])
 
+    def test_focus_context_is_independent_of_audio_and_missing_receipts_stay_unknown(self):
+        def backend(count, last):
+            return dict(count=count, running=count, notRunning=0, unavailable=0,
+                        lateGaps=0, invalidClock=0, maxGapMs=1000,
+                        lastPollMs=last, pollPeriodMs=1000, lateGapMs=2000)
+        def counters(advanced):
+            return dict(baseline=1, advanced=advanced, stalled=0, discontinuous=0, unavailable=0)
+        def bins(focused=(0,0,0), unfocused=(0,0,0), uncertain=(0,0,0)):
+            return {k:dict(zip(("pairs","starvationPairs","queueFailurePairs"),v))
+                    for k,v in zip(("focused","unfocused","transitionOrUnknown"),(focused,unfocused,uncertain))}
+        first = observation(1000, backendPolls=backend(1,1000), deviceCounterPolls=counters(0),
+                            deviceFaultPolls=dict(starvationPairs=0,queueFailurePairs=0),
+                            windowFocus=dict(focused=True, events=0, observedChanges=0),
+                            deviceFaultFocusPolls=bins())
+        last = observation(5000,snapshot(rendered=220500, starved=2),
+                           backendPolls=backend(5,5000), deviceCounterPolls=counters(4),
+                           deviceFaultPolls=dict(starvationPairs=2,queueFailurePairs=1),
+                           windowFocus=dict(focused=True, events=2, observedChanges=2),
+                           deviceFaultFocusPolls=bins((1,0,0),(1,1,0),(2,1,1)))
+        result = diag.timed_report(first,last)
+        self.assertEqual(result["windowFocus"], dict(startFocused=True,endFocused=True,
+                         observedEvents=2, observedChanges=2, focusContextGap=True))
+        self.assertEqual(result["deviceFaultFocusPolls"]["unfocused"]["starvationPairs"],1)
+        self.assertEqual(result["deviceFaultFocusPolls"]["transitionOrUnknown"]["pairs"],2)
+        self.assertTrue(result["deviceFaultFocusPolls"]["focusContextGap"])
+        # Audio observations remain meaningful even if the window loses focus.
+        self.assertTrue(result["audio"]["available"])
+        self.assertFalse(result["foregroundObservationGap"])
+        self.assertTrue(result["deviceCounterPolls"]["allObservedPairsAdvanced"])
+        for bad in (None, bins((2,0,0),(1,1,0),(2,1,1)),
+                    bins((1,0,0),(1,2,0),(2,0,1)), bins((1,False,0),(1,1,0),(2,1,1))):
+            self.assertIsNone(diag.timed_report(first,dict(last,deviceFaultFocusPolls=bad))
+                              ["deviceFaultFocusPolls"])
+        for bad in (None, dict(focused=1,events=2,observedChanges=2),
+                    dict(focused=True,events=-1,observedChanges=2),
+                    dict(focused=True,events=2,observedChanges=True)):
+            self.assertIsNone(diag.timed_report(first,dict(last,windowFocus=bad))["windowFocus"])
+        self.assertIsNone(diag.timed_report(dict(first,windowFocus=None),last)["windowFocus"])
+        self.assertIsNone(diag.timed_report(first,dict(last,deviceFaultFocusPolls=None))
+                          ["deviceFaultFocusPolls"])
+        stable = dict(last,windowFocus=dict(focused=True,events=0,observedChanges=0),
+                      deviceFaultFocusPolls=bins((4,2,1)))
+        self.assertFalse(diag.timed_report(first,stable)["windowFocus"]["focusContextGap"])
+        self.assertFalse(diag.timed_report(first,stable)["deviceFaultFocusPolls"]["focusContextGap"])
+        # A context transition after the last worklet poll is still a gap,
+        # even while focus is stable and every sampled counter advanced.
+        context = dict(attached=True, state="running", attachments=1, detachments=0,
+                       stateEvents=0, nonRunningEvents=0)
+        context_break = dict(context,stateEvents=2,nonRunningEvents=1)
+        report = diag.timed_report(dict(first,contextEvents=context),
+                                   dict(stable,contextEvents=context_break))
+        self.assertTrue(report["deviceFaultFocusPolls"]["focusContextGap"])
+        self.assertFalse(report["windowFocus"]["focusContextGap"])
+        self.assertIsNone(diag.timed_report(first,dict(stable,windowFocus=dict(
+            focused=False,events=0,observedChanges=0)))["windowFocus"])
+
+    def test_executable_focus_fault_context_preserves_transition_pairs_and_cleans_up(self):
+        import json
+        import subprocess
+        harness = r"""
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const {start,read,stop,first}=JSON.parse(readFileSync(0,'utf8'));
+let timer=null,time=1000,focused=true;
+const events=new Map();
+globalThis.addEventListener=(n,f)=>events.set(n,f);
+globalThis.removeEventListener=(n,f)=>{if(events.get(n)===f)events.delete(n)};
+globalThis.document={visibilityState:'visible',hasFocus:()=>focused,addEventListener(){},removeEventListener(){}};
+globalThis.setInterval=fn=>{timer=fn;return 42};globalThis.clearInterval=()=>{timer=null};
+globalThis.performance={now:()=>time};
+globalThis.Module={boxedwineAudio:{snapshot:()=>first}};
+const begin=eval('('+start+')'),sample=eval('('+read+')'),end=eval('('+stop+')');
+const d=first.devices[0];
+const poll=(starve=false,fail=false)=>{
+  time+=1000;d.renderedFrames+=44100;
+  if(starve){d.starvedFrames++;d.starvationEpisodes++}
+  if(fail)d.queueFailures++;
+  timer();
+};
+begin('focus');
+assert.deepEqual(sample().windowFocus,{focused:true,events:0,observedChanges:0});
+poll();
+focused=false;events.get('blur')();poll(true);
+poll(true,true);
+focused=true;events.get('focus')();poll(false,true);
+// A blur/focus that occurs entirely between sampler ticks is not "focused".
+focused=false;events.get('blur')();focused=true;events.get('focus')();poll(true);
+// A manual endpoint read of an otherwise unobserved focus change also
+// prevents an apparently stable focused pair.
+focused=false;sample();focused=true;poll();
+poll();
+assert.deepEqual(sample().deviceFaultFocusPolls,{
+ focused:{pairs:2,starvationPairs:0,queueFailurePairs:0},
+ unfocused:{pairs:1,starvationPairs:1,queueFailurePairs:1},
+ transitionOrUnknown:{pairs:4,starvationPairs:2,queueFailurePairs:1}
+});
+assert.equal(sample().windowFocus.events,4);
+assert.equal(sample().windowFocus.observedChanges,4);
+const before=sample().deviceFaultFocusPolls;
+sample();sample();assert.deepEqual(sample().deviceFaultFocusPolls,before);
+focused=null;poll(true);assert.equal(sample().deviceFaultFocusPolls.transitionOrUnknown.pairs,5);
+assert.equal(sample().windowFocus.focused,null);
+const stale=events.get('blur');
+end('focus');assert.equal(events.size,0);stale();assert.equal(sample(),null);
+begin('fresh');assert.equal(sample().windowFocus.events,0);end('fresh');
+"""
+        result = subprocess.run(["node","--input-type=module","-e",harness],
+            input=json.dumps(dict(start=diag.START_MONITOR,read=diag.READ_MONITOR,
+                                  stop=diag.STOP_MONITOR,first=snapshot())),
+            text=True,capture_output=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_fault_timing_classifies_coherent_pairs_and_retains_uncertain_coverage(self):
         def backend(count, last, late=0):
             return dict(count=count,running=count,notRunning=0,unavailable=0,
@@ -1282,6 +1394,49 @@ class AudioBrowserFixture(unittest.TestCase):
                 finally:
                     diag.stop_monitor(page,token)
                     page.evaluate("testContext.close()")
+                self.assertIsNone(page.evaluate(diag.READ_MONITOR))
+            finally:
+                browser.close()
+
+    def test_native_focus_events_contextualise_fault_without_hiding_counter_delta(self):
+        # Actual browser listeners/timer with a controlled synthetic focus
+        # handoff and numeric audio counter fixture, not hardware acceptance.
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser = launch_native_chromium(pw)
+            try:
+                page = browser.new_page()
+                page.evaluate("""sample => {
+                    window.testAudio=sample;
+                    window.Module={boxedwineAudio:{snapshot:()=>testAudio}};
+                    window.testFocused=true;
+                    document.hasFocus=()=>testFocused;
+                }""",snapshot())
+                token = diag.start_monitor(page)
+                try:
+                    before = diag.observe(page)
+                    page.evaluate("""() => {
+                        window.testFocused=false;
+                        window.dispatchEvent(new Event('blur'));
+                        window.testFocused=true;
+                        window.dispatchEvent(new Event('focus'));
+                        testAudio.devices[0].renderedFrames+=44100;
+                        testAudio.devices[0].starvedFrames++;
+                        testAudio.devices[0].starvationEpisodes++;
+                    }""")
+                    page.wait_for_function("""() =>
+                        ccgPrivateAudioObservation.sample().deviceFaultFocusPolls
+                          .transitionOrUnknown.starvationPairs >= 1""")
+                    after = diag.observe(page)
+                    report = diag.timed_report(before,after)
+                    self.assertGreaterEqual(report["windowFocus"]["observedEvents"],2)
+                    self.assertTrue(report["windowFocus"]["focusContextGap"])
+                    self.assertGreaterEqual(report["deviceFaultFocusPolls"]
+                                            ["transitionOrUnknown"]["starvationPairs"],1)
+                    self.assertTrue(report["audio"]["available"])
+                    self.assertEqual(report["audio"]["devices"][1]["starvedFrames"],1)
+                finally:
+                    diag.stop_monitor(page,token)
                 self.assertIsNone(page.evaluate(diag.READ_MONITOR))
             finally:
                 browser.close()
