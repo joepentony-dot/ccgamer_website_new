@@ -1,3 +1,9 @@
+## 29 December 2026 · R510 #3494 merchant integration
+
+79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.
+
+Additional assisted local coverage on this renderer found 39 interactions covering all seven speakers across floors 2–15 without missing portraits, horizontal overflow or gold changes on exit. In 16 seeds across 240 composed floors all 1,186 friendly placements had an adjacent walkable square, with no gallery cell overlap. 640 galleries across 14 mechanisms, no audited placement failures. This checks adjacency, not full path completion. Renew reviews and qualification.
+
 ## 29 December 2026 · R510 #3494 merchant presentation
 
 Both CI suites on 14f851a9de stopped in R195. Its old assertion required the dollar sign, information glyph and other badges at face height. Replaced that assertion with checks for both boot marks, clear central and upper sprite regions, no arc or text, the adjacent hint owner and existing proximity restriction. R195 passed locally with unchanged gear, quality, motion, shadow, context and large-label checks. Renew reviews and CI before release.

@@ -86,23 +86,26 @@ const roleOwner=cut("function r286NpcArtistRole(","// R295: presentation-only");
 const merchantOwner=cut("function drawMerchantNpc(","function drawSpecialObjects(");
 const shopLine=render.split("\n").find(line=>line.includes("const shops=host.shops?.length?host.shops:[host.trader]"));
 assert.ok(shopLine,"world shop rendering owner must exist");
-const worldDraw=new Function("host","focus","visibleTo","ws","P","md","ctx","C","r381DrawNpc","label",
+const worldDraw=new Function("host","focus","visibleTo","ws","P","md","ctx","C","r381DrawNpc","label","hints","view","mode",
   markerOwner+roleOwner+merchantOwner+"\n"+shopLine);
 for(const [id,role,glyph,title,alchemist] of [
   ["quartermaster_bex","bex","$","SUPPLY DESK",false],
   ["collector_nix","nix","$","ARTEFACT TRADER",false],
   ["archivist_orin","orin","$","RESEARCH MERCHANT",false],
   ["alchemist","alchemist","A","ALCHEMIST",true]
-])for(const visible of [false,true])for(const active of [false,true])for(const distance of [1,3])for(const legacy of [false,true]){
+])for(const visible of [false,true])for(const active of [false,true])for(const distance of [1,2,3])for(const legacy of [false,true]){
   const shop={id:"merchant",x:4,y:5,shopType:"entrance",stage7NpcId:id,stage7NpcName:"Bound merchant",title,v142Alchemist:alchemist,active};
-  const glyphs=[],roles=[],radii=[];let depth=0;
-  const ctx=new Proxy({save(){depth++},restore(){depth--},fillText(text){glyphs.push(text)},arc(x,y,r){radii.push(r)}},{get(t,k){return t[k]??(()=>{})}});
-  worldDraw({shops:legacy?[]:[shop],trader:shop},{},()=>visible,()=>({x:100,y:100}),{cyan:"#0ff",gold:"#fc0"},()=>distance,ctx,{tile:42},(t,s,c,r)=>{roles.push(r);return true},()=>{throw Error("oversized overhead merchant label must not return")});
+  const glyphs=[],roles=[],radii=[],inlays=[],hints=[];let depth=0;
+  const ctx=new Proxy({save(){depth++},restore(){depth--},fillRect(...args){inlays.push(args)},fillText(text){glyphs.push(text)},arc(x,y,r){radii.push(r)}},{get(t,k){return t[k]??(()=>{})}});
+  worldDraw({shops:legacy?[]:[shop],trader:shop},{x:4,y:5+distance},()=>visible,()=>({x:100,y:100}),{cyan:"#0ff",gold:"#fc0"},()=>distance,ctx,{tile:42},(t,s,c,r)=>{roles.push(r);return true},()=>{throw Error("oversized overhead merchant label must not return")},hints,{x:0,y:0,w:320,h:180},"playing");
   const drawn=visible&&active,near=drawn&&distance<=2;
   assert.deepEqual(roles,drawn?[role]:[],"world portrait uses bound merchant identity");
-  assert.deepEqual(glyphs,near?[glyph]:[],"only nearby visible merchants show compact service marker");
+  assert.deepEqual(glyphs,[],"no service text on the actor");
+  assert.equal(inlays.length,near?8:0,"only visible merchants within two tiles receive both boot marks");
+  assert.ok(inlays.every(([x,y,w,h])=>y>=134&&y+h<=142&&(x+w<=110||x>=132)));
+  assert.deepEqual(hints.map(h=>[h.arrow,h.verb]),drawn&&distance===1?[["↑",glyph==="A"?"Brew":"Trade"]]:[],"show the right service only on the adjacent tile");
   assert.equal(Boolean(shop.discovered),drawn);assert.equal(depth,0);
-  assert.ok(radii.every(r=>r>=5&&r<=8),"service marker stays compact");
+  assert.deepEqual(radii,[],"no circular badge above the merchant");
 }
 
 const r15=bootstrap.indexOf('["v10-42-r15-npc-expansion.js","CCGLostSizzlerV142R15NpcExpansion"]');
