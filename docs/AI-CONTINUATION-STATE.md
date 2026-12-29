@@ -1,3 +1,7 @@
+## 29 December 2026 · #3497 awaiting accepted main at 13:05 GMT
+
+Full fix 4c50e27a remains detached. Draft 7778e581 still needs hosted Node 22 confirmation of the Dropzone fix and fresh Dungeon qualification after quest journal and merchant viewport failures. Preserve #3490 then #3495 then #3497. See docs/ai-work/high-score-arena-crossfire.md for job links and reconciliation details. No release or access changes.
+
 ## 29 December 2026 · Arena qualification on R510
 
 Joe authorised one PR, independent code and security reviews with refresh, and protected release of the client fixes through Master Control at £0. Keep Dropzone and Paradroid public scoring and private pilot OFF. Crossfire stays available. Aztec Challenge remains deferred and cannot block the other boards. No further cabinet score rollout. Future candidates should combine arcade competition with excellent desktop artwork.

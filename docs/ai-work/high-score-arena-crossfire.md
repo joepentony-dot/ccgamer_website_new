@@ -1,3 +1,14 @@
+## 29 December 2026 · #3497 hosted blockers at 13:05 GMT
+
+Read GitHub PR heads, changed paths and existing Node 22 job logs. On draft 7778e581cfa510c34e60373d3f572d67881109f7, 21 workflows passed, Arena and Dungeon PR qualification failed, and Dungeon full qualification was still running with one failed shard. No reruns, review requests or branch updates. The Dropzone cleanup and delivery guard are together in detached 4c50e27a5080c9fefb01c734b2384e77d7b33340 (tree 68b9e4706d8d73b547b16fd1bdb95237cbccb7ab). They still need hosted confirmation.
+
+- [Dungeon focused smoke](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/52521632194/job/162501103491) lost the desktop page execution context at v10-42-r492-quest-journal.mjs line 209 on starting quest-basics. Portrait passed there. [Full shard 1](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/52521632305/job/162504262993) passed the same desktop script in 13 seconds.
+- [Full shard 3](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/52521632305/job/162504262988) failed v10-42-r494-merchant-guidance.mjs lines 132 and 149 on rotating the Alchemist shop to 844×390. The card failed the viewport bounds check. The single list and 276 px height passed. [R511 shard 3](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/52520751133/job/162499501159) passed that script on dbb4d1675e. Neither pass clears a failed gate. No Dungeon paths changed in the 30-file Arena diff. Cause unconfirmed.
+
+Compare the final [full run](https://github.com/joepentony-dot/ccgamer_website_new/actions/runs/52521632305) for further failures before integration. Keep Dungeon changes with its owner. After #3490 then #3495 land, check the actual main and PR head. At this audit #3490 276bd490 changed only the version in the two overlapping code/test files relative to R510. Keep Arena import checks in high-score-arena-owner-d64-boot.test.mjs, align its version with service-worker.js, preserve both histories in the shared log and keep the Arena log. #3495 overlapped only the shared log. Revalidate the delivery pins below against merged inputs.
+
+Use one expected-head, nonforce update on #3497. Require all fresh hosted gates, both refreshed reviews, resolved threads and renewed ready review before Master Control release. No owner acceptance, scoring or pilot changes.
+
 ## 29 December 2026 · #3497 delivery and owner test
 
 The proposed ratings release uses code cache v374. The earlier guard only checked for movement past v373, so it could accept a repeat of v374. The upgrade test now seeds both v373 and v374 and requires a newer version. The focused test passed on provisional v375. A scratch copy pointing at the actual #3490 v374 worker failed the version assertion as expected. No runtime changes.
