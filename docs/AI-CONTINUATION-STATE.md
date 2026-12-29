@@ -1,3 +1,7 @@
+## 29 December 2026 · Cabinet batch 3 on R510
+
+#3493 shipped 20 local readers at c9f1ef9d6c, with 10/10 push workflows and live cabinet job 162457115311. The public Bomb Jack cabinet matched 310. The next draft on 703d978bd5 adds Bruce Lee and Bubble Bobble for 22 candidates. All 46 score tests, the cache assertion and seven native replays passed. The local Chromium target was missing, so both new replays are part of the existing hosted 448-selection check. See docs/ai-work/cabinet-native-score-readers-2026-12-28.md. Joe authorised reviews and protected release through Master Control at £0. Preserve ratings #3490 and R511 #3495 in order, reconcile actual main and the provisional v375 cache before release, and verify publication.
+
 ## 29 December 2026 · R510 #3494 merchant integration
 
 79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.

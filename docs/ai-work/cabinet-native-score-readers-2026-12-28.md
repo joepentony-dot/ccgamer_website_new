@@ -1687,3 +1687,21 @@ Workflow 52490821426 jobs 162400220149 and 162410167559 failed the Banishment bu
 After the immediate scroll reset assertion, wait for the same transform condition as on first opening. No altered threshold, timeout, automatic scrolling, gameplay or styling. The amended test passed 844×390, 390×844, 320×568, 568×320 and 768×354 plus both native swipes, practice trades, reopening and Alchemist feedback on a local checkout of the required scripts and styles. Hosted qualification remains mandatory.
 
 `CHROMIUM_PATH=/path/to/chrome node arcade/lost-sizzler/tests/browser/v10-42-r508-mobile-shop.mjs`
+
+## 29 December 2026 · Bruce Lee and Bubble Bobble
+
+#3493 shipped 20 readers. Pages job 162455030799 and the postpublication cabinet job 162457115311 verified the release. All ten push workflows ultimately passed. Batch 3 starts from R510 on 703d978bd598636e84a06996b3b788e030185b9d. Two new PLAYER 1 displays use the existing timer, cabinet and cleanup paths. Exact approved cartridge ID, length, format and SHA-256 are required. No new requests, artwork, game bytes, score writes, storage, rankings or Arena changes.
+
+Seven input-only PAL replays on the selected CRTs totalled 24,450 frames. The test checks existing ROM, media and artwork hashes before booting.
+
+- Bruce Lee, 90,352 bytes, port 1. Visible six-digit score must agree with the binary player total. Real play reached 0, 75, 350, 425, 500 and 1,025 over 2,450 frames. In a separate 3,500-frame run the life transition hid 350 at frame 3300 and restored it at 3500. The 4,000-frame attract sequence scored 125 on its own. Every demo and two-player frame was withheld, including 198 observations of that 125 and all 2,000 frames of the F3 selection. Only observed play states with 01–04 falls remaining are supported. Zero falls, later areas and a complete restart are unqualified.
+- Bubble Bobble, 82,144 bytes, port 2. The active screen alternates between two buffers. Require the 1UP field, native packed score in tens, play state, round and first single-player credit. Over 4,800 frames the game reached 10,450 across three rounds. All 151 frames from 2750 through 2900 suppressed the retained 5,190. A separate 4,200-frame game withheld 100 throughout frames 3950–4050 at GAME OVER. All 3,500 multiplayer frames were withheld, including 1,740 samples with second-player points and the observed two-credit state. Later rounds and subsequent credits remain unsupported.
+
+All 46 score tests and the import-chain cache assertion passed. The local Chromium launcher exited 127 before opening a page because /usr/lib/chromium/chromium was missing. The existing 448-selection pass now exercises both new native cases on checkout and against the published module with checkout media, within each original layout. Require Chromium success, all existing keyboard checks and release safeguards. No physical handset claim.
+
+```sh
+node --test tests/cabinet-scores.test.mjs
+node --test --test-name-pattern='local disk release pins the complete emulator and Aztec import chain' tests/high-score-arena-owner-d64-boot.test.mjs
+for mode in play life demo pair; do node tests/cabinet-batch3-native-display.mjs bruce-lee "$mode"; done
+for mode in play over pair; do node tests/cabinet-batch3-native-display.mjs bubble-bobble "$mode"; done
+```

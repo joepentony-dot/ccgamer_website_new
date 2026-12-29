@@ -11,7 +11,7 @@ import {documentHeaders,observeCsp,requireNoCspViolations} from "./desktop-artwo
 
 const {chromium}=createRequire(import.meta.url)(process.env.CCG_BROWSER_MODULE||"playwright");
 const live=process.argv.includes("--live");
-const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires","arkanoid","commando","bomb-jack","radar-rat-race"].filter(slug=>process.argv.includes("--"+slug+"-native"));
+const focused=["uridium","defender","pitfall","q-bert","omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires","arkanoid","commando","bomb-jack","radar-rat-race","bruce-lee","bubble-bobble"].filter(slug=>process.argv.includes("--"+slug+"-native"));
 assert.ok(focused.length<=1,"Choose only one checkout-only native replay");
 const focus=focused[0]??null;
 assert.ok(!(focus&&live),"Native candidate replay is checkout-only");
@@ -22,18 +22,17 @@ const allRows=JSON.parse(read(manifest)).entries;
 const rows=focus?allRows.filter(row=>row.slug===focus):allRows;
 const verifiedSelections=focus?new Map(rows.map(row=>{
   const entry=JSON.parse(read("/emulator/c64/library.json")).entries.find(e=>e.id===row.entryId);
-  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(focus==="uridium"?82144:["arkanoid","commando","bomb-jack"].includes(focus)?90352:["pitfall","omega-race","le-mans","attack-of-the-mutant-camels","radar-rat-race"].includes(focus)?8272:16464));
+  assert.ok(entry?.approved&&entry.format===row.mediaFormat&&entry.sha256===row.sha256&&entry.bytes===(["uridium","bubble-bobble"].includes(focus)?82144:["arkanoid","commando","bomb-jack","bruce-lee"].includes(focus)?90352:["pitfall","omega-race","le-mans","attack-of-the-mutant-camels","radar-rat-race"].includes(focus)?8272:16464));
   return [row.slug,entry];
 })):(await import("./desktop-immersive-serving-release.mjs")).verifiedSelections;
 assert.equal(rows.length,focus?1:448);
 assert.equal(verifiedSelections.size,focus?1:448);
-if(focus){
-  for(const [name,digest] of Object.entries({
+// Full sweeps also replay the new readers with checkout firmware.
+for(const [name,digest] of Object.entries({
     "kernal-901227-03.bin":"83c60d47047d7beab8e5b7bf6f67f80daa088b7a6a27de0d7e016f6484042721",
     "basic-901226-01.bin":"89878cea0a268734696de11c4bae593eaaa506465d2029d619c0e0cbccdfa62d",
     "chargen-901225-01.bin":"fd0d53b8480e86163ac98998976c72cc58d5dd8eb824ed7b829774e74213b420"
-  }))assert.equal(sha(read("/emulator/c64/firmware/"+name)),digest,name);
-}
+}))assert.equal(sha(read("/emulator/c64/firmware/"+name)),digest,name);
 
 async function publicFile(path,expected,attempts=3,delay=3000){
   if(!live)return read(path.endsWith("/")?path+"index.html":path);
@@ -130,7 +129,7 @@ for(const {mobile,width,height,scale,zoom} of [
   const headerDisplay=()=>header.evaluate(el=>getComputedStyle(el).display);
   const initialDisplay=mobile?await headerDisplay():null;
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
-  await page.evaluate(async ({mobile,zoom,focus})=>{
+  await page.evaluate(async ({mobile,zoom})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
     const controls=[...cabinet.querySelectorAll("[data-mobile-playbar],[data-mobile-game-actions],.ccg-c64-touch-controls,.ccg-c64-touch-options,.ccg-c64-mobile-keyboard,.ccg-c64-mobile-vault")];
     const boxes=()=>[screenBezel,...controls].map(el=>el.getBoundingClientRect().toJSON());
@@ -149,7 +148,7 @@ for(const {mobile,width,height,scale,zoom} of [
       handle=mountMobileCabinet({stage,screen:screenBezel,controls,current:s=>s===game});
     }
     const bytes=async url=>new Uint8Array(await (await fetch(url)).arrayBuffer());
-    window.checkCabinet=async({entry,slug,slot})=>{
+    window.checkCabinet=async({entry,slug,slot,focus})=>{
       const data=await bytes("/selection");
       let machine={};
       const frames=n=>{for(let i=0;i<n;i++)if(!machine.runFrame())throw Error("CPU stopped");};
@@ -269,6 +268,23 @@ for(const {mobile,width,height,scale,zoom} of [
           machine.joyPort2=0xff;frames(1);
         }
       };
+      const batch3=focus==="bruce-lee"||focus==="bubble-bobble";
+      const batch3Frames=async(first,last)=>{
+        const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
+        for(let i=first;i<=last;i++){
+          const stick=i>=1000?(i%32<12?0xef:0xff)&(i%800<540?0xf7:0xfb):0xff;
+          if(focus==="bruce-lee"){
+            machine.cia1.setKey(...KEY_MAP.F7,i>=1300&&i<1330);
+            machine.joyPort1=i>=1500&&i<2450?stick:255;
+            machine.joyPort2=255;
+          }else{
+            machine.cia1.setKey(...KEY_MAP.Digit1,i>=1250&&i<1280);
+            machine.joyPort1=255;
+            machine.joyPort2=stick;
+          }
+          frames(1);
+        }
+      };
       const batch2=focus==="bomb-jack"||focus==="radar-rat-race";
       const commandoFrames=async(first,last)=>{
         const {KEY_MAP}=await import("/js/ccg-c64/core/cia.js");
@@ -282,7 +298,7 @@ for(const {mobile,width,height,scale,zoom} of [
           frames(1);
         }
       };
-      const nativeFrames=batch2||focus==="commando"?commandoFrames:focus==="arkanoid"?arkanoidFrames:focus==="bcs-quest-for-tires"?bcFrames:focus==="congo-bongo"?congoFrames:focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
+      const nativeFrames=batch3?batch3Frames:batch2||focus==="commando"?commandoFrames:focus==="arkanoid"?arkanoidFrames:focus==="bcs-quest-for-tires"?bcFrames:focus==="congo-bongo"?congoFrames:focus==="le-mans"?leMansFrames:["lazarian","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position"].includes(focus)?lazarianFrames:focus==="uridium"?uridiumFrames:focus==="pitfall"?pitfallFrames:focus==="q-bert"?qbertFrames:focus==="tapper"?tapperFrames:["omega-race","wizard-of-wor","gorf"].includes(focus)?omegaFrames:defenderFrames;
       const menuFrame=focus==="uridium"?560:focus==="q-bert"?399:["omega-race","wizard-of-wor","gorf","tapper","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","donkey-kong","pole-position","congo-bongo","bcs-quest-for-tires","arkanoid","commando","bomb-jack","radar-rat-race"].includes(focus)?250:400;
       if(focus)await nativeFrames(1,menuFrame);
       game={entry,bytes:data,machine,stage,isCurrent:()=>true};
@@ -311,7 +327,7 @@ for(const {mobile,width,height,scale,zoom} of [
       }
       const bounds=stage.getBoundingClientRect(),screen=screenBezel.getBoundingClientRect();
       const uridium=slug==="uridium",omega=slug==="omega-race",localScore=["defender","pitfall","gorf","lazarian","le-mans","miner-2049er","attack-of-the-mutant-camels","pole-position","congo-bongo","commando","bomb-jack","radar-rat-race"].includes(slug);
-      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong","bcs-quest-for-tires","arkanoid"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
+      if(status().length!==(uridium||omega?2:1)||!status().at(-1).textContent.includes(uridium||omega?"GAME HIGH":localScore?"GAME SCORE":["q-bert","tapper","donkey-kong","bcs-quest-for-tires","arkanoid","bruce-lee","bubble-bobble"].includes(slug)?"PLAYER 1":slug==="wizard-of-wor"?"YELLOW SCORE":"NOT TRACKED"))throw Error("Wrong score source "+slug);
       if(omega&&!status()[0].textContent.includes("GAME SCORE"))throw Error("Wrong Omega Race score source");
       const checkBatchPoints=async(start,steps)=>{
         for(const [end,expected] of steps){
@@ -324,7 +340,12 @@ for(const {mobile,width,height,scale,zoom} of [
           start=end+1;
         }
       };
-      if(batch2){
+      if(batch3){
+        if(status()[0]?.querySelector("strong")?.textContent!=="—")throw Error(focus+" leaked title points");
+        await checkBatchPoints(menuFrame+1,focus==="bruce-lee"?
+          [[1600,"—"],[1750,"0"],[2300,"75"],[2500,"350"]]:
+          [[1650,"—"],[1800,"0"],[2100,"90"],[2300,"4,100"],[2650,"5,180"]]);
+      }else if(batch2){
         if(status()[0]?.querySelector("strong")?.textContent!=="—")throw Error(focus+" leaked title points");
         await checkBatchPoints(menuFrame+1,focus==="bomb-jack"?
           [[900,"0"],[950,"10"],[1500,"150"],[2250,"590"]]:[[750,"0"],[2250,"0"],[2400,"100"]]);
@@ -466,6 +487,8 @@ for(const {mobile,width,height,scale,zoom} of [
         if(omega&&status()[1]?.querySelector("strong")?.textContent!=="0")throw Error("Omega Race native high not rendered");
       }
       const verifyBatchTerminal=async()=>{
+        if(focus==="bruce-lee")await checkBatchPoints(2501,[[3300,"—"],[3500,"350"]]);
+        if(focus==="bubble-bobble")await checkBatchPoints(2651,[[2800,"—"],[3100,"5,230"]]);
         if(focus==="bomb-jack")await checkBatchPoints(2251,[[2350,"—"],[2600,"—"]]);
         if(focus==="radar-rat-race")await checkBatchPoints(2401,[[2600,"—"],[2750,"—"],[3150,"0"]]);
       };
@@ -558,7 +581,7 @@ for(const {mobile,width,height,scale,zoom} of [
           if(panels().length!==2||status().length!==nodes.length||nodes.some(n=>!n.isConnected))
             throw Error("Native cabinet lost verified scores while temporarily hidden");
           if(focus){
-            const expected=focus==="bomb-jack"?"590":focus==="radar-rat-race"?"100":focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":focus==="pole-position"?"1,000":focus==="congo-bongo"?"60":focus==="bcs-quest-for-tires"?"30":focus==="arkanoid"?"1,000":focus==="commando"?"1,200":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
+            const expected=focus==="bruce-lee"?"350":focus==="bubble-bobble"?"5,180":focus==="bomb-jack"?"590":focus==="radar-rat-race"?"100":focus==="uridium"?"110":focus==="pitfall"?"1,900":omega?"350":focus==="tapper"?"50":focus==="miner-2049er"?"15":focus==="lazarian"?"40":focus==="le-mans"?"340":focus==="attack-of-the-mutant-camels"?"6,800":focus==="donkey-kong"?"100":focus==="pole-position"?"1,000":focus==="congo-bongo"?"60":focus==="bcs-quest-for-tires"?"30":focus==="arkanoid"?"1,000":focus==="commando"?"1,200":["wizard-of-wor","gorf"].includes(focus)?"100":"175";
             if(status()[0]?.querySelector("strong")?.textContent!==expected)throw Error("Native score changed on portrait restore");
             if(focus==="uridium"&&status()[1]?.querySelector("strong")?.textContent!=="12,000")throw Error("Uridium high changed on portrait restore");
           }
@@ -584,12 +607,16 @@ for(const {mobile,width,height,scale,zoom} of [
       }
       if(status().length||panels().length||stage.dataset.ccgDesktopCabinet)throw Error("Leaked cabinet "+slug);
     };
-  },{mobile,zoom,focus});
+  },{mobile,zoom});
   for(const row of rows){
     const entry=verifiedSelections.get(row.slug);
     gameBytes=media(entry);
     assert.equal(sha(gameBytes),row.sha256,row.slug);
-    await page.evaluate(arg=>window.checkCabinet(arg),{entry,slug:row.slug,slot:row.compilationSlot});
+    // Exercise both new score paths in the existing pass, including the
+    // published module on push. No extra artwork requests or media downloads.
+    const replay=focus??(["bruce-lee","bubble-bobble"].includes(row.slug)?row.slug:null);
+    await page.evaluate(arg=>window.checkCabinet(arg),{entry,slug:row.slug,slot:row.compilationSlot,focus:replay});
+    if(replay)console.log("Native cabinet score verified",replay,width,height);
     assert.deepEqual(requests.splice(0),["/resources/images/emulator-cabinets/"+row.slug+"/overlay.webp"]);
     assert.deepEqual(errors,[]);
   }
