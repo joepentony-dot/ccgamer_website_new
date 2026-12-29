@@ -1,3 +1,7 @@
+## 29 December 2026 — #3422 after R513 and Uridium
+
+Joe approved a guarded release at £0. All five non-cache base files still match the R512 originals. The Uridium candidate 894e283937 and the older Ko-fi candidate both use public-code-v376. Preserve Uridium's files and allocate v377 to both the service worker and its matching assertion here. The four homepage, contract and test blobs from 7bf465476a remain unchanged. Verify against the actual merged tree, refresh independent reviews and run required checks on the new head. After release verify both Buy Joe a Beer links, support artwork, separate links, served cache and deployment.
+
 ## 29 December 2026 — #3422 reconciliation after R512
 
 Actual main `697a0eb23211c7805b8c4cafee3914a0a959e0b8` (#3500) passed all five push workflows, including Dungeon Full Qualification `52583044257`, Pages `52583044157` and production smoke `52583044193`. #3412 is merged. All five non-cache baseline blobs on main match the original #3422 merge base exactly. Preserve the four functional homepage/guard/browser/test candidate blobs; allocate v376 from main v375 and update the paired existing Arena import-chain assertion together, retaining all main runtime content. Prior #3422 qualification had an Arena failure; fresh exact-head hosted tests and independent review remain required. No change to scoring, member access, other payment links or layout. No live claim before protected merge and actual desktop/mobile link acceptance. £0.
