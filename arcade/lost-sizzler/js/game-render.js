@@ -6556,7 +6556,8 @@ function renderView(p,v){
   retireDungeonStoneReliefWorld(); // Also retire old resources in severe quality.
   const zoom=dungeonCameraZoom(v,p),logical=zoom>1?{x:v.x,y:v.y,w:v.w/zoom,h:v.h/zoom}:v;
   view=logical;focus=p;cam=camFor(p,logical);
-  const npcHints=[],priorMobileLabels=r286MobileLabels;
+  const priorMobileLabels=r286MobileLabels;
+  const npcHints=[];
   r286MobileLabels=zoom>=1.6?{bounds:logical,rows:[],occupied:[],centerX:logical.x+logical.w/2,centerY:logical.y+logical.h/2}:null;
   window.__ccgDungeonCamera={zoom,viewportWidth:v.w,viewportHeight:v.h,logicalWidth:logical.w,logicalHeight:logical.h,tile:C.tile};
   ctx.save();
