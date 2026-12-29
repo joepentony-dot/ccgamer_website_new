@@ -173,6 +173,13 @@ test('approved CLS additions cannot exempt unrelated homepage content or executa
   const baseline = execFileSync('git', ['show', 'origin/main:home.html'], { encoding: 'utf8' });
   const home = fs.readFileSync('home.html', 'utf8');
   assert(isApprovedHomeClsChange(baseline, home));
+  const beerLinks = [...home.matchAll(/<a\b[^>]*>Buy Joe a Beer<\/a>/g)].map(match => match[0]);
+  assert.equal(beerLinks.length, 2);
+  for (const anchor of beerLinks) {
+    assert.match(anchor, /href="https:\/\/ko-fi\.com\/cheekycommodoregamer"/);
+    assert.match(anchor, /data-ccg-revenue-link="ko-fi-beer"/);
+    assert.match(anchor, /target="_blank" rel="noopener noreferrer"/);
+  }
   assert(home.includes('href="/choose-your-own-adventure/" class="home-archive-route home-discovery-primary"'));
   const mutations = [
     ['Your brother, your Commodore 64 and 26 endings.', 'Your brother, your Commodore 64 and 99 endings.'],
@@ -182,6 +189,8 @@ test('approved CLS additions cannot exempt unrelated homepage content or executa
     ['<h2 class="home-support-art__heading">Enjoying CCG?</h2>', '<h2 class="home-support-art__heading">Unapproved fundraising copy</h2>'],
     ['<h2 class="home-support-art__heading">Enjoying CCG?</h2>', '<h2 class="home-support-art__heading">Enjoying CCG?</h2><script>alert(1)</script>'],
     ['href="/support.html">More options</a>', 'href="/unapproved/">More options</a>'],
+    ['href="https://ko-fi.com/cheekycommodoregamer"', 'href="https://ko-fi.com/unapproved"'],
+    ['data-ccg-revenue-link="ko-fi-beer"', 'data-ccg-revenue-link="unapproved"'],
     ['Fresh Game Pick', 'Unreviewed pick'],
     ['0000</output>', '9999</output>'],
     ['/resources/audio/easter-eggs/ccg-ice-cream-speedbal.mp3', '/external.mp3'],
