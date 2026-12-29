@@ -1113,6 +1113,93 @@ class SaveBoundary(unittest.TestCase):
                 expected.append("close")
                 self.assertEqual(order,expected)
 
+    def test_local_folder_probe_launch_precedes_private_host(self):
+        from unittest.mock import patch, Mock, MagicMock
+        from contextlib import redirect_stdout
+        import io
+        import sys
+        spec = importlib.util.spec_from_file_location(
+            "local_folder_probe", pathlib.Path(__file__).resolve().parent /
+            "browser/colditz-private-local-folder-probe.py")
+        folder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(folder)
+        args = SimpleNamespace(chromium=None, original="/private/original",
+            runtime="/private/runtime", manifest="/private/pins.json")
+        launch = Mock(side_effect=RuntimeError("synthetic browser launch failure"))
+        session = MagicMock()
+        session.__enter__.return_value = SimpleNamespace(
+            chromium=SimpleNamespace(launch=launch))
+        imports = {"playwright": SimpleNamespace(),
+                   "playwright.sync_api": SimpleNamespace(sync_playwright=lambda: session, expect=None)}
+        with patch.dict(sys.modules, imports), \
+             patch.object(folder.gameplay, "private_runtime_host") as host, \
+             redirect_stdout(io.StringIO()) as output:
+            with self.assertRaisesRegex(RuntimeError, "synthetic browser launch failure"):
+                folder.run(args)
+        launch.assert_called_once_with(executable_path=None, headless=True)
+        host.assert_not_called()
+        self.assertIn("private runtime host was not started", output.getvalue())
+
+    def test_local_folder_probe_closes_owned_browser_on_host_and_context_errors(self):
+        from unittest.mock import patch, Mock, MagicMock
+        from contextlib import contextmanager
+        import sys
+        spec = importlib.util.spec_from_file_location(
+            "local_folder_probe", pathlib.Path(__file__).resolve().parent /
+            "browser/colditz-private-local-folder-probe.py")
+        folder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(folder)
+        args = SimpleNamespace(chromium=pathlib.Path("/synthetic/chromium"),
+            original="/private/original", runtime="/private/runtime",
+            manifest="/private/pins.json")
+        for failure in ("host", "context", "init-script", "context-close"):
+            with self.subTest(failure=failure):
+                order = []
+                def stage(name, result=None):
+                    order.append(name)
+                    if name == failure:
+                        raise RuntimeError("synthetic " + name + " failure")
+                    return result
+                def initialise(**kw):
+                    stage("init-script")
+                    # Even when setup raises, a context whose own close
+                    # subsequently fails must not leak the outer browser.
+                    raise RuntimeError("synthetic init-script failure")
+                ctx = SimpleNamespace(add_init_script=lambda *a, **kw: initialise(**kw),
+                                      close=lambda: stage("context-close"))
+                browser = SimpleNamespace(new_context=lambda **kw: stage("context", ctx),
+                                          close=lambda: stage("browser-close"))
+                launch = Mock(side_effect=lambda **kw: stage("launch", browser))
+                session = MagicMock()
+                session.__enter__.return_value = SimpleNamespace(
+                    chromium=SimpleNamespace(launch=launch))
+                @contextmanager
+                def host(command):
+                    self.assertEqual(command[2:], [
+                        "--reviewed-runtime-browser-folder-rehearsal",
+                        args.runtime, args.manifest])
+                    self.assertNotIn(args.original, command)
+                    stage("host")
+                    try:
+                        yield "http://127.0.0.1:9876/synthetic"
+                    finally:
+                        order.append("host-close")
+                imports = {"playwright": SimpleNamespace(),
+                           "playwright.sync_api": SimpleNamespace(sync_playwright=lambda: session, expect=None)}
+                with patch.dict(sys.modules, imports), \
+                     patch.object(folder.gameplay, "private_runtime_host", side_effect=host):
+                    with self.assertRaisesRegex(RuntimeError, "synthetic " + failure + " failure"):
+                        folder.run(args)
+                launch.assert_called_once_with(executable_path=str(args.chromium), headless=True)
+                expected = ["launch", "host"]
+                if failure != "host":
+                    expected.append("context")
+                    if failure != "context":
+                        expected += ["init-script", "context-close"]
+                    expected.append("host-close")
+                expected.append("browser-close")
+                self.assertEqual(order, expected)
+
     def test_local_folder_resume_uses_only_runtime_host_inputs(self):
         args = SimpleNamespace(
             original="/local/original", runtime="/local/runtime", manifest="/local/pins.json",

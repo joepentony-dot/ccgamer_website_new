@@ -38,9 +38,10 @@ def run(args):
     command = ["node", str(REPO / "scripts/colditz-runtime-host.mjs"),
                "--reviewed-runtime-browser-folder-rehearsal", str(args.runtime),
                str(args.manifest)]
-    with gameplay.private_runtime_host(command) as url:
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=str(args.chromium) if args.chromium else None, headless=True)
+    with sync_playwright() as pw:
+        with gameplay.private_browser(
+                pw, executable_path=str(args.chromium) if args.chromium else None,
+                headless=True) as browser, gameplay.private_runtime_host(command) as url:
             ctx = browser.new_context(service_workers="block", viewport={"width": 1024, "height": 768})
             try:
                 ctx.add_init_script(gameplay.START_INTERLOCK_JS)
@@ -190,7 +191,6 @@ def run(args):
                       " popups, crashes, document continuity failures, WebSocket attempts, cookie use (headers/occupied context), or occupied IndexedDB/localStorage/sessionStorage/CacheStorage at sampled boundaries.", flush=True)
             finally:
                 ctx.close()
-                browser.close()
 
 
 if __name__ == "__main__":
