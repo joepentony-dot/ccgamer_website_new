@@ -13,10 +13,8 @@ export function prepareBrowserLocalApp() {
   picker.disabled = false;
   status.textContent = 'Choose your clean Colditz Escape v1.3 folder. Files stay in this browser.';
   return new Promise((resolve, reject) => {
-    let processing = false;
+    let active = null;
     let completed = false;
-    const controller = new AbortController();
-    const {signal} = controller;
     function detach() {
       picker.removeEventListener('change', onChange);
       window.removeEventListener('pagehide', onInterrupted);
@@ -29,7 +27,7 @@ export function prepareBrowserLocalApp() {
       // Reject the original one-shot loader; only a fresh document/session
       // may start over. Do not interfere with an already handed-off guest.
       completed = true;
-      controller.abort();
+      active?.controller.abort();
       detach();
       picker.value = '';
       picker.disabled = true;
@@ -37,26 +35,38 @@ export function prepareBrowserLocalApp() {
       reject(Error('Private folder preparation interrupted by page lifecycle'));
     }
     async function onChange() {
-      // The input's disabled attribute is presentation, not transaction state.
-      // A queued change must never start a second verification or replace an
-      // already handed-off in-memory package.
-      if (processing || completed || picker.disabled) return;
-      // prepareFolder checks the count before iterating, and snapshots only
-      // allowlisted File objects before its first await. Do not expand an
-      // oversized directory into a second in-memory list before that check.
+      if (completed) return;
       const files = picker.files;
-      if (!files.length) return; // Cancelling the picker is not a rejection.
-      processing = true;
+      if (active) {
+        // A native picker can deliver another selection while the old
+        // asynchronous read is finishing. Never hand off the old package or
+        // read the new selection automatically. A duplicate event for the
+        // same FileList is harmless; require a fresh selection after abort.
+        if (files !== active.files) active.controller.abort();
+        return;
+      }
+      if (picker.disabled || !files.length) return;
+      const controller = new AbortController();
+      const {signal} = controller;
+      const own = {files, controller};
+      active = own;
+      function assertSelection() {
+        // Also check across each async boundary if an input reset/replacement
+        // did not deliver a change event. The browser read itself is not
+        // cancellable, but its bytes cannot reach the guest.
+        if (picker.files !== files) controller.abort();
+        signal.throwIfAborted();
+      }
       picker.disabled = true;
       status.textContent = 'Verifying original files…';
       try {
         const entries = await prepareFolder(files, {signal});
-        signal.throwIfAborted();
+        assertSelection();
         const executable = entries.find(entry => entry.path === fixedName);
         executable.bytes = await guardFullDrop(executable.bytes);
-        signal.throwIfAborted();
+        assertSelection();
         const bytes = new Uint8Array(await createZip(entries).arrayBuffer());
-        signal.throwIfAborted();
+        assertSelection();
         completed = true;
         detach();
         picker.value = '';
@@ -66,11 +76,14 @@ export function prepareBrowserLocalApp() {
         resolve(bytes);
       } catch {
         if (completed) return; // An interrupted operation cannot re-enable the picker.
+        const replaced = signal.aborted || picker.files !== files;
         picker.value = '';
-        status.textContent = 'Folder rejected. Choose a clean, complete Windows v1.3 folder.';
+        status.textContent = replaced
+          ? 'Folder rejected because the selection changed. Choose your original folder again.'
+          : 'Folder rejected. Choose a clean, complete Windows v1.3 folder.';
         picker.disabled = false;
       } finally {
-        processing = false;
+        if (active === own) active = null;
       }
     }
     window.addEventListener('pagehide', onInterrupted);

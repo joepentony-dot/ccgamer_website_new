@@ -222,7 +222,7 @@ def run_page(browser, origin, folder, width, success=False, stub=False, oversize
 
 
 
-def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None, interrupt=False):
+def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False, oversized=None, interrupt=False, reselect=False):
     """Isolated browser-local picker transaction, without a Wine/game runtime."""
     context = browser.new_context(service_workers="block")
     page = context.new_page()
@@ -302,7 +302,7 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
         expect(picker).to_be_enabled()
         assert page.evaluate("document.getElementById('ccg-local-folder').files.length") == 0
         assert page.evaluate("window.pickerHandoffs") == 0
-        if interrupt:
+        if interrupt or reselect:
             assert success_folder is not None
             # Controlled lifecycle events in native Chromium, not an assertion
             # that the browser actually entered its frozen process state.
@@ -321,27 +321,51 @@ def run_private_picker(browser, origin, wrong_folder, success_folder, stub=False
             }""")
             picker.set_input_files(str(success_folder))
             wait_for_receipt(page, "() => typeof window.releaseFixtureRead === 'function'")
-            page.evaluate("""() => {
-                document.dispatchEvent(new Event('freeze'));
-                document.dispatchEvent(new Event('resume'));
-                window.releaseFixtureRead();
-            }""")
-            wait_for_receipt(page, "() => window.finishedFixtureRead === true")
-            wait_for_receipt(page, "() => typeof window.pickerError === 'string'")
-            assert "interrupted" in page.evaluate("window.pickerError").lower()
-            assert page.evaluate("window.pickerHandoffs") == 0
-            expect(status).to_contain_text("interrupted")
-            expect(picker).to_be_disabled()
-            assert picker.evaluate("node => node.files.length") == 0
-            page.wait_for_timeout(150)
-            assert page.evaluate("window.fixtureReadCount") == 1
-            # Even a stale native input event after resume must not restart
-            # this already-rejected one-shot runtime initialization.
-            picker.evaluate("node => node.disabled=false")
-            picker.set_input_files(str(success_folder))
-            page.wait_for_timeout(150)
-            assert page.evaluate("window.fixtureReadCount") == 1
-            assert page.evaluate("window.pickerHandoffs") == 0
+            if reselect:
+                # A second native file selection can be delivered while the
+                # old File read is pending. Exercise it in the real browser,
+                # without claiming this is a physical picker interaction.
+                picker.set_input_files(str(wrong_folder))
+                page.evaluate("window.releaseFixtureRead()")
+                wait_for_receipt(page, "() => window.finishedFixtureRead === true")
+                expect(status).to_contain_text("selection changed", timeout=3000)
+                expect(picker).to_be_enabled()
+                assert picker.evaluate("node => node.files.length") == 0
+                assert page.evaluate("window.pickerHandoffs") == 0
+                assert page.evaluate("window.fixtureReadCount") == 1
+                picker.set_input_files(str(success_folder))
+                expect(status).to_contain_text("Verified local files", timeout=30000)
+                wait_for_receipt(page, "() => !!window.pickerReceipt")
+                expected = ({"size": (success_folder / "fixture.txt").stat().st_size,
+                             "sha": hashlib.sha256((success_folder / "fixture.txt").read_bytes()).hexdigest()}
+                            if stub else {"size": PACKAGE_SIZE, "sha": GUARDED_PACKAGE_SHA})
+                assert page.evaluate("window.pickerReceipt") == expected
+                assert page.evaluate("window.pickerHandoffs") == 1
+                assert page.evaluate("window.fixtureReadCount") == (2 if stub else 49)
+                expect(picker).to_be_disabled()
+                assert picker.evaluate("node => node.files.length") == 0
+            else:
+                page.evaluate("""() => {
+                    document.dispatchEvent(new Event('freeze'));
+                    document.dispatchEvent(new Event('resume'));
+                    window.releaseFixtureRead();
+                }""")
+                wait_for_receipt(page, "() => window.finishedFixtureRead === true")
+                wait_for_receipt(page, "() => typeof window.pickerError === 'string'")
+                assert "interrupted" in page.evaluate("window.pickerError").lower()
+                assert page.evaluate("window.pickerHandoffs") == 0
+                expect(status).to_contain_text("interrupted")
+                expect(picker).to_be_disabled()
+                assert picker.evaluate("node => node.files.length") == 0
+                page.wait_for_timeout(150)
+                assert page.evaluate("window.fixtureReadCount") == 1
+                # Even a stale native input event after resume must not restart
+                # this already-rejected one-shot runtime initialization.
+                picker.evaluate("node => node.disabled=false")
+                picker.set_input_files(str(success_folder))
+                page.wait_for_timeout(150)
+                assert page.evaluate("window.fixtureReadCount") == 1
+                assert page.evaluate("window.pickerHandoffs") == 0
         elif success_folder is not None:
             picker.set_input_files(str(success_folder))
             expect(status).to_contain_text("Verified local files", timeout=30000)
@@ -411,6 +435,8 @@ def main():
                 print("Private picker: synthetic native folder retry and terminal handoff verified (not gameplay)", flush=True)
                 run_private_picker(browser, origin, wrong, fixture, stub=True, interrupt=True)
                 print("Private picker: controlled native freeze/resume rejects in-flight synthetic handoff", flush=True)
+                run_private_picker(browser, origin, wrong, fixture, stub=True, reselect=True)
+                print("Private picker: native reselection discards older synthetic package and permits fresh retry", flush=True)
                 if original := os.environ.get("COLDITZ_ORIGINAL_FOLDER"):
                     original = Path(original).resolve()
                     run_page(browser, origin, original, 390, success=True, interrupt=True)
@@ -419,6 +445,8 @@ def main():
                     print("Private picker: genuine local File read interrupted; no stale handoff or further file read", flush=True)
                     run_private_picker(browser, origin, wrong, original, oversized=oversized)
                     print("Private picker: fresh genuine local folder retry and exact guarded handoff verified (not gameplay)", flush=True)
+                    run_private_picker(browser, origin, wrong, original, reselect=True)
+                    print("Private picker: genuine File read superseded; fresh original selection verified exact guarded package", flush=True)
             finally:
                 browser.close()
     finally:

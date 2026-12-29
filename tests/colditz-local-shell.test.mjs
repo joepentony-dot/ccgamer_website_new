@@ -145,7 +145,7 @@ function controlledFile(spec, gate, read) {
     arrayBuffer:async()=>{read(); await gate; return new ArrayBuffer(spec.size);}};
 }
 
-test('local-folder transaction ignores cancel and concurrent changes; exact verifier rejects and permits retry', async t=>{
+test('local-folder transaction ignores cancel, refuses superseded reads and permits retry', async t=>{
   const {picker,status,listeners,change} = await pickerFixture(t);
   await change();
   assert.match(status.textContent,/Choose your clean/);
@@ -165,7 +165,7 @@ test('local-folder transaction ignores cancel and concurrent changes; exact veri
   assert.equal(unrelatedReads,0);
   release();
   await pending;
-  assert.match(status.textContent,/Folder rejected/);
+  assert.match(status.textContent,/selection changed/);
   assert.equal(picker.disabled,false);
   assert.equal(picker.files.length,0);
   assert.equal(listeners.size,1);
@@ -213,6 +213,48 @@ test('synthetic success lifecycle makes handoff terminal and drops stale events'
   await change();
   assert.equal(reads,1);
   assert.match(status.textContent,/Verified local files/);
+});
+
+test('new folder selection during a successful private verification discards the older package and requires fresh selection', async t=>{
+  const {picker,status,result,change}=await pickerFixture(t,true);
+  let released, oldReads=0, replacedReads=0, freshReads=0, handedOff=0;
+  const gate=new Promise(resolve=>{released=resolve;});
+  result.then(()=>handedOff++);
+  picker.files=[{arrayBuffer:async()=>{oldReads++;await gate;return Uint8Array.of(1).buffer;}}];
+  const pending=change();
+  picker.files=[{arrayBuffer:async()=>{replacedReads++;return Uint8Array.of(2).buffer;}}];
+  await change();
+  released();
+  await pending;
+  assert.equal(handedOff,0);
+  assert.equal(oldReads,1);
+  assert.equal(replacedReads,0);
+  assert.match(status.textContent,/selection changed/i);
+  assert.equal(picker.disabled,false);
+  assert.equal(picker.files.length,0);
+  picker.files=[{arrayBuffer:async()=>{freshReads++;return Uint8Array.of(3).buffer;}}];
+  await change();
+  assert.deepEqual(await result,Uint8Array.of(3));
+  assert.equal(freshReads,1);
+  assert.equal(handedOff,1);
+});
+
+test('unannounced picker selection change cannot silently commit the older verified package', async t=>{
+  const {picker,status,result,change}=await pickerFixture(t,true);
+  let released, handedOff=0;
+  const gate=new Promise(resolve=>{released=resolve;});
+  result.then(()=>handedOff++);
+  picker.files=[{arrayBuffer:async()=>{await gate;return Uint8Array.of(1).buffer;}}];
+  const pending=change();
+  picker.files=[];
+  released();
+  await pending;
+  assert.equal(handedOff,0);
+  assert.match(status.textContent,/selection changed/i);
+  assert.equal(picker.disabled,false);
+  picker.files=[{arrayBuffer:async()=>Uint8Array.of(8).buffer}];
+  await change();
+  assert.deepEqual(await result,Uint8Array.of(8));
 });
 
 test('actual private original-folder picker retry hands off the exact verified guarded package once', {skip:!process.env.COLDITZ_ORIGINAL_FOLDER}, async t=>{
