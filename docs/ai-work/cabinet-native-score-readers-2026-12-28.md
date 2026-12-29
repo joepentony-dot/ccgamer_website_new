@@ -1644,3 +1644,19 @@ exact Pages publication, published cabinet gate and live gameplay smoke.
 Only Uridium is live at preparation. No public score/rank/permission,
 media, game, Arena, geometry or physical handset claim; FaceOff stays
 excluded. Master Control alone owns the production release slot. £0.
+
+### Hosted release qualification — narrow cache pin correction
+
+Original PR #3489 head 4d8e040d748b3fbf42370fb194b9bf3f37cc2db0:
+job 162162521761 passed checkout 448 WebPs, 448 each desktop, portrait
+and forced-zoom profiles, all six actual keyboard travel/RETURN sizes.
+Independent code and security receipts 8170096229 and 8170115058 clean.
+Shared Arena job 162162522649 failed the final import-chain contract
+because it expected v370 while the intentional cache advancement is
+v371. Its preceding ten assertions passed. Change only that exact
+literal in tests/high-score-arena-owner-d64-boot.test.mjs; all import
+and cache assertions remain. Targeted actual Node test
+`node --test --test-name-pattern='local disk release pins the complete emulator and Aztec import chain' tests/high-score-arena-owner-d64-boot.test.mjs`
+passed 1/1. No reader, browser, service worker or native replay change.
+Retain old healthy jobs, require the fresh corrected head's normal CI
+and independent reviews, then actual publication verification. Not live.
