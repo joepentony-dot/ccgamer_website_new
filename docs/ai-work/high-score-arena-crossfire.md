@@ -1,3 +1,13 @@
+## 29 December 2026 · #3497 Dropzone test isolation
+
+Job 162492255243 on 7778e581cf failed cases 147 and 149 in high-score-arena-sierra-heliohost-ui.test.mjs. Both missed the first busy retry. The exact four refusal and transient tests reproduced 2 failures on Node 24.24.0. The delayed case passed in isolation. A diagnostic trace showed the previous attempt's asynchronous cancellation clearing a timer after the next mocked clock started. With the original teardown, the next retry was scheduled but did not fire during either clock advance.
+
+Await one event-loop turn after disposal in the refusal test cleanup. This lets the fixture finish its outstanding cancellation while it still owns its timers. The four cases passed together, then the expanded adjacent set passed 22/22. No production files, timing thresholds, assertions, simulated replies or request counts changed. Require hosted Node 22 confirmation, both refreshed reviews and normal release gates. The original independent reviews covered the earlier commit only.
+
+```sh
+node --test --test-name-pattern='Dropzone (settled timeout|auth deadline|membership retry|ranked wait|receipt clock rollback|unsaved result|transient busy)' tests/high-score-arena-sierra-heliohost-ui.test.mjs
+```
+
 ## 29 December 2026 · Dropzone and Paradroid staging for review
 
 Branch development/arena-replay-dropzone-paradroid-20261229 preserves the offline candidate 1a0812f6420fa3f23ab994b08b4c4e99bbb959bb on R510. Of the 30 candidate paths, 26 retain their exact blobs. Both logs incorporate this handoff. The provisional worker and its paired test move to v375 to follow the ratings v374 proposal. The previously recorded worker simulation covered v374 on v373 only. Recheck actual upgrade and rollback for the eventual release versions. The affected import contract passed on the staged copy with Node v24.24.0.

@@ -1838,7 +1838,9 @@ for(const refusal of ['busy','delayed busy','cancelled']){
    return fixture(url,opts);
   };
   const f=dropFixture(x),c=await f.mount();
-  t.after(()=>c.dispose());
+  // The last FIRE leaves a fresh attempt open. Let its asynchronous
+  // cancellation clear its own timeout before the next mock clock starts.
+  t.after(async()=>{c.dispose();await turn();});
   await until(()=>actions(x).includes('board'),'board');f.title(c);await startRanked(x,c);
   await until(()=>status(x,'STARTING GAME'),'admitted FIRE');
   f.tick(c,0,false,10);f.tick(c,930);f.tick(c,930,true,25);
