@@ -128,7 +128,7 @@ async function invokeAdmin(body){
   return data;
 }
 async function loadReports(){
-  pageStatus('Refreshing Lost Sizzler bug reports and suggestions…');
+  pageStatus('Refreshing Dungeon Carnage bug reports and suggestions…');
   const reportResult=await supabase.from('game_feedback')
     .select('id,feedback_type,message,contact_email,page_url,build,created_at,email_status,email_error,feedback_status,last_replied_at')
     .eq('game_slug',GAME_SLUG)
@@ -207,7 +207,7 @@ function bindUi(){
 }
 function handleLoadError(error){
   console.error('[lost-sizzler-feedback] load failed',error);
-  pageStatus(error?.message||'Unable to load Lost Sizzler feedback.','error');
+  pageStatus(error?.message||'Unable to load Dungeon Carnage feedback.','error');
 }
 async function init(){
   if(!await ensureRole(['admin','superadmin']))return;

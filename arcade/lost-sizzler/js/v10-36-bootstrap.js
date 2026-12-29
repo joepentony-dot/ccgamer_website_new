@@ -1,4 +1,4 @@
-/* The Lost Sizzler V10.36 — loading feedback, Spy field kit and render ownership hardening. */
+/* Dungeon Carnage V10.36 — loading feedback, Spy field kit and render ownership hardening. */
 (()=>{
   "use strict";
   if(window.__CCG_LOST_SIZZLER_V136_BOOTSTRAP__)return;
@@ -31,7 +31,7 @@
     overlay.className="ccg-release-loading";
     overlay.setAttribute("role","status");
     overlay.setAttribute("aria-live","polite");
-    overlay.innerHTML=`<div class="ccg-release-loading-card"><span class="ccg-release-loading-kicker">CHEEKY COMMODORE QUEST</span><h2>LOADING — PLEASE WAIT</h2><p id="ccg-release-loading-status">Preparing The Lost Sizzler game systems…</p><progress id="ccg-release-loading-progress" max="100" value="0">0%</progress><div class="ccg-release-loading-meta"><span id="ccg-release-loading-percent" class="ccg-release-loading-percent">0%</span><span>THE LOST SIZZLER · PREPARING RUNTIME</span></div></div>`;
+    overlay.innerHTML=`<div class="ccg-release-loading-card"><span class="ccg-release-loading-kicker">CHEEKY COMMODORE QUEST</span><h2>LOADING — PLEASE WAIT</h2><p id="ccg-release-loading-status">Preparing Dungeon Carnage game systems…</p><progress id="ccg-release-loading-progress" max="100" value="0">0%</progress><div class="ccg-release-loading-meta"><span id="ccg-release-loading-percent" class="ccg-release-loading-percent">0%</span><span>DUNGEON CARNAGE · PREPARING RUNTIME</span></div></div>`;
     document.body.appendChild(overlay);
     return overlay;
   }
@@ -302,7 +302,7 @@
       if(typeof lostSizzlerPixelAssets==="undefined")return false;const source=lostSizzlerPixelAssets.chests;if(!source||source.__ccgV136Guttered)return false;
       const build=()=>{if(!source.naturalWidth||!source.naturalHeight||source.naturalWidth%32||source.naturalHeight%32)return;const canvas=document.createElement("canvas");canvas.width=source.naturalWidth;canvas.height=source.naturalHeight;const g=canvas.getContext("2d");if(!g)return;g.imageSmoothingEnabled=false;g.clearRect(0,0,canvas.width,canvas.height);for(let y=0;y<source.naturalHeight;y+=32)for(let x=0;x<source.naturalWidth;x+=32)g.drawImage(source,x+1,y+1,30,30,x+1,y+1,30,30);const clean=new Image();clean.onload=()=>{clean.__ccgV136Guttered=true;lostSizzlerPixelAssets.chests=clean};clean.src=canvas.toDataURL("image/png")};
       if(source.complete)build();else source.addEventListener("load",build,{once:true});return true
-    }catch(error){console.warn("[Lost Sizzler V10.36] chest frame gutter pass skipped",error);return false}
+    }catch(error){console.warn("[Dungeon Carnage V10.36] chest frame gutter pass skipped",error);return false}
   }
 
   function renderOwnershipAudit(){
@@ -330,10 +330,10 @@
     const legacyRender=window.renderInventoryPanel;
     window.renderInventoryPanel=function renderInventoryPanelV136(){if(spyActive())return renderSpyInventoryPanel();restoreInventoryChrome();return legacyRender.apply(this,arguments)};
     if(typeof window.startWorld==="function"){
-      const oldStart=window.startWorld;window.startWorld=function startWorldV136DoorFurnitureAudit(){const result=oldStart.apply(this,arguments);try{repairWorldIfNeeded(true)}catch(error){console.warn("[Lost Sizzler V10.36] world repair failed",error)}return result};
+      const oldStart=window.startWorld;window.startWorld=function startWorldV136DoorFurnitureAudit(){const result=oldStart.apply(this,arguments);try{repairWorldIfNeeded(true)}catch(error){console.warn("[Dungeon Carnage V10.36] world repair failed",error)}return result};
     }
     if(typeof window.update==="function"){
-      const oldUpdate=window.update;window.update=function updateV136DoorFurnitureAudit(dt){const result=oldUpdate.apply(this,arguments);try{repairWorldIfNeeded(false)}catch(error){console.warn("[Lost Sizzler V10.36] live repair failed",error)}return result};
+      const oldUpdate=window.update;window.update=function updateV136DoorFurnitureAudit(dt){const result=oldUpdate.apply(this,arguments);try{repairWorldIfNeeded(false)}catch(error){console.warn("[Dungeon Carnage V10.36] live repair failed",error)}return result};
     }
     const special=window.CCGLostSizzlerSpecialModes;
     if(special?.startOnline&&!special.__v136DoorInventoryWrapped){

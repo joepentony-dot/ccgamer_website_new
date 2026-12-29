@@ -42,6 +42,7 @@ try{
      if(index>0)assert.ok(await page.evaluate(()=>Boolean(world.r504CourseArrival&&host.doors.some(d=>d.id==="training-course-arrival"&&d.open&&!d.locked))),id+" aligned arrival");
      assert.equal(await page.evaluate(()=>Boolean(host.r504CourseExit)),false,id+" premature exit");
      if(expectsDialogue){await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button")}
+     if(id==="count-loadula")assert.deepEqual(await page.evaluate(()=>[C.stalker.name,trainingChamberPlan("count-loadula").title]),["Count Veyr","COUNT VEYR TRAINING"]);
      if(id==="death-stalker"||id==="count-loadula")assert.ok(await page.evaluate(()=>p1.firearmUnlocked===true&&p1.weapon?.id==="pulse"&&p1.mana>0&&PGR.inventoryKindCount(p1,"banishment")===1),id+" initial ranged loadout");
      const results=await page.evaluate(id=>{
        const f=host.trainingFixture;
@@ -131,5 +132,7 @@ try{
      else await page.waitForFunction(()=>mode==="menu"&&!run&&Boolean(document.getElementById("ccg-tutorial-complete-banner")),null,{timeout:20000});
  }
  assert.equal(await page.evaluate(()=>localStorage.getItem("ccg-lost-sizzler-tutorial-complete-v1")),"true");
+ const unlocked=await page.evaluate(()=>Object.keys(window.CCGLostSizzlerAchievementsV129.state.earned));
+ assert.deepEqual(unlocked,["LS_TUTORIAL_GRADUATE"],"Graduation must unlock once and practice must not unlock campaign badges");
  assert.deepEqual(errors,[]);console.log("ASSISTED NATIVE GUIDED COURSE 21/21 PASS; 20 physical keyboard thresholds; complete banner and first-run completion flag verified; zero page errors");
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

@@ -1,4 +1,4 @@
-/* The Lost Sizzler V10.30 — final balance, pickup density and release polish. */
+/* Dungeon Carnage V10.30 — final balance, pickup density and release polish. */
 (()=>{
   "use strict";
   if(window.__CCG_LOST_SIZZLER_POLISH_V130__)return;
@@ -36,13 +36,13 @@
       if(!/UPDATE AVAILABLE/i.test(node.textContent||""))node.textContent=`BUILD ${RELEASE_VERSION}`;
     });
     const subtitle=document.querySelector(".brand p");
-    if(subtitle)subtitle.textContent=`THE LOST SIZZLER — ${RELEASE_VERSION}`;
+    if(subtitle)subtitle.textContent=`DUNGEON CARNAGE — ${RELEASE_VERSION}`;
   }
 
   function install(){
     if(state.installed||typeof startWorld!=="function")return false;
     const original=startWorld;
-    startWorld=function startWorldV130Polish(){const result=original.apply(this,arguments);try{balanceGroundPotions()}catch(error){console.warn("[Lost Sizzler V10.30] potion balance failed",error)}return result};
+    startWorld=function startWorldV130Polish(){const result=original.apply(this,arguments);try{balanceGroundPotions()}catch(error){console.warn("[Dungeon Carnage V10.30] potion balance failed",error)}return result};
     state.installed=true;
     setBuildLabel();
     document.body.dataset.polishReady="true";

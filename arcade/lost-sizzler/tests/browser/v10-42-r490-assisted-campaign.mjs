@@ -145,5 +145,10 @@ try{
  await page.waitForFunction(()=>mode==="ended"&&run.campaignComplete===true,null,{timeout:15000});
  const end=await page.evaluate(()=>({floor:run.floor,deepest:run.deepest,seed:run.seed,complete:run.campaignComplete,title:UI.endTitle.textContent,keys:run.v142ClaimedDomains,score,bankedXP:run.bankedXP}));
  assert.equal(end.floor,15);assert.equal(end.deepest,15);assert.equal(end.keys.length,3);assert.equal(end.complete,true);assert.deepEqual(errors,[]);assert.equal(rows.length,15);
+ const badges=await page.evaluate(()=>Object.keys(window.CCGLostSizzlerAchievementsV129.state.earned));
+ console.log("BADGES",badges);
+ for(const key of ["FIRST_RUN","FLOOR_1","FLOOR_2","FLOOR_3","FLOOR_4","FLOOR_5","FLOOR_EXIT","OBJECTIVE_VARIETY","CITADEL_PLATINUM","SOLO_CHAMPION"]){
+   assert.ok(badges.includes("LS_"+key),"Missing campaign achievement "+key);
+ }
  console.log("ASSISTED CAMPAIGN COMPLETE "+JSON.stringify(end));
 }finally{await context.close();await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

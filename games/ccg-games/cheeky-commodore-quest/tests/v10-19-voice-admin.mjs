@@ -28,7 +28,7 @@ assert.match(director,/Array\.isArray\(value\)/,"voice director accepts multiple
 assert.match(director,/list\.length>1\?list\.filter\(src=>src!==last\)/,"voice director avoids immediate repeats when variants exist");
 assert.match(director,/speakText\(fallbackText,priority\)/,"failed custom audio falls back to browser speech");
 assert.match(voicePage,/id="voice-upload-form"/,"dedicated voice upload page is present");
-assert.match(voicePage,/Lost Sizzler Voice Pack/,"voice library UI is present");
+assert.match(voicePage,/Dungeon Carnage Voice Pack/,"voice library UI is present");
 assert.match(voiceAdmin,/\['gildedElf','Gilded Elf Appears'/,"Gilded Elf voice cue is administered");
 assert.match(voiceAdmin,/\['bountyStart','Dungeon Bounty'/,"rare-event bounty start cue matches the live voice system");
 assert.match(voiceAdmin,/data-action="default"/,"admin can return a cue to the default browser voice");

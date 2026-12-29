@@ -27,7 +27,7 @@ assert(overrides.includes('key.startsWith(`${prefix}--`)'),'Admin playlist rows 
 assert(admin.includes('lostSizzlerAutoPlaylist'),'Batch auto-categorisation slot is missing.');
 assert(admin.includes('input.multiple=Boolean(slot.playlist)'),'Lost Sizzler category uploads must accept multiple files.');
 assert(admin.includes(".from('arcade_assets').insert("),'Playlist uploads must append rows rather than replace a category.');
-assert(admin.includes('/loadula|lodula|stalker|death/'),'Loadula and lodula filename variants must both be recognised.');
+assert(admin.includes('/veyr|loadula|lodula|stalker|death/'),'Veyr and both legacy filename variants must be recognised.');
 
 assert(core.includes('S=window.CCGSound'),'Game core no longer exposes the expected cached sound binding.');
 assert(patch.includes('const original={'),'Playlist patch must snapshot the base audio methods before overriding them.');

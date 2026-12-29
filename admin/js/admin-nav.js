@@ -64,7 +64,7 @@ export async function initAdminNav({ pageLabel = "Dashboard", active = "dashboar
       { href: "/admin/members.html", nav: "members", label: "Members" },
       { href: "/admin/member-submissions.html", nav: "submissions", label: "Member Submissions" },
     ]),
-    adminGroup("Lost Sizzler", "lost-sizzler", [
+    adminGroup("Dungeon Carnage", "lost-sizzler", [
       { href: "/admin/arcade-assets.html", nav: "arcade", label: "Arcade Asset Manager" },
       { href: "/admin/lost-sizzler-voices.html", nav: "voices", label: "Voice Overrides" },
       { href: "/admin/lost-sizzler-feedback.html", nav: "feedback", label: "Bug Reports" },
