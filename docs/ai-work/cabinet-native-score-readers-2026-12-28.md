@@ -1507,3 +1507,120 @@ still untracked, only original Uridium live. £0, no PR/ref/production/
 permissions/cache/score/media changes. Master Control sole integration
 and release owner. Four Arena boards retain priority; FaceOff excluded
 without authorised reference 1541 DOS firmware.
+
+## 29 December 2026 — Reconcile interactive Arkanoid and Commando candidate
+
+The 00:40 development run initially recovered 20/20 exact paths of
+e10ae9c7f41b54fe9e29dd49fa94d769a7f96bf6. The interactive session
+independently advanced to 344c45cef1841b18d2c07d80a25c69b9bd1aade0
+(tree bedb7ec8cea16a2ff6d29ffd198a77980c9c2138). Recovered **all
+21/21 exact** source/test/docs paths of that checkpoint before combining,
+including its independently native-qualified Arkanoid and exact replay
+blob 786152aaeba1fc655b72068e0b75ddf4c595dacc. Use that interactive
+checkpoint as parent; preserve earlier evidence and all sixteen previous
+reader implementations and seventeen prior replay files. Do not replace
+the interactive work with a sibling. Actual main rechecked as
+5a2d240191a5d82707c1c544f6ac9bc7f477ad77, accepted R505 5/5
+push workflows, no competing production changes.
+
+### Commando (exact selected Magic Desk conversion)
+
+Selected owner-crt-more-commando (90352 bytes, hardware type 19), media
+SHA-256 7a63ec284863e5201f1843c88d85f27311c4623cdb21af2f87148b77be90d7df,
+Git blob da9854f421771178efb6292679ba8c4b8d927138. Existing approved
+WebP SHA-256 69da4fcea29de1281126e5efb6e40d945578892f750ba4ca38504e32736dccef,
+Git blob 9c2693ba45b6ed7b6ba5346db07a0d161fc7fa0f.
+No source media or artwork change. Exact library and manifest blobs
+4d50e86f548c1c574cc7f2fc556ce73458a2e074 /
+af43db3c41b5ee9b56736c97eee8293fcc61df68 verified.
+
+- Distinct extended 12,000-frame port-two probe, idle and port-one
+  6,000 each, plus 6,500 varied port-two frames. Real framebuffer
+  corroborates visible single raster HUD: SCORE, grenades, MEN, HI.
+  Confirmed white native character row $e348..$e36f in VIC bank $c000.
+  Six score glyphs $e34e..$e353 use $21..$2a and are coherent with
+  $04f7..$04f9 packed decimal, middle pair changing (00, 03, 06, 09,
+  12, 15, 25, 28, 31, 34, 37, 40); outer pairs zero throughout.
+  Since outer pair order unproven, require both zero, no extrapolation
+  above 9,900. Grenade and men digits agree with raw values $04ff/$0500;
+  positive men 1..5, grenades 0..8. Require exact observed raster
+  mode, IRQ, white row and fixed labels; transitional partial HUD,
+  zero men, attract screen, malformed mirrors and other media withheld.
+  HI 009000 is not the player's points, no display of high, PB or rank.
+- Final replay `node tests/commando-native-display.mjs play|varied|idle|port1|terminal`
+  observed **42,500 PAL frames** (no RAM writes, actual native input).
+  Standard inputs same as prior 5,000-frame probe; extended to 12,000
+  with real score transitions 0 at 753, 300 at 1639, 600 at 2477,
+  900 at 3145, 1,200 at 3800, 1,500 at 5140, 2,500 at 5500,
+  2,800 at 7394, 3,100 at 7979, 3,400 at 10657, 3,700 at 10925,
+  4,000 at 11579. 11,233 valid / 10,348 positive, 17 invalid HUD
+  frames withheld. Actual positive frame 4000 1,200; all 11 malformed
+  state / mirror / label / glyph copies and color copy withheld.
+  Varied 6,500 frames, from frame 1000 hold up with fire i%80<20:
+  5,732 valid zero, 18 invalid HUD frames withheld. Idle and alternate
+  port 6,000 each all withheld, 2 invalid HUD frames each.
+  Terminal 12,000 frames follows standard input through 5499, then
+  up only 5500–9999, then up + fire i%80<20: 7,966 valid, 7,081 positive,
+  peak 1,500, 22 invalid HUD including four actual zero-men frames
+  with retained positive points all withheld. At 10000 and 12000 no
+  score displayed; no fresh restart was observed. Cold reset blocked
+  in all five modes. This is a conservative local score reader, not
+  validated ranking or full gameplay certification. A terminal count
+  and both late null samples are now explicitly required by regression.
+  After adding those mandatory gates, the exact final terminal replay
+  was executed again (12,000 frames); exit zero and byte-identical
+  summary receipt. These additional frames are not double-counted in
+  the 42,500 distinct-frame qualification total. Final replay blob
+  6ac28abefb71ec6106ace546ff5c01bd04a41bb5.
+- 38/38 cumulative units after combining both candidates, including
+  the complete 448-selector isolation checks for both viewport types,
+  approval/format/edition, malformed state, stale owner and cleanup.
+  Syntax passes. Commando focus 500 withheld, 800 zero, 1800 300,
+  2600 600, 4000 1,200; all five native replay samples exact.
+
+### Recover original browser qualification
+
+The system /usr/bin/chromium wrapper had no target. A local older
+Chromium 140 / Playwright 1.55.0 actual original focused run failed
+all three old candidates at desktop mount: with exact COOP/COEP
+headers, both hover and fine pointer false even though viewport 1440.
+Separate diagnostic only confirmed this with headers present and
+without, not an acceptance test. Restored all exact files and headers,
+no bypass or weakened media condition. Installed local scratch-only
+@sparticuz/chromium 158.0.1 (actual Chromium 158.0.8127.0), Playwright
+1.62.1; extracted to isolated executable, no paid runner. Verified
+exact CPU media/firmware and browser module source, HTML, CSS,
+manifest and CSP pins, no changed shared stage or production.
+
+- The exact ORIGINAL e10ae9 browser harness blob
+  5a064f08699cf078587a24ba6cc8cb6e9eecd054 passed the previously
+  blocked Pole Position, Congo Bongo and BC's Quest for Tires focuses:
+  9/9 browser profiles, 18/18 full original CDP keyboard pan and
+  matrix RETURN cases. Existing terminal and rotation assertions passed.
+- The additive Commando focus passed before sibling reconciliation,
+  using the identical subsequently combined Commando reader/frames/
+  fixtures and prior original harness assertions: three profiles,
+  six real keyboard pan/RETURN cases, native title-to-1,200 and
+  portrait preservation. Commando terminal suppression verified
+  natively, not separately asserted in this browser focus.
+- Combined harness blob 8b5f08d40d6589f23457e8947a9135f9b19fa4af
+  (only additive Commando changes vs interactive Arkanoid harness)
+  passed the complete original Arkanoid focus, three profiles and
+  six real keyboard pan/RETURN cases, actual title, score progression,
+  terminal/menu suppression and restoration.
+- Total five genuine focused exit-zero runs, **15/15** browser profiles
+  (1440x900 desktop, 390x844 portrait and 360x703 2.625x zoom on),
+  **30/30** actual CDP keyboard viewport cases: 390x844, 320x568,
+  568x320, 844x390, 360x703, 703x360 each. Each kept header hide/
+  restore, geometry, input matrix RETURN, artwork hash and CSP,
+  no additional media requests, lifecycle cleanup. No complete
+  448-selection candidate browser run, hosted independent reviews,
+  production deploy, physical handset or authentication claim.
+
+Cumulative EIGHTEEN local native-tested candidate readers, 430 other
+selections untracked, only original Uridium live. Crazy Comets
+remains untracked; its separately verified two-score ownership must
+be resolved, no repeat earlier identical probes. No PR, ref, cache,
+production, permission, score/rank, game or media changes. Master
+Control sole release owner; four Arena boards priority, FaceOff
+still excluded until owner-authorised 1541 DOS firmware. £0.

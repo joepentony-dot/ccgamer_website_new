@@ -508,7 +508,44 @@ export function readArkanoidDisplay(machine){
   return {score,high:null};
 }
 
+// Exact approved Commando Magic Desk conversion. The bottom raster HUD
+// uses glyphs $21..$2a, not ASCII digits. Match its white labels and
+// native BCD mirrors for points, grenades and remaining men. Attract and
+// game-over screens may retain numeric bytes; zero men is not active.
+// Only the observed score range with zero outer BCD pairs is qualified.
+export function readCommandoDisplay(machine){
+  const ram=machine?.mem?.ram,colors=machine?.mem?.colorRam,regs=machine?.vic2?.regs;
+  if(!(ram instanceof Uint8Array)||ram.length!==65536||
+     !(colors instanceof Uint8Array)||colors.length<1000||
+     machine.cia2?.vicBank!==0xc000||regs?.[17]!==23||regs[22]!==216||
+     regs[24]!==132||regs[21]!==255||regs[32]!==0||regs[33]!==0||
+     ram[0x314]!==0x4c||ram[0x315]!==0x41||
+     ram[0x500]<1||ram[0x500]>5||ram[0x4ff]>8||
+     ram[0x4f7]!==0||ram[0x4f9]!==0)return null;
+  const base=0xe348;
+  for(const [offset,glyphs] of [
+    [0,[0x6d,0x5d,0x69,0x6c,0x5f,0x20]],
+    [12,[0x20,0x20,0x20,0x3c,0x3f]],
+    [19,[0x20,0x20,0x67,0x5f,0x68,0x20]],
+    [27,[0x20,0x20,0x20,0x20,0x62,0x63,0x20]]
+  ])if(!glyphs.every((g,i)=>ram[base+offset+i]===g))return null;
+  if(colors.slice(840,880).some(c=>(c&15)!==1)||
+     ram[base+17]!==0x21||ram[base+18]!==0x21+ram[0x4ff]||
+     ram[base+25]!==0x21||ram[base+26]!==0x21+ram[0x500])return null;
+  let score=0;
+  for(let i=6;i<12;i++){
+    const digit=ram[base+i]-0x21;
+    if(digit<0||digit>9)return null;
+    score=score*10+digit;
+  }
+  const middle=ram[0x4f8],tens=middle>>4,units=middle&15;
+  if(tens>9||units>9||score!==(tens*10+units)*100)return null;
+  return {score,high:null};
+}
+
 const localReaders=new Map([
+  ["commando",{id:"owner-crt-more-commando",sha256:"7a63ec284863e5201f1843c88d85f27311c4623cdb21af2f87148b77be90d7df",
+    bytes:90352,read:readCommandoDisplay,label:"GAME SCORE",highLabel:null}],
   ["arkanoid",{id:"owner-crt-more-arkanoid",sha256:"9a4a94db737546c13473dbe7d772aa8fb85b878b534e9397e4fa60db336a5040",
     bytes:90352,read:readArkanoidDisplay,label:"PLAYER 1",highLabel:null}],
   ["bcs-quest-for-tires",{id:"owner-crt-bcs-quest-for-tires",sha256:"c3e16e34157e2f3cf5e8eedf86e98a118aae272385ca84fc986c1c666c8ea40e",
