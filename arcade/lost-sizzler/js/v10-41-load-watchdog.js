@@ -1,4 +1,4 @@
-/* The Lost Sizzler V10.41 — bounded loading watchdog and loader cleanup. */
+/* Dungeon Carnage V10.41 — bounded loading watchdog and loader cleanup. */
 (()=>{
   "use strict";
   if(window.__CCG_LOST_SIZZLER_V141_LOAD_WATCHDOG__)return;
@@ -202,7 +202,7 @@
   function syncCacheStatus(){
     const guard=window.CCGLostSizzlerCacheGuard?.state;
     if(!guard)return;
-    if(guard.running)loadingStatus("Refreshing cached Lost Sizzler files…");
+    if(guard.running)loadingStatus("Refreshing cached Dungeon Carnage files…");
     else if(guard.done&&guard.needed&&!guard.timedOut)loadingStatus(guard.errors?.length?"Cache refresh completed with a warning. Preparing modules…":"Cached game files refreshed. Preparing modules…");
   }
 

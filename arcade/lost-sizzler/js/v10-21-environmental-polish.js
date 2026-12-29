@@ -4,6 +4,8 @@
   if(window.__CCG_LOST_SIZZLER_ENVIRONMENTAL_POLISH_V121__)return;
   window.__CCG_LOST_SIZZLER_ENVIRONMENTAL_POLISH_V121__=true;
 
+  // Preserve the original seeded weekly challenge. Solo campaigns instead
+  // offer one optional pit, retrying later only when no safe room fits.
   const PIT_RUN_CHANCE=.04;
   const PIT_MIN_FLOOR=3;
   const PIT_MAX_FLOOR=5;
@@ -86,7 +88,12 @@
     return out;
   }
 
+  function soloVortex(){
+    return typeof run!=="undefined"&&run&&!run.daily&&!run.specialMode&&!run.tutorialSandbox&&
+      typeof playMode!=="undefined"&&playMode==="solo";
+  }
   function designatedPitFloor(){
+    if(soloVortex())return run.r506VortexFloor||Math.max(PIT_MIN_FLOOR,Math.min(PIT_MAX_FLOOR,currentFloor()));
     const seed=currentSeed();
     if(unit(`${seed}|VORTEX-RUN`)>=PIT_RUN_CHANCE)return 0;
     const span=PIT_MAX_FLOOR-PIT_MIN_FLOOR+1;
@@ -109,19 +116,39 @@
     return false;
   }
 
+  // A useful pit needs a straight, walkable line for player, enemy and pit.
+  function firingLane(room,q){
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const clear=[1,2].every(i=>{
+        const x=q.x+dx*i,y=q.y+dy*i;
+        return x>room.x&&x<room.x+room.w-1&&y>room.y&&y<room.y+room.h-1&&
+          walkableBase(x,y)&&!occupied(x,y)&&!trapAt(x,y,false)&&!chamberHazardAt(x,y);
+      });
+      if(clear)return {dx,dy};
+    }
+    return null;
+  }
   function armRareVortex(){
     if(typeof host==="undefined"||typeof world==="undefined"||typeof run==="undefined"||!host||!world||!run)return false;
-    if(window.CCGLostSizzlerOnboardingV120?.state?.active)return false;
+    if(run.tutorialSandbox||run.specialMode||window.CCGLostSizzlerOnboardingV120?.state?.active)return false;
     const floor=currentFloor(),target=designatedPitFloor();
     if(floor<PIT_MIN_FLOOR||floor>PIT_MAX_FLOOR||target!==floor){if(host.rareVortexPit?.training)host.rareVortexPit=null;return false}
     const floorKey=`${currentSeed()}|F${floor}|VORTEX`;
     if(host.rareVortexPit&&!host.rareVortexPit.training)return true;
     const rooms=candidateRooms().sort((a,b)=>hash32(`${floorKey}|ROOM|${a.id}`)-hash32(`${floorKey}|ROOM|${b.id}`));
+    if(soloVortex()){
+      const populated=new Set((host.enemies||[]).filter(e=>e.alive&&!e.passiveNpc&&!e.guardian&&!e.deathStalker&&!e.exitWarden)
+        .map(e=>window.CCGWorld.roomAt(world,e.x,e.y)));
+      rooms.sort((a,b)=>Number(populated.has(b.id))-Number(populated.has(a.id)));
+    }
     for(const room of rooms){
       const cells=candidateCells(room,floorKey);
       for(const q of cells){
+        const lane=soloVortex()?firingLane(room,q):null;
+        if(soloVortex()&&(!lane||trapAt(q.x,q.y,false)||chamberHazardAt(q.x,q.y)))continue;
         if(!routeExistsAvoiding([q]))continue;
         host.rareVortexPit={id:`rare-vortex-${floor}-${hash32(floorKey).toString(36)}`,roomId:room.id,cells:[q],training:false,seedKey:floorKey};
+        if(lane){run.r506VortexFloor=floor;host.rareVortexPit.lane=lane}
         room.rareVortexPit=true;
         host.revision=(host.revision||0)+1;
         state.warnedPlayers.clear();
@@ -164,7 +191,7 @@
     const note=document.createElement("div");
     note.dataset.vortexTutorialNote="true";
     note.style.cssText="margin:10px 0;padding:10px;border:1px solid rgba(185,120,255,.55);border-radius:8px;background:rgba(40,20,60,.28);line-height:1.45";
-    note.innerHTML="<b>HAZARDS &amp; RARE VORTEX PITS</b><br>Enemies normally avoid floor traps and vortex pits. Your gunfire can knock them onto traps or into a vortex. A vortex pit is exceptionally rare and only appears on deeper floors; the glowing training vortex in this room is harmless. A real one can injure you badly, so heed the warning and keep clear.";
+    note.innerHTML="<b>HAZARDS &amp; RARE VORTEX PITS</b><br>Enemies normally avoid floor traps and vortex pits. Your gunfire can knock them onto traps or into a vortex. In Solo, watch for one purple spiral on Floors 3–5. The training vortex is harmless. A real pit costs one health point and throws you clear.";
     const actions=rail.querySelector(".ccg-tutorial-actions");if(actions)rail.insertBefore(note,actions);else rail.appendChild(note);
   }
 
@@ -324,7 +351,7 @@
     if(isTrainingPit()){
       if(!state.trainingWarned){
         state.trainingWarned=true;
-        try{S.sfx("warp");showToast("TRAINING VORTEX — HARMLESS","This is the tutorial demonstration. Real vortex pits are exceptionally rare, appear only on deeper floors and can hurt you. Enemies avoid them unless you knock them in.","cyan",9000)}catch(_){}
+        try{S.sfx("warp");showToast("TRAINING VORTEX — HARMLESS","This is the tutorial demonstration. Real vortex pits appear only on deeper floors and can hurt you. Enemies avoid them unless you knock them in.","cyan",9000)}catch(_){}
       }
       return true;
     }
@@ -344,13 +371,15 @@
     const v=pit();if(!v||v.training)return;
     const q=v.cells?.[0];if(!q)return;
     for(const player of localPeople()){
-      if(!player||md(player,q)>PIT_WARN_DISTANCE)continue;
+      if(!player)continue;
+      const inRoom=soloVortex()&&window.CCGWorld.roomAt(world,player.x,player.y)===v.roomId;
+      if(!inRoom&&md(player,q)>PIT_WARN_DISTANCE)continue;
       const key=`${v.id}|${player.id||player.name||"player"}`;
       if(state.warnedPlayers.has(key))continue;
       state.warnedPlayers.add(key);
       try{
         S.sfx("alert");setTimeout(()=>S.sfx("warp"),90);
-        showToast("VORTEX PIT AHEAD","A rare gravitational vortex is nearby. Do not step into it. Enemies normally avoid hazards, but gunfire can knock them into traps or into the vortex.","red",9500);
+        showToast("VORTEX PIT AHEAD","Keep off the purple spiral. Line up an ordinary enemy between you and the pit. Slash or shoot when it is one step from the edge.","red",9500);
         ring(q.x,q.y,P.purple,52);
       }catch(_){}
     }
@@ -531,6 +560,10 @@
     PIT_MAX_FLOOR,
     designatedPitFloor,
     pitAt,
+    drawVisiblePit(){
+      const q=pitCells()[0];
+      if(q)drawVortex(q.x,q.y,isTrainingPit());
+    },
     trapAt,
     armRareVortex,
     repairDoorFrames,

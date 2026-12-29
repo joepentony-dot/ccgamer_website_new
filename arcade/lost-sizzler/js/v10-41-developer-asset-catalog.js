@@ -52,7 +52,7 @@
 
   function spawnCountLoadula(){
     const q=freeCell();if(!q)return false;const hp=Math.max(10,Number(C?.stalker?.banishHpBase||8)+Number(run?.floor||1)*2);
-    host.stalker={id:`dev-count-loadula-${++state.serial}`,name:C?.stalker?.name||"Count Loadula",...q,x0:q.x,y0:q.y,active:true,seen:true,awake:true,moveCooldown:999999,stunMs:99999999,vulnerableMs:0,hp,maxHp:hp,spawnTimer:0,near:false,developerSpawn:true,developerRoomSpawn:true};touch();return true;
+    host.stalker={id:`dev-count-loadula-${++state.serial}`,name:C?.stalker?.name||"Count Veyr",...q,x0:q.x,y0:q.y,active:true,seen:true,awake:true,moveCooldown:999999,stunMs:99999999,vulnerableMs:0,hp,maxHp:hp,spawnTimer:0,near:false,developerSpawn:true,developerRoomSpawn:true};touch();return true;
   }
 
   function spawnShop(hidden=false){
@@ -88,7 +88,7 @@
     if(host.stalker?.developerRoomSpawn)host.stalker=null;if(host.trader?.developerRoomSpawn)host.trader=null;touch();
   }
 
-  function sectionHtml(){return `<section class="ccg-dev-section" data-dev-catalog><h3>SPECIAL ENCOUNTERS &amp; SYSTEM OBJECTS</h3><div class="ccg-dev-grid"><button data-catalog="all">SPAWN ALL SPECIALS</button><button data-catalog="gilded">GILDED ELF</button><button data-catalog="death-stalker">DEATH STALKER</button><button data-catalog="loadula">COUNT LOADULA</button><button data-catalog="flask">BANISHMENT FLASK</button><button data-catalog="shop">SUPPLY SHOP</button><button data-catalog="trader">SECRET TRADER</button><button data-catalog="cache">DEATH CACHE</button><button data-catalog="regen">HEALTH REGEN TILE</button><button data-catalog="sanctuary">SANCTUARY LAKE SCENE</button><button data-catalog="door">ROOM DOOR</button><button data-catalog="bronze-door">BRONZE DOOR</button><button data-catalog="secret-door">SECRET WALL</button></div><p style="margin:8px 0 0;color:#8e8398;font-size:9px">Developer-spawned encounters are disposable and are removed with CLEAR SPAWNED ASSETS.</p></section>`}
+  function sectionHtml(){return `<section class="ccg-dev-section" data-dev-catalog><h3>SPECIAL ENCOUNTERS &amp; SYSTEM OBJECTS</h3><div class="ccg-dev-grid"><button data-catalog="all">SPAWN ALL SPECIALS</button><button data-catalog="gilded">GILDED ELF</button><button data-catalog="death-stalker">DEATH STALKER</button><button data-catalog="loadula">COUNT VEYR</button><button data-catalog="flask">BANISHMENT FLASK</button><button data-catalog="shop">SUPPLY SHOP</button><button data-catalog="trader">SECRET TRADER</button><button data-catalog="cache">DEATH CACHE</button><button data-catalog="regen">HEALTH REGEN TILE</button><button data-catalog="sanctuary">SANCTUARY LAKE SCENE</button><button data-catalog="door">ROOM DOOR</button><button data-catalog="bronze-door">BRONZE DOOR</button><button data-catalog="secret-door">SECRET WALL</button></div><p style="margin:8px 0 0;color:#8e8398;font-size:9px">Developer-spawned encounters are disposable and are removed with CLEAR SPAWNED ASSETS.</p></section>`}
 
   async function runAction(action){
     if(!(await verifyOwner())){toast("Owner session check failed. Developer action refused.");return}

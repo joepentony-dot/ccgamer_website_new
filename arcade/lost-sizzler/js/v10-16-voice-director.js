@@ -82,7 +82,7 @@
     gameOver:{variants:["Run over.","That's the run. Better luck next time."],priority:80,cooldown:4000,interrupt:true},
     playerDeath:{variants:["Ouch. That looked expensive.","Back to the sanctuary with you.","That went well."],priority:70,cooldown:5000,interrupt:true},
     deathStalker:{variants:["Death Stalker!","Death Stalker nearby. Keep moving."],priority:85,cooldown:12000,interrupt:true},
-    loadula:{variants:["Count Loadula!","Loadula has entered the dungeon."],priority:88,cooldown:12000,interrupt:true},
+    loadula:{variants:["Count Veyr!","Count Veyr has entered the dungeon."],priority:88,cooldown:12000,interrupt:true},
     gildedElf:{variants:["Gilded Elf! Catch him!","Gold on legs. Thirty seconds!"],priority:80,cooldown:10000},
     gildedFive:{variants:["Five seconds!","He's about to vanish!"],priority:90,cooldown:5000,interrupt:true},
     gildedCaught:{variants:["Jackpot!","Got him. Grab the gold!"],priority:82,cooldown:5000},
@@ -298,6 +298,11 @@
     const priority=Number(opts.priority??entry.priority??20),cooldown=Number(opts.cooldown??entry.cooldown??5000),now=performance.now();if(!coolReady(key,cooldown,now))return false;
     const text=String(opts.text||pick(entry,key)||"").trim();if(!text)return false;
     if(!state.unlocked||!soundAllowed()){state.skipped++;state.lastSkipped={key,reason:"unavailable",at:now};return false}
+    // Retain the saved encounter key, but never speak the old name from
+    // the bundled, alternate or override recordings.
+    if(key==="loadula"){
+      try{S.sfx("alert");state.lastByKey.set(key,now);return true}catch(_){return false}
+    }
     if(state.active){
       // Important recorded events may interrupt a lower-priority cue immediately.
       // Never build a delayed playback queue: a stale voice can mislead players.
@@ -449,7 +454,7 @@
     if(/HAZARD CHAMBER|TRAPS NEARBY/.test(heading))return"trapsNearby";
     // Lore, door and shop messages also mention these names. A threat cue is
     // authorised only by the corresponding live enemy in the player's room.
-    if(/COUNT LOADULA|LOADULA/.test(s)&&loadulaEncounterVisible())return"loadula";
+    if(/COUNT VEYR/.test(s)&&loadulaEncounterVisible())return"loadula";
     if(/WEAPONS CANNOT|CANNOT BE KNOCKED BACK|RESISTS THE BLADE/.test(s)&&deathStalkerEncounterVisible())return"deathStalkerImmune";
     if(/DEATH STALKER/.test(s)&&deathStalkerEncounterVisible())return"deathStalker";
     if(/RADAR HINT/.test(s))return"objectiveHint";

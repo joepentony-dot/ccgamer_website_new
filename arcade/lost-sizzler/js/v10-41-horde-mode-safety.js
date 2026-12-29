@@ -14,7 +14,7 @@
     try{return active()?.type==="horde-survivor"||document.body?.dataset?.specialMode==="horde-survivor"}catch(_){return false}
   };
 
-  const dungeonOnlyText=value=>/DUNGEON BOUNTY|BOUNTY START|BOUNTY COMPLETE|DUNGEON BONUS|FLOOR MUTATION|DEATH STALKER|COUNT LOADULA|SANCTUARY|SIGIL LOCKDOWN|ARENA LOCKDOWN|TIMED CHAMBER|BANISHMENT READY|SECRET TRADER|WANDERING MERCHANT/i.test(String(value||""));
+  const dungeonOnlyText=value=>/DUNGEON BOUNTY|BOUNTY START|BOUNTY COMPLETE|DUNGEON BONUS|FLOOR MUTATION|DEATH STALKER|COUNT VEYR|SANCTUARY|SIGIL LOCKDOWN|ARENA LOCKDOWN|TIMED CHAMBER|BANISHMENT READY|SECRET TRADER|WANDERING MERCHANT/i.test(String(value||""));
 
   function hideDungeonNotifications(){
     if(!isHorde())return false;

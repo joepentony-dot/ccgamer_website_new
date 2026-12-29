@@ -212,3 +212,7 @@ Local Chromium 140 via node tests/community-verdicts-browser.mjs with intercepte
 ### #3490 · 29 December 2026 · Review recovery
 
 Review 5080819379 on 83ea2e46cf identified that a failed background rating read stranded visitors. Reproduced with a 503 from the rating summary. Provide a Try again button and clear the stale loading label. Ignore obsolete results after an auth change. The added case failed before the repair, then the full community browser test passed on the staged HTML with the repository header normaliser at six widths. Exactly two summary requests including the manual retry. Rating refresh guard and three focused single-game contracts passed. Live baseline showed four one-vote games. The Workers preview responds with HTTP 405 for pages, so verify via the published Pages route after release. Keep #3489 coordination and all exact-commit gates.
+
+## 29 December 2026 · Master Control reconciliation
+
+#3489 live acceptance receipt 8177121522 and 9/9 postpush workflows verified. Reconcile this existing PR on f55acfc58a13a8e06c0abe5e1fedf868fdb23747, preserving the original 19-path scope and v372 matching exact cache pin. All non-overlapping candidate code is unchanged. Prior 24/25 workflow results and resolved retry finding remain historical; new exact-head qualification and reviews required. No production writes, merge or spend.

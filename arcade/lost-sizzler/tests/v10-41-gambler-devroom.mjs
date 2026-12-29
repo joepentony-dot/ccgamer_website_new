@@ -53,7 +53,7 @@ assert.match(catalog,/async function verifyOwner\(\)/,"expanded special-asset ac
 assert.match(catalog,/SPAWN ALL SPECIALS/,"developer console must expose a combined special encounter spawn action");
 assert.match(catalog,/GILDED ELF/,"developer catalogue must include the rare Gilded Elf");
 assert.match(catalog,/DEATH STALKER/,"developer catalogue must include a Death Stalker test asset");
-assert.match(catalog,/COUNT LOADULA/,"developer catalogue must include Count Loadula");
+assert.match(catalog,/COUNT VEYR/,"developer catalogue must include Count Veyr");
 assert.match(catalog,/BANISHMENT FLASK/,"developer catalogue must include the Banishment Flask");
 assert.match(catalog,/SUPPLY SHOP/,"developer catalogue must include a supply shop");
 assert.match(catalog,/SECRET TRADER/,"developer catalogue must include the secret trader");

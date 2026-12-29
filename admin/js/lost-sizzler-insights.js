@@ -52,7 +52,7 @@ function renderSummary({runsToday,totalRuns,startClicks,mobileAccepts,ratings}){
 }
 function renderPlayEvents(rows){
   const holder=$('#ls-play-events');if(!holder)return;
-  if(!rows.length){holder.innerHTML='<p class="arcade-muted">No Lost Sizzler player activity has been recorded yet.</p>';return;}
+  if(!rows.length){holder.innerHTML='<p class="arcade-muted">No Dungeon Carnage player activity has been recorded yet.</p>';return;}
   holder.innerHTML=`<div class="ls-table-wrap"><table class="ls-table"><thead><tr><th>When</th><th>Player</th><th>Event</th><th>Mode</th><th>Device</th><th>Rating</th></tr></thead><tbody>${rows.map(row=>`<tr>
     <td>${esc(when(row.created_at))}</td>
     <td><b>${esc(row.player_name||'Anonymous')}</b><small>${row.session_token?`Session ${esc(String(row.session_token).slice(-8))}`:''}</small></td>
@@ -63,7 +63,7 @@ function renderPlayEvents(rows){
   </tr>`).join('')}</tbody></table></div>`;
 }
 async function loadInsights(){
-  status('Refreshing Lost Sizzler activity…');
+  status('Refreshing Dungeon Carnage activity…');
   const since=startOfTodayIso();
   try{
     const [runsToday,totalRuns,startClicks,mobileAccepts,ratings,playResult]=await Promise.all([
@@ -80,7 +80,7 @@ async function loadInsights(){
     status(`Updated ${when(new Date().toISOString())}.`,'success');
   }catch(error){
     console.error('[lost-sizzler-insights]',error);
-    status(error?.message||'Unable to load Lost Sizzler player activity.','error');
+    status(error?.message||'Unable to load Dungeon Carnage player activity.','error');
   }
 }
 async function init(){
@@ -90,4 +90,4 @@ async function init(){
   $('#ls-insights-refresh')?.addEventListener('click',loadInsights);
   await loadInsights();
 }
-init().catch(error=>{console.error('[lost-sizzler-insights] init failed',error);status(error?.message||'Unable to initialise Lost Sizzler activity.','error');});
+init().catch(error=>{console.error('[lost-sizzler-insights] init failed',error);status(error?.message||'Unable to initialise Dungeon Carnage activity.','error');});

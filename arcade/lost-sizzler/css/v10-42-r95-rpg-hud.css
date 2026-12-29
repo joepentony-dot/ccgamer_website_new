@@ -1414,3 +1414,129 @@ body.v104-touch-device[data-run-active="true"] .v104-touch-controls.active{displ
 #v104-touch-controls .v104-touch-pad{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
 #v104-touch-controls .r215-thumb-indicator{display:none;position:absolute;z-index:25;left:50%;top:50%;width:36%;aspect-ratio:1;pointer-events:none;border:2px solid rgba(141,219,255,.94);border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(128,216,255,.68),rgba(30,56,90,.67));box-shadow:0 0 12px rgba(93,186,240,.45),inset 0 0 6px rgba(255,255,255,.26);transform:translate(calc(-50% + var(--r215-x,0%)),calc(-50% + var(--r215-y,0%)))}
 #v104-touch-controls .v104-touch-pad.r215-thumb-active>.r215-thumb-indicator{display:block}
+
+/* R506. Mobile notices occupy the radar's space without changing its grid
+   track. Keep input transparent and the mission and touch controls clear. */
+.ccg-game>.r506-report:is(#r492-quest-complete,#r506-important){
+  position:fixed;z-index:7;left:50%;transform:translateX(-50%);
+  box-sizing:border-box;width:min(630px,96vw);max-width:none;
+  padding:8px 10px;pointer-events:none;text-align:center;
+  background:#0c1915fa;color:#fff8e1;border:2px solid #bce19f;
+  border-radius:8px;box-shadow:0 4px 14px #0009;
+}
+.ccg-game>.r506-report[hidden]{display:none!important}
+.ccg-game>#r506-important.r506-report{background:#211a0efc;border-color:#ffda80;color:#fff3cf}
+.ccg-game>#r506-important[data-tone="red"]{background:#240f16fc;border-color:#ff898c}
+.ccg-game>#r506-important[data-tone="cyan"]{background:#0a1821fc;border-color:#8ee6ff}
+.ccg-game>#r506-important strong{display:block;font:800 16px/1.2 system-ui,sans-serif;overflow-wrap:anywhere;color:#ffe5a0}
+.ccg-game>#r506-important[data-tone="red"] strong{color:#ffb9b9}
+.ccg-game>#r492-quest-complete.r506-report strong{font-size:26px}
+.ccg-game>.r506-report:is(#r492-quest-complete,#r506-important)>div{
+  margin:4px 0 0;overflow:hidden;overflow-wrap:anywhere;
+  font:600 14px/18px system-ui,sans-serif;white-space:normal;
+}
+.ccg-game>.r506-report[data-page]::after{
+  content:attr(data-page);position:absolute;bottom:-12px;right:6px;
+  padding:1px 6px;background:#11151c;color:#fff5cc;
+  border:1px solid currentColor;border-radius:4px;font:700 10px/12px system-ui,sans-serif;
+}
+@media (orientation:landscape) and (max-height:360px){
+  .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important){padding:2px 6px}
+  .ccg-game>#r492-quest-complete.r506-report strong{font-size:18px}
+  .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important)>strong{padding-inline:40px}
+  .ccg-game>.r506-report[data-page]::after{top:3px;bottom:auto}
+  .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important)>div{margin:0;font:600 13px/16px system-ui,sans-serif}
+}
+
+/* Phone landscape. The game and dialogs keep the full viewport. Reserve
+   separate thumb zones on either side of the playable canvas. */
+@media (orientation:landscape) and (max-height:550px) and (min-width:540px){
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game{
+    --dc-left:clamp(126px,19vw,174px);--dc-right:clamp(132px,20vw,188px);
+    --dc-top:30px;--dc-hud:48px;--dc-rail:44px;
+    --dc-start:env(safe-area-inset-left,0px);--dc-end:env(safe-area-inset-right,0px);
+    display:grid!important;grid-template-columns:100%!important;
+    grid-template-rows:var(--dc-top) minmax(0,1fr) var(--dc-hud)!important;
+    height:100dvh!important;min-height:0!important;gap:0!important;
+    padding:env(safe-area-inset-top,0px) var(--dc-end) env(safe-area-inset-bottom,0px) var(--dc-start)!important;
+    box-sizing:border-box!important;overflow:hidden!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.mission{position:relative!important;inset:auto!important;grid-area:1/1!important;height:100%!important;min-height:0!important;padding:3px 8px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area{grid-area:2/1!important;position:relative!important;inset:auto!important;min-height:0!important;height:100%!important;display:block!important;overflow:visible!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.canvas-wrap,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail:has(#pickup-toast){
+    position:absolute!important;inset:0 var(--dc-right) var(--dc-rail) var(--dc-left)!important;
+    width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;min-width:0!important;margin:0!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail:has(#pickup-toast){top:auto!important;bottom:0!important;height:var(--dc-rail)!important;max-height:var(--dc-rail)!important;padding:2px 4px!important;overflow:hidden!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.canvas-wrap>#game{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.tactical-zone{
+    display:block!important;position:relative!important;inset:auto!important;grid-area:2/1!important;align-self:start!important;
+    width:var(--dc-left)!important;height:calc(100% - var(--dc-left))!important;min-height:0!important;
+    padding:4px!important;margin:0!important;opacity:1!important;z-index:6!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.tactical-zone>.shortcut-dock,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.tactical-zone .radar-legend,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.tactical-zone h3{display:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.tactical-zone>.v102-radar-card,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.tactical-zone #radar-canvas{display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;max-width:none!important;padding:0!important;object-fit:contain!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls.active[aria-hidden="false"]{
+    position:absolute!important;grid-area:auto!important;inset:0!important;
+    display:flex!important;align-items:flex-end!important;justify-content:space-between!important;
+    padding:0!important;margin:0!important;height:100%!important;width:100%!important;min-height:0!important;
+    background:none!important;box-shadow:none!important;border:0!important;pointer-events:none!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls[aria-hidden="false"]>.v104-touch-pad,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls[aria-hidden="false"]>.v104-touch-actions{
+    pointer-events:auto!important;position:relative!important;inset:auto!important;
+    display:grid!important;width:var(--dc-left)!important;height:var(--dc-left)!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,1fr))!important;
+    gap:3px!important;padding:3px!important;box-sizing:border-box!important;margin:0!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls[aria-hidden="false"]>.v104-touch-actions{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(5,minmax(0,1fr))!important;
+    width:var(--dc-right)!important;height:100%!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-btn{
+    min-width:0!important;width:100%!important;min-height:0!important;height:100%!important;max-height:none!important;
+    padding:1px!important;font-size:clamp(11px,1.6vw,15px)!important;letter-spacing:0!important;line-height:1.1!important;
+    background:#231c30!important;opacity:1!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>.v104-touch-btn{grid-area:auto!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>.v104-touch-btn>span{font-size:inherit!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>.v104-touch-btn>small{font-size:10px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-pad>.v104-touch-btn{font:700 19px/1 system-ui,sans-serif!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="fire"]{order:3!important;background:#65351e!important;border-color:#ffbc72!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="dash"]{order:2!important;background:#163b58!important;border-color:#79cdff!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="pause"],body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-actions>[data-action="map"]{order:-1!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-btn:active{background:#544061!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub{position:relative!important;inset:auto!important;grid-area:3/1!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;padding:3px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats{display:grid!important;grid-template-columns:repeat(3,1fr) 1.5fr!important;width:100%!important;height:100%!important;gap:4px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats>.hub-stat{display:flex!important;align-items:center!important;justify-content:space-between!important;height:100%!important;min-height:0!important;min-width:0!important;padding:2px 5px 6px!important;gap:2px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats>.hub-stat>span{font-size:10px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>.core-stats>.hub-stat>b{font-size:clamp(11px,1.7vw,16px)!important;white-space:normal!important;line-height:1.05!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub>:not(.core-stats){display:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub .core-stats>.hub-stat::before{bottom:3px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.player-hub .core-stats>.hub-stat::after{bottom:2px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #pickup-toast.pickup-toast,body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #ccg-major-notification{
+    inset:0!important;padding:3px 5px!important;width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #pickup-toast #pickup-title{font:700 12px/14px system-ui,sans-serif!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #pickup-toast #pickup-text{font:500 10px/12px system-ui,sans-serif!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.r506-report:is(#r492-quest-complete,#r506-important){
+    left:calc(var(--dc-left) + var(--dc-start) + 4px)!important;
+    width:calc(100% - var(--dc-left) - var(--dc-right) - var(--dc-start) - var(--dc-end) - 8px)!important;
+    transform:none!important;
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail:has(#pickup-toast){grid-area:auto!important;display:flex!important;align-items:center!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #pickup-toast.pickup-toast{position:absolute!important;grid-template-columns:25px minmax(0,1fr)!important;gap:4px!important;transform:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area.v102-game-area>.game-message-rail #pickup-icon{height:24px!important;width:24px!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-pad>.v104-touch-btn[data-dir]{font-size:0!important;display:grid!important;place-items:center!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game #v104-touch-controls .v104-touch-pad>.v104-touch-btn[data-dir]::after{
+    content:"";display:block;width:17px;height:14px;background:#fff1de;
+    clip-path:polygon(50% 0,100% 100%,0 100%);
+  }
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game .v104-touch-pad [data-dir="down"]::after{transform:rotate(180deg)}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game .v104-touch-pad [data-dir="right"]::after{transform:rotate(90deg)}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game .v104-touch-pad [data-dir="left"]::after{transform:rotate(-90deg)}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game .game-message-rail #pickup-toast .pickup-toast-copy{display:block!important;min-width:0!important;text-align:left!important;flex:1!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game .game-message-rail #pickup-toast #pickup-text{display:block!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.fullscreen-hint{display:none!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area .game-message-rail #pickup-toast #pickup-icon{flex:none!important;margin:0 4px 0 0!important}
+  body.v104-touch-device[data-run-active="true"]:not([data-special-mode]) .ccg-game>.game-area .game-message-rail #pickup-toast .pickup-toast-copy{padding-left:4px!important}
+}
