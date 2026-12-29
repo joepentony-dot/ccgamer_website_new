@@ -137,7 +137,7 @@ console.log("R486 trigger hammers, expendable mines and resource-only grates: na
   for(let i=0;i<3;i++)assert(at(h,i,7400+1500+350*(2-i)).active);
   const plans=new Function("W",src.slice(a,b)+"return r492GalleryTypes")(W);
   for(let floor=12;floor<=15;floor++){
-   const oldRun={seed:"ALARM",r505GalleryMix:1},newRun={...oldRun,r507AlarmMix:1};
+   const oldRun={seed:"R505-VARIETY-0",r505GalleryMix:1},newRun={...oldRun,r507AlarmMix:1};
    const previous=plans(floor,4,oldRun),next=plans(floor,4,newRun);
    assert(!previous.includes("alarmConduit"));assert(!plans(floor,4,{...newRun,daily:true}).includes("alarmConduit"));
    assert(!plans(floor,4,{...newRun,tutorialSandbox:true}).includes("alarmConduit"));

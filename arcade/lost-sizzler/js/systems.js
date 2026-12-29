@@ -878,7 +878,11 @@ window.CCGSystems=(()=>{
     // Old checkpoints and daily challenges keep their established plan.
     if(run?.r505GalleryMix!==1||run.daily||run.tutorialSandbox||typeof run.seed!=="string"||!run.seed||plan.length!==4)return plan;
     // New non-daily runs alone receive the alarm gallery; existing seeds and daily plans retain their original schedule.
-    if(floor===14&&run.r507AlarmMix===1){plan[3]="alarmConduit";return plan;}
+    // Reserve one in four seed buckets. The other three retain the R505 roll.
+    if(floor===14&&run.r507AlarmMix===1&&W.hashString(run.seed+"-R507-ALARM-F14")%4===0){
+      plan[3]="alarmConduit";
+      return plan;
+    }
     const alternatives={12:["runeMine","counterweight","siphonGrate"],13:["counterweight","crusher","runeMine"],14:["siphonGrate","counterweight","echoSeal"],15:["runeMine","flameJet","aegisLattice"]}[floor];
     if(!alternatives||plan[3]!==alternatives[0])return plan;
     plan[3]=alternatives[W.hashString(run.seed+"-R505-GALLERY-F"+floor)%alternatives.length];
