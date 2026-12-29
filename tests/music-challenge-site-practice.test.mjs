@@ -61,7 +61,7 @@ test('actual website controller completes five rounds and restarts without netwo
     assert.match(elements.samples.children[0].textContent,/Nova Circuit/);
     elements.start.onclick();assert.equal(elements.score.textContent,'Score 0');
     assert.equal(elements.round.textContent,'Round 1 / 5');
-    assert.match(elements.status.textContent,/fictional composer/);
+    assert.ok(elements.answers.children.every(b=>FIXTURES.some(f=>f.composer===b.textContent)));
     assert.equal(elements['mode-game'].disabled,true);
     elements['mode-game'].checked=true;elements['mode-game'].onchange();
     assert.equal(elements['mode-composer'].checked,true);
@@ -78,7 +78,7 @@ test('actual website controller completes five rounds and restarts without netwo
     assert.equal(elements['mode-game'].disabled,false);
     elements['mode-game'].checked=true;elements['mode-game'].onchange();
     assert.match(elements.samples.children[0].textContent,/Orbit Rescue/);
-    elements.start.onclick();assert.match(elements.status.textContent,/fictional game/);
+    elements.start.onclick();assert.ok(elements.answers.children.every(b=>FIXTURES.some(f=>f.title===b.textContent)));
   }finally{
     events.get('pagehide')?.();
     for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
