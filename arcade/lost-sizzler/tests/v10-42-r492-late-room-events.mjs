@@ -38,8 +38,7 @@ a=scenario(.88,s=>s.players.push({id:"P2",health:5,torchMs:34000,torchBonusMs:20
 assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.deepEqual(a.players.map(p=>p.torchMs),[16000,35000,0,10000,40000]);assert.equal(a.players[0].inventory[0].qty,2);assert.equal(a.players[1].inventory[0].qty,1);assert.equal(a.host.revision,1);
 a=scenario(.95,s=>s.players[0].torchMs=0);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].torchMs,0);
 for(const roll of [.72,.80,.88])for(const protect of [
- s=>s.run.floor=7,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
- s=>s.players[0].health=0]){
+ s=>s.run.floor=7,s=>s.players[0].health=0]){
  a=scenario(roll,s=>{s.host.generators=[gen("gen0",2000)];protect(s)});
  assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.host.generators[0].spawnCooldown,2000);assert.equal(a.players[0].torchMs,10000);
 }
@@ -61,8 +60,7 @@ for(const roll of [.96,.98,.989999]){
  a=scenario(roll,s=>{s.run.floor=15;s.players[0].armor=11;});assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.players[0].armor,12);
 }
 for(const protect of [
- s=>s.run.floor=9,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},
- s=>s.players[0].health=0]){
+ s=>s.run.floor=9,s=>s.players[0].health=0]){
  a=scenario(.97,s=>{s.players[0].armor=5;protect(s)});assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);
 }
 for(const roll of [.99,.999999]){a=scenario(roll,s=>s.players[0].armor=5);assert.deepEqual(a.messages,["THE DUNGEON SHIFTS"]);assert.equal(a.players[0].armor,5);}
@@ -185,3 +183,16 @@ console.log("R507 bounded distant patrol dispersal PASS");
  assert.equal(a.host.enemies[0].aiState,"idle");assert.equal(a.host.enemies[6].aiState,"idle");
  assert.equal(a.host.enemies[11].aiState,"idle");assert.equal(a.run.alert,58);
  console.log("R507 shared protected patrol roster PASS");
+
+// R507: a partially restored tutorial must not run any campaign event band.
+// Every training ownership marker freezes the event clock and all resources.
+for(const mark of [s=>s.run.tutorialSandbox=true,s=>s.world.r413Training=true,s=>s.host.trainingFixture={id:"combat-basics"},s=>{s.run.tutorialSandbox=true;s.world.r413Training=true;s.host.trainingFixture={id:"count-loadula"};}]){
+ for(const roll of [.1,.3,.6,.72,.80,.88,.97,.999]){
+  a=scenario(roll,s=>{s.run.floor=15;s.host.generators=[gen("gen0",4000)];s.host.enemies=[patrolEnemy("e0")];s.players[0].armor=5;mark(s);},60000);
+  assert.deepEqual(a.messages,[]);assert.equal(a.host.nextEvent,1);assert.equal(a.host.revision,0);
+  assert.equal(a.run.alert,40);assert.equal(a.host.generators[0].spawnCooldown,4000);
+  assert.equal(a.host.enemies[0].aiState,"idle");assert.equal(a.host.items.length,0);
+  assert.equal(a.players[0].torchMs,10000);assert.equal(a.players[0].armor,5);assert.equal(a.players[0].health,5);
+ }
+}
+console.log("R507 independent training ownership freezes all eight campaign event bands PASS");

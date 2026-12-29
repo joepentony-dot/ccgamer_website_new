@@ -2446,7 +2446,9 @@ function r507DisperseSearch(living){
   return true;
 }
 function updateRoomEvents(dt){
-  if(run?.tutorialSandbox&&world?.r413Training)return;
+  // R507: each practice marker is independently authoritative during room
+  // transitions and retries. Never advance a campaign event in training.
+  if(run?.tutorialSandbox||world?.r413Training===true||host?.trainingFixture)return;
   // R505: suspend the campaign room-event clock while an authored objective
   // owns a sealed encounter. Resume the same remaining delay on release.
   if(host.sigilLockdown||host.memoryPuzzle?.lockdownActive||
