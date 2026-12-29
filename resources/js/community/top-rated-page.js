@@ -1,39 +1,56 @@
 import { listTopRated } from './community-api.js';
+import { catalogue, gameCard, make, retry } from './verdict-cards.js';
 
 const msg = document.getElementById('topRatedMessage');
-const listEl = document.getElementById('topRatedList');
+const list = document.getElementById('topRatedList');
+const minimumVotes = 3;
 
-function make(tag, text, className) {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
-function buildRow(item, index) {
-  const row = make('div', '', 'profile-row');
-  const name = item.game_slug.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-  const label = make('span', '#' + (index + 1) + ' · ' + name);
-  const details = make('strong', '');
+function buildRow(item, games, rank) {
+  const { card, copy } = gameCard(item.game_slug, games, rank);
   const count = item.rating_count;
-  const text = make('span', Number(item.avg_rating).toFixed(1) + '/10 · ' + count + (count === 1 ? ' vote' : ' votes'));
-  const link = make('a', 'View or rate game', 'auth-btn');
-  link.href = '/games/' + encodeURIComponent(item.game_slug) + '/#ccg-community-game-title';
-  details.append(text, document.createTextNode(' '), link);
-  row.append(label, details);
-  return row;
+  const score = item.avg_rating.toFixed(1);
+  const label = score + '/10 · ' + count + (count === 1 ? ' vote' : ' votes');
+  const details = make('div', '', 'verdict-score');
+  details.setAttribute('aria-label', label);
+  details.append(make('strong', score + '/10'), make('span', count + (count === 1 ? ' vote' : ' votes')));
+  copy.append(details);
+  if (!rank) {
+    const needed = minimumVotes - count;
+    copy.append(make('p', needed + (needed === 1 ? ' more vote' : ' more votes') + ' to rank', 'verdict-needed'));
+  }
+  return card;
 }
 
 async function init() {
   msg.textContent = 'Loading community ratings…';
-  const {data,error} = await listTopRated(30);
-  if (error) {
-    msg.textContent = 'Community rankings are temporarily unavailable. Please try again later.';
-    msg.classList.add('auth-error');
-    return;
+  const [{data, early, error}, games] = await Promise.all([listTopRated(30, minimumVotes), catalogue()]);
+  if (error) return retry(msg, 'Couldn’t load the chart. ', init);
+  msg.textContent = data.length || early.length ? '' : 'No ratings yet. Pick a game to leave the first score.';
+  list.replaceChildren();
+  if (data.length) {
+    list.append(make('h2', 'Community chart'));
+    let rank;
+    data.forEach((item, index) => {
+      const previous = data[index - 1];
+      if (previous?.avg_rating !== item.avg_rating || previous.rating_count !== item.rating_count) rank = index + 1;
+      list.append(buildRow(item, games, rank));
+    });
   }
-  msg.textContent = data.length ? 'Ranked by average member score, then number of votes. Games with one vote are early results.' : 'No community ratings yet. Choose a game to leave the first score.';
-  listEl.replaceChildren(...data.map(buildRow));
+  if (early.length) {
+    list.append(make('h2', 'Waiting to rank'));
+    let offset = 0;
+    const more = make('button', 'Show more games');
+    function showNext() {
+      more.remove();
+      const next = early.slice(offset, offset + 10).map(item => buildRow(item, games));
+      list.append(...next);
+      if (offset) next[0].querySelector('a').focus();
+      offset += next.length;
+      if (offset < early.length) list.append(more);
+    }
+    more.addEventListener('click', showNext);
+    showNext();
+  }
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true});
-else void init();
+
+void init();

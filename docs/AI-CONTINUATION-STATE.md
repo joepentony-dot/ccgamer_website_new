@@ -1,3 +1,23 @@
+## 29 December 2026 · Ratings #3490 on the R511 release
+
+#3495 merged at 13:06:52 GMT while #3490 was still qualifying. The 8e73b484e9 squash tree matches dbb4d1675e exactly. R511 passed all ten workflows after retrying the failed browser jobs in 52520751141. The 320 × 568 inventory and both quest journal profiles passed on retry. R510 completed 5/5 post-deployment workflows.
+
+Retain all 17 non-document files from 276bd490f6 including the three-member threshold and v374 cache and test. Combine both histories on the existing ratings branch. Confirm R511 deployment and post-deployment results, independent reviews, open threads and all checks on the combined revision before protected release. Keep the game closed and #3496 paused. No member data changes.
+
+## 29 December 2026 · Ratings #3490 after R510
+
+Joe chose #3494 before ratings. #3493 completed 10/10 postpush. R510 #3494 passed all ten workflows and both independent reviews. Squash 703d978bd598636e84a06996b3b788e030185b9d matched the reviewed content of all 14 changed files. Pages 162477587263 confirmed the served commit and production smoke 162477608486 confirmed V10.42 r510 / 20261229r510 and closed member access at 12:11 GMT. Confirm all five postpush workflows before releasing ratings.
+
+Preserve R510 and both histories. Retain the 17 non-document paths from 08968113eb, including the three-vote ranking minimum, public-code v374 and paired assertion. Require checks and reviews against the integrated revision before protected release. R511 #3495 remains a separate draft after ratings. £0.
+
+## 29 December 2026 · #3490 reconciliation on published cabinet batch 2
+
+Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509, with exact Pages and published cabinet coverage reported at 11:40 GMT. All 20 local readers published; 8/10 push workflows observed successful, remaining Dungeon Full 52510575407 and Lighthouse 52510575530 not yet accepted. Candidate retains all current main runtime and test changes including R508 shop timing, original 19-path community scope, three-vote chart threshold, public-code v374 and matching exact Arena test assertion. Require predecessor acceptance, fresh exact-head checks, independent code/security and readiness reviews, protected expected-head squash and published verification. £0.
+
+## 29 December 2026 · #3489 live acceptance / #3490 integration
+
+Cabinet #3489 protected squash `f55acfc58a13a8e06c0abe5e1fedf868fdb23747` at 05:53:38 GMT. Exact Pages job 162286191342 verified at 05:56:30; live published cabinet job 162306176949 passed 448 selections across three layouts and all six keyboard sizes. [Cabinet owner smoke receipt](https://github.com/joepentony-dot/ccgamer_website_new/pull/3489#issuecomment-8177121522) records real public Pitfall and Uridium gameplay, all 18 exact-edition source labels, 430 not tracked; no ranked writes or physical handset claim. All nine postpush workflows now successful, including the targeted failed Dungeon qualification retry 52459956935. Do not repeat completed work. #3490 is reconciled on that accepted main, preserving all intervening source and documentation; public-code v372 and the matching Arena assertion advance together. Original 19-path scope, three-vote ranking, no data migration or permission changes. Fresh exact-head CI, independent code/security reviews and readiness remain mandatory; no production merge or live community claim yet. £0.
+
 ## 29 December 2026 · R511 #3495 seeded gallery check
 
 Both independent reviews cleared on 8966304e34. R485 expected Rune Mine on the third floor 15 seed for every run. Keep that assertion for pre-Maw saves, add separate new-run expectations including Iron Maw, and retain legacy schedules. No runtime changes. Local R485 passed 46 worlds, 294 units, 120 layout cases and 560 timing states. Global activation, Echo and Flame, Prism survey, Aegis and Gloom passed. The wider 16-seed audit covered 240 floors, 640 galleries and all 15 mechanisms. No observed placement failures or blocked adjacent squares among 1,186 friendly placements. Repeat reviews and main-based qualification.
@@ -3589,3 +3609,7 @@ Keep #2705 draft and unmerged. Main has advanced beyond the earlier checkpoint; 
 
 Preserve the reviewed R510 source from 1834155e9f, combine the shared records and keep #3493 c9f1ef9d6c including the R508 shop reopening test and v373 cache. The earlier focused Chromium job lost the page during quest training launch. Its isolated retry 162450367953 passed including desktop, portrait and five touch sizes. Check all current results, exact reviews, prior deployment and release slot before merging. R511 #3495 (694f4c3313) is a separate dependent draft with owner approval for protected release only after R510 is verified live. Apply only its delta after the squash. No access or distribution changes. £0.
 
+
+## 29 December 2026 · Community ratings and reviews
+
+Candidate on fix/community-ratings-reviews-20261229, based on 5a2d240191. Three votes required for a chart position. See [community workstream](ai-work/single-game-community-uta-2026-09-22.md). Coordinate service-worker cache and exact test pin with #3489 before release. No deployment or live member writes.
