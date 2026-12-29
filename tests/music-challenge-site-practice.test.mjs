@@ -25,7 +25,7 @@ test('exact website candidate served by existing loopback with no cookies and no
   }finally{await server.close();}
 });
 test('actual website controller completes five rounds and restarts without network or audio support',async()=>{
-  const names=['start','replay','hint','next','answers','samples','status','round','score','time','timer','availability','practice'];
+  const names=['start','replay','hint','next','answers','samples','status','round','score','time','timer','availability','practice','mode-game','mode-composer'];
   class Element{
     constructor(){this.children=[];this.dataset={};this.textContent='';this.disabled=false;this.hidden=false;}
     append(item){this.children.push(item);}
@@ -33,6 +33,7 @@ test('actual website controller completes five rounds and restarts without netwo
   }
   const elements=Object.fromEntries(names.map(n=>[n,new Element()])),events=new Map();
   elements.practice.hidden=true;
+  elements['mode-game'].value='game';elements['mode-game'].checked=true;elements['mode-composer'].value='composer';
   const descriptors=new Map();
   for(const [key,value] of Object.entries({document:{getElementById:n=>elements[n],createElement:()=>new Element()},location:new URL('http://127.0.0.1:8765/music-challenge/'),
     window:{addEventListener:(n,fn)=>events.set(n,fn)},AudioContext:class{constructor(){throw Error('No audio');}},fetch:()=>{throw Error('No network allowed');}})){
@@ -55,8 +56,29 @@ test('actual website controller completes five rounds and restarts without netwo
     }
     assert.match(elements.status.textContent,/Finished! \d+ practice points. No score submitted./);
     assert.ok(Number(elements.score.textContent.split(' ')[1])>=500);
+    assert.equal(elements['mode-composer'].disabled,false);
+    elements['mode-composer'].checked=true;elements['mode-composer'].onchange();
+    assert.match(elements.samples.children[0].textContent,/Nova Circuit/);
     elements.start.onclick();assert.equal(elements.score.textContent,'Score 0');
     assert.equal(elements.round.textContent,'Round 1 / 5');
+    assert.match(elements.status.textContent,/fictional composer/);
+    assert.equal(elements['mode-game'].disabled,true);
+    elements['mode-game'].checked=true;elements['mode-game'].onchange();
+    assert.equal(elements['mode-composer'].checked,true);
+    for(let i=0;i<5;i++){
+      elements.hint.onclick();
+      const pulses=Number(elements.status.textContent.match(/Text cue: (\d+)/)[1]);
+      const composer=FIXTURES.find(f=>f.pulses===pulses).composer;
+      const chosen=elements.answers.children.find(b=>b.textContent===composer);assert.ok(chosen);
+      chosen.onclick();assert.match(elements.status.textContent,/Correct!/);
+      assert.equal(elements['mode-game'].disabled,true);
+      elements.next.onclick();
+    }
+    assert.match(elements.status.textContent,/Finished! \d+ practice points. No score submitted./);
+    assert.equal(elements['mode-game'].disabled,false);
+    elements['mode-game'].checked=true;elements['mode-game'].onchange();
+    assert.match(elements.samples.children[0].textContent,/Orbit Rescue/);
+    elements.start.onclick();assert.match(elements.status.textContent,/fictional game/);
   }finally{
     events.get('pagehide')?.();
     for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}

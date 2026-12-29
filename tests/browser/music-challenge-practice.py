@@ -55,7 +55,12 @@ def play(page, width, origin, unavailable=False):
     page.goto(origin + PREFIX)
     expect(page.locator("#practice")).to_be_visible()
     expect(page.locator("#availability")).to_be_hidden()
+    if width == 390:
+        page.get_by_role("radio", name="Guess the Composer").check()
+        expect(page.locator("#samples button").first).to_contain_text("Nova Circuit")
     page.get_by_role("button", name="Start challenge").click()
+    expect(page.get_by_role("radio", name="Guess the Game")).to_be_disabled()
+    expect(page.get_by_role("radio", name="Guess the Composer")).to_be_disabled()
     if unavailable:
         expect(page.locator("#status")).to_contain_text("Audio unavailable")
     else:
@@ -71,6 +76,10 @@ def play(page, width, origin, unavailable=False):
         page.get_by_role("button", name="See result" if index == 4 else "Next round").click()
     expect(page.locator("#status")).to_contain_text("No score submitted")
     assert int(page.locator("#score").inner_text().split()[1]) >= 500
+    expect(page.get_by_role("radio", name="Guess the Game")).to_be_enabled()
+    if width == 390:
+        page.get_by_role("radio", name="Guess the Game").check()
+        expect(page.locator("#samples button").first).to_contain_text("Orbit Rescue")
     page.get_by_role("button", name="Play again").click()
     expect(page.locator("#score")).to_have_text("Score 0")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"Overflow at {width}px"
