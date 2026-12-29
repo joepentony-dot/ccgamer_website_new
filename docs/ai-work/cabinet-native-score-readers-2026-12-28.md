@@ -1660,3 +1660,22 @@ and cache assertions remain. Targeted actual Node test
 passed 1/1. No reader, browser, service worker or native replay change.
 Retain old healthy jobs, require the fresh corrected head's normal CI
 and independent reviews, then actual publication verification. Not live.
+
+## 29 December 2026 · Bomb Jack and Radar Rat Race
+
+Batch 2 on development/cabinet-native-scores-batch2-20261229 follows the 18 local readers published with #3489. The only overlap with R508 is the central log. Both additions require the approved cartridge ID, size, format and digest in the reader registry. Both show only the current game's score during recognised first-round play. Later rounds, alternate editions, multiplayer and physical handsets remain unqualified. There are no new media files or changes to competition eligibility, scores or rankings.
+
+- Bomb Jack on port 2 reached 0, 10, 150, 570 and 590. The visible six digits must agree with the packed decimal value and the play interrupt vector must still be active. Of 2,600 PAL frames, 1,424 were accepted including 1,355 positive frames. All 301 frames from 2300 through 2600 withheld the retained 590.
+- Radar Rat Race on port 1 reached 0 and 100, then restarted at 0. It requires the first-round maze, a complete player facing glyph and the space-padded score field. There is no separate verified score mirror. Of 3,150 PAL frames, 1,451 were accepted including 74 positive frames. All 251 frames from 2550 through 2800 withheld retained points during death and title. Incomplete player graphics also suppress points.
+- Separate idle captures sampled every 50 frames yielded no values across 4,200 Bomb Jack frames and 3,400 Radar Rat Race frames. The alternate port samples yielded no Bomb Jack readings and only zero during recognised Radar Rat Race play.
+
+The following commands passed against the checkout with the existing approved media and firmware. Both Chromium 158 runs with Playwright 1.62.1 covered desktop, portrait, forced 2.625× zoom, rotation restoration, terminal clearing, disposal and all six keyboard sizes. The score suite passed 42/42 and the cache assertion passed 1/1. Hosted coverage and publication remain release checks.
+
+```sh
+node --test tests/cabinet-scores.test.mjs
+node --test --test-name-pattern='local disk release pins the complete emulator and Aztec import chain' tests/high-score-arena-owner-d64-boot.test.mjs
+node tests/cabinet-batch2-native-display.mjs bomb-jack
+node tests/cabinet-batch2-native-display.mjs radar-rat-race
+node tests/cabinet-coverage-browser.mjs --bomb-jack-native
+node tests/cabinet-coverage-browser.mjs --radar-rat-race-native
+```

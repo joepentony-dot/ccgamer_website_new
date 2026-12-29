@@ -1,3 +1,7 @@
+## 29 December 2026 · Cabinet score batch 2 awaiting release
+
+Bomb Jack and Radar Rat Race add two first-round local score displays to the 18 published with #3489. Branch development/cabinet-native-scores-batch2-20261229 starts on R508 e35077c928b343429d51a242443c93b3a1e5a99a. Both native replays, all six focused Chromium profiles and 42 score tests passed. See docs/ai-work/cabinet-native-score-readers-2026-12-28.md. Master Control coordinates the approved £0 release after both reviews, hosted checks and predecessor verification. Keep the cache and its test aligned with the actual release order. This draft proposes v373 with #3490 targeting v372.
+
 ## 29 December 2026 · R508 mobile shop and scrolling
 
 Owner authorised the mobile shop PR, standard code/security reviews and refresh, then protected release only once cleared with Master Control at £0. Branch dungeon/r508-mobile-shop on f55acfc58a13a8e06c0abe5e1fedf868fdb23747 (#3489, 9/9 postpush). #3488 R506 merged 6ffbcc6687. Reserve R507 for the separate campaign-room branch. Carry its independent work forward when integrating, preserving the newest build identity. Keep access closed.
