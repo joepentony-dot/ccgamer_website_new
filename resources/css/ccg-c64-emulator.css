@@ -3534,6 +3534,77 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
   }
 }
 
+/* Extra keys occupy the old JUMP column. Keep FIRE on the outside and
+   separate the limited-use action from the primary resting position. */
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions {
+  display: grid;
+  grid-template-columns: minmax(54px, 1fr) minmax(60px, 1.2fr);
+  grid-template-rows: repeat(2, minmax(44px, 1fr));
+  width: clamp(124px, 40vw, 202px);
+  height: clamp(102px, 28vw, 132px);
+  max-height: max(102px, 32vh);
+  gap: 6px;
+}
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions .ccg-c64-touch-fire {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font-size: 0.85rem;
+  border-color: #df83ea;
+  background: #532959;
+}
+.ccg-c64-touch-actions [data-game-action] {
+  grid-column: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #64d4ed;
+  border-radius: 7px;
+  background: #123b58;
+  color: #e0faff;
+  font: 800 clamp(0.73rem, 3vw, 0.86rem)/1 var(--ccg-font-mono, monospace);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.ccg-c64-touch-actions [data-game-action]:last-child:nth-child(1 of [data-game-action]) {
+  grid-row: 1 / 3;
+  font-size: clamp(0.7rem, 2.9vw, 0.8rem);
+}
+.ccg-c64-touch-actions [data-game-action].is-limited {
+  background: #513012;
+  border-color: #ffb958;
+  color: #ffedcc;
+}
+.ccg-c64-touch-actions.has-game-actions button:is(.is-pressed, :active) {
+  box-shadow: inset 0 0 0 2px white;
+  filter: brightness(1.4);
+}
+
+/* In landscape use the space beside the screen, leaving the typing layout alone. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .is-mobile-playing:has(.has-game-actions) > :is(.ccg-c64-topbar, .ccg-c64-site-nav, .ccg-c64-play-help) {
+    display: none !important;
+  }
+  .ccg-c64-console.is-mobile-playing:has(.has-game-actions):not(:has(.ccg-c64-mobile-keyboard:not([hidden]))) {
+    --action-side: clamp(142px, 21vw, 192px);
+    grid-template-areas: none;
+    display: grid;
+    grid-template-columns: var(--action-side) minmax(0, 1fr) var(--action-side);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    & > .ccg-c64-mobile-playbar { grid-area: 1 / 1 / 2 / -1; }
+    & > .ccg-c64-mobile-game-actions { grid-area: 2 / 1 / 3 / -1; }
+    & > .ccg-c64-touch-options { grid-area: 4 / 1 / 5 / -1; }
+    & > .ccg-c64-touch-controls { display: contents; }
+    & .ccg-c64-touch-dpad { grid-area: 3 / 1; place-self: center; }
+    & .ccg-c64-touch-actions { grid-area: 3 / 3; place-self: center; width: 100%; }
+    & .ccg-c64-screen-stage { grid-area: 3 / 2; }
+    & > .ccg-arena-preview.is-mobile-open { grid-area: auto; }
+  }
+}
+
 /* Owner-approved FIND A GAME green beacon — 15 October 2026.
    Colour-only, scoped to the existing emulator library section.
    All layout, hidden states, touch targets and the LOAD mechanism remain owned

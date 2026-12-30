@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/resources/css/ccg-master.css">
   <link rel="stylesheet" href="/resources/css/ccg-mode.css">
   <link rel="stylesheet" href="/resources/css/ccg-buttons.css">
-  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261228_keyboard_slide_v3">
+  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261230_game_actions_v1">
   <!-- CCG public context-menu protection; scoped CSS only styles the on-demand notice. -->
   <link rel="stylesheet" href="/resources/css/ccg-copyright-notice.css">
 </head>
@@ -151,7 +151,7 @@
           <button type="button" data-joy-mask="2" aria-label="Joystick down">▼</button>
           <button type="button" class="ccg-c64-touch-diagonal" data-joy-mask="10" aria-label="Joystick down-right">↘</button>
         </div>
-        <div class="ccg-c64-touch-actions" role="group" aria-label="Joystick actions">
+        <div class="ccg-c64-touch-actions" role="group" aria-label="Game actions">
           <button type="button" class="ccg-c64-touch-fire" data-joy-mask="16">FIRE</button>
           <button type="button" class="ccg-c64-touch-jump" data-joy-mask="1" hidden>JUMP</button>
           <button type="button" class="ccg-c64-touch-jump ccg-c64-touch-start" data-c64-fkey="F1" aria-label="Start Sierra Crossfire with F1" hidden>START</button>
@@ -422,7 +422,7 @@
   <section class="ccg-c64-discovery" aria-labelledby="ccg-c64-discovery-title">
     <h2 id="ccg-c64-discovery-title">Play Commodore 64 games online — no emulator download</h2>
     <p>The CCG C64 Emulator runs in your browser on desktop computers, phones and tablets. Search the built-in Commodore 64 game library, select a title and press <strong>LOAD</strong> to start playing. There is no separate emulator program to download or install.</p>
-    <p>You can also load your own compatible C64 files, including PRG, D64, D71, D81, G64, TAP, T64 and CRT formats. Use keyboard or gamepad controls on a computer, or the on-screen joystick, FIRE, JUMP, WARP LOAD and optional screen zoom on mobile.</p>
+    <p>You can also load your own compatible C64 files, including PRG, D64, D71, D81, G64, TAP, T64 and CRT formats. Use keyboard or gamepad controls on a computer, or the on-screen joystick, FIRE, game-specific buttons, WARP LOAD and optional screen zoom on mobile.</p>
     <p>First-time game loading requires an internet connection. Mobile visitors can also add the emulator to their home screen. <a href="/emulation.html">Read the C64 emulation guide</a> for more ways to play.</p>
   </section>
 
@@ -574,7 +574,7 @@
     window.CCG_ARENA_TOP5_PARADROID_ENABLED = true;
     window.CCG_ARENA_TOP5_AZTEC_ENABLED = false;
     window.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED = false;</script>
-  <script id="ccg-c64-bootstrap" type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261229_community_arena_v1"></script>
+  <script id="ccg-c64-bootstrap" type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261230_game_actions_v1"></script>
   <script src="/js/ccg-copyright-notice.js" defer></script>
 </body>
 </html>

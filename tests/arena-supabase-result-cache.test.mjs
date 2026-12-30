@@ -6,6 +6,9 @@ import {runInNewContext} from 'node:vm';
 
 const root = new URL('../',import.meta.url);
 const arenaRevision = '?ccg_rev=20261229_community_arena_v1';
+const appRevision = '?ccg_rev=20261230_game_actions_v1';
+// Only the host changed. The leaderboard modules still use one shared revision.
+const revisionFor = path => /^js\/ccg-c64\/(?:app|coi-bootstrap)\.js$/.test(path) ? appRevision : arenaRevision;
 const entry = 'emulator/c64/index.html';
 const source = new Map();
 const targets = new Set();
@@ -32,10 +35,10 @@ for(const [file,...paths] of routes){
  for(const path of new Set(paths)){
   const target=path.startsWith('/')?path.slice(1):posix.join(posix.dirname(parent),path);
   targets.add(target);
-  test(parent+' loads '+target+' at '+arenaRevision,()=>{
+  test(parent+' loads '+target+' at '+revisionFor(target),()=>{
    const refs=Array.from(source.get(parent).matchAll(/["']([^"'?\s]+\.m?js)(\?[^"']*)?["']/g))
     .filter(m=>m[1]===path).map(m=>m[2]);
-   assert.deepEqual(refs,paths.filter(p=>p===path).map(()=>arenaRevision));
+   assert.deepEqual(refs,paths.filter(p=>p===path).map(()=>revisionFor(target)));
    assert.ok(readFileSync(new URL(target,root)).length);
   });
  }
@@ -47,7 +50,7 @@ test('alternate paths cannot load a second revision of an Arena result module',(
   for(const [,path,query] of body.matchAll(/["'`]([^"'`?#\s]+\.m?js)([?#][^"'`]*)?["'`]/g)){
    const target=new URL(path,new URL(parent,site));
    if(!target.href.startsWith(site)||!targets.has(target.pathname.slice(1))) continue;
-   assert.equal(query,arenaRevision,parent+' loads '+path);
+   assert.equal(query,revisionFor(target.pathname.slice(1)),parent+' loads '+path);
   }
  }
 });
@@ -56,7 +59,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-29-public-code-v377';
+ const previous='2026-12-29-public-code-v378';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -64,13 +67,13 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const revision=v=>Number(/-public-code-v(\d+)$/.exec(v)?.[1]);
  assert.ok(revision(current)>revision(previous),'Arena must advance past '+previous);
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
- const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames(previous)],
+ const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames(previous)],
   keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();
  for(const path of targets){
   if(path.includes('/aztec-challenge/'))continue;
-  modules.set(origin+'/'+path+arenaRevision,readFileSync(new URL(path,root),'utf8'));
+  modules.set(origin+'/'+path+revisionFor(path),readFileSync(new URL(path,root),'utf8'));
  }
  const cabinet='js/ccg-c64/artwork/cabinet-scores.mjs';
  modules.set(origin+'/'+cabinet,readFileSync(new URL(cabinet,root),'utf8'));
@@ -109,11 +112,13 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  // A new tab must never read those responses under the replay URLs.
  const mixed=new Map();
  for(const url of modules.keys()){
-  if(!url.endsWith(arenaRevision))continue;
+  const pin=revisionFor(new URL(url).pathname.slice(1));
+  if(!url.endsWith(pin))continue;
+  if(pin===appRevision)mixed.set(url.replace(pin,arenaRevision),{body:'pre-controls tab'});
   const bootstrap=/\/(?:coi-bootstrap|app)\.js$/.test(new URL(url).pathname);
   const prior=bootstrap?'?ccg_rev=20261228_cabinet_scores_v1':'?ccg_rev=20261228_arena_refresh_v1';
-  mixed.set(url.replace(arenaRevision,prior),{body:'previous tab'});
-  mixed.set(url.replace(arenaRevision,'?ccg_rev=20261228_arena_replay_v1'),{body:'pre-community tab'});
+  mixed.set(url.replace(pin,prior),{body:'previous tab'});
+  mixed.set(url.replace(pin,'?ccg_rev=20261228_arena_replay_v1'),{body:'pre-community tab'});
  }
  stores.set('ccg-code-'+current,mixed);
  function get(request){

@@ -638,6 +638,22 @@ try {
     const before=await inspectDropzone();
     assert.equal(before.view,false,"Dropzone must hide the score strip in phone gameplay");
     assert.equal(before.artwork,"none","Dropzone phone artwork must be absent");
+    const actions=await evaluate(session,`
+      const screen=document.querySelector("#ccg-c64-screen").getBoundingClientRect();
+      const buttons=document.querySelectorAll(".ccg-c64-touch-actions button:not([hidden])");
+      return {
+        screenHeight:screen.height,
+        inputs:Array.from(buttons,button=>{
+          const r=button.getBoundingClientRect();
+          const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+          return [button.textContent,button.dataset.gameAction||button.dataset.joyMask,
+            r.width>=44 && r.height>=44 && button.contains(hit)];
+        })
+      };
+    `);
+    assert(actions.screenHeight>180, "Dropzone play area must survive landscape controls");
+    assert.deepEqual(actions.inputs,[["FIRE","16",true],["BOMB","Space",true],["CLOAK","KeyC",true]]);
+
     await evaluate(session,'document.querySelector("[data-mobile-arena-toggle]").click();');
     const open=await inspectDropzone();
     assert(open.view&&open.board&&open.modes&&!open.intro&&!open.start&&!open.run,
