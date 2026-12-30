@@ -1,3 +1,7 @@
+## 30 December 2026 · Dual SID stall qualification (detached)
+
+Native Node 24.24.0, new focused `tests/ccg-c64-sid-dual-stall.test.mjs`: four synthetic stereo cases passed on #3517 head 2dcb3a6f070550f8a9c5d747363ac4b5d851dd11 (48 kHz shared and 44.1 kHz messages, both WASM and JS). Both chips retained independent register timing and nonzero bounded stereo output after a 120 ms producer stall. Replacing the second chip rejected an obsolete generation at its own timestamp and accepted the new generation later; primary state unchanged. No original game audio, production calls or protected scoring data used. Test and checkpoint only; reviewed PR head unchanged, no hosted checks rerun. Carry this detached test forward at the next necessary integration/requalification; physical listening and production acceptance remain required. £0.
+
 ## 30 December 2026 · Sound integration preparation
 
 Prepared #3517 sound fix on accepted #3507 code 4b7f20b79d2a, retaining all guest imports. Separate app and SID pin, paired provisional cache v381, pre-invitation and pre-SID stale responses plus v380 eviction, R56 pre-pause projectile fixture from 7d83f5966c. Static exact-delta and pin checks only; hosted browser, independent review, predecessor acceptance and separate release approval remain required. Previous #3517 detailed evidence remains in the existing workstream and PR. Do not publish this tree directly. £0.
