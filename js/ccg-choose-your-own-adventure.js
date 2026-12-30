@@ -169,7 +169,15 @@ function positionPageForReading(mode){
 }
 function render(mode='story'){
   const x=document.getElementById('app');
-  x.innerHTML=mode==='cover'?renderCover():currentPage();
+  // Keep the first decoded portrait. A save or unlocked ending always takes precedence.
+  const opening=x.dataset.opening==='fresh';
+  if(!opening || mode!=='cover' || st.steps || discovered.length || audioOn){
+    x.innerHTML=mode==='cover'?renderCover():currentPage();
+  }
+  if(opening){
+    delete x.dataset.opening;
+    x.inert=false;
+  }
   document.body.classList.toggle('on-cover',mode==='cover');
   positionPageForReading(mode);
 }

@@ -37,6 +37,9 @@ async function check(browser, width, height, scale, failCover = false) {
   });
   page.setDefaultTimeout(10000);
   const errors = [], fetched = [];
+  // Hold the game engine on the first phone to prove the book paints independently.
+  let startEngine;
+  const engine = new Promise(resolve=>{startEngine=resolve;});
   page.on('pageerror', e => errors.push(e.message));
   // Serve checked-out code only. Exercise the unavailable-photo path and skip the shared shell.
   await page.route('**/*', route => {
@@ -45,6 +48,9 @@ async function check(browser, width, height, scale, failCover = false) {
     let file = url.pathname.slice(1);
     if (file === 'choose-your-own-adventure/') file += 'index.html';
     if (!files.has(file)) return route.abort();
+    if (width===360 && file==='js/ccg-choose-your-own-adventure.js') {
+      return engine.then(()=>route.fulfill({path:path.join(root,file)}));
+    }
     if (file.endsWith('.webp')) {
       fetched.push(file);
       if ((failCover && /\/cover(-480|-720)?\.webp$/.test(file)) || /\/s020(-480)?\.webp$/.test(file)) return route.abort();
@@ -100,7 +106,21 @@ async function check(browser, width, height, scale, failCover = false) {
     assert.ok(Math.abs(before.height-after.height)<1, id+' changed frame height');
   };
   try {
-    await page.goto(storyURL);
+    const navigation=page.goto(storyURL,{waitUntil:'commit'});
+    await navigation;
+    if(width===360){
+      try {
+        const first=page.locator('#app[inert] .illustrated-cover.edition-art-ready img.edition-cover-art');
+        await first.waitFor();
+        await first.evaluate(img=>{window.openingImage=img;});
+      } finally {startEngine();}
+    }
+    await page.waitForLoadState('load');
+    if(width===360){
+      assert.ok(await page.evaluate(()=>document.querySelector('.edition-cover-art')===window.openingImage));
+      assert.equal(await page.locator('#app').evaluate(el=>el.inert),false);
+      console.log('PASS first portrait before engine, reused when interactive');
+    }
     if (failCover) {
       await page.locator('.edition-cover-art[hidden]').waitFor({state:'attached'});
       assert.ok(await page.locator('.illustrated-cover .art-svg').isVisible());

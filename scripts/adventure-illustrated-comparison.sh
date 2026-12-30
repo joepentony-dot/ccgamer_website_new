@@ -45,6 +45,12 @@ const metrics=Object.fromEntries(['largest-contentful-paint','total-blocking-tim
 const images=a['network-requests'].details.items.filter(i=>i.url.includes('/images/adventure/'));
 console.log('RESULT',variant,mode,JSON.stringify(Object.fromEntries(Object.entries(c).map(([key,v])=>[key,Math.round(v.score*100)]))),
   JSON.stringify(metrics),images.map(i=>[new URL(i.url).pathname,i.statusCode]));
+const assets=a['network-requests'].details.items;
+console.log('DISCOVERY',variant,mode,JSON.stringify(assets.filter(i=>/ccg-master\.css|cover(-\d+)?\.webp|css2\?family=Orbitron|ccg-choose-your-own-adventure\.js/.test(i.url)).map(i=>{
+  const u=new URL(i.url);
+  return [u.pathname,u.searchParams.has('ccg-release-check')?'update':'page',i.resourceType,i.priority,Math.round(i.networkRequestTime),Math.round(i.networkEndTime)];
+})));
+console.log('PAINT',variant,mode,Math.round(a['first-contentful-paint'].numericValue),JSON.stringify(a['lcp-breakdown-insight']?.details?.items?.[0]?.items));
 console.log('LCP element',a['largest-contentful-paint-element']?.details?.items?.[0]?.items?.[0]?.node?.selector,
   a['lcp-breakdown-insight']?.details?.items?.find(i=>i.type==='node')?.selector);
 console.log('Shift sources',JSON.stringify(a['layout-shifts']?.details?.items?.slice(0,3).map(i=>[i.node?.selector,i.score])));
@@ -64,6 +70,7 @@ node scripts/normalize-public-header-shell.js --root "$stage"
 grep -q 'data-ccg-header' "$stage/$route/index.html"
 bytes="$(du -sb "$stage"|cut -f1)"
 printf 'Candidate staged estimate %s bytes, headroom %s bytes before SEO, analytics and final packaging\n' "$bytes" "$((1000000000-bytes))"
+measure edition
 # Diagnose movement using Chrome's actual before/after rectangles. Never record account data.
 NODE_PATH="$reports/node_modules" CHROME_PATH="$(command -v google-chrome)" node <<'NODE'
 const {chromium}=require('playwright-core');
@@ -95,8 +102,32 @@ const {chromium}=require('playwright-core');
     const art=await page.locator('.illustrated-cover').boundingBox(), copy=await page.locator('.cover-content').boundingBox();
     assert.ok(art.x+art.width<=copy.x+1 && Math.abs(art.y-copy.y)<1,'shared shell split cover across two rows');
     console.log('PASS staged header, single breadcrumb and side-by-side cover');
+    const photos=await page.evaluate(()=>Object.entries(PHOTOS).map(([key,p])=>[key,p.src]));
+    assert.equal(photos.length,11);
+    for(const [key,src] of photos){
+      const u=new URL(src);
+      assert.ok(u.protocol==='https:' && ['thumb.wikimedia.org','upload.wikimedia.org'].includes(u.hostname));
+      const result=await page.evaluate(async src=>{
+        const img=new Image();
+        img.referrerPolicy='no-referrer';
+        img.src=src;
+        return Promise.race([img.decode().then(()=>[img.naturalWidth,img.naturalHeight],()=>null),new Promise(r=>setTimeout(()=>r(null),6000))]);
+      },src);
+      console.log('ARCHIVE',key,result||'unavailable');
+    }
+    const phone=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:2.625,viewport:{width:390,height:844}});
+    phone.setDefaultTimeout(12000);
+    await phone.goto(page.url(),{waitUntil:'domcontentloaded'});
+    await phone.locator('.illustrated-cover.edition-art-ready').waitFor();
+    const toggle=phone.locator('[data-ccg-header] [data-ccg-nav-toggle]').first();
+    await toggle.tap();
+    await phone.locator('[data-ccg-header].ccg-header--nav-open').waitFor();
+    await phone.keyboard.press('Escape');
+    await phone.locator('[data-ccg-header].ccg-header--nav-open').waitFor({state:'hidden'});
+    await phone.locator('[data-action="open"]').tap();
+    await phone.locator('.story-page').waitFor();
+    console.log('PASS staged touch menu and return to story');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 NODE
-measure edition
 test "$bytes" -lt 1000000000

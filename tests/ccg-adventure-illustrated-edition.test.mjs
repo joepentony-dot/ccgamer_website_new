@@ -33,6 +33,8 @@ test('ledger matches every existing story and all 26 endings',()=>{
 });
 test('cover uses responsive local artwork and retains inline fallback and credits',()=>{
   const p=fixture(), cover=p.renderCover();
+  assert.equal(html.match(/<template id="adventure-opening">([\s\S]*?)<\/template>/)?.[1],cover);
+  assert.ok(html.indexOf('id="adventure-opening"')<html.indexOf('id="story-data"'));
   assert.match(cover,/class="cover-visual illustrated-cover"/);
   assert.match(cover,/src="\/resources\/images\/adventure\/cover.webp"/);
   assert.match(cover,/cover-480.webp 480w/);
