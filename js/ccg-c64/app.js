@@ -1,3 +1,4 @@
+import { gameActions, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v2";
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
 import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
@@ -758,22 +759,20 @@ function syncTouchJoystick() {
   pollGamepad();
   applyJoystickInput();
 }
-// Key actions belong to the running library game, never a search result,
-// filename, or leaderboard. One or two direct, unshifted keys fit beside FIRE.
-const touchProfiles = new Map([
-  ["library:owner-crt-more-commando", [
-    { label: "GRENADE", code: "Space", description: "Throw grenade", warning: true },
-  ]],
-  ["library:owner-crt-more-dropzone", [
-    { label: "BOMB", code: "Space", description: "Release a strata bomb", warning: true },
-    { label: "CLOAK", code: "KeyC", description: "Toggle cloak" },
-  ]],
-]);
+const touchProfiles = gameActions(() => localStorage);
+const editActions = mountActionEditor(mobilePlayConsole, touchProfiles, releaseAllInput, close => {
+  configureJump(currentJumpGameId);
+  if (close) setMobileKeyboardOpen(false);
+});
 let activeTouchProfile = null;
 function syncGameActions() {
-  const profile = mobilePlayActive && mobilePlayMedia?.matches &&
+  // Keep the Sierra preview's dedicated START and never use a search result.
+  const key = mobilePlayActive && mobilePlayMedia?.matches &&
+    activeLibraryEntryId && activeLibraryEntryId !== SIERRA_CROSSFIRE_CRT.id &&
     currentSessionGame.gameKey === "library:" + activeLibraryEntryId
-    ? touchProfiles.get(currentSessionGame.gameKey) ?? null : null;
+    ? currentSessionGame.gameKey : null;
+  editActions(key);
+  const profile = key ? touchProfiles.read(key) : null;
   if (!actionDeck || profile === activeTouchProfile) return;
   for (const button of actionDeck.querySelectorAll("[data-game-action]")) {
     const held = touchFunctionKeyHolds.get(button);
@@ -785,8 +784,11 @@ function syncGameActions() {
     button.remove();
   }
   activeTouchProfile = profile;
-  actionDeck.classList.toggle("has-game-actions", !!profile);
+  actionDeck.classList.toggle("has-game-actions", !!profile?.some(item => item.code !== "Jump"));
+  actionDeck.classList.toggle("has-many-actions", profile?.length > 2);
+  actionDeck.classList.toggle("has-five-actions", profile?.length === 5);
   for (const action of profile || []) {
+    if (action.code === "Jump") continue;
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.gameAction = action.code;
@@ -801,7 +803,8 @@ function configureJump(gameId) {
   currentJumpGameId = gameId || null;
   syncGameActions();
   const saved = readJumpPreferences();
-  jumpEnabled = !activeTouchProfile && (Boolean(mobilePlayActive && mobilePlayMedia?.matches) ||
+  jumpEnabled = activeTouchProfile ? activeTouchProfile.some(item => item.code === "Jump") :
+    (Boolean(mobilePlayActive && mobilePlayMedia?.matches) ||
     (currentJumpGameId && typeof saved[currentJumpGameId] === "boolean"
       ? saved[currentJumpGameId] : VERIFIED_JUMP_UP_GAMES[currentJumpGameId] === true));
   // The dedicated START key shares the existing C64 F1 function-key handler.
@@ -1448,6 +1451,7 @@ function usesTextInput(target) {
 }
 
 function handleC64Key(event, pressed) {
+  if (event.target?.closest?.("dialog[data-button-editor]")?.open) return;
   if (!running || !machine) return;
   // Sample the current pad on the SAME event turn as every physical key edge:
   // a keyboard press/release must never leave stale joystick data waiting for

@@ -1,0 +1,171 @@
+// Exact library identities only. JUMP uses the existing joystick UP button.
+// The other choices are individual, unshifted C64 matrix keys.
+export const actionKeys = new Map([
+  ["Jump", "Jump (up)"], ["Space", "Space"], ["Enter", "Return"],
+  ...["F1", "F3", "F5", "F7"].map(code => [code, code]),
+  ["ShiftLeft", "L Shift"], ["ShiftRight", "R Shift"], ["ControlLeft", "Ctrl"], ["F10", "C="],
+  ["F9", "Stop"], ["F11", "Home"], ["Backspace", "Del"],
+  ["ArrowDown", "Down"], ["ArrowRight", "Right"],
+  ...Array.from("0123456789", digit => ["Digit" + digit, digit]),
+  ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", letter => ["Key" + letter, letter]),
+]);
+export const slotCount = 5;
+const action = (code, label, description, warning = false) => ({ code, label, description, warning });
+const jump = action("Jump", "JUMP", "Jump");
+const grenade = action("Space", "GRENADE", "Throw grenade", true);
+const weapon = action("Space", "WEAPON", "Change weapon");
+const presets = new Map([
+  ["library:owner-crt-more-commando", [grenade]],
+  ["library:owner-crt-more-dropzone", [
+    action("Space", "BOMB", "Release a strata bomb", true),
+    action("KeyC", "CLOAK", "Toggle cloak"),
+  ]],
+  ["library:owner-crt-more-green-beret", [jump, action("Space", "SHOOT", "Use special weapon", true)]],
+  ["library:owner-crt-more-operation-wolf", [action("F3", "STICK", "Select joystick in port 2"), grenade]],
+  ["library:owner-crt-more-rambo-first-blood-part-ii", [weapon]],
+  ["library:owner-crt-more-last-ninja-the", [
+    weapon, action("F3", "F3 ITEM", "Cycle held items with F3"), action("F5", "F5 ITEM", "Cycle held items with F5"),
+  ]],
+  ["library:owner-crt-more-skool-daze", [
+    action("KeyN", "NO", "Keep the original names"), action("KeyW", "WRITE", "Write on the board"),
+    action("KeyS", "SIT", "Sit down or stand up"), action("KeyH", "HIT", "Hit"),
+    action("KeyJ", "JUMP", "Jump with the J key"),
+  ]],
+  ["library:owner-crt-more-hawkeye", [
+    jump, action("F1", "PISTOL", "Select pistol"), action("F3", "MG", "Select machine gun"),
+    action("F5", "LASER", "Select laser"), action("F7", "ROCKET", "Select rocket launcher"),
+  ]],
+  ["library:owner-crt-more-nemesis", [
+    action("ShiftRight", "POWER", "Activate selected power-up"),
+    action("Space", "PLAYERS", "Select player count"),
+  ]],
+  ["library:owner-crt-more-raid-over-moscow", [
+    action("Space", "BASE", "Enter hangar"), action("F7", "DOOR", "Open hangar door"),
+    action("F1", "EASY", "Start beginner"), action("F3", "MED", "Start advanced"),
+    action("F5", "HARD", "Start suicidal difficulty"),
+  ]],
+  ["library:owner-crt-more-cybernoid", [
+    action("Digit1", "BOMBS", "Select bombs"), action("Digit2", "MINES", "Select mines"),
+    action("Digit3", "SHIELD", "Select shield"), action("Digit4", "BOUNCE", "Select bouncers"),
+    action("Digit5", "SEEK", "Select seekers"),
+  ]],
+]);
+
+export function defaultActions(gameKey) {
+  return presets.get(gameKey) || [jump];
+}
+
+export function validateActions(gameKey, slots) {
+  if (!Array.isArray(slots) || slots.length > slotCount) throw new Error("Choose up to five buttons.");
+  const seen = new Set();
+  return slots.map(({ code, label }) => {
+    if (!actionKeys.has(code)) throw new Error("Choose a C64 key.");
+    if (seen.has(code)) throw new Error("Use each key only once.");
+    seen.add(code);
+    if (code === "Jump") return jump;
+    if (typeof label !== "string" || !/^[A-Z0-9 =+-]{0,7}$/.test(label)) {
+      throw new Error("Use up to seven letters, numbers, spaces, +, - or =.");
+    }
+    const original = defaultActions(gameKey).find(item => item.code === code);
+    if (original && (!label.trim() || original.label === label.trim())) return original;
+    const name = actionKeys.get(code).toUpperCase();
+    const caption = label.trim() || name;
+    return action(code, caption, caption === name ? name : caption + " (" + name + ")", original?.warning);
+  });
+}
+
+// Store only the choice of keys and captions, never input sequences or state.
+export function gameActions(storage) {
+  const prefix = "ccg.emulator.c64.buttons.v1.";
+  const cache = new Map();
+  return {
+    read(gameKey) {
+      if (!cache.has(gameKey)) {
+        let slots;
+        try {
+          const value = storage().getItem(prefix + gameKey);
+          slots = value ? validateActions(gameKey, JSON.parse(value)) : defaultActions(gameKey);
+        } catch { slots = defaultActions(gameKey); }
+        cache.set(gameKey, slots);
+      }
+      return cache.get(gameKey);
+    },
+    save(gameKey, slots) {
+      const actions = slots === null ? defaultActions(gameKey) : validateActions(gameKey, slots);
+      cache.set(gameKey, actions);
+      try {
+        if (slots === null) storage().removeItem(prefix + gameKey);
+        else storage().setItem(prefix + gameKey, JSON.stringify(actions.map(({code, label}) => ({code, label}))));
+        return true;
+      } catch { return false; }
+    },
+  };
+}
+
+// Bind once, then populate only when opened. Keep edits tied to the mounted
+// game even when a new selection, resume or exit occurs during editing.
+export function mountActionEditor(consoleElement, profiles, onOpen, onSave) {
+  const open = consoleElement?.querySelector("[data-edit-buttons]");
+  const dialog = consoleElement?.querySelector("[data-button-editor]");
+  if (!open || !dialog) return () => {};
+  const fields = dialog.querySelector("[data-button-fields]");
+  const status = dialog.querySelector("[role=status]");
+  let gameKey;
+  open.addEventListener("click", () => {
+    if (!gameKey) return;
+    onOpen();
+    status.textContent = "";
+    const actions = profiles.read(gameKey);
+    fields.replaceChildren();
+    for (let i = 0; i < slotCount; i++) {
+      const row = document.createElement("div");
+      const key = document.createElement("select");
+      key.setAttribute("aria-label", "Button " + (i + 1) + " key");
+      key.add(new Option("Off", ""));
+      for (const [code, name] of actionKeys) key.add(new Option(name, code));
+      key.value = actions[i]?.code || "";
+      const caption = document.createElement("input");
+      caption.setAttribute("aria-label", "Button " + (i + 1) + " label");
+      caption.maxLength = 7;
+      caption.autocomplete = "off";
+      const syncCaption = () => {
+        caption.disabled = !key.value || key.value === "Jump";
+        caption.value = defaultActions(gameKey).find(item => item.code === key.value)?.label || "";
+        caption.placeholder = actionKeys.get(key.value)?.toUpperCase() || "Label";
+      };
+      key.addEventListener("change", syncCaption);
+      syncCaption();
+      if (actions[i]) caption.value = actions[i].label;
+      row.append(key, caption);
+      fields.append(row);
+    }
+    dialog.showModal();
+  });
+  dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());
+  function apply(slots) {
+    if (!gameKey || !dialog.open) return;
+    let saved;
+    try { saved = profiles.save(gameKey, slots); }
+    catch (error) { status.textContent = error.message; return; }
+    if (!saved) {
+      status.textContent = "Storage unavailable. Buttons apply for this visit only. Close to play.";
+      onSave(false);
+      return;
+    }
+    dialog.close();
+    onSave(true);
+  }
+  dialog.querySelector("[data-defaults]").addEventListener("click", () => apply(null));
+  dialog.querySelector("[data-save]").addEventListener("click", () => {
+    const slots = Array.from(fields.children, row => ({
+      code: row.querySelector("select").value,
+      label: row.querySelector("input").value.trim().toUpperCase(),
+    })).filter(slot => slot.code);
+    apply(slots);
+  });
+  return key => {
+    if (dialog.open && key !== gameKey) dialog.close();
+    gameKey = key;
+    open.hidden = !key || !dialog.showModal;
+  };
+}

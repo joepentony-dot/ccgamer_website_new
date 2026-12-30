@@ -1,3 +1,25 @@
+## 30 December 2026 · More touch profiles and saved buttons
+
+06:57 GMT. Follow-up to #3509 (8500a94b1a), staged on feature/c64-key-editor-20261230. Both independent reviews are authorised for each button release. #3509 has completed both reviews and still has hosted checks pending. Preserve #3506, R516, #3507 and intervening work. Never merge the follow-up into the first branch. Once #3509 is live, reconcile the follow-up delta onto main, retarget, refresh both reviews and confirm checks, slot and release authority. Cache v380 is provisional. Verify the exact Pages commit and installed-app upgrade before reporting live.
+
+KEYBOARD → BUTTONS keeps FIRE and allows zero to five additional controls on touch library sessions, including ordinary joystick UP as Jump. Sierra Crossfire retains its verified START path. Only the mounted library ID selects the profile. Preferences use browser storage per ID with session fallback, input validation, duplicate rejection and DEFAULTS. No automatic input, changed scoring, keyboard macros, new artwork or server writes. Keep the full keyboard for additional keys. Add explicit identities to js/ccg-c64/game-actions.js and cover them in tests/ccg-c64-game-actions.test.mjs.
+
+Controls evidence for the added CRT presets
+
+- [Green Beret](https://c64.krissz.hu/green-beret/play-online/) uses joystick UP and Space for the special weapon. [Rambo](https://c64.krissz.hu/rambo/play-online/) cycles weapons with Space.
+- [Operation Wolf](https://www.c64-wiki.com/wiki/Operation_Wolf) uses F3 to select port 2 and Space for grenades. The exact CRT advanced from selection to the briefing with F3.
+- [The Last Ninja](https://www.c64-wiki.com/wiki/Last_Ninja) uses Space for weapons and F3/F5 for inventory.
+- [Cybernoid](https://www.lemon64.com/doc/cybernoid/1386) uses 1 through 5. The exact CRT displayed bombs, mines, shield, bouncers and seekers.
+- [Hawkeye](https://www.c64-wiki.com/wiki/Hawkeye) uses joystick UP plus F1, F3, F5 and F7 for weapons. [Nemesis](https://www.c64-wiki.com/wiki/Nemesis_(Konami)) uses right Shift for a power-up and Space for player count.
+- [Raid Over Moscow](https://www.c64-wiki.com/wiki/Raid_over_Moscow) offers F1/F3/F5 for difficulty, Space for the hangar and F7 to open the gate after takeoff. Observed the difficulty screen and entered the hangar on this CRT.
+- [Skool Daze](https://www.youtube.com/watch?v=J1AMlyicaCI) uses J, S, H and W. The exact CRT accepted N at the name prompt and reached play. Use the keyboard for entering text.
+
+Local checks at £0
+
+- node --check on the app, profile module and changed rendered test. node --test across the controls, vault, layouts, Arena, disk and cache suites passed 82 checks. The final profile test also passed after adding Skool Daze. git diff --check passed.
+- Chromium 158 with locally fulfilled repository files. Saved and reloaded a five-button layout, rejected duplicate keys, restored Dropzone, removed all extra buttons and restored again. Verified 50 combinations of button counts, Jump and viewport sizes for touch hit testing, label bounds and minimum 44px targets. Sampled Green Beret, Cybernoid and Hawkeye in portrait and landscape.
+- An in-memory storage sweep of the 10,848 distinct library IDs saved, reloaded and restored all 10,847 editable profiles independently. This measures settings coverage only. The eleven named presets do not exhaust the games that use extra keys. Continue checking edition-specific manuals and gameplay. No physical phone, live backend, production verification or exhaustive gameplay run.
+
 ## 30 December 2026 · C64 game-specific touch buttons
 
 06:41 GMT. Branch feature/c64-mobile-game-buttons-20261230 on 9b49536ea40e6ea0013f5cd5992257d98a06711f. Owner authorised merge and both standard reviews at £0. The emulator app selects a profile only when the library ID matches the running session. The existing joystick retains FIRE. Dropzone uses Space for BOMB and C for CLOAK per the supplied instructions. Commando uses Space for GRENADE (https://www.lemon64.com/doc/commando/148). Both replace JUMP. Add one or two verified direct keys per exact game ID. Avoid title or filename inference.

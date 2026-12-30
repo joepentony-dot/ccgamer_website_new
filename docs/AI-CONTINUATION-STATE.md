@@ -1,3 +1,7 @@
+## 30 December 2026 · C64 button editor and nine more presets
+
+Staged separately on #3509 at 8500a94b1a. See docs/ai-work/browser-c64-emulator.md. Release #3509 through Master Control after its predecessors. Keep this follow-up separate, reconcile with the deployed main and recheck the cache version, workflows, reviews and release authority before any further merge. No score or media changes.
+
 ## 30 December 2026 · C64 game-specific touch buttons
 
 Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.

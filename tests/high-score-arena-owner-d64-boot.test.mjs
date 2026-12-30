@@ -193,7 +193,7 @@ test('local disk release pins the complete emulator and Aztec import chain',()=>
  ];
  for(const [p,path,count=1] of paths){
   const expected=['/js/ccg-c64/coi-bootstrap.js','/js/ccg-c64/app.js'].includes(path)
-    ? '20261230_game_actions_v1' : [
+    ? '20261230_game_actions_v2' : [
     './arena/view/future-cabinet.mjs','../games/aztec-challenge/ranked-cabinet.mjs','./native-ranked-controller.mjs'].includes(path)?'20261229_community_arena_v1':rev;
   const text=src(p);assert.equal(text.split(path+'?ccg_rev='+expected).length-1,count,p);
   assert(!text.includes('20261226_aztec_vermin_d6_v2'),p);
@@ -206,5 +206,5 @@ test('local disk release pins the complete emulator and Aztec import chain',()=>
   assert.equal(appSource.split(path+'?ccg_rev=20261229_community_arena_v1').length-1,1);
   assert(!appSource.includes(path+'?ccg_rev=20261220_arena_membership_v1'));
  }
- assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-30-public-code-v379";/);
+ assert.match(src('service-worker.js'),/const CODE_CACHE_VERSION = "2026-12-30-public-code-v380";/);
 });

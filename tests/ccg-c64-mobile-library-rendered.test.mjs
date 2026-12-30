@@ -666,6 +666,20 @@ try {
     assert.equal(closed.view,false,"Closing Dropzone SCORE must restore gameplay");
     assert.equal(closed.text,"SCORE");
   }
+  // Set a key, close the keyboard, then restore the built-in controls.
+  await tap("[data-mobile-keyboard-toggle]");
+  await tap("[data-edit-buttons]");
+  await evaluate(session, `
+    const row=document.querySelector("[data-button-fields] > div");
+    row.querySelector("select").value="KeyP";
+    row.querySelector("input").value="Pause";
+  `);
+  await tap("[data-button-editor] [data-save]");
+  assert.equal(await evaluate(session,'return document.querySelector("[data-game-action=KeyP]").textContent;'),"PAUSE");
+  await tap("[data-mobile-keyboard-toggle]");
+  await tap("[data-edit-buttons]");
+  await tap("[data-button-editor] [data-defaults]");
+  assert.deepEqual(await evaluate(session,'return Array.from(document.querySelectorAll("[data-game-action]"), b=>b.textContent);'),["BOMB","CLOAK"]);
   await tap("[data-mobile-arena-toggle]");
   assert.equal((await inspectDropzone()).expanded, "true");
   await emulate(session, 1000, 600, true);

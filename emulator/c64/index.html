@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="/resources/css/ccg-master.css">
   <link rel="stylesheet" href="/resources/css/ccg-mode.css">
   <link rel="stylesheet" href="/resources/css/ccg-buttons.css">
-  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261230_game_actions_v1">
+  <link rel="stylesheet" href="/resources/css/ccg-c64-emulator.css?ccg_rev=20261230_game_actions_v2">
   <!-- CCG public context-menu protection; scoped CSS only styles the on-demand notice. -->
   <link rel="stylesheet" href="/resources/css/ccg-copyright-notice.css">
 </head>
@@ -193,10 +193,22 @@
         <div class="ccg-c64-mobile-keyboard-head">
           <strong>C64 KEYBOARD</strong>
           <span>SLIDE SCREEN ↕<br>HOLD KEYS FOR COMBINATIONS</span>
+          <button type="button" data-edit-buttons aria-haspopup="dialog" hidden>BUTTONS</button>
           <button type="button" data-mobile-keyboard-close aria-label="Close on-screen keyboard">CLOSE ×</button>
         </div>
         <div class="ccg-c64-mobile-keyboard-keys" data-mobile-keyboard-keys></div>
       </section>
+      <dialog data-button-editor aria-labelledby="button-editor-title">
+        <h2 id="button-editor-title">Game buttons</h2>
+        <p>FIRE stays on. Pick up to five more buttons and give them short labels. Saved for this game in this browser.</p>
+        <div data-button-fields></div>
+        <p role="status"></p>
+        <footer>
+          <button type="button" data-defaults>DEFAULTS</button>
+          <button type="button" data-cancel>CLOSE</button>
+          <button type="button" data-save>SAVE</button>
+        </footer>
+      </dialog>
     </section>
 
     <aside class="ccg-c64-control-stack" aria-label="C64 controls and media">
@@ -574,7 +586,7 @@
     window.CCG_ARENA_TOP5_PARADROID_ENABLED = true;
     window.CCG_ARENA_TOP5_AZTEC_ENABLED = false;
     window.CCG_ARENA_TOP5_AZTEC_PILOT_ENABLED = false;</script>
-  <script id="ccg-c64-bootstrap" type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261230_game_actions_v1"></script>
+  <script id="ccg-c64-bootstrap" type="module" src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261230_game_actions_v2"></script>
   <script src="/js/ccg-copyright-notice.js" defer></script>
 </body>
 </html>
