@@ -1,3 +1,8 @@
+
+## 30 December 2026 · Showdown active voting round discovery
+
+Branch only: published voting rounds are now labelled and selected first on initial render even if an earlier round is unfinished. New actual-source isolated regression reproduced wrong R1 selection on 3dba396167e4 and passed 10 assertions after correction. No production release or voting change; retain R515 then R516 exclusive release sequence. See docs/ai-work/retro-gaming-showdown.md. £0.
+
 ## 30 December 2026 · Showdown countdown boundary and local qualification
 
 Branch only, hub disabled. On 63d6cdc071 a 61-second remainder showed two minutes for another minute. Schedule the single visible timer at the earliest displayed minute change. Preserve the published match state, hidden-tab teardown and no polling. No release, votes, public exposure or spending. See the Showdown register.

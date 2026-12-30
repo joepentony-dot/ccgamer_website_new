@@ -75,8 +75,15 @@ export function renderHub(doc,data,{clock=Date.now}={}){
  }
  get('showdown-title').textContent=x.genre+' tournament';get('showdown-progress').textContent=x.completed+' / '+x.total+' matches completed';
  select.replaceChildren();
- for(const g of x.groups){const option=el(doc,'option','',g.name);option.value=g.id;select.append(option);}
- const next=x.groups.find(g=>g.cards.some(c=>c.status!=='decided'))??x.groups.at(-2);
+ // Independent bracket branches may open later-round matches while an
+ // earlier round is still unfinished. Surface published voting first, without
+ // interpreting device time as voting authority or fetching another snapshot.
+ const votingCounts=new Map(x.groups.map(g=>[g.id,g.cards.filter(c=>c.status==='voting').length]));
+ for(const g of x.groups){
+  const count=votingCounts.get(g.id);
+  const option=el(doc,'option','',g.name+(count?' · '+count+' voting':''));option.value=g.id;select.append(option);
+ }
+ const next=x.groups.find(g=>votingCounts.get(g.id)>0)??x.groups.find(g=>g.cards.some(c=>c.status!=='decided'))??x.groups.at(-2);
  select.value=next.id;
  const view=doc.defaultView;let timer=null,visibleDeadlines=[];
  const stop=()=>{if(timer!==null){view.clearTimeout(timer);timer=null;}};

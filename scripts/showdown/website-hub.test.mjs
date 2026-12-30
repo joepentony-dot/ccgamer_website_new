@@ -110,3 +110,45 @@ test('replacing an active snapshot cancels its deadline timer and only tracks th
  renderHub(doc,f.snapshot(f.releases));assert.equal(timers.size,0);
  renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(listeners.size,0);
 });
+
+test('audience opens the round with published voting even when an earlier round remains unfinished',()=>{
+ const groups=[],cards=new Map();
+ const roundNames=['Round of 16','Quarter-finals','Semi-finals','Grand final','Third-place playoff'];
+ for(let i=0;i<5;i++){
+  const third=i===4,r=i+1,id=third?'THIRD':'R'+r,group={id,name:roundNames[i],cards:[]};
+  for(let j=0;j<(third?1:16/2**r);j++){
+   const cid=third?'THIRD':id+'M'+(j+1);
+   const sources=third?['R3M1','R3M2']:r===1?[null,null]:['R'+(r-1)+'M'+(j*2+1),'R'+(r-1)+'M'+(j*2+2)];
+   const slots=sources.map((source,k)=>{
+    const feeder=cards.get(source),prior=feeder?.status==='decided'?feeder.slots.find(s=>third?!s.winner:s.winner):null;
+    return {choice:k?'B':'A',title:source?(prior?.title??'To be decided'):'Fixture '+(j*2+k),system:source?(prior?.system??''):'C64',winner:false,source,votes:null};
+   });
+   const c={id:cid,status:slots.every(s=>s.system)?'ready':'pending',attempt:0,deadline:null,slots};
+   if(cid==='R1M1'||cid==='R1M2'){
+    c.status='decided';c.attempt=1;slots[0].winner=true;slots[0].votes=2;slots[1].votes=1;
+   }
+   if(cid==='R2M1'){c.status='voting';c.attempt=1;c.deadline=100000;}
+   cards.set(cid,c);group.cards.push(c);
+  }
+  groups.push(group);
+ }
+ const dto={schemaVersion:1,status:'published',tournamentId:'test-cup',genre:'shooting',revision:5,size:16,completed:2,total:16,groups,podium:null};
+ const original=structuredClone(dto);
+ class Element{constructor(){this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=[...x];}}
+ const elements=new Map(['showdown-tournament','showdown-status','showdown-title','showdown-progress','showdown-round','showdown-rounds','showdown-podium'].map(id=>[id,new Element()]));
+ const doc={getElementById:id=>elements.get(id),createElement:()=>new Element()};
+ const select=elements.get('showdown-round'),text=()=>elements.get('showdown-rounds').children[0].children[0].textContent;
+ renderHub(doc,dto,{clock:()=>0});
+ assert.equal(select.value,'R2');assert.equal(text(),'Quarter-finals');
+ assert.equal(select.children[1].textContent,'Quarter-finals · 1 voting');
+ assert.equal(select.children[0].textContent,'Round of 16');
+ assert.deepEqual(dto,original);
+ select.value='R1';select.onchange();assert.equal(text(),'Round of 16');
+ // A published awaiting status must not be advertised as open; when there
+ // are no open rounds the existing earliest-unfinished fallback is preserved.
+ cards.get('R2M1').status='awaiting';
+ renderHub(doc,dto,{clock:()=>0});
+ assert.equal(select.value,'R1');assert.equal(select.children[1].textContent,'Quarter-finals');
+ renderHub(doc,{schemaVersion:1,status:'inactive'});
+ assert.equal(select.children.length,0);assert.equal(select.onchange,null);
+});
