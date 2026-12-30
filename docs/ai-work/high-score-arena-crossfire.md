@@ -1,3 +1,9 @@
+## 30 December 2026 · Mobile update panel intercepts SCORE
+
+Actual release 4b7f20b79d2a. Published Chrome job 163312990069 opened SCORE on Crossfire. The CCG update ready panel took the touch intended for SCORE on Paradroid and Dropzone at 390×844. All three loaded live and read the board, but automation remained in checking because js/ccg-supabase-client.js excludes automated sessions. Keep that safeguard. Do not repeat the hosted guest test under those conditions. Require ordinary mobile guest verification of the closed cue, both destinations, Top 10 and a natural finish where possible. Aggregate read at 13:57 UTC showed unchanged leads of 1,330 and 6,755 with no receipt or best changes since 11:25 for Dropzone or Paradroid.
+
+Branch-only fix in resources/css/ccg-pwa.css defers the existing panel during active C64 touch play. Restore on exit with both choices and no reload. Check the separate offline Chrome job for simulated timing and control geometry. No member, worker, game, save or public changes. Coordinate cache, review and release separately. Keep #3509 held for predecessor acceptance.
+
 ## 30 December 2026 · #3507 published phone verification
 
 The approved release is on main 4b7f20b79d2a with the same tree as 1085242c0f. Pages and post-push checks passed. Desktop guest account links reached both destinations in all three games. Use the existing merged branch only for post-release evidence. tests/browser/arena-live-guest-score.cjs checks actual signed-out Chrome at 390×844, DPR 2.625, including the two account pages and Top 10. No sign-in, account creation or score submission. Check the published guest SCORE job and retain any missing evidence. This is separate from #3508 authenticated score acceptance and #3509 controls. No public site file changed.
