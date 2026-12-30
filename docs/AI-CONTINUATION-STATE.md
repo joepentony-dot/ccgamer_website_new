@@ -1,3 +1,7 @@
+## 30 December 2026 · Illustrated Adventure cover and browser test
+
+Replaced the hardware pilot on the existing Adventure branch. 130 scenes and 26 endings retained. Local tests 18/18. Check browser results and visual acceptance before release work. See docs/ai-work/choose-your-own-adventure-20261120.md. No deployment.
+
 ## 30 December 2026 · Adventure artwork integrated on branch
 
 The illustrated edition now has 130/130 scenes including all 26 endings. Added 118 illustrations and a full route, save and gallery regression from c169fdd6b2. Local Node 15/15 passed. See docs/ai-work/choose-your-own-adventure-20261120.md for browser, owner visual, cover, performance and release checks. No deployment.

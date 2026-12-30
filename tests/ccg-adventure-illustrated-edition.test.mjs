@@ -38,13 +38,23 @@ test('cover uses responsive local artwork and retains inline fallback and credit
   assert.match(cover,/cover-480.webp 480w/);
   assert.match(cover,/width="960" height="1200"/);
   assert.match(cover,/fetchpriority="high"/);
-  assert.match(cover,/onerror="this.hidden=true"/);
+  assert.ok(cover.includes('alt="'+ledger.cover.alt+'"'));
+  assert.match(cover,/onload="this.hidden=false;this.parentElement.classList.add\('edition-art-ready'\)"/);
+  assert.match(cover,/onerror="this.parentElement.classList.remove\('edition-art-ready'\);this.hidden=true"/);
   assert.match(cover,/<svg class="art-svg"/);
   assert.match(cover,/data-action="credits"/);
   assert.match(cover,/data-action="open"/);
-  for(const path of [ledger.cover.path,ledger.cover.small]){
-    const buf=readFileSync(new URL(path,root));assert.equal(buf.toString('ascii',0,4),'RIFF');assert.equal(buf.toString('ascii',8,12),'WEBP');assert.ok(buf.length<=200000);
+  let total=0;
+  for(const [path,w,h,max] of [[ledger.cover.path,960,1200,200000],[ledger.cover.small,480,600,90000]]){
+    const buf=readFileSync(new URL(path,root));
+    total+=buf.length;
+    assert.equal(buf.toString('ascii',0,4),'RIFF');
+    assert.equal(buf.toString('ascii',8,16),'WEBPVP8 ');
+    assert.equal(buf.readUInt16LE(26)&0x3fff,w);
+    assert.equal(buf.readUInt16LE(28)&0x3fff,h);
+    assert.ok(buf.length<=max);
   }
+  assert.equal(total,ledger.cover.bytes);
 });
 test('choices, back and saved story state remain unchanged',()=>{
   const p=fixture();assert.equal(p.state().current,'s001');

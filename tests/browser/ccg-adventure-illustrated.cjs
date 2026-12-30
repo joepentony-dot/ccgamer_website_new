@@ -1,0 +1,154 @@
+// Exercise the real gamebook and images in Chrome without external network or account access.
+// Run from the repository root with playwright-core and CHROME_PATH set to a Chrome executable.
+const { chromium } = require('playwright-core');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../..');
+const origin = 'https://adventure.test';
+const storyURL = origin + '/choose-your-own-adventure/';
+const files = new Set([
+  'choose-your-own-adventure/index.html',
+  'resources/css/ccg-choose-your-own-adventure.css',
+  'js/ccg-choose-your-own-adventure.js',
+]);
+const ledger = JSON.parse(fs.readFileSync(path.join(root, 'docs/ai-work/adventure-illustrated-scene-ledger.json')));
+for (const s of ledger.scenes) {
+  files.add(s.plannedPath);
+  files.add(s.plannedPath.replace('.webp', '-480.webp'));
+}
+files.add(ledger.cover.path);
+files.add(ledger.cover.small);
+const box = el => el.boundingBox();
+async function settled(page) {
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity)
+      .map(a => a.finished.catch(() => {})));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'horizontal overflow');
+}
+async function check(browser, width, height, scale, failCover = false) {
+  const mobile = width <= 720;
+  const page = await browser.newPage({
+    viewport: {width, height}, hasTouch: mobile, isMobile: mobile,
+    serviceWorkers: 'block', deviceScaleFactor: scale,
+  });
+  page.setDefaultTimeout(10000);
+  const errors = [], fetched = [];
+  page.on('pageerror', e => errors.push(e.message));
+  // Serve checked-out code only. Exercise the unavailable-photo path and skip the shared shell.
+  await page.route('**/*', route => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() !== 'GET' || url.origin !== origin) return route.abort();
+    let file = url.pathname.slice(1);
+    if (file === 'choose-your-own-adventure/') file += 'index.html';
+    if (!files.has(file)) return route.abort();
+    if (file.endsWith('.webp')) {
+      fetched.push(file);
+      if ((failCover && /\/cover(-480)?\.webp$/.test(file)) || /\/s020(-480)?\.webp$/.test(file)) return route.abort();
+    }
+    return route.fulfill({path:path.join(root, file)});
+  });
+  const click = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();
+  const expectPage = async id => {
+    const image = page.locator('.edition-scene-art');
+    await page.locator('.edition-scene-art[src$="/'+id+'.webp"]').waitFor({state:'attached'});
+    await settled(page);
+    const story = await box(page.locator('.story-page'));
+    const panel = await box(page.locator('.art-page'));
+    if (mobile) {
+      assert.ok(story.y >= -1 && story.y < 60, id+' opening position '+story.y);
+      assert.ok(story.y + story.height <= panel.y+1, id+' story before picture');
+    } else assert.ok(panel.x + panel.width <= story.x+1, id+' left illustration');
+    const frame = page.locator('.illustrated-scene');
+    const before = await box(frame);
+    await frame.scrollIntoViewIfNeeded();
+    if (id === 's020') {
+      await page.locator('.edition-scene-art[hidden]').waitFor({state:'attached'});
+      assert.ok(await frame.locator('svg.art-svg').isVisible());
+    } else {
+      await page.locator('.illustrated-scene.edition-art-ready').waitFor();
+      const src = await image.evaluate(async img => {
+        await img.decode();
+        return {url:new URL(img.currentSrc).pathname,fit:getComputedStyle(img).objectFit,opacity:getComputedStyle(img).opacity};
+      });
+      assert.equal(src.fit, 'contain');
+      assert.equal(src.opacity, '1');
+      assert.ok([id+'.webp',id+'-480.webp'].includes(path.basename(src.url)));
+      assert.ok(!(await frame.locator('svg.art-svg').isVisible()));
+      if (mobile) {
+        const rect = await box(image);
+        assert.ok(Math.abs(rect.height-rect.width*.75)<1, id+' 4:3 picture');
+        for(const selector of ['.year-stamp','.art-banner']){
+          const label=await box(frame.locator(selector));
+          assert.ok(label.y+label.height<=rect.y+1, id+' label overlaps picture');
+        }
+      }
+    }
+    const after = await box(frame);
+    assert.ok(Math.abs(before.height-after.height)<1, id+' changed frame height');
+  };
+  try {
+    await page.goto(storyURL);
+    if (failCover) {
+      await page.locator('.edition-cover-art[hidden]').waitFor({state:'attached'});
+      assert.ok(await page.locator('.illustrated-cover .art-svg').isVisible());
+      assert.ok(await page.locator('[data-action="open"]').isEnabled());
+      assert.deepEqual(errors,[]);
+      console.log('Cover failure retained illustration and open button');
+      return;
+    }
+    await page.locator('.illustrated-cover.edition-art-ready').waitFor();
+    await settled(page);
+    assert.equal(fetched.length,1,'only one cover, no scene preloads');
+    const cover = page.locator('.edition-cover-art');
+    await cover.evaluate(i=>i.decode());
+    assert.equal(await cover.getAttribute('alt'),ledger.cover.alt);
+    assert.equal(fetched[0],mobile && scale === 1 ? ledger.cover.small : ledger.cover.path);
+    const frame = await box(cover), title = await box(page.locator('.book-cover-title'));
+    // The upper face starts 40% down the portrait. Allow for object-fit cropping.
+    const paintedHeight = Math.max(frame.height,frame.width*1.25);
+    const crop = (paintedHeight-frame.height)*(mobile ? .48 : .55);
+    assert.ok(title.y+title.height < frame.y+paintedHeight*.40-crop,'cover title overlaps face');
+    assert.ok(paintedHeight*.80-crop <= frame.height,'cassette cropped out');
+    await click('[data-action="credits"]');
+    assert.equal(await page.locator('.credits-list a').count(),11);
+    await click('[data-dialog="close"]');
+    await click('[data-action="open"]');
+    await expectPage('s001');
+    await click('.story-footer [data-action="journal"]');
+    assert.equal(await page.locator('[data-ending-grade="locked"]').count(),26);
+    assert.equal(await page.locator('.ending-art-thumb').count(),0);
+    await click('[data-dialog="close"]');
+    for (const [choice,id] of [[0,'s002'],[2,'s011'],[2,'s012'],[0,'s020']]) {
+      await click('[data-choice="'+choice+'"]');
+      await expectPage(id);
+    }
+    await click('.story-footer [data-action="back"]');
+    await expectPage('s012');
+    assert.ok(!fetched.some(f=>/\/e\d+/.test(f)), 'ending before discovery');
+    await click('[data-choice="2"]');
+    await expectPage('e03');
+    await page.reload();
+    await expectPage('e03');
+    await click('.ending-cta [data-action="journal"]');
+    const thumb = page.locator('.ending-art-thumb');
+    assert.equal(await thumb.count(),1);
+    assert.equal(await thumb.getAttribute('src'),'/resources/images/adventure/scenes/e03-480.webp');
+    await thumb.scrollIntoViewIfNeeded();
+    await thumb.evaluate(img=>img.decode());
+    assert.equal(await page.locator('[data-ending-grade="locked"]').count(),25);
+    assert.ok(!fetched.some(f=>/\/e\d+/.test(f) && !f.includes('/e03')));
+    assert.deepEqual(errors,[]);
+    console.log('PASS',width,height,scale,'cover, credits, story, framing, failure, Back, reload, journal',fetched[0]);
+  } finally { await page.close(); }
+}
+(async()=>{
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
+  try {
+    for(const viewport of [[360,800,1],[390,844,2.625],[820,1180,1],[1440,900,1],[390,844,1,true]]) {
+      await check(browser,...viewport);
+    }
+  } finally {await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,12 +1,13 @@
 {
   "version": 1,
-  "style": "Original editorial realism; period Britain, hand-painted cinematic warmth, navy and amber. Cover pilot generated; fictional visual depictions, not archival photographs.",
+  "style": "Original editorial realism; period Britain, hand-painted cinematic warmth, navy and amber. Original fictional illustrations. Genuine hardware photographs are credited separately.",
   "continuity": "Younger brother dark brown hair and navy jumper; older brother light brown hair and burgundy jumper; age and clothing evolve with story. Do not insert hardware before it is acquired or after it is sold. Use no real copyrighted game artwork or copied magazine covers.",
   "cover": {
-    "status": "pilot-generated-needs-owner-visual-acceptance",
+    "status": "integrated-needs-owner-visual-acceptance",
+    "alt": "Two brothers lean over a game cassette with a rocket on its case in their lamplit 1983 sitting room.",
     "path": "resources/images/adventure/cover.webp",
     "small": "resources/images/adventure/cover-480.webp",
-    "bytes": 235080
+    "bytes": 205680
   },
   "scenes": [
     {
@@ -2234,5 +2235,5 @@
     "smallMaxBytes": 90000,
     "policy": "Only integrated entries with both verified local WebPs and nonempty descriptive alt text are registered. Original SVG retained on missing or failed art. Queued scenes never request speculative paths."
   },
-  "hardwareArtPolicy": "For newly authored artwork, no AI-generated C64, CRT display or joystick replicas. Use verified genuine photographs composited directly, preserving source geometry and credits; otherwise frame the scene without the hardware. Contextual photographs are not proof of ownership or documentary records. The existing cover pilot requires explicit authentic-hardware visual review or replacement before release. No scene asset is integrated solely from an art brief."
+  "hardwareArtPolicy": "For newly authored artwork, no AI-generated C64, CRT display or joystick replicas. Use verified genuine photographs composited directly, preserving source geometry and credits; otherwise frame the scene without the hardware. Contextual photographs are not proof of ownership or documentary records. The replacement cover shows the brothers and a fictional cassette case with all computer equipment out of frame. No scene asset is integrated solely from an art brief."
 }

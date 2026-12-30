@@ -355,8 +355,8 @@
 .ending-tile[data-ending-grade="locked"]{border-left-color:#a6987d;background:#e5d7b8;color:#625641}
 @media(max-width:720px){
   .cover:has(.illustrated-cover){box-shadow:0 16px 42px #0008,4px 4px 0 #a78a5c}
-  .illustrated-cover{min-height:0;aspect-ratio:4/3}
-  .illustrated-cover .edition-cover-art{object-position:50% 67%}
+  .illustrated-cover{min-height:0;aspect-ratio:1/1}
+  .illustrated-cover .edition-cover-art{object-position:50% 48%}
   .illustrated-cover .book-cover-title{top:5%;font-size:clamp(28px,7vw,48px)}
   #gamebook .story-page{box-shadow:none}
 }

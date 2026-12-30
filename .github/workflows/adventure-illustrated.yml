@@ -1,0 +1,39 @@
+name: Illustrated Adventure browser check
+on:
+  push:
+    branches: ['feature/adventure-illustrated-edition-20261228']
+    paths:
+      - '.github/workflows/adventure-illustrated.yml'
+      - 'tests/browser/ccg-adventure-illustrated.cjs'
+      - 'choose-your-own-adventure/index.html'
+      - 'docs/ai-work/adventure-illustrated-scene-ledger.json'
+      - 'js/ccg-choose-your-own-adventure.js'
+      - 'resources/css/ccg-choose-your-own-adventure.css'
+      - 'resources/images/adventure/**'
+
+permissions:
+  contents: read
+
+jobs:
+  adventure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /choose-your-own-adventure/index.html
+            /docs/ai-work/adventure-illustrated-scene-ledger.json
+            /js/ccg-choose-your-own-adventure.js
+            /resources/css/ccg-choose-your-own-adventure.css
+            /resources/images/adventure/
+            /tests/browser/ccg-adventure-illustrated.cjs
+      - name: Check the book offline in Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/adventure" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          export CHROME_PATH="$(command -v google-chrome)"
+          test -x "$CHROME_PATH"
+          NODE_PATH="$RUNNER_TEMP/adventure/node_modules" node tests/browser/ccg-adventure-illustrated.cjs
