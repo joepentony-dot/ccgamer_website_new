@@ -229,6 +229,30 @@ try {
   sql('drop trigger fixture_preference_guard on public.profiles;');
   verifyOptout('AFTER');
   pass('profile guard drift rolls back anonymous opt-out and preserves both links');
+  // A later trigger may silently undo a preference instead of throwing.
+  // The application must not consume either private link in that situation.
+  sql(`create function public.fixture_silent_preference() returns trigger language plpgsql as $
+    begin new.notify_newsletter := true; return new; end $;
+    create trigger fixture_silent_preference before update of notify_newsletter on public.profiles
+      for each row execute function public.fixture_silent_preference();`);
+  verifyOptout('MISMATCH_STOP');
+  reject('set role anon;'+stop(key1),'PCC04');
+  assert.equal(preferences(member),'t|t|t');
+  assert.equal(sql('select count(*) from ccg_announcement_private.links;'),'2');
+  sql('drop trigger fixture_silent_preference on public.profiles; drop function public.fixture_silent_preference();');
+  verifyOptout('AFTER');
+  // Also detect a statement-complete row changed by an AFTER trigger.
+  sql(`create function public.fixture_silent_choice() returns trigger language plpgsql as $
+    begin update public.profiles set notify_newsletter_choice_recorded=false where id=new.id; return null; end $;
+    create trigger fixture_silent_choice after update of notify_newsletter on public.profiles
+      for each row execute function public.fixture_silent_choice();`);
+  verifyOptout('MISMATCH_STOP');
+  reject('set role authenticated;'+stop(key2),'PCC04');
+  assert.equal(preferences(member),'t|t|t');
+  assert.equal(sql('select count(*) from ccg_announcement_private.links;'),'2');
+  sql('drop trigger fixture_silent_choice on public.profiles; drop function public.fixture_silent_choice();');
+  verifyOptout('AFTER');
+  pass('silent before and after trigger rewrites reject opt-out and preserve both links');
   assert.equal(sql('begin; set role anon;'+stop(key1)+'rollback;'),'t');
   assert.equal(preferences(member),'t|t|t');
   assert.equal(sql('set role anon;'+stop(key1)),'t');

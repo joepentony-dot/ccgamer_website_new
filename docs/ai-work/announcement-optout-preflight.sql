@@ -57,6 +57,7 @@ end $issue$
 declare
   target uuid;
   key_hash bytea;
+  stopped_at timestamptz;
 begin
   if p_token is null or p_token !~ '^[0-9a-f]{64}$' then return false; end if;
   key_hash := sha256(convert_to(p_token,'UTF8'));
@@ -69,10 +70,21 @@ begin
   delete from ccg_announcement_private.links where token_hash=key_hash and member_id=target;
   if not found then return false; end if;
   delete from ccg_announcement_private.links where member_id=target;
+  stopped_at := clock_timestamp();
   update public.profiles set notify_new_games=false, notify_newsletter=false,
     notify_new_games_choice_recorded=true, notify_newsletter_choice_recorded=true,
-    notification_preferences_updated_at=clock_timestamp() where id=target;
+    notification_preferences_updated_at=stopped_at where id=target;
   if not found then raise exception 'Preference update unavailable'; end if;
+  -- A changed trigger can silently rewrite the update without raising an error.
+  -- Read the final row after statement triggers have run; never retire links
+  -- and report success unless the exact intended preference update persisted.
+  perform 1 from public.profiles p where p.id=target
+    and p.notify_new_games is false and p.notify_newsletter is false
+    and p.notify_new_games_choice_recorded is true and p.notify_newsletter_choice_recorded is true
+    and p.notification_preferences_updated_at=stopped_at;
+  if not found then
+    raise exception 'Preference update unavailable' using errcode='PCC04';
+  end if;
   return true;
 end $stop$ end
       and not exists (
