@@ -1,3 +1,7 @@
+## 30 December 2026 · Guest prompts after R516
+
+Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
+
 ## 30 December 2026 · Arena guest registration prompts
 
 On 9b49536ea4 the Crossfire and Dropzone phone sheets covered the account controls. Move the existing controls into SCORE and restore them above desktop play. Place guest controls before the Paradroid readout on short screens. Show REGISTER on the collapsed guest key and a prompt in available lower bezel space. Both account links leave the game open. Require a fresh game after sign-in and opt-in. No changes to consent, eligibility, scores, server or release flags. Public code v379 and the Arena import chain move together.

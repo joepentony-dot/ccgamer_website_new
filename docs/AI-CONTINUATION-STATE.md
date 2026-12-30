@@ -1,6 +1,62 @@
+## 30 December 2026 · Guest prompts after R516
+
+Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
+
 ## 30 December 2026 · Arena guest registration prompts
 
 The Arena guest invitation now sits inside SCORE on phones. Crossfire, Dropzone and Paradroid share the prompt. Local-only titles and leaderboard switches are unchanged. See the Arena checkpoint for offline evidence. Candidate from 9b49536ea4, pending review, checks and release.
+
+## 30 December 2026 · R516 and Music Challenge
+
+R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.
+
+## 30 December 2026 · R516 #3512 release label correction
+
+R515 #3506 merged as 225dce0674. Pages and production smoke passed with 20261230r515 and closed access. On R516 a0342b62e9 both hosted jobs 163104079954 and 163104080519 stopped at tests/dungeon-carnage-public-route.test.mjs:29. Both entry pages still labelled the changelog and active build R515. Reproduced locally with the original files, corrected the two labels and added a portal recovery note on each page. The unchanged node tests/dungeon-carnage-public-route.test.mjs passed after the edit. No gameplay, access, cache or test changes in this correction. Refresh both independent reviews on the corrected head and require clean qualification and R515 post-deploy checks before release. Verify production separately.
+
+## 30 December 2026 · R516 reconciliation after gallery fixture correction
+
+Preserve R515 corrected gallery test and notes from 4c984125ef. R516 source and existing portal regression are unchanged from 3b413b0211; the updated late-gallery test passed 330 assertions against the actual R516 source in an isolated JS harness (not native Node or Chromium). Prepared tree only until actual R515 squash and Pages verification; verify tree identity and use actual merged main as parent. Require R515 post-deploy checks and all R516 release gates. No handset claim or public unlock, £0.
+
+## 30 December 2026 · R516 portal recovery candidate, separate from #3506
+
+Joe reports that an open portal still prevents descent. Reproduced one matching failure locally, not confirmed on Joe’s phone. On both R514 and the #3506 runtime, an unreadable non-array ccg-quest-collection after acquiring a title left mode=floorcomplete with the panel hidden. The touch movement wrapper suppressed the storage exception. Preserve unreadable bytes, retain titles in the run for later retry and report a failed device save. Show the choices before optional achievement and quest reports. Keep objective, movement, training, Stay, final-floor and bank-once rules. Joe approved review and release of V10.42 r516 / 20261230r516 at £0 after R515 is verified. Preserve closed access. Require both independent reviews and clean GitHub checks for R516, then confirm the deployed revision, both entry pages, bootstrap, version.json and production smoke.
+
+## 30 December 2026 · R515 gallery-mix compatibility fixture correction
+
+Both hosted qualification workflows on 743ed64c15 failed at v10-42-r505-gallery-mix.mjs:57 (jobs 163039834604 and 163039925001): R505-VARIETY-1 Floor 13 expected runeMine, actual gravewheel. The original fixture was reproduced against the exact fetched config/world/progression/systems source in an isolated JS harness. Extend the existing deterministic schedule contract with the intended R515 Gravewheel rollout, pre-R515 flag removal, saved checkpoint persistence, daily compatibility, complete plate groups and loot exclusion. Preserve all previous assertions. Revised source-executed harness passed 330 assertions; this is not a native Node or Chromium run. No product code changed. Require new hosted qualification and independent review receipts before protected release. R516 remains next; its prepared nine-file delta must be reconciled onto the actual R515 squash including this test and checkpoint correction. Public access closed, £0.
+
+## 30 December 2026 · R515 fifteen-floor test repair
+
+The R87 campaign suite also extracts updateGenerators without r516ReserveReinforcementControls. Reproduced the missing helper at line 1381 while testing the queued portal repair. Include the real helper in this second isolated test. All existing assertions retained. node arcade/lost-sizzler/tests/v10-42-r87-fifteen-floor-campaign.mjs passed locally with the R515 gameplay source. Test and notes only. Require fresh checks and both reviews on #3506, then verify deployment. Joe approved the separate R516 portal fix immediately afterwards, subject to its own checks, reviews and release verification. Preserve closed access and £0.
+
+## 30 December 2026 · R515 generator test correction
+
+On #3506 at c40d14f42b, both qualification workflows failed. Reproduced the missing r516ReserveReinforcementControls reference locally with node arcade/lost-sizzler/tests/v10-42-r492-generator-spawn-reservations.mjs. Include the real helper in the isolated test. The same command now passes all 25 exclusions including inactive chests, memory activator, memory pads and sequence torches, plus blocked retry, cap, released space and R503 supply checks. No runtime change. Refresh both reviews and hosted checks before release. Joe still reports inability to descend on R514. The earlier assisted transition does not establish normal handset progression. Keep this issue open and public access closed.
+
+## 30 December 2026 · Dungeon Carnage R515 release candidate
+
+Owner approved review and release after clearance at £0, with public access unchanged. Consolidate detached e9417b11a51e6019c9b17c8aabb4f18992f31a5c over #3504 main 9b49536ea4. Wayfarer’s Cache, Quartermaster’s Reserve, supply and reinforcement placement, and the Floor 13 Gravewheel are one release. Both entry pages, bootstrap and manifest use V10.42 r515 / 20261230r515. Production remains R514 until reviewed, merged and verified.
+
+## 30 December 2026 · Detached Gravewheel campaign gallery
+
+On unchanged main 9b49536ea4 and detached 476cb89928, add a rotating four-quadrant Gravewheel chamber to the fourth gallery on floor 13 in a deterministic subset of new non-daily campaigns only. Three plates warn for 950ms and strike for 500ms while one safe quadrant rotates. Preserve existing connected safe routes, loot reservation, old/daily schedules, gallery counts, damage and reduced-motion. Actual source-executed gallery suite passed 29665 assertions in an isolated JavaScript harness including the golden roster and three new generated worlds, old/daily counterparts, timing and drawing calls. Changed scripts parsed. Native checkout DNS-blocked; actual browser/handset play, rendered visual acceptance, release identity, hosted qualification and approval outstanding. No branch, PR, review, merge, access, distribution or expenditure changes.
+
+## 30 December 2026 · Detached generator reinforcement control reservation
+
+Continue detached 1cc115b2e8 on unchanged main 9b49536ea4. The ordinary generator spawn owner omitted memory activator/pads, torch sequence controls and inactive reward chests from its placement guard. A source-executed fixture with all four adjacent cells reserved reproduced a spawn (1 instead of 0). Share the existing puzzle reinforcement control reservation with the generator owner; preserve canonical hazard and solid actor guards, cooldown, roster, health and spawn cap. The new fixture passed 70 assertions, including each released neighbour, occupied fallback, traps, doors, hazards, loot, NPC, Scout, wall, Sanctuary and cap. The directly affected earlier puzzle reinforcement fixture passed 59 assertions; runtime and test parsed. No unrelated suites rerun. Generated-world and browser qualification, release identity and approval remain outstanding. Detached candidate only: no branch, PR, review, merge, access, distribution or paid expenditure change.
+
+## 30 December 2026 · Detached campaign reinforcement placement
+
+On unchanged main 9b49536ea4 and detached 66e5620c9f, campaign memory/torch penalties and boss reinforcement waves could select occupied puzzle pads, traps, doors, loot or NPC cells: the actual spawn owner failed the new reservation fixture (Error: equal 31 != 8 ). Reuse the existing live loot-cell owner with puzzle controls, chest footprints and start/exit reserved; preserve roster, HP, count up to available cells and normal lesson isolation. The source-executed fixture on the revised code passed 59 assertions including unique cells, real canonical hazard/NPC guards, dead enemy reuse, full-room and missing-room cases. Full runtime and test body parsed. No unchanged tests rerun. Actual generated-world and browser qualification, release identity and approval remain outstanding. Detached candidate only, preserve R514 and all unrelated work, no branch/PR/review/merge/access/distribution or expenditure change.
+
+## 30 December 2026 · Detached late-floor ammunition recovery
+
+Continue 538b83679e on verified main 9b49536ea4, with #3503 merged and no newer R515 branch found. Quartermaster's Reserve supplies one physical emergency ammo pack on floors 13–15 when a living adventurer's actual mana reserve is empty and previous ambient events cannot act. No direct grant, no daily/training/sealed event change, no duplicate pending ordinary emergency cache or second issuance in the active floor. It reuses the existing reachable visited-room placement and ordinary ammo pickup owner. Existing event bands and priorities are preserved. The new source-executed fixture rejects the original source and passes 103 assertions on the revised source, including two-player eligibility, prior event priorities, blocked modes and actual pickup eligibility; game source and test body parsed. No unchanged browser suite rerun. Native checkout remains DNS-blocked; generated-world integration, ordinary pickup end-to-end, hosted qualification, release identity and approval are outstanding. Detached candidate only; no branch, PR, review, merge, gate, distribution or expenditure change.
+
+## 29 December 2026 · Detached campaign reconciliation after R514
+
+R514 #3503 merged as cab4bfeeb1 at 22:16:30 GMT; its five push workflows passed. Fresh main 9b49536ea4 also includes Arena #3504; preserve that exact tree and all unrelated owner changes. Integrate only Wayfarer's Cache, the room-constrained supply placement from 1922077fe3, and the previously developed non-overlapping generated pickup, mobile report and camera tests. Keep the final R514 portal, torch performance, live HUD and quest-journal changes (no older quest test replacement). Additional focused source-executed check reproduced eager redundant reachable searches for subsequent players; stop at first valid player, including fallback when earlier players have no valid tile. Eight assertions passed on the revised implementation; the previous implementation failed the first call-count assertion. Full game source parsed. Previous local combined 30-world census, five report sizes and six actual torch pickup cases retained as historical evidence only; do not repeat unchanged tests. Post-reconciliation browser/CI, cache identity update and approval are outstanding. Detached candidate only; no branch/PR/review/merge/access/distribution change, £0.
 
 ## 29 December 2026 · Coordinate #3504 with Dungeon R514
 
@@ -3793,3 +3849,91 @@ Preserve the reviewed R510 source from 1834155e9f, combine the shared records an
 ## 29 December 2026 · Community ratings and reviews
 
 Candidate on fix/community-ratings-reviews-20261229, based on 5a2d240191. Three votes required for a chart position. See [community workstream](ai-work/single-game-community-uta-2026-09-22.md). Coordinate service-worker cache and exact test pin with #3489 before release. No deployment or live member writes.
+
+## 30 December 2026 · Music Challenge website playback candidate (#3460)
+
+Owner confirmed composition and recording permission for short clips of all existing hosted C64 and Amiga tracks in the public website quiz. Owner requested the first playable website release as soon as cleared at £0. Website streams only. No YouTube, livestream, ranking, downloads or account writes. The website streams the first eight seconds via the existing game-page Cloudflare R2 helper on demand. No MP3 copied into the repo. The local WAV and synthetic session paths remain separate. Scope is limited to 20 explicit catalogue matches in scripts/music-challenge/rights-ledger.json, ten per platform. The one-year review cutoff is an internal recheck date, not an asserted licence expiry. Revoke by updating that ledger and regenerating with node scripts/music-challenge/build-stream-set.mjs before release.
+
+The previous head 4e89f15675 passed 14 PR workflows and both reviews. New candidate adds the Music Hub link and generator source, four practice modes, five distinct tracks, a clock starting on playback, failed-track replacement and unranked results. Node v24 ran 26 focused stream/engine/mode/site/audio tests successfully before the final stream configuration, then 9/9 stream cases including replacement and current launch coverage. Catalogue --check, generator syntax and browser harness compilation passed. Local Chromium binary missing. Require the existing Site Safety browser step (including a five-track R2 playback sample on this PR), current-head CI, code and security reviews, main/cache coordination and post-release verification. No duplicate workflow or schedule. Base 9b49536ea4 at preparation, paired cache candidate v379. Do not infer deployment from this entry.
+
+## 30 December 2026 · Hosted browser qualification and bounded cue replay
+
+On exact #3460 head 7442fdd76703e2ed87eef22eea2a82026abdaca8, all 14 hosted PR workflows succeeded, including Site Safety job 162935307605 step "Verify first Music Challenge practice in native Chromium". Independent reviews and threads were empty at inspection. Main 9b49536ea40e6ea0013f5cd5992257d98a06711f, branch zero behind. No release or flag authority.
+
+A distinct follow-up was reproduced against the actual controller and engine with a simulated DOM, clock and delayed audio resume: at 50ms remaining the old controller scheduled five oscillators even though the first full pulse alone needs 160ms. Require the complete scheduled signal duration to fit after the post-resume deadline check; otherwise offer the existing text cue. Original simulated case scheduled five late pulses; corrected case scheduled zero, text cue remained available, expiry awarded zero, and next round audio worked. Expanded the existing audio lifecycle Node regression to cover this case. Full Node test file and fresh native/hosted qualification not executed on this new candidate. Keep the green prior head's evidence separate from the changed candidate. No real soundtrack, rights, rank, account, production cache, release flag, scores or permissions changed. £0.
+
+## 30 December 2026 · Music Challenge integration on accepted Arena main
+
+Reconciled detached 3f61ef5a5497902e6fb0d9fbfd8bed851c91833c with actual 9b49536ea40e6ea0013f5cd5992257d98a06711f (#3504, all ten push workflows successful). Owner handoff reports Paradroid and Dropzone opened 29 Dec 23:55 GMT; do not repeat any activation. Preserve main's complete continuation log and Arena boot test, increment paired code cache v378 to provisional v379 for this draft only. Music Challenge remains default-off, fictional fixtures only; no audio rights or ranking activation, no real scores/accounts, no new schedule or production release. Prior local test results preserved; native hosted qualification and review still required. £0.
+
+## 29 December 2026 · Music Challenge delayed WebAudio correction (detached)
+
+New exact-controller regression reproduced audio starting after deadline with a stalled timer; fixed with fresh clock validation on resume. Node 22.16.0 focused fail-before/pass-after and syntax passed. Native Chromium 144 blocked by environment navigation policy, hosted browser still required. No real audio, public flag, score, cache or branch change. #3504 merged 9b49536e with 10/10 push workflows green; interactive activation owner retained. See docs/ai-work/music-challenge.md.
+
+## 29 December 2026 · Music Challenge Name That Year (detached)
+
+Extended 3842966ab4f253486974be296f50262407760440 with third fictional practice mode across existing website, rehearsal and local overlay. 195 isolated engine/controller assertions passed; full Node, hosted native browser, OBS and independent review remain pending. No public release flag, rights, account, score or cache change. Arena #3504 owns next production release. Reconcile accepted main and both cache pins before advancing #3460. See docs/ai-work/music-challenge.md.
+
+## 29 December 2026 · Music Challenge website practice composer mode
+
+Detached successor of 51b54e9a4c98e2691d473b6d1551731200134db6 extends existing default-off practice UI with fictional composer mode and mode-lock/restart checks. 93 simulated DOM assertions passed; full Node and Chromium qualification remain pending. No public flag or real audio change. See docs/ai-work/music-challenge.md. Arena #3504 retains release ownership; do not advance this branch or reserve cache until current accepted main is reconciled.
+
+## 29 December 2026 · Music Challenge numeric cache repair (detached candidate, #3460)
+
+Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflows; Site Safety job 160508818676 and Installable PWA job 160508818353 both reject the nonnumeric v358-music-challenge-3460 suffix. Prepared against actual merged main e52cc6118cb29da356dadc178839605d7408806a (v376): retain its worker and paired Arena assertion, changing only the namespace literal to provisional v377 in both. Both exact logged regex predicates reject the old string and accept the replacement; complete tests and native browser still pending. Main workflow matches the old base, retain the feature's existing browser step; both continuation histories retained. This is a detached candidate, NOT a reserved cache version or release. Ko-fi #3422 has the next shared slot and its own v377; reconcile the actual accepted main and recalculate both pins before any branch advancement, then run all required CI and independent reviews. No public audio or ranked release, no new schedule or expenditure.
+
+## 26 December 2026 — Music Challenge cache and hosted native qualification (draft #3460)
+
+- Prior head 4ce20cdc63e90f5d27a02f6edf67d465e24d9bff: five workflows passed, Public Code Cache Version failed; no independent review. Main 765278d21a62f1de91d71e73fc5d40231c2cabba unchanged. Unique draft cache namespace 2026-12-26-public-code-v358-music-challenge-3460, guard unchanged and locally passes. Master Control must reconcile shared namespace on fresh main before release. Added candidate-specific real browser test to existing Site Safety workflow with same already-installed Playwright/system Chromium, no new workflow/schedule/runner or paid service. 83/83 Node tests and syntax pass, local Chromium binary still unavailable; hosted browser result pending. Public release disabled, no actual soundtrack/score writes or deployment. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge website practice candidate (draft #3460)
+
+- Owner prioritises first playable website release. Previous head 0f822f94f76d9b934996e0a14a066ced8d57d153 six CI workflows passed, no independent review. Main 765278d21a62f1de91d71e73fc5d40231c2cabba unchanged. Added static /music-challenge/ candidate with shared original fixture engine/signals, five rounds, local unranked scores and replay/text fallback; no audio assets, network, account, receipt or rank endpoints. Public flag false and noindex; hub untouched. 83/83 local Node tests and syntax pass, actual HTTP/DOM controller flow; native Chromium missing, independent review and fresh CI/capacity/shell checks and Master Control coordination required before enabling. No published audio, live unlock, new workflow/schedule or expenditure. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge private operator preflight (draft #3460)
+
+- Prior head c0233a9 had six successful hosted workflows, no independent review. Reconciled main 765278d21a62f1de91d71e73fc5d40231c2cabba with merge 62b051cb662c8c3c9aaaa9008ab3584f02288ff0, preserved Arena changes and both checkpoint histories. Implemented private offline operator CLI for authorised digest-named PCM WAV files, bounded reads and fail-closed metadata, hash, duration checks. 80/80 Node tests and syntax pass, temporary synthetic data removed. Empty actual ledger, browser/OBS and backend qualification still outstanding. Keep draft; no public audio/scoring, new infrastructure, schedule or spend. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge offline audio byte preflight (draft #3460)
+
+- Fresh main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Offline verification of explicitly provided local bytes, scope/time/revocation, exact digest, strict canonical PCM WAV frame duration. 77/77 local Node tests and syntax pass using synthetic silence/test samples. Existing ledger remains empty; no approved game music, playback or public release. Prior Lighthouse workflow passed, five pending; independent review, browser/OBS, actual backend coordination remain. No infrastructure/schedule or expenditure. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge local stream overlay (draft #3460)
+
+- Same feature branch; local browser-source style silent read-only overlay, five-minute host-controlled capability, no answer identifiers/cue/receipt or viewer-driven score/round changes. 71/71 local Node tests and syntax checks pass. Native browser unavailable (missing Chromium binary), actual OBS/Streamer.bot unverified, no independent release approval/CI, no real soundtrack approvals or live scoring. Main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Retain all production gates, no additional workflows/schedules/paid expenditure. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge second mode and responsive presentation (draft #3460)
+
+- Same draft, prior head `cbb235607bd9609649157b2d55469c737b3a51b5`, current main unchanged. Guess the Composer fictional fixture mode with authoritative session-bound selection, retro responsive loopback UI, mode switching and 68/68 Node tests. Native browser remains unavailable; no real audio, rank, public layout, route, database or schedule. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge private rank admission rehearsal (draft #3460)
+
+- Same draft, reconciled via merge parent with storage-qualified main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5`; all non-overlapping changes retained. Separate synthetic-only SQLite admission transaction, exact existing-member/qualification binding, atomic retry/evidence-replay protection and private best-score Top 10 with shared ties. 63/63 combined Node tests including independent worker race. No real rank, auth, audio, backend installation, public route or schedule. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge existing member-session binding (draft #3460)
+
+- Same draft; prior head `5ae93672c490256e31f3e31bf0ec7cfcb60fd458`, website main unchanged. Read-only backend main `8e22d34e586ef9cd109ae8f788724cd608579c05` inspection; synthetic adapter matches existing verifyExisting identity contract, re-verifies each operation and binds source session/security generation with no guest fallback. 52/52 combined Node tests. No live authentication, backend route, proof network, account migration, rank admission, audio, deployment or schedule. Existing CRT release restrictions retained. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge durable practice receipts (draft #3460)
+
+- Same draft; prior head `ea128fbc9f13bbf9ae848f4ec2f8ecfe8bc10442`, main unchanged. Opt-in local fixture-only SQLite receipt storage, atomic exact idempotency/conflict and terminal acknowledgement gate; 44/44 combined Node tests including actual preview and reopen persistence. No real identities, score admission, production DB, real audio, public routes or schedule. Active sessions remain volatile; independent review, browser and exact-head CI remain outstanding. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge authoritative playable preview (draft #3460)
+
+- Same draft; prior head `61289aaba4d0290fbdce51b8577be8ce6305f7ee`, main unchanged. Existing fixture preview now uses local authoritative session endpoints rather than client scoring; loopback-only synthetic guest and explicit asset/command allowlists. 36/36 combined Node cases, including exact preview transport and reload/timeout coverage. Native browser executable still missing; no real accounts, audio, database, ranking, production route or schedule. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge server-authority fixture (draft #3460)
+
+- Same draft branch; prior head `539e683609be5255a2d85a8f98d9f885d9e8a0ff`, main unchanged. Existing fixture engine wrapped in single-process authoritative session owner/clock/round-token/settlement layer. 34/34 combined Node tests including native loopback HTTP rejection of forged scores, cross-account access and duplicate settles. No real auth, durable store, audio, production ranking, route, or schedule. Independent review, native browser and exact-head CI remain open. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge catalogue and rights gate (draft #3460)
+
+- Same draft branch; exact prior head `20ecd9228990033101adcef90f9bf073652572ab`, main unchanged. Pinned canonical 669 games audited, zero approved soundtrack grants for website/livestream/YouTube. Offline strict rights eligibility and question-pool adapter, 20/20 local combined Node tests. No public route, audio fetch, rights assertion, ranking, deployment or schedule. Independent review and native browser qualification remain open. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge fixture rehearsal (draft only)
+
+- First isolated five-round Guess the Game fixture candidate based on `1dea45b702a99837c30379a5a1744283df3d1932`; see [Music Challenge workstream](ai-work/music-challenge.md). Fictional titles and original test signals only, 8/8 local Node tests; native Chromium unavailable. No public route, audio rights approval, score writes, deployment, schedule or paid expenditure. Master Control release coordination and independent exact-head qualification required.
+
+## 30 December 2026 · Music Challenge #3460 on R515
+
+Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.

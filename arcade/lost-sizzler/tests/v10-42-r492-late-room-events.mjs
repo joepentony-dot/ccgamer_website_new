@@ -237,3 +237,172 @@ console.log("R507 independent training ownership freezes all eight campaign even
  a=scenario(.99,s=>{needy(s);s.players[0].inventory.push({kind:"potion",qty:1});s.players.push({id:"P2",x:1,y:1,health:2,maxHealth:6,inventory:[]});});
  assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);assert.equal(a.host.items.length,1);
  console.log("R507 lost apothecary reachable recovery cache PASS");
+
+// Wayfarer's Cache: ordinary auto-lighting torch, without direct resource
+// grants, once per active floor and behind all existing ambient events.
+const dark=s=>{s.run.floor=13;Object.assign(s.players[0],{health:6,maxHealth:6,torchMs:0,inventory:[],armor:12,gold:9});};
+for(const floor of [13,14,15])for(const roll of [.80,.88,.97,.99,.99999]){
+ a=scenario(roll,s=>{dark(s);s.run.floor=floor;});
+ assert.deepEqual(a.messages,["WAYFARER'S CACHE"]);
+ assert.deepEqual(a.host.items,[{id:"r514-wayfarer-cache-"+floor,x:2,y:2,kind:"torch",active:true,title:"Wayfarer's Torch"}]);
+ assert.equal(a.host.r514WayfarerCacheIssued,true);
+ assert.equal(a.players[0].torchMs,0);assert.deepEqual(a.players[0].inventory,[]);
+ assert.equal(a.players[0].health,6);assert.equal(a.players[0].armor,12);
+ assert.equal(a.players[0].gold,9);assert.equal(a.run.alert,40);assert.equal(a.host.revision,1);
+}
+for(const reject of [
+ s=>s.run.daily=true,s=>s.run.floor=12,s=>s.run.floor=16,s=>s.players[0].health=0,
+ s=>s.players[0].torchMs=1,s=>s.players[0].torchMs=NaN,
+ s=>s.players[0].inventory.push({kind:"torch",qty:1}),s=>delete s.players[0].inventory,
+ s=>s.players[0].x=NaN,s=>s.host.r514WayfarerCacheIssued=true,
+ s=>s.host.items.push({id:"r514-wayfarer-cache-13",active:false}),
+ s=>s.host.enteredRoomIds=[],s=>s.world.rooms[0].optional=true,
+ s=>s.world.rooms[0].sanctuary=true,s=>s.world.rooms[0].sigilRoom=true,
+ s=>s.world.rooms[0].dangerous=true,s=>s.world.rooms[0].dedicatedHazard=true,
+ s=>s.world.exitRoomId=0,s=>s.unreachable=true,s=>s.wrongRoom=true
+]){
+ a=scenario(.99,s=>{dark(s);reject(s);});
+ assert.ok(!a.messages.includes("WAYFARER'S CACHE"));
+ assert.ok(!a.host.items.some(i=>i.kind==="torch"&&i.active));
+}
+for(const protect of [...locks,s=>s.run.tutorialSandbox=true,s=>s.host.trainingFixture={},s=>s.world.r413Training=true]){
+ a=scenario(.99,s=>{dark(s);protect(s);});
+ assert.deepEqual(a.messages,[]);assert.equal(a.host.items.length,0);assert.equal(a.host.nextEvent,1);
+}
+a=scenario(.99,s=>{dark(s);s.players[0].health=3;});
+assert.deepEqual(a.messages,["LOST APOTHECARY'S CACHE"]);assert.equal(a.host.items[0].kind,"potion");
+a=scenario(.72,dark);assert.deepEqual(a.messages,["PATROL LULL"]);assert.equal(a.host.items.length,0);
+a=scenario(.80,s=>{dark(s);s.host.generators=[gen("gen0",4000)];});assert.deepEqual(a.messages,["NEST DORMANCY"]);assert.equal(a.host.items.length,0);
+a=scenario(.88,s=>{dark(s);s.players.push({id:"P2",health:6,torchMs:10000});});assert.deepEqual(a.messages,["EMBER RESURGENCE"]);assert.equal(a.host.items.length,0);
+a=scenario(.97,s=>{dark(s);s.players[0].armor=5;});assert.deepEqual(a.messages,["ARMOURER'S ECHO"]);assert.equal(a.host.items.length,0);
+a=scenario(.99,s=>{dark(s);s.host.enemies=[distant("e0")];});assert.deepEqual(a.messages,["PATROLS LOSE THE TRAIL"]);assert.equal(a.host.items.length,0);
+a=scenario(.99,s=>{dark(s);s.players[0].inventory=[{kind:"torch",qty:1}];s.players.push({id:"P2",x:1,y:1,health:6,torchMs:0,inventory:[]});});
+assert.deepEqual(a.messages,["WAYFARER'S CACHE"]);assert.equal(a.host.items.length,1);assert.equal(a.players[1].torchMs,0);
+const pickupSource=readFileSync(new URL("../js/game-local-runtime.js",import.meta.url),"utf8");
+const pickupStart=pickupSource.indexOf("function r297AutoTorchPickup("),pickupEnd=pickupSource.indexOf("function r297IgniteCollectedTorch(",pickupStart);
+assert.ok(pickupStart>=0&&pickupEnd>pickupStart);
+const autoTorch=new Function(pickupSource.slice(pickupStart,pickupEnd)+";return r297AutoTorchPickup;")();
+assert.equal(autoTorch(a.host.items[0]),true);
+assert.equal(autoTorch({...a.host.items[0],carriedItem:{kind:"torch"}}),false);
+assert.equal(autoTorch({...a.host.items[0],r115TrialSupply:true}),false);
+console.log("Wayfarer's Cache: reachable torch, protected modes, event priority, one issuance and pickup classification PASS");
+
+// Ambient supplies must search *within* the selected visited room, not
+// discard a valid tile because an adjacent corridor is closer to its centre.
+function verifyAmbientRoomPlacement(src,assert){
+ const chunk=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
+ const factory=new Function("world","host","W","SYS","r417PlayerWalkable","Math",chunk("function r422ForbiddenLootCell","function r423LocalLootCell")+chunk("function r433ReachableLootCell","// R434:")+chunk("function r507SupplySpot","// Late-floor patrols")+ ";return {r507SupplySpot,r433ReachableLootCell};");
+ const room={id:0,x:2,y:2,w:4,h:4},world={rooms:[room],map:Array.from({length:9},()=>Array(9).fill(0))};
+ const roomAt=(_w,x,y)=>x>=3&&x<=5&&y>=3&&y<=5?0:99;
+ const p={x:4,y:1,health:5},spot={x:5,y:5};
+ const items=[];for(let y=3;y<=5;y++)for(let x=3;x<=5;x++)if(x!==5||y!==5)items.push({x,y,active:true});
+ const host={enteredRoomIds:[0],items};
+ const forbidden=new Set(),blocked=new Set();
+ const math=Object.create(Math);math.random=()=>0;
+ const api=factory(world,host,{roomAt},{lootForbiddenCells:()=>forbidden},(_m,x,y)=>!blocked.has(x+","+y),math);
+ const origin={x:4,y:4};
+ assert.deepEqual(api.r507SupplySpot([p]),spot,"valid visited-room supply must survive closer corridor candidates");
+ const legacy=api.r433ReachableLootCell(origin,p);
+ assert.equal(roomAt(world,legacy.x,legacy.y),99,"unconstrained reward placement retains existing behavior");
+ assert.deepEqual(api.r433ReachableLootCell(origin,p,0),spot,"room ID zero remains valid");
+ forbidden.add("5,5");assert.equal(api.r507SupplySpot([p]),null,"forbidden tile must remain excluded");forbidden.clear();
+ blocked.add("5,5");assert.equal(api.r507SupplySpot([p]),null,"blocked tile must remain excluded");blocked.clear();
+ host.items.push({...spot,active:true});assert.equal(api.r507SupplySpot([p]),null,"no stacking on live loot");host.items.pop();
+ host.enteredRoomIds=[];assert.equal(api.r507SupplySpot([p]),null,"unvisited room excluded");host.enteredRoomIds=[0];
+ room.dangerous=true;assert.equal(api.r507SupplySpot([p]),null,"dangerous room excluded");room.dangerous=false;
+ for(let x=0;x<9;x++)world.map[2][x]=1;
+ assert.equal(api.r507SupplySpot([p]),null,"unreachable room excluded");
+}
+verifyAmbientRoomPlacement(source,assert);
+console.log("Ambient supply room-constrained search and legacy reward isolation PASS");
+
+ // The first reachable player owns the search. Do not traverse the whole
+ // dungeon for another player if the first has already found a safe tile.
+function verifySupplySearchShortCircuit(src,assert){
+ const start=src.indexOf("function r507SupplySpot("),end=src.indexOf("// Late-floor patrols",start);
+ const room={id:0,x:2,y:2,w:4,h:4},world={rooms:[room]},host={enteredRoomIds:[0]};
+ const players=[{id:"P1"},{id:"P2"},{id:"P3"}],spot={x:4,y:4},calls=[];
+ let answer=p=>p.id==="P1"?spot:null;
+ const math=Object.create(Math);math.random=()=>0;
+ const build=new Function("world","host","W","Math","r433ReachableLootCell",src.slice(start,end)+";return r507SupplySpot;");
+ const choose=build(world,host,{roomAt:(_w,x,y)=>x===4&&y===4?0:99},math,(_origin,p,id)=>{calls.push([p.id,id]);return answer(p);});
+ assert.deepEqual(choose(players),spot);assert.deepEqual(calls,[["P1",0]]);
+ calls.length=0;answer=p=>p.id==="P2"?spot:null;
+ assert.deepEqual(choose(players),spot);assert.deepEqual(calls,[["P1",0],["P2",0]]);
+ calls.length=0;answer=p=>p.id==="P1"?{x:9,y:9}:p.id==="P2"?spot:null;
+ assert.deepEqual(choose(players),spot);assert.deepEqual(calls,[["P1",0],["P2",0]]);
+ calls.length=0;answer=()=>null;
+ assert.equal(choose(players),null);assert.deepEqual(calls,[["P1",0],["P2",0],["P3",0]]);
+}
+verifySupplySearchShortCircuit(source,assert);
+console.log("Ambient supply search stops after first valid player PASS");
+
+// Quartermaster's Reserve: an exhausted late-floor firearm user may find
+// one physical emergency pack, only after all previous event choices fail.
+function verifyQuartermasterReserve(src,pickupSrc,assert){
+ const from=src.indexOf("function r492LateRoomEvent("),end=src.indexOf("function processAchievements()",from);
+ const build=new Function("Math","window","C","PGR","state","showToast","r433ReachableLootCell","W",src.slice(from,end)+`
+ const {run,host,world,players}=state;
+ const localPlayers=()=>players;
+ return updateRoomEvents;
+ `);
+ const fixture=(floor=13,change=()=>{},roll=.999)=>{
+  const state={run:{floor,alert:40},host:{nextEvent:1,revision:0,enteredRoomIds:[0],items:[],enemies:[],generators:[]},world:{rooms:[{id:0,x:0,y:0,w:4,h:4}]},players:[{id:"P1",x:1,y:1,health:6,maxHealth:6,armor:12,mana:0,maxMana:100,torchMs:10000,inventory:[]}]};
+  change(state);
+  const messages=[],calls=[];let draw=0;
+  const math=Object.create(Math);math.random=()=>draw++%3===1?roll:0;
+  const step=build(math,{}, {player:{torchMs:30000}}, {wearableTorchBonus:()=>0,armourCap:()=>12},state,title=>messages.push(title),(_o,p)=>{calls.push(p.id);return state.unreachable?null:{x:2,y:2};},{roomAt:()=>0});
+  const tick=()=>{state.host.nextEvent=1;draw=0;step(1);};
+  tick();return {...state,messages,calls,tick};
+ };
+ for(const floor of [13,14,15]){
+  const s=fixture(floor);
+  assert.deepEqual(s.messages,["QUARTERMASTER'S RESERVE"]);
+  assert.deepEqual(s.host.items,[{id:"r515-quartermaster-reserve-"+floor,x:2,y:2,kind:"ammo",active:true,title:"Quartermaster's Reserve"}]);
+  assert.equal(s.players[0].mana,0);assert.equal(s.players[0].health,6);assert.equal(s.run.alert,40);
+  assert.equal(s.host.r515QuartermasterReserveIssued,true);assert.equal(s.host.revision,1);
+  s.host.items[0].active=false;s.tick();assert.equal(s.host.items.length,1);
+  assert.equal(s.messages.filter(m=>m==="QUARTERMASTER'S RESERVE").length,1);
+ }
+ for(const change of [
+  s=>s.run.daily=true,s=>s.run.floor=12,s=>s.run.floor=16,
+  s=>s.players[0].mana=1,s=>s.players[0].mana=NaN,s=>delete s.players[0].mana,
+  s=>s.players[0].maxMana=0,s=>s.players[0].maxMana=NaN,s=>s.players[0].health=0,
+  s=>s.players[0].x=NaN,s=>s.host.r515QuartermasterReserveIssued=true,
+  s=>s.host.items.push({id:"r515-quartermaster-reserve-13",kind:"ammo",active:false}),
+  s=>s.host.items.push({id:"supply-123",kind:"ammo",active:true}),
+  s=>s.host.enteredRoomIds=[],s=>s.world.rooms[0].optional=true,s=>s.world.rooms[0].dangerous=true,
+  s=>s.world.rooms[0].dedicatedHazard=true,s=>s.world.exitRoomId=0,s=>s.unreachable=true
+ ]){
+  const s=fixture(13,change);
+  assert.ok(!s.messages.includes("QUARTERMASTER'S RESERVE"));
+  assert.ok(!s.host.items.some(i=>i.id==="r515-quartermaster-reserve-13"&&i.active));
+ }
+ for(const protect of [
+  s=>s.run.tutorialSandbox=true,s=>s.world.r413Training=true,s=>s.host.trainingFixture={},
+  s=>s.host.sigilLockdown=true,s=>s.host.memoryPuzzle={lockdownActive:true},
+  s=>s.host.r114BossFight={triggered:true,cleared:false},
+  s=>s.host.timedRooms=[{triggered:true,cleared:false}],
+  s=>s.host.arenas=[{triggered:true,cleared:false}]
+ ]){
+  const s=fixture(13,protect);assert.deepEqual(s.messages,[]);assert.equal(s.host.items.length,0);assert.equal(s.host.nextEvent,1);
+ }
+ let s=fixture(13,s=>{s.players[0].mana=10;s.players.push({...s.players[0],id:"P2",mana:0});});
+ assert.deepEqual(s.calls,["P2"]);assert.equal(s.host.items.length,1);assert.equal(s.players[1].mana,0);
+ s=fixture(13,s=>s.host.items.push({id:"supply-123",kind:"ammo",active:false}));
+ assert.equal(s.host.items.length,2);assert.equal(s.messages[0],"QUARTERMASTER'S RESERVE");
+ s=fixture(13,s=>s.players[0].torchMs=0);assert.deepEqual(s.messages,["WAYFARER'S CACHE"]);
+ s=fixture(13,s=>s.players[0].health=3);assert.deepEqual(s.messages,["LOST APOTHECARY'S CACHE"]);
+ s=fixture(13,()=>{},.72);assert.deepEqual(s.messages,["PATROL LULL"]);
+ s=fixture(13,()=>{},.88);assert.deepEqual(s.messages,["EMBER RESURGENCE"]);
+ s=fixture(13,s=>s.players[0].armor=8,.97);assert.deepEqual(s.messages,["ARMOURER'S ECHO"]);
+ s=fixture(13,()=>{},.6);assert.deepEqual(s.messages,["SUPPLY SIGNAL DETECTED"]);
+ const pickStart=pickupSrc.indexOf("function resourcePickupBlock("),pickEnd=pickupSrc.indexOf("\n",pickStart);
+ assert.ok(pickStart>=0&&pickEnd>pickStart);
+ const pickupBlock=new Function("C","host",pickupSrc.slice(pickStart,pickEnd)+";return resourcePickupBlock;")({player:{maxMana:100}},{});
+ s=fixture();
+ assert.equal(pickupBlock(s.host.items[0],s.players[0]),null);
+ assert.equal(pickupBlock(s.host.items[0],{mana:100,maxMana:100}).title,"AMMO FULL");
+}
+verifyQuartermasterReserve(source,pickupSource,assert);
+console.log("Quartermaster's Reserve: late-floor ammo fallback, one issuance, existing event priority and pickup eligibility PASS");

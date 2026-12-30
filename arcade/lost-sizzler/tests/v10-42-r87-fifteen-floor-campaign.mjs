@@ -1357,7 +1357,10 @@ assert.equal(ownedCacheTrial.ctx.score,1000,"Deferred trial score is granted exa
 const spawnStart=gameplaySource.indexOf("function pruneDeadGeneratorReinforcements(){");
 const spawnEnd=gameplaySource.indexOf("\nfunction updateRescue(){",spawnStart);
 assert.ok(spawnStart>=0&&spawnEnd>spawnStart,"Real generator-spawn owner must remain extractable");
-const spawnSource=gameplaySource.slice(spawnStart,spawnEnd);
+const reservationStart=gameplaySource.indexOf("function r516ReserveReinforcementControls(");
+const reservationEnd=gameplaySource.indexOf("function spawnPuzzleAmbush(",reservationStart);
+assert.ok(reservationStart>=0&&reservationEnd>reservationStart,"The generator test needs the live reinforcement exclusions");
+const spawnSource=gameplaySource.slice(reservationStart,reservationEnd)+gameplaySource.slice(spawnStart,spawnEnd);
 function generatorSpawnFixture({blockedFourth=false,sanctuaryFourth=false,doorFourth=false,galleryFourth=false,remoteFourth=false}={}){
   const player={id:"hero",x:6,y:5,health:20},
     gen={id:"gen0",x:5,y:5,alive:true,powered:true,spawnCooldown:0,spawnTotal:0},
