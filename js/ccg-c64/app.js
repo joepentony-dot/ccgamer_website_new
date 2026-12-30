@@ -1,4 +1,4 @@
-import { fireCaption, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v3";
+import { fireCaption, padKeys, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v4";
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
 import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
@@ -751,10 +751,24 @@ function readJumpPreferences() {
     return result && typeof result === "object" && !Array.isArray(result) ? result : {};
   } catch { return {}; }
 }
+let activePadKeys = null;
+function syncPadKeys(mask) {
+  for (const [bit, code] of activePadKeys) {
+    const button = bit === 16 ? fireButton : touchDpadDirections.get(bit);
+    if (!button || Boolean(mask & bit) === touchFunctionKeyHolds.has(button)) continue;
+    const [col, row] = KEY_MAP[code];
+    // Share ownership with the action buttons, keyboard and releaseAllInput.
+    if (mask & bit) touchFunctionKeyHolds.set(button, { col, row });
+    else touchFunctionKeyHolds.delete(button);
+    syncMobileMatrixBit(col, row);
+  }
+}
+
 function syncTouchJoystick() {
   touchHeldMask = 0;
   for (const value of touchHeldButtons.values()) touchHeldMask |= value.mask;
-  touchJoyByte = 0xFF & ~touchHeldMask;
+  if (activePadKeys) syncPadKeys(touchHeldMask);
+  touchJoyByte = activePadKeys ? 0xFF : 0xFF & ~touchHeldMask;
   // Re-sample physical gamepad alongside each touch edge, not one RAF later.
   pollGamepad();
   applyJoystickInput();
@@ -773,6 +787,14 @@ function syncGameActions() {
     activeLibraryEntryId && activeLibraryEntryId !== SIERRA_CROSSFIRE_CRT.id &&
     currentSessionGame.gameKey === "library:" + activeLibraryEntryId
     ? currentSessionGame.gameKey : null;
+  const nextPadKeys = padKeys(key);
+  if (nextPadKeys !== activePadKeys) {
+    releaseAllInput();
+    activePadKeys = nextPadKeys;
+    touchDpad?.setAttribute("aria-label", activePadKeys
+      ? "Rotate left or right, up to thrust, down for Space to start or shield"
+      : "Eight-way touch joystick; slide to change direction");
+  }
   const port = touchPorts.select(key, joystickPort);
   if (port !== joystickPort) {
     joystickPort = port;
@@ -1548,7 +1570,8 @@ function handleC64Key(event, pressed) {
   if (event.code === "ShiftLeft") {
     event.preventDefault();
     shiftLeftPhysical = pressed;
-    machine.cia1.setKey(1, 7, pressed);
+    if (touchFunctionKeyHolds.size) syncMobileMatrixBit(1, 7);
+    else machine.cia1.setKey(1, 7, pressed);
     return;
   }
 
@@ -3998,7 +4021,7 @@ function setTouchDpadMask(mask) {
   }
   syncTouchJoystick();
   if (inputStatus) {
-    if (mask) inputStatus.textContent = `TOUCH // PORT ${joystickPort}`;
+    if (mask) inputStatus.textContent = activePadKeys ? "THRUST // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     else if (!touchHeldMask && !gamepadConnected) inputStatus.textContent = "KEYBOARD READY";
   }
 }
@@ -4039,7 +4062,7 @@ for (const button of document.querySelectorAll("[data-joy-mask]")) {
     if (button.hidden) return;
     touchHeldButtons.set(button, { mask, pointerId: event.pointerId });
     syncTouchJoystick();
-    if (inputStatus) inputStatus.textContent = `TOUCH // PORT ${joystickPort}`;
+    if (inputStatus) inputStatus.textContent = activePadKeys ? "THRUST // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     try { button.setPointerCapture?.(event.pointerId); } catch {}
   };
   const release = event => {

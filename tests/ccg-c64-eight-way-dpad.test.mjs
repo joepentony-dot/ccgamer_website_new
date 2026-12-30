@@ -72,6 +72,7 @@ const context = vm.createContext({
   document: { querySelector: selector => selector === ".ccg-c64-touch-dpad" ? touchPad : selector === "[data-touch-pad-mode]" ? modeButton : null },
   localStorage: { getItem: key => preferences.get(key), setItem: (key, value) => preferences.set(key, value) },
   touchHeldButtons: holds,
+  activePadKeys: null,
   syncTouchJoystick() { syncs++; },
   inputStatus: { textContent: "" },
   joystickPort: 2,
@@ -116,9 +117,13 @@ assert.equal(event("touchstart", 70, 90, 11, [
  // Single-thumb diagonal directions and dragging without lifting.
 event("pointerdown", 70, 90);
 expectMask(5);
+assert.equal(context.inputStatus.textContent, "TOUCH // PORT 2");
+context.activePadKeys = [[1, "ShiftLeft"]];
 assert(visual.get(5), "Active diagonal must illuminate");
 event("pointermove", 170, 90);
 expectMask(1);
+assert.equal(context.inputStatus.textContent, "THRUST // KEYBOARD");
+context.activePadKeys = null;
 event("pointermove", 270, 290);
 expectMask(10);
 event("pointermove", 170, 190);
