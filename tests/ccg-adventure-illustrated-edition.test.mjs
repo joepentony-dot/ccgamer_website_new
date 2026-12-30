@@ -13,7 +13,7 @@ function fixture(art=null,saved=[]){
   let modal='';
   const storage=new Map(saved);
   const context=vm.createContext({
-    document:{getElementById:id=>id==='story-data'?{textContent:narrative}:null,addEventListener(){},createElement:()=>({addEventListener(){},querySelector(){return null;}}),body:{appendChild(node){modal=node.innerHTML;}}},
+    document:{getElementById:id=>id==='story-data'?{textContent:narrative}:null,addEventListener(){},createElement:()=>({addEventListener(){},setAttribute(){},querySelector(){return null;}}),body:{appendChild(node){modal=node.innerHTML;}}},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
   });
   let body=src.replace(/render\(st\.steps\?'story':'cover'\);\s*$/,'');
@@ -245,6 +245,7 @@ test('every illustrated page can be reached, saved, restored and revisited with 
       assert.deepEqual([...page.matchAll(/class="edition-scene-art" src="([^"]+)"/g)].map(m=>m[1]),
         ['/resources/images/adventure/scenes/'+id+'.webp'],id);
       assert.ok(page.includes('/scenes/'+id+'-480.webp 480w'),id);
+      assert.equal(page.match(/data-action="picture"/g)?.length,1,id);
       assert.ok(page.includes('width="960" height="720" loading="lazy"'),id);
       if(scene.grade){
         p.modal('journal');

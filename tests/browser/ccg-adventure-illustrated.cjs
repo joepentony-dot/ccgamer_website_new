@@ -58,6 +58,38 @@ async function check(browser, width, height, scale, failCover = false) {
     return route.fulfill({path:path.join(root, file)});
   });
   const click = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();
+  const inspectPicture = async (id,failed=false) => {
+    const button=page.locator('[data-action="picture"]');
+    await button.scrollIntoViewIfNeeded();
+    await button.focus();
+    const position=await page.evaluate(()=>{
+      window.inlinePainting=document.querySelector('.edition-scene-art');
+      return [scrollY,localStorage.getItem('ccg-gamebook-c64-1983-v2'),localStorage.getItem('ccg-gamebook-c64-endings-v2')];
+    });
+    const count=fetched.length;
+    await click('[data-action="picture"]');
+    const preview=page.locator('dialog[open] .picture-frame');
+    await preview.waitFor();
+    assert.ok(await preview.evaluate(el=>el.contains(window.inlinePainting)));
+    assert.ok(await preview.locator('.edition-scene-art[src$="/'+id+'.webp"]').count());
+    if(failed)assert.ok(await preview.locator('.art-svg').isVisible());
+    else {
+      const image=preview.locator('img');
+      await image.evaluate(i=>i.decode());
+      assert.equal(await image.evaluate(i=>getComputedStyle(i).opacity),'1');
+      assert.ok(await image.evaluate(i=>Math.abs(i.offsetHeight-.75*i.offsetWidth)<=1));
+    }
+    assert.ok(await page.locator('dialog figcaption').textContent());
+    await page.keyboard.press('1');
+    if(mobile)await click('.book-dismiss');
+    else await page.keyboard.press('Escape');
+    await preview.waitFor({state:'detached'});
+    await settled(page);
+    assert.ok(await page.evaluate(()=>document.querySelector('.illustrated-scene img.edition-scene-art')===window.inlinePainting));
+    assert.ok(await button.evaluate(el=>document.activeElement===el));
+    assert.deepEqual(await page.evaluate(()=>[scrollY,localStorage.getItem('ccg-gamebook-c64-1983-v2'),localStorage.getItem('ccg-gamebook-c64-endings-v2')]),position);
+    assert.equal(fetched.length,count,'opening an existing picture must not request it again');
+  };
   const expectPage = async id => {
     const image = page.locator('.edition-scene-art');
     await page.locator('.edition-scene-art[src$="/'+id+'.webp"]').waitFor({state:'attached'});
@@ -148,19 +180,25 @@ async function check(browser, width, height, scale, failCover = false) {
     await click('[data-dialog="close"]');
     await click('[data-action="open"]');
     await expectPage('s001');
+    await inspectPicture('s001');
     await click('.story-footer [data-action="journal"]');
     assert.equal(await page.locator('[data-ending-grade="locked"]').count(),26);
+    assert.equal(await page.locator('#overlay .dialog').evaluate(el=>el.scrollTop),0);
+    assert.ok(await page.locator('.book-dismiss').evaluate(el=>document.activeElement===el));
     assert.equal(await page.locator('.ending-art-thumb').count(),0);
     await click('[data-dialog="close"]');
     for (const [choice,id] of [[0,'s002'],[2,'s011'],[2,'s012'],[0,'s020']]) {
       await click('[data-choice="'+choice+'"]');
       await expectPage(id);
     }
+    await inspectPicture('s020',true);
     await click('.story-footer [data-action="back"]');
     await expectPage('s012');
     assert.ok(!fetched.some(f=>/\/e\d+/.test(f)), 'ending before discovery');
     await click('[data-choice="2"]');
     await expectPage('e03');
+    await inspectPicture('e03');
+    console.log('PASS',width,'view art, fallback, ending, journal position, focus and unchanged saves');
     const coverCount = () => fetched.filter(f=>f===ledger.cover.small || f===ledger.cover.medium || f===ledger.cover.path).length;
     const beforeReload = coverCount();
     await page.reload();

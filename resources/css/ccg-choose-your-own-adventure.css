@@ -425,3 +425,40 @@
 .ending-tile .ending-art-ready .ending-art-thumb{opacity:1}
 .ending-tile .ending-art-ready .ending-art-fallback{visibility:hidden}
 .ending-tile .ending-art-thumb[hidden]{display:none}
+
+/* A reader can inspect this page's painting without losing the line of prose. */
+#gamebook .chapter-meta{flex-wrap:wrap}
+#gamebook .chapter-tag{flex:1 1 45%;overflow-wrap:anywhere}
+#gamebook .book-view,.book-overlay .book-dismiss{
+  border:1px solid #866045;
+  border-radius:4px;
+  background:#fff4d9;
+  color:#573626;
+  font:700 14px Georgia,serif;
+  min-height:44px;
+  padding:8px 12px;
+  box-shadow:0 2px 0 #57362638;
+}
+#gamebook .book-view:hover,.book-overlay .book-dismiss:hover{background:#68372c;color:#fff4d9}
+#gamebook .book-view:focus-visible,.book-overlay .book-dismiss:focus-visible{outline:3px solid #28567b;outline-offset:2px}
+.book-overlay.overlay{
+  width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;border:0;grid-template-columns:minmax(0,1fr);overscroll-behavior:contain;
+}
+.book-overlay::backdrop{background:transparent}
+.book-overlay .dialog{overscroll-behavior:contain;max-height:min(90dvh,850px);overflow-wrap:anywhere}
+.book-overlay .book-dismiss{float:right;margin:0 0 8px 12px}
+.book-overlay .book-picture{max-width:1014px;max-height:94dvh}
+.book-picture figure{clear:both;margin:0}
+.book-picture figcaption{font:italic 16px/1.45 Georgia,serif;margin-top:10px}
+.book-picture .picture-frame{position:relative;aspect-ratio:4/3;max-width: min(960px,88dvh);margin:auto;background:#17243b}
+.book-picture .edition-scene-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
+.book-picture .edition-art-ready .edition-scene-art{opacity:1}
+.book-picture .edition-art-ready>.art-svg{visibility:hidden}
+@media(max-width:720px){
+  .book-overlay.overlay{padding:8px}
+  .book-overlay .dialog{padding:13px;border-width:4px}
+  .book-overlay .dialog h2{font-size:24px}
+  #gamebook .chapter-meta{gap:7px}
+  #gamebook .chapter-tag{flex-basis:38%}
+}

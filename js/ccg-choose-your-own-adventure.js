@@ -120,7 +120,7 @@ function currentPage(){const s=STORY[st.current],isEnd=!!s.grade,visitedPercent=
 let choiceHTML='';if(isEnd){const insight=[st.b>=7?'You and your brother have a strong bond.':'Your relationship with your brother has had its fair share of rows.',st.r>=7?'Your school reputation survived the computer obsession.':'Your schooldays were not entirely free of embarrassment.',st.m<0?'You finished owing a few favours.':'Your wallet survived most of the damage.'];choiceHTML=`<div class="outcome-summary"><b>Your personal version of this story:</b> ${esc(insight.join(' '))}</div><div class="ending-cta"><button class="main-btn" data-action="back">TURN BACK &amp; CHOOSE AGAIN →</button><button class="outline-btn" data-action="restart">Start a brand-new adventure</button><button class="outline-btn" data-action="journal">See all ${END_KEYS.length} endings</button></div>`;
 }else{choiceHTML=`<div class="turn-rule">What will you do?</div><div class="choices">${s.choices.map((c,i)=>{const cost=effectCost(c.effect),locked=cost>st.m,txt=locked?`Needs ${cost} pocket-money token${cost===1?'':'s'}.`:c.sub;return `<button class="choice" ${locked?'disabled title="Not enough pocket money"':''} data-choice="${i}" aria-label="Choice ${i+1}: ${esc(c.label)}${locked?' — not enough pocket money':''}"><span class="choice-n">${i+1}</span><span class="choice-main"><span class="choice-title">${esc(c.label)}</span>${txt?'<span class="choice-sub">'+esc(txt)+'</span>':''}</span><span class="choice-end"><strong>→</strong>PAGE ${PAGE_NO[c.to]}</span></button>`;}).join('')}</div>`;}
 const badge=isEnd?`<div class="ending-badge ${esc(s.grade)}">${s.grade==='bad'?'BAD ENDING':s.grade==='gold'?'GOLD ENDING':'BITTERSWEET ENDING'}</div>`:'';
-return `${header()}<div class="top-info container"><div>${count(st.current)} &nbsp; <b>${esc(s.year)}</b></div><div>YOUR JOURNEY <span class="track"><i style="width:${visitedPercent}%"></i></span> &nbsp; ${discovered.length}/${END_KEYS.length} endings found</div></div><main class="book book-transition" id="gamebook" data-scene-theme="${esc(s.theme)}" data-ending="${esc(s.grade||'')}"><article class="story-page"><div class="chapter-meta"><span class="chapter-tag">${esc(s.year)} · ${esc(s.chapter)}</span><span class="book-page-no">Page ${PAGE_NO[destination]}</span></div>${badge}<h2>${esc(s.title)}</h2><div class="story-text">${s.body.map(p=>'<p>'+prose(p)+'</p>').join('')}</div><div class="story-photo-strip" aria-label="Photographs of retro hardware and equipment">${scenePhotoCodes(s).map(photoCard).join('')}</div>${choiceHTML}<div class="story-footer"><button data-action="back" ${!st.history.length?'disabled':''}>← TURN BACK</button><span>${isEnd?'THE END · OR IS IT?':'Choose carefully. There is no automatic right answer.'}</span><button data-action="journal">ENDINGS ›</button></div></article>${artSection(s,destination)}</main>${lower()}`;}
+return `${header()}<div class="top-info container"><div>${count(st.current)} &nbsp; <b>${esc(s.year)}</b></div><div>YOUR JOURNEY <span class="track"><i style="width:${visitedPercent}%"></i></span> &nbsp; ${discovered.length}/${END_KEYS.length} endings found</div></div><main class="book book-transition" id="gamebook" data-scene-theme="${esc(s.theme)}" data-ending="${esc(s.grade||'')}"><article class="story-page"><div class="chapter-meta"><span class="chapter-tag">${esc(s.year)} · ${esc(s.chapter)}</span><span class="book-page-no">Page ${PAGE_NO[destination]}</span>${sceneArtAlt(destination)?'<button class="book-view" type="button" data-action="picture" aria-haspopup="dialog">View art</button>':''}</div>${badge}<h2>${esc(s.title)}</h2><div class="story-text">${s.body.map(p=>'<p>'+prose(p)+'</p>').join('')}</div><div class="story-photo-strip" aria-label="Photographs of retro hardware and equipment">${scenePhotoCodes(s).map(photoCard).join('')}</div>${choiceHTML}<div class="story-footer"><button data-action="back" ${!st.history.length?'disabled':''}>← TURN BACK</button><span>${isEnd?'THE END · OR IS IT?':'Choose carefully. There is no automatic right answer.'}</span><button data-action="journal">ENDINGS ›</button></div></article>${artSection(s,destination)}</main>${lower()}`;}
 function go(i){const scene=STORY[st.current];if(!scene||scene.grade)return;const ch=scene.choices[i];if(!ch||effectCost(ch.effect)>st.m)return;st.history.push({current:st.current,m:st.m,b:st.b,r:st.r,n:st.n,steps:st.steps,visited:[...(st.visited||[])]});if(st.history.length>320)st.history.shift();for(const match of (ch.effect||'').matchAll(/([mbrn])([+-])(\d+)/g)){const key=match[1],n=Number(match[3])*(match[2]==='+'?1:-1);st[key]=cap(st[key]+n,0,99);}st.current=ch.to;st.steps++;if(!st.visited.includes(ch.to))st.visited.push(ch.to);const end=STORY[ch.to].grade;if(end&&!discovered.includes(ch.to))discovered.push(ch.to);save();microNoise(end?(end==='bad'?'end':'good'):'page');render('story');}
 function back(){if(!st.history.length)return;const prev=st.history.pop();st={...st,...prev,history:st.history};save();microNoise();render('story');}
 // On a phone the illustration is stacked below the text. Keep the new
@@ -186,8 +186,52 @@ function modal(type){dialog=type;let content='';if(type==='restart')content=`<h2
 if(type==='journal')content=`<h2>Your Book of Endings</h2><p>You've discovered <b>${discovered.length}</b> of the <b>${END_KEYS.length}</b> possible endings. Some are happy. Some are appalling. The Spectrum-related ones are especially unforgiving.</p><div class="ending-grid">${END_KEYS.map((k,i)=>{const s=STORY[k],known=discovered.includes(k);return `<div class="ending-tile" data-ending-grade="${known?esc(s.grade):'locked'}"><b>${String(i+1).padStart(2,'0')} · ${known?esc(s.grade.toUpperCase()):'LOCKED'}</b>${known?esc(s.title):'??? — Try another path'}${known?endingIllustration(k):''}</div>`;}).join('')}</div><div class="dialog-actions"><button class="secondary" data-dialog="close">Return to the book</button><button data-dialog="erase">Erase discovered endings</button></div>`;
 if(type==='erase')content=`<h2>Erase your collection?</h2><p>This will remove all endings you've discovered. It does not reset your current story page.</p><div class="dialog-actions"><button class="secondary" data-dialog="close">Cancel</button><button data-dialog="erase-now">Erase collection</button></div>`;
 if(type==='credits')content=`<h2>Photograph credits</h2><p>Hardware and cassette photographs: Wikimedia Commons. Original scene illustrations accompany the story.</p><ul class="credits-list">${Object.values(PHOTOS).map(p=>`<li><a href="${p.source}" target="_blank" rel="noopener noreferrer">${esc(p.name)}</a> — ${esc(p.credit)}</li>`).join('')}</ul><div class="dialog-actions"><button data-dialog="close">Back to the book</button></div>`;
-const container=document.createElement('div');container.className='overlay';container.id='overlay';container.innerHTML=`<div class="dialog" role="dialog" aria-modal="true" aria-label="${type==='journal'?'Collected endings':type==='credits'?'Image credits':'Confirmation'}">${content}</div>`;document.body.appendChild(container);container.addEventListener('click',e=>{if(e.target===container)closeModal();});const first=container.querySelector('button');if(first)first.focus();}
-function closeModal(){document.getElementById('overlay')?.remove();dialog=null;}
-document.addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(action){e.preventDefault();const a=action.dataset.action;if(a==='open')render('story');if(a==='home')render('cover');if(a==='journal')modal('journal');if(a==='credits')modal('credits');if(a==='restart')modal('restart');if(a==='back')back();if(a==='sound'){audioOn=!audioOn;if(audioOn)microNoise();render(document.body.classList.contains('on-cover')?'cover':'story');}return;}const choice=e.target.closest('[data-choice]');if(choice&&!choice.disabled){go(Number(choice.dataset.choice));return;}const d=e.target.closest('[data-dialog]');if(!d)return;const act=d.dataset.dialog;closeModal();if(act==='reset')reset();if(act==='erase')modal('erase');if(act==='erase-now'){discovered=[];save();render(document.body.classList.contains('on-cover')?'cover':'story');}});
-document.addEventListener('keydown',e=>{if(dialog){if(e.key==='Escape'){closeModal();return;}return;}const tag=document.activeElement?.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tag))return;if(e.key==='ArrowLeft'||e.key==='Backspace'){e.preventDefault();back();return;}if(['1','2','3','4'].includes(e.key)&&!document.body.classList.contains('on-cover')){const n=Number(e.key)-1;const btn=document.querySelector(`[data-choice="${n}"]`);if(btn&&!btn.disabled){e.preventDefault();go(n);}}});
+if(type==='picture'){
+  const scene=STORY[st.current];
+  content=`<h2>${esc(scene.title)}</h2><figure><div class="picture-frame"></div><figcaption>${esc(scene.caption)}</figcaption></figure>`;
+}
+const native=typeof HTMLDialogElement!=='undefined' && typeof HTMLDialogElement.prototype.showModal==='function';
+const container=document.createElement(native?'dialog':'div');
+container.className='overlay book-overlay';
+container.id='overlay';
+const long=type==='journal'||type==='credits'||type==='picture';
+const close=long?'<button type="button" class="book-dismiss" data-dialog="dismiss" autofocus>Close</button>':'';
+const label=type==='journal'?'Collected endings':type==='credits'?'Image credits':type==='picture'?'Scene illustration':'Confirmation';
+container.innerHTML=`<div class="dialog${type==='picture'?' book-picture':''}">${close}${content}</div>`;
+if(!native)container.setAttribute('role','dialog');
+container.setAttribute('aria-modal','true');
+container.setAttribute('aria-label',label);
+container.bookTrigger=document.activeElement;
+document.body.appendChild(container);
+if(type==='picture'){
+  // Borrow the two absolutely positioned layers, leaving the reserved space
+  // and the labels in place. Never make a second image or request a new scene.
+  const source=document.querySelector('#gamebook .illustrated-scene');
+  const frame=container.querySelector('.picture-frame');
+  const image=source?.querySelector('.edition-scene-art');
+  if(!image){closeModal();return;}
+  const fallback=source.querySelector('.art-svg');
+  frame.classList.toggle('edition-art-ready',source.classList.contains('edition-art-ready'));
+  frame.append(fallback,image);
+  container.restorePicture=()=>{
+    source.classList.toggle('edition-art-ready',frame.classList.contains('edition-art-ready'));
+    source.prepend(fallback,image);
+  };
+}
+container.addEventListener('click',e=>{if(e.target===container)closeModal();});
+container.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
+if(native)container.showModal();
+else container.querySelector('button')?.focus({preventScroll:true});
+}
+function closeModal(){
+  const container=document.getElementById('overlay');
+  dialog=null;
+  if(!container)return;
+  container.restorePicture?.();
+  if(container.open)container.close();
+  container.remove();
+  container.bookTrigger?.focus?.({preventScroll:true});
+}
+document.addEventListener('click',e=>{const action=e.target.closest('[data-action]');if(action){e.preventDefault();const a=action.dataset.action;if(a==='open')render('story');if(a==='home')render('cover');if(a==='journal')modal('journal');if(a==='picture')modal('picture');if(a==='credits')modal('credits');if(a==='restart')modal('restart');if(a==='back')back();if(a==='sound'){audioOn=!audioOn;if(audioOn)microNoise();render(document.body.classList.contains('on-cover')?'cover':'story');}return;}const choice=e.target.closest('[data-choice]');if(choice&&!choice.disabled){go(Number(choice.dataset.choice));return;}const d=e.target.closest('[data-dialog]');if(!d)return;const act=d.dataset.dialog;closeModal();if(act==='reset')reset();if(act==='erase')modal('erase');if(act==='erase-now'){discovered=[];save();render(document.body.classList.contains('on-cover')?'cover':'story');}});
+document.addEventListener('keydown',e=>{if(dialog){if(e.key==='Escape'){e.preventDefault();closeModal();return;}return;}const tag=document.activeElement?.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tag))return;if(e.key==='ArrowLeft'||e.key==='Backspace'){e.preventDefault();back();return;}if(['1','2','3','4'].includes(e.key)&&!document.body.classList.contains('on-cover')){const n=Number(e.key)-1;const btn=document.querySelector(`[data-choice="${n}"]`);if(btn&&!btn.disabled){e.preventDefault();go(n);}}});
 render(st.steps?'story':'cover');
