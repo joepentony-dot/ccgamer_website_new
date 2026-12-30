@@ -131,3 +131,38 @@ test('Creatures seeks past the intro for both first play and replay, then stops 
     audio.currentTime=23;audio.ontimeupdate();assert.ok(audio.stopped);
   }
 });
+
+const syntheticTrack={slug:'fixture-track'};
+const earlyEndFlush=()=>new Promise(resolve=>setImmediate(resolve));
+function earlyEndFixture(){
+ let audio,starts=0,stops=0,failures=[],meter=[];
+ const player=createPlayer({buildTrackUrl,meter:on=>meter.push(on),createAudio:()=>audio={
+   currentTime:0,play(){return new Promise(resolve=>audio.resolve=resolve);},
+   pause(){stops++;},removeAttribute(){},load(){}
+ }});
+ const play=()=>player.play(syntheticTrack,{allowed:()=>true,started:()=>starts++,remaining:()=>15000,failed:v=>failures.push(v)});
+ return {player,play,get audio(){return audio},get starts(){return starts},get stops(){return stops},failures,meter};
+}
+for(const event of ['ended','clip-boundary'])test('early '+event+' requests replacement instead of leaving loading locked',async()=>{
+ const f=earlyEndFixture();f.play();
+ if(event==='ended')f.audio.onended();
+ else{f.audio.currentTime=8;f.audio.ontimeupdate();}
+ f.audio.resolve();await earlyEndFlush();
+ assert.deepEqual(f.failures,[true]);
+ assert.equal(f.starts,0);assert.equal(f.stops,1);assert.ok(!f.meter.includes(true));
+});
+test('normal clip completion after the question begins is not a replacement',async()=>{
+ const f=earlyEndFixture();f.play();f.audio.resolve();await earlyEndFlush();
+ assert.equal(f.starts,1);
+ f.audio.onended();
+ assert.deepEqual(f.failures,[]);assert.equal(f.stops,1);
+});
+test('quit ignores stale early completion and play resolution',async()=>{
+ const f=earlyEndFixture();f.play();const ended=f.audio.onended;
+ f.player.stop();ended();f.audio.resolve();await earlyEndFlush();
+ assert.equal(f.starts,0);assert.deepEqual(f.failures,[]);
+});
+test('already-ended media cannot start the timer if its event is still queued',async()=>{
+ const f=earlyEndFixture();f.play();f.audio.ended=true;f.audio.resolve();await earlyEndFlush();
+ assert.equal(f.starts,0);assert.deepEqual(f.failures,[true]);assert.equal(f.stops,1);
+});
