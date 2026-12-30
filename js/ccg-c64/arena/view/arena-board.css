@@ -157,3 +157,28 @@
     border-color:#72d7ff;box-shadow:inset 0 -3px #72d7ff;
   }
 }
+
+/* The existing SCORE key stays operable on phones without a bezel slot. */
+@media(pointer:coarse){
+ .ccg-c64-console:has(.ccg-arena-entry[data-ccg-participation="guest"]) [data-mobile-arena-toggle][aria-expanded="false"]:not([hidden]){
+  padding:2px 4px;
+ }
+ .ccg-c64-console:has(.ccg-arena-entry[data-ccg-participation="guest"]) [data-mobile-arena-toggle][aria-expanded="false"]::after{
+  content:"REGISTER";display:block;color:#ffda75;font:800 10px/1.2 Arial,sans-serif;letter-spacing:0;
+ }
+ .ccg-future-phone-score > .ccg-arena-entry[data-ccg-participation="guest"],
+ .ccg-arena-preview.is-mobile-open > .ccg-arena-entry{
+  flex:none;order:-2;margin:0;
+ }
+ /* The sheet already has a CLOSE SCORE key and a separate score readout. */
+ :is(.ccg-arena-preview.is-mobile-open,.ccg-future-phone-score) > .ccg-arena-entry[data-ccg-participation="guest"] > :is(.ccg-arena-entry__title,button:last-child,.ccg-arena-entry__status){
+  display:none;
+ }
+ .ccg-arena-entry[data-ccg-participation="guest"] .ccg-arena-entry__message{font:500 14px/1.35 Arial,sans-serif}
+ .ccg-arena-entry__controls a{min-height:44px}
+}
+@container (min-height:76px) and (min-width:280px){
+ .ccg-c64-console:has(.ccg-arena-entry[data-ccg-participation="guest"]) [data-mobile-bezel-position="lower"] .ccg-c64-mobile-bezel-scores::before{
+  content:"Tap SCORE to join the leaderboard";color:#ffda75;text-align:center;font:700 clamp(10px,3cqw,13px)/1.2 Arial,sans-serif;
+ }
+}

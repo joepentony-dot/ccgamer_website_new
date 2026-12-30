@@ -296,18 +296,22 @@ for(const gameKey of ['c64-crossfire-sierra-online','c64-dropzone','c64-paradroi
    makeBestTransport:()=>{privateReads++;return null;}});
   const panel=x.stage.children[0],controls=panel.children.find(el=>el.className==='ccg-arena-entry__controls');
   const login=controls.children.find(el=>el.textContent==='SIGN IN');
-  const register=controls.children.find(el=>el.textContent==='REGISTER / CHECK AVAILABILITY');
+  const register=controls.children.find(el=>el.textContent==='REGISTER FREE');
   const message=panel.children.find(el=>el.className==='ccg-arena-entry__message');
   const visible=expected=>{for(const el of [controls,login,register])assert.equal(el.hidden,!expected);};
   try{
    visible(false);assert.equal(privateReads,0);
    state={mode:'guest'};entry.paint();visible(true);
-   assert.match(message.textContent,/register for a CCG website account and sign in/);
+   assert.match(message.textContent,/Register or sign in/);
    assert.match(message.textContent,/Guest scores stay local/);
-   assert.match(message.textContent,/Check registration availability below/);
+   assert.match(message.textContent,/enable automatic leaderboards before you play/);
    assert.equal(login.href,'/auth/login.html');assert.equal(register.href,'/auth/register.html');
    assert.equal(register.target,'_blank');assert.equal(register.rel,'noopener');
    entry.sync(true,true);entry.finish(50);visible(true);assert.equal(privateReads,0);
+   assert.match(message.textContent,/cannot be added later/);
+   assert.match(message.textContent,/before your next game/);
+   assert.equal(panel.attrs['data-ccg-participation'],'guest');
+   assert.equal(login.target,'_blank');assert.equal(login.rel,'noopener');
    state={mode:'local',memberId:'member',displayName:'Pilot'};entry.paint();visible(false);
    state={mode:'ranked',memberId:'member',displayName:'Pilot'};entry.paint();visible(false);
    assert.equal(privateReads,1);

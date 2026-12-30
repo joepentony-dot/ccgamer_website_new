@@ -1,3 +1,15 @@
+## 30 December 2026 · Arena guest registration prompts
+
+On 9b49536ea4 the Crossfire and Dropzone phone sheets covered the account controls. Move the existing controls into SCORE and restore them above desktop play. Place guest controls before the Paradroid readout on short screens. Show REGISTER on the collapsed guest key and a prompt in available lower bezel space. Both account links leave the game open. Require a fresh game after sign-in and opt-in. No changes to consent, eligibility, scores, server or release flags. Public code v379 and the Arena import chain move together.
+
+Local checks passed at £0 using Node 24 and Chromium 158 with simulated sessions, media and board responses.
+
+- node --test for arena-public-release, arena-supabase-result-cache, high-score-arena-participation, high-score-arena-paradroid-ranked-cabinet, desktop-artwork-production-bootstrap and desktop-game-artwork-runtime passed 178 tests.
+- Seven focused guest, member and mobile cases in high-score-arena-sierra-heliohost-ui plus the local disk release pins case passed. Focused guest cases also passed after the scroll reset.
+- tests/arena-guest-links.cjs exercised 15 layouts across Crossfire, Dropzone and Paradroid at 320×568, 390×844, 568×320, 844×390 and 1280×800. Checked hit targets, Dropzone GAME OVER at 2,030, the closed SCORE cue, portrait bezel, rank ten and a fresh opening after scrolling. Each mount issued one fixture board read and no submission.
+
+Await hosted checks, review, owner release clearance and live verification. This change does not confirm production score acceptance or recover earlier guest games.
+
 ## 29 December 2026 · Unified Arena result imports
 
 Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.

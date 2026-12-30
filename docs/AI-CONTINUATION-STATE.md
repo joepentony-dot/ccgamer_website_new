@@ -1,3 +1,7 @@
+## 30 December 2026 · Arena guest registration prompts
+
+The Arena guest invitation now sits inside SCORE on phones. Crossfire, Dropzone and Paradroid share the prompt. Local-only titles and leaderboard switches are unchanged. See the Arena checkpoint for offline evidence. Candidate from 9b49536ea4, pending review, checks and release.
+
 ## 29 December 2026 · Coordinate #3504 with Dungeon R514
 
 R514 #3503 merged at cab4bfeeb1 on top of Ko-fi. Preserve both workstreams below. Integration changes only this shared checkpoint relative to the independent feature deltas. Await fresh release checks, reviews and deployment verification. Database access is unchanged.
