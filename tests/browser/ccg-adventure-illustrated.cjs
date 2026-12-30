@@ -57,7 +57,15 @@ async function check(browser, width, height, scale, failCover = false) {
     await settled(page);
     const story = await box(page.locator('.story-page'));
     const panel = await box(page.locator('.art-page'));
-    console.log(width,id,'story',story.y,'scrollY',await page.evaluate(()=>window.scrollY));
+    if (mobile && Math.abs(story.y-12)>1) {
+      console.log('Reading position',width,id,await page.evaluate(()=>JSON.stringify({
+        y:scrollY, offset:visualViewport.offsetTop, scale:visualViewport.scale,
+        layout:['body','#app','.mast','.top-info','#gamebook','.story-page','.chapter-meta'].map(s=>{
+          const el=document.querySelector(s), r=el.getBoundingClientRect();
+          return [s,r.y,r.height,el.scrollTop];
+        })
+      })));
+    }
     if (mobile) {
       assert.ok(story.y >= -1 && story.y < 60, id+' opening position '+story.y);
       assert.ok(story.y + story.height <= panel.y+1, id+' story before picture');
