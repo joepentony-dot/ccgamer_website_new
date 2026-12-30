@@ -1,3 +1,7 @@
+## 30 December 2026 · R516 #3512 release label correction
+
+R515 #3506 merged as 225dce0674. Pages and production smoke passed with 20261230r515 and closed access. On R516 a0342b62e9 both hosted jobs 163104079954 and 163104080519 stopped at tests/dungeon-carnage-public-route.test.mjs:29. Both entry pages still labelled the changelog and active build R515. Reproduced locally with the original files, corrected the two labels and added a portal recovery note on each page. The unchanged node tests/dungeon-carnage-public-route.test.mjs passed after the edit. No gameplay, access, cache or test changes in this correction. Refresh both independent reviews on the corrected head and require clean qualification and R515 post-deploy checks before release. Verify production separately.
+
 ## 30 December 2026 · R516 reconciliation after gallery fixture correction
 
 Preserve R515 corrected gallery test and notes from 4c984125ef. R516 source and existing portal regression are unchanged from 3b413b0211; the updated late-gallery test passed 330 assertions against the actual R516 source in an isolated JS harness (not native Node or Chromium). Prepared tree only until actual R515 squash and Pages verification; verify tree identity and use actual merged main as parent. Require R515 post-deploy checks and all R516 release gates. No handset claim or public unlock, £0.
