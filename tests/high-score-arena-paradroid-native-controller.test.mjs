@@ -87,3 +87,68 @@ for(const interruption of ['game-on','terminal','score change','unreadable']){
   assert.deepEqual(x.calls,['start','cancel','start']);
  });
 }
+
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { createDropzoneTop5Host } from '../js/ccg-c64/arena/client/arena-top5-dropzone-host.mjs';
+const app = readFileSync(new URL('../js/ccg-c64/app.js',import.meta.url),'utf8');
+const applySource = app.slice(app.indexOf('function applyJoystickInput()'),app.indexOf('function swapJoystickPort()'));
+function joystick(game,filterNativeFire=byte=>byte,port=2) {
+ const env = {machine:{},running:true,paused:false,joystickPort:port,
+  activeLibraryEntryId:'owner-crt-more-'+game,
+  activeArenaPreview:game==='dropzone'?{filterNativeFire}:null,
+  activeVisualArenaCabinet:game==='dropzone'?null:{filterNativeFire},
+  keyboardJoystickByte:()=>env.keys};
+ const apply = runInNewContext(applySource+';applyJoystickInput',env);
+ return (pad,touch,keys)=>{
+  env.gamepadJoyByte=255^pad;env.touchJoyByte=255^touch;env.keys=255^keys;apply();
+  return (~env.machine['joyPort'+port])&31;
+ };
+}
+for(const game of ['paradroid','dropzone']){
+ test(game+' resolves opposing inputs at the emulated port and preserves FIRE and diagonals',()=>{
+  const sample=joystick(game);
+  for(let pad=0;pad<32;pad++)for(let touch=0;touch<32;touch++)for(let keys=0;keys<32;keys++){
+   const raw=pad|touch|keys;
+   const expected=(raw&16)|((raw&3)===3?0:raw&3)|((raw&12)===12?0:raw&12);
+   assert.equal(sample(pad,touch,keys),expected);
+  }
+  assert.equal(joystick(game,byte=>byte|16)(16|4,8,1),1);
+  assert.equal(joystick(game,null)(1,2,0),3);
+  assert.equal(joystick(game,undefined,1)(4,8,0),12);
+ });
+}
+test('other game cabinets keep their original joystick behaviour',()=>{
+ for(const key of ['aztec-challenge','crossfire','unrelated'])assert.equal(joystick(key)(1,2,4),7);
+});
+test('Paradroid overlapping controls keep both 75 point games eligible through distinct receipts',async()=>{
+ const x=setup(),input=joystick('paradroid',x.c.filterNativeFire);
+ try{
+  for(const previous of [0,75]){
+   x.ready(previous);assert.equal(input(16,0,0),0);x.ack();await flush();
+   x.observe(0,'game-on',input(0,0,0));
+   for(let i=0;i<10;i++)x.observe(75,'game-on',input(1,2,8));
+   for(let n=1;n<=25;n++)await x.observe(75,'terminal',input(0,0,0),n);
+   assert.equal(x.c.phase,'recorded');
+  }
+  assert.deepEqual(x.calls,['start',['finish',75],'start',['finish',75]]);
+ }finally{x.c.dispose();}
+});
+test('Dropzone opposing pad and touch directions cannot cancel consecutive finishes',async()=>{
+ const input=joystick('dropzone'),calls=[];
+ const h=createDropzoneTop5Host({enabled:true,win:{location:{origin:'https://www.cheekycommodoregamer.co.uk'}},
+   makeTransport:()=>({enabled:true,close(){},async start(){calls.push('start');return receipt('started');},
+   async cancel(){calls.push('cancel');return true;},async status(){return null;},async board(){return [];},
+   async finish(f){calls.push(f.score);return receipt('recorded',true);}})});
+ const frame=(phase,score,mask,n=0)=>h.observe({phase,score,justCompleted:n===25},{ran:true,mask},n);
+ try{
+  frame('inactive',null,0);
+  for(const score of [280,440]){
+   assert.ok(await h.reserve('Pilot'));
+   frame('active',0,16);frame('active',score,input(4,8,1));
+   for(let n=1;n<=25;n++)await frame(n===25?'completed':'terminal',score,0,n);
+   assert.equal(h.phase,'recorded');
+  }
+  assert.deepEqual(calls,['start',280,'start',440]);
+ }finally{h.dispose();}
+});

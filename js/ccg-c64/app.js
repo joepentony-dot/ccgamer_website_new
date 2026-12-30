@@ -189,7 +189,7 @@ async function mountSelectedDesktopArtwork(entry, bytes) {
     activeLibraryEntryId === entry.id && currentSessionGame.gameKey === "library:" + entry.id;
   if (!isCurrent()) return;
   try {
-    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261230_arena_guest_v1");
+    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261230_arena_controls_v1");
     if (!isCurrent()) return;
     desktopArtworkModule = module;
     const controller = entry.id === "turrican-trilogy"
@@ -249,7 +249,7 @@ const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
 // The verified local disk uses the existing cabinet and first-final reader.
 // This path never carries a catalogue identity or ranked/pilot admission.
-async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261230_arena_guest_v1")) {
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261230_arena_controls_v1")) {
   if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
       mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
   const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
@@ -275,7 +275,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261230_arena_guest_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261230_arena_controls_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -301,7 +301,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261230_arena_guest_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261230_arena_controls_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -326,7 +326,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261230_arena_guest_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261230_arena_controls_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -1014,9 +1014,17 @@ function applyJoystickInput() {
   // Active-low bits are held joystick directions/fire. Combine gamepad,
   // touchscreen and optional keyboard joystick on the selected C64 port.
   // Original CIA keyboard input stays independent while KEYBOARD JOY is OFF.
-  const byte = gamepadJoyByte & touchJoyByte & keyboardJoystickByte();
+  let byte = gamepadJoyByte & touchJoyByte & keyboardJoystickByte();
   machine.joyPort1 = joystickPort === 1 ? byte : 0xFF;
   const fireFilter=activeArenaPreview?.filterNativeFire??(typeof activeVisualArenaCabinet!=='undefined'?activeVisualArenaCabinet?.filterNativeFire:null);
+  // Two devices can briefly press opposite directions together. Resolve
+  // only that axis before the C64 samples port 2. The receipt validator
+  // still checks the exact same byte the machine used for this frame.
+  if (joystickPort === 2 && fireFilter && typeof activeLibraryEntryId !== "undefined" &&
+      (activeLibraryEntryId === "owner-crt-more-dropzone" || activeLibraryEntryId === "owner-crt-more-paradroid")) {
+    if ((byte & 3) === 0) byte |= 3;
+    if ((byte & 12) === 0) byte |= 12;
+  }
   machine.joyPort2 = joystickPort === 2 ? (running&&!paused&&fireFilter?fireFilter(byte):byte) : 0xFF;
   // Joystick-1 FIRE shares VIC-II lightpen wiring: update its pin immediately.
   machine._updateLightpen?.();

@@ -20,7 +20,7 @@ test('only Crossfire, Dropzone and Paradroid have production switches',()=>{
 });
 test('all three community cabinets resolve the same version of the shared board skin',()=>{
  const css=path=>read('resources/css/ccg-high-score-arena-'+path+'.css');
- const pin='?ccg_rev=20261230_arena_guest_v1';
+ const pin='?ccg_rev=20261230_arena_controls_v1';
  assert.ok(read('js/ccg-c64/app.js').includes('artwork/desktop-cabinet.mjs'+pin));
  assert.ok(read('js/ccg-c64/artwork/desktop-cabinet.mjs').includes('ccg-c64-desktop-cabinets.css'+pin));
  for(const name of ['preview','future-cabinets'])assert.ok(css(name).includes('arena/view/arena-board.css'+pin));

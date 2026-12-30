@@ -1,3 +1,11 @@
+## 30 December 2026 · Dropzone and Paradroid simultaneous inputs
+
+Candidate on fix/arena-resolve-opposing-inputs-20261230 against #3507 fa1a74c156. The reported 75-point loss cannot be attributed to a specific cause from the retained receipts. On website main 9b49536ea4 the active-low combination of gamepad, touch and keyboard could produce opposite directions on a single axis. Four new cases failed on that source. Both adapters retired the game before final submission. Resolve a conflicting axis to neutral on the actual port only with a mounted FIRE gate for Dropzone or Paradroid. Never rewrite a recorded mask. The existing rejects for impossible input, failed frames and invalid terminal evidence remain mandatory.
+
+Local Node 24 ran node --test tests/*.test.mjs in a focused checkout of 17 suites. Both the main-based fix and the integration with #3507 passed 643/643, including 32,768 combinations per title, two simulated 75-point finals, consecutive Dropzone scores and two native Dropzone CRT games with mock RPCs. No real account or online score. Preserve #3507's invitation, the stronger cache checks and coherent module pins. Provisional worker v380.
+
+Verify the accepted #3507 tree, current main and unclaimed cache version. Reconcile onto main after that release, preserving R515 and independent email work. Requalify CI, code and security reviews and the deployment slot. Confirm both games with genuine signed-in consecutive play. Do not submit fixtures, reissue old runs or change production switches.
+
 ## 30 December 2026 · Arena guest registration prompts
 
 On 9b49536ea4 the Crossfire and Dropzone phone sheets covered the account controls. Move the existing controls into SCORE and restore them above desktop play. Place guest controls before the Paradroid readout on short screens. Show REGISTER on the collapsed guest key and a prompt in available lower bezel space. Both account links leave the game open. Require a fresh game after sign-in and opt-in. No changes to consent, eligibility, scores, server or release flags. Public code v379 and the Arena import chain move together.
