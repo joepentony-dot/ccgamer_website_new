@@ -1,4 +1,4 @@
-## 30 December 2026 · C64 button editor and nine more presets
+## 30 December 2026 · C64 button editor and fifteen more presets
 
 Staged separately on #3509 at 8500a94b1a. See docs/ai-work/browser-c64-emulator.md. Release #3509 through Master Control after its predecessors. Keep this follow-up separate, reconcile with the deployed main and recheck the cache version, workflows, reviews and release authority before any further merge. No score or media changes.
 

@@ -12,6 +12,9 @@ test("presets apply only to exact game IDs and use real C64 keys", () => {
     "operation-wolf": ["F3", "Space"], "rambo-first-blood-part-ii": ["Space"],
     "last-ninja-the": ["Space", "F3", "F5"],
     "skool-daze": ["KeyN", "KeyW", "KeyS", "KeyH", "KeyJ"],
+    armalyte: ["Space", "F1"], "project-firestart": ["KeyI", "KeyC", "KeyP"],
+    "bionic-commando": ["F10"], paradroid: ["F9"],
+    "greatgianasistersthe-77353deddc75": ["Jump", "Digit2"],
     hawkeye: ["Jump", "F1", "F3", "F5", "F7"], nemesis: ["ShiftRight", "Space"],
     "raid-over-moscow": ["Space", "F7", "F1", "F3", "F5"],
     cybernoid: ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"],
@@ -22,6 +25,8 @@ test("presets apply only to exact game IDs and use real C64 keys", () => {
     assert.deepEqual(codes(defaults), keys);
     assert.deepEqual(validateActions(id(name), defaults), defaults);
   }
+  assert.deepEqual(codes(defaultActions("library:owner-crt-ghostbusters")), ["F1", "F3", "Enter"]);
+  assert.deepEqual(codes(defaultActions(id("ghostbusters"))), ["Jump"]);
   for (const code of actionKeys.keys()) if (code !== "Jump") assert.ok(KEY_MAP[code], code);
 });
 

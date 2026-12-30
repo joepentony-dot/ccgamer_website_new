@@ -26,6 +26,23 @@ const presets = new Map([
   ["library:owner-crt-more-last-ninja-the", [
     weapon, action("F3", "F3 ITEM", "Cycle held items with F3"), action("F5", "F5 ITEM", "Cycle held items with F5"),
   ]],
+  ["library:owner-crt-more-armalyte", [
+    action("Space", "POD", "Attach or detach satellite in solo play"),
+    action("F1", "PLAYERS", "Switch between one and two players"),
+  ]],
+  ["library:owner-crt-more-project-firestart", [
+    action("KeyI", "ITEMS", "Show inventory"), action("KeyC", "WEAPON", "Change weapon"),
+    action("KeyP", "PAUSE", "Pause or resume"),
+  ]],
+  ["library:owner-crt-more-bionic-commando", [action("F10", "PAUSE", "Pause or resume with the Commodore key")]],
+  ["library:owner-crt-more-paradroid", [action("F9", "PAUSE", "Pause with RUN/STOP outside transfers")]],
+  ["library:owner-crt-more-greatgianasistersthe-77353deddc75", [
+    jump, action("Digit2", "MARIA", "Choose Maria at restart"),
+  ]],
+  ["library:owner-crt-ghostbusters", [
+    action("F1", "INTRO", "Show introduction"), action("F3", "CAR", "Go to vehicle selection"),
+    action("Enter", "RETURN", "Confirm entry"),
+  ]],
   ["library:owner-crt-more-skool-daze", [
     action("KeyN", "NO", "Keep the original names"), action("KeyW", "WRITE", "Write on the board"),
     action("KeyS", "SIT", "Sit down or stand up"), action("KeyH", "HIT", "Hit"),
