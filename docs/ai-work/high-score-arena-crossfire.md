@@ -1,3 +1,7 @@
+## 30 December 2026 · #3507 published phone verification
+
+The approved release is on main 4b7f20b79d2a with the same tree as 1085242c0f. Pages and post-push checks passed. Desktop guest account links reached both destinations in all three games. Use the existing merged branch only for post-release evidence. tests/browser/arena-live-guest-score.cjs checks actual signed-out Chrome at 390×844, DPR 2.625, including the two account pages and Top 10. No sign-in, account creation or score submission. Check the published guest SCORE job and retain any missing evidence. This is separate from #3508 authenticated score acceptance and #3509 controls. No public site file changed.
+
 ## 30 December 2026 · Guest prompts after R516
 
 Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.

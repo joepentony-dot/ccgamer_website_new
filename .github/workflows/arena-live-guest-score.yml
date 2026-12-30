@@ -1,0 +1,26 @@
+name: Published Arena guest SCORE on phones
+on:
+  push:
+    branches: ['fix/arena-guest-registration-prompts']
+    paths:
+      - 'tests/browser/arena-live-guest-score.cjs'
+      - '.github/workflows/arena-live-guest-score.yml'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/browser/arena-live-guest-score.cjs
+      - name: Verify published guest SCORE with mobile touch
+        run: |
+          npm install --prefix "$RUNNER_TEMP/guest" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          export CHROME_PATH="$(command -v google-chrome)"
+          test -x "$CHROME_PATH"
+          NODE_PATH="$RUNNER_TEMP/guest/node_modules" node tests/browser/arena-live-guest-score.cjs
