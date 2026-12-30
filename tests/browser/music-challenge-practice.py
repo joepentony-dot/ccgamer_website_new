@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[2] / "music-challenge"
 FILES = {"index.html", "practice.css", "practice.mjs", "engine.mjs", "fixture-signals.mjs", "release-config.mjs"}
-TYPES = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript"}
+TYPES = {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".mjs": "text/javascript"}
 PREFIX = "/music-challenge/"
 
 
