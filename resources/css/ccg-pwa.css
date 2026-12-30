@@ -212,3 +212,11 @@
     display: none !important;
   }
 }
+
+/* The update stays pending while the touch playbar owns the top of the
+   screen. Leaving mobile play restores the same Reload now / Later panel. */
+@media (pointer: coarse) {
+  body.ccg-c64-lab-body.is-mobile-playing > .ccg-pwa-panel--update {
+    display: none;
+  }
+}

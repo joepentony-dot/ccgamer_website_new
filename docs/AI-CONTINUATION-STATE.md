@@ -1,3 +1,7 @@
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+
 ## 30 December 2026 · Guest prompts after R516
 
 Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
