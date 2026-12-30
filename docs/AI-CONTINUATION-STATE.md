@@ -1,3 +1,11 @@
+## 30 December 2026 · Music Challenge #3516 first in release order
+
+Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
+
+## 30 December 2026 · Music Challenge early media termination
+
+On #3516 c01ae28fca41cdab7640d9ed5b678758e03525a9, reproduced two loading dead ends using a synthetic Audio mock: ended or clip-boundary notification before the play promise settles left the turn stopped without a failure callback. Treat premature completion as unavailable (existing bounded replacement/retry path), reject an already-ended media element even if the event is queued, and keep normal clip completion and stale Quit events silent. Two new regressions failed before the correction; the final five new cases plus the two existing affected player/Creatures cases passed in native Node 24.24.0 (7/7). Existing stream regression file extended; no protected audio fetched or played, no media/catalogue/rights changes. Detached only; preserve #3516's current branch/reviews/healthy checks, integrate at the next necessary fresh-main qualification and use fresh paired cache, hosted browser, reviews and authorised release order. £0.
+
 ## 30 December 2026 · Mobile SCORE follow-up
 
 Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
@@ -3941,3 +3949,7 @@ Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflow
 ## 30 December 2026 · Music Challenge #3460 on R515
 
 Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.
+
+## 30 December 2026 · Music Challenge follow-up
+
+On e6e6cd6268 after #3460, prepare mobile drawer repair, external Quiz pack, ten questions and Quit, Creatures 15–23s and the reviewed existing website catalogue. 669 game candidates, 510 with composers. Audio availability is separate. Local 95 Node tests, generator check and Chromium navigation and gameplay passed. Owner authorised review and release once cleared at £0. Coordinate paired code cache, hosted audio check and both reviews before merge. See [Music Challenge](ai-work/music-challenge.md).
