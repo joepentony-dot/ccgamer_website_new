@@ -1,3 +1,7 @@
+## 30 December 2026 · Draft #3462 unsubscribe verification
+
+Preserve the profile trigger protections and confirm that both notification choices persisted before returning success. Correct the two PostgreSQL fixture function delimiters from 5ab041e815. Keep the draft, dispatch pause, private recovery, independent review and separate release requirements. No live data or delivery changes. See docs/ai-work/announcement-release-preflight-20261227.md.
+
 ## 30 December 2026 · Draft announcement trigger compatibility
 
 #3462 blocks installation and promotion with incompatible profile update triggers. The live name-only trigger passes the read-only baseline check. See docs/ai-work/announcement-release-preflight-20261227.md. Preserve the signup test correction, draft, review, recovery and delivery holds.
@@ -21,6 +25,10 @@ On #3462 edb6ae7c37, announcement qualification 52736521071 passed. Member signu
 ## 30 December 2026 · Announcement preflight
 
 #3462 adds a read-only opt-out catalog check and disposable PostgreSQL contract tests. Both production preflights report BEFORE. No migration, provider call or deployment. See docs/ai-work/announcement-release-preflight-20261227.md.
+
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
 
 ## 30 December 2026 · Guest prompts after R516
 

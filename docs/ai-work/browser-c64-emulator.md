@@ -1,3 +1,7 @@
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+
 ## 30 December 2026 · Arena guest registration prompts
 
 The guest SCORE key and lower bezel hint use the shared Arena skin. No new requests, gameplay overlays or changes to the touch layout. The phone score sheet owns the existing account controls. Offline Chromium checked both links, rank ten and reopening at the top across all three public Arena games. See the Arena checkpoint for details.

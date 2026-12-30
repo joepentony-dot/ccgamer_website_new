@@ -231,8 +231,8 @@ try {
   pass('profile guard drift rolls back anonymous opt-out and preserves both links');
   // A later trigger may silently undo a preference instead of throwing.
   // The application must not consume either private link in that situation.
-  sql(`create function public.fixture_silent_preference() returns trigger language plpgsql as $
-    begin new.notify_newsletter := true; return new; end $;
+  sql(`create function public.fixture_silent_preference() returns trigger language plpgsql as $fixture$
+    begin new.notify_newsletter := true; return new; end $fixture$;
     create trigger fixture_silent_preference before update of notify_newsletter on public.profiles
       for each row execute function public.fixture_silent_preference();`);
   verifyOptout('MISMATCH_STOP');
@@ -242,8 +242,8 @@ try {
   sql('drop trigger fixture_silent_preference on public.profiles; drop function public.fixture_silent_preference();');
   verifyOptout('AFTER');
   // Also detect a statement-complete row changed by an AFTER trigger.
-  sql(`create function public.fixture_silent_choice() returns trigger language plpgsql as $
-    begin update public.profiles set notify_newsletter_choice_recorded=false where id=new.id; return null; end $;
+  sql(`create function public.fixture_silent_choice() returns trigger language plpgsql as $fixture$
+    begin update public.profiles set notify_newsletter_choice_recorded=false where id=new.id; return null; end $fixture$;
     create trigger fixture_silent_choice after update of notify_newsletter on public.profiles
       for each row execute function public.fixture_silent_choice();`);
   verifyOptout('MISMATCH_STOP');
