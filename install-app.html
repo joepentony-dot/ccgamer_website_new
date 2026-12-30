@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Install the CCG App | Cheeky Commodore Gamer</title>
-  <meta name="description" content="Install Cheeky Commodore Gamer as an app on Android, Windows, iPhone or iPad for faster access and a public offline fallback.">
+  <meta name="description" content="Install the CCG web app where supported, or save a shortcut. Find steps for Android tablets and phones, Windows, iPhone and iPad.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://www.cheekycommodoregamer.co.uk/install-app.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Cheeky Commodore Gamer">
   <meta property="og:title" content="Install the CCG App | Cheeky Commodore Gamer">
-  <meta property="og:description" content="Install Cheeky Commodore Gamer as an app on Android, Windows, iPhone or iPad for faster access and a public offline fallback.">
+  <meta property="og:description" content="Install the CCG web app where supported, or save a shortcut. Find steps for Android tablets and phones, Windows, iPhone and iPad.">
   <meta property="og:url" content="https://www.cheekycommodoregamer.co.uk/install-app.html">
   <meta property="og:image" content="https://www.cheekycommodoregamer.co.uk/resources/images/og/c64_neon.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Install the CCG App | Cheeky Commodore Gamer">
-  <meta name="twitter:description" content="Install Cheeky Commodore Gamer as an app on Android, Windows, iPhone or iPad for faster access and a public offline fallback.">
+  <meta name="twitter:description" content="Install the CCG web app where supported, or save a shortcut. Find steps for Android tablets and phones, Windows, iPhone and iPad.">
   <meta name="twitter:image" content="https://www.cheekycommodoregamer.co.uk/resources/images/og/c64_neon.png">
   <meta name="twitter:url" content="https://www.cheekycommodoregamer.co.uk/install-app.html">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -32,6 +32,8 @@
   <link rel="stylesheet" href="/resources/css/ccg-footer.css">
   <link rel="stylesheet" href="/resources/css/ccg-mobile-lite.css">
   <link rel="stylesheet" href="/resources/css/ccg-pwa.css">
+  <link rel="stylesheet" href="/resources/css/ccg-pwa-install-page.css">
+  <script src="/js/ccg-pwa-visible-install.js" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -187,46 +189,56 @@
 
   <main id="ccg-main-content" class="ccg-pwa-install-page" data-ccg-pwa-install-page>
     <section class="ccg-pwa-install-hero">
-      <img src="/resources/images/ccg-app-icon.svg" alt="" width="128" height="128" class="ccg-pwa-install-hero__icon">
+      <img src="/resources/images/ccg-app-icon-v2.svg" alt="" width="128" height="128" class="ccg-pwa-install-hero__icon">
       <div>
         <p class="ccg-pwa-install-hero__kicker">CCG WEB APP</p>
         <h1>Install Cheeky Commodore Gamer</h1>
-        <p>Add CCG to your phone, tablet or computer. It opens in its own app window and keeps a small public offline fallback available.</p>
+        <p>Install the web app to open CCG in its own window, or save a shortcut to open it in your browser.</p>
         <div class="ccg-pwa-install-actions">
-          <button type="button" class="ccg-btn ccg-btn--primary" data-ccg-pwa-install-action>Install CCG App</button>
-          <a class="ccg-btn ccg-btn--secondary" href="/home.html">Return Home</a>
+          <button type="button" class="ccg-btn ccg-btn--primary" data-ccg-pwa-install-action disabled>View install steps</button>
+          <a class="ccg-btn ccg-btn--secondary" href="/home.html">Open CCG</a>
         </div>
-        <p class="ccg-pwa-install-status" role="status" aria-live="polite" data-ccg-pwa-status>Checking this browser…</p>
+        <p class="ccg-pwa-install-status" role="status" aria-live="polite" data-ccg-pwa-status>Choose your browser below to see how to add CCG.</p>
+        <a class="ccg-pwa-help-link" href="#missing-install">No install option on your tablet?</a>
       </div>
     </section>
 
-    <section class="ccg-pwa-install-grid" aria-label="Installation instructions">
-      <article class="ccg-pwa-install-card">
-        <h2>Android — Chrome</h2>
+    <section class="ccg-pwa-install-grid" id="install-steps" tabindex="-1" aria-label="Installation instructions">
+      <article class="ccg-pwa-install-card" id="android-install" tabindex="-1">
+        <h2>Android phones and tablets</h2>
         <ol>
-          <li>Open CCG in Chrome.</li>
-          <li>Tap the three-dot menu.</li>
-          <li>Choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li>
-          <li>Confirm <strong>Install</strong>.</li>
+          <li>Open <a href="/home.html">CCG Home</a> in a normal Chrome tab.</li>
+          <li>Tap <strong>⋮</strong> beside the address bar. Look for <strong>Install and create shortcut</strong> or <strong>Add to Home screen</strong>.</li>
+          <li>Choose <strong>Install</strong> or <strong>Install app</strong> if offered, then confirm.</li>
         </ol>
+        <p><strong>Create shortcut</strong> saves a link that opens in Chrome. <strong>Download page</strong> only saves a copy of the page.</p>
       </article>
-      <article class="ccg-pwa-install-card">
-        <h2>Windows — Chrome or Edge</h2>
+      <article class="ccg-pwa-install-card" id="missing-install" tabindex="-1">
+        <h2>No install option in Chrome?</h2>
         <ol>
-          <li>Open this page in Chrome or Edge.</li>
-          <li>Use the install icon in the address bar, or open the browser menu.</li>
-          <li>Choose <strong>Install Cheeky Commodore Gamer</strong> or <strong>Install this site as an app</strong>.</li>
-          <li>Pin CCG to Start or the taskbar when offered.</li>
+          <li>Check your apps for <strong>CCG</strong> or <strong>Cheeky Commodore Gamer</strong> first.</li>
+          <li>On an Android tablet, try unticking <strong>Desktop site</strong> in <strong>⋮</strong>. Let the page reload and check the menu again.</li>
+          <li>Still missing? Press and hold <a href="/home.html">CCG Home</a>, copy the link and open it in Firefox for Android. Choose <strong>⋮ → Install</strong> if offered, then place the icon.</li>
         </ol>
+        <p>For quick access in Chrome, open <a href="/home.html">CCG Home</a> and tap the bookmark star. Find it again under <strong>⋮ → Bookmarks</strong>.</p>
       </article>
-      <article class="ccg-pwa-install-card">
+      <article class="ccg-pwa-install-card" id="apple-install" tabindex="-1">
         <h2>iPhone or iPad — Safari</h2>
         <ol>
-          <li>Open CCG in Safari.</li>
-          <li>Tap <strong>Share</strong>.</li>
-          <li>Choose <strong>Add to Home Screen</strong>.</li>
-          <li>Tap <strong>Add</strong>.</li>
+          <li>Open <a href="/home.html">CCG Home</a> in Safari and tap <strong>Share</strong>.</li>
+          <li>Choose <strong>Add to Home Screen</strong>. Tap <strong>View More</strong> first if needed.</li>
+          <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
         </ol>
+      </article>
+      <article class="ccg-pwa-install-card" id="desktop-install" tabindex="-1">
+        <h2>Windows — Chrome or Edge</h2>
+        <p>Open <a href="/home.html">CCG Home</a>. Use the install icon in the address bar if available, or try the browser menu.</p>
+        <p><strong>Chrome</strong> · ⋮ → Cast, save and share → Install page as app.</p>
+        <p><strong>Edge</strong> · … → More tools → Apps → Install this site as an app.</p>
+      </article>
+      <article class="ccg-pwa-install-card">
+        <h2>Updating CCG</h2>
+        <p>Open CCG while online. If you see <strong>CCG update ready</strong>, finish your game or save your work before choosing <strong>Reload now</strong>. Choose <strong>Later</strong> to keep playing.</p>
       </article>
       <article class="ccg-pwa-install-card">
         <h2>What remains online-only</h2>
@@ -234,7 +246,7 @@
       </article>
     </section>
 
-    <p class="ccg-pwa-install-note" data-ccg-pwa-install-note>The exact menu wording varies slightly by browser version.</p>
+    <p class="ccg-pwa-install-note" data-ccg-pwa-install-note>Your browser controls installation. If it offers neither an app nor a shortcut, you can still use CCG in a normal tab.</p>
   </main>
 
   <footer class="ccg-footer">

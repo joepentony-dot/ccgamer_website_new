@@ -1,3 +1,9 @@
+## 30 December 2026 · CCG web app on tablets (review only)
+
+The live help action repeated unavailable choices and disabled itself. Desktop site was ticked on the reported tablet, but the cause of the missing Chrome menu entry is unknown. Offer a reversible check, Firefox for Android and a home-page bookmark. Give the dedicated page sole use of its prompt, load the existing controller and styles directly, keep help reusable after cancellation or errors and distinguish acceptance from browser confirmation. No changes to navigation, cache policy, access or scoring. Service worker and existing assertion use provisional v382 together.
+
+Local Chromium 143, node tests/browser/ccg-install-tablet.cjs with CHROMIUM_PATH set, passed 360/768/1024/1440 including simulated prompt outcomes at 768. Local loopback check reported no manifest or installability errors, registered the service worker and followed the launch page to /home.html?source=pwa. node --check passed for both PWA scripts and the worker. node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11. No physical Android installation established. Before any future release, obtain authority, recheck main and cache pins, complete CI and independent reviews, and verify the actual device and deployed page. £0.
+
 ## 26 November 2026 — Omega refinement current ratings and hierarchy contract (BRANCH ONLY)
 
 - Actual #3209 head bc0e1eac: three failed workflows reflect intentional owner-approved old order assertions, not measured overlap/CLS: Fourthwall before community, Pulse before hero, responsive four-section order. Revise only those order requirements, retain all existing content, visibility, overlap and measured performance checks. Separate More menu timeout at 1440px remains unresolved; investigate independent current-head rerun and actual click readiness. Prior CLS failure not remeasured because source assertion stopped workflow.

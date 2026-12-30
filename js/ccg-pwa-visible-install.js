@@ -15,12 +15,13 @@
   const INSTALL_CSS = "/resources/css/ccg-pwa-install-page.css";
   const state = {
     deferredPrompt: null,
+    prompting: false,
     installed: false
   };
 
   function isStandalone() {
     return window.matchMedia?.("(display-mode: standalone)").matches
-      || window.matchMedia?.("(display-mode: fullscreen)").matches
+      || window.matchMedia?.("(display-mode: minimal-ui)").matches
       || window.navigator.standalone === true;
   }
 
@@ -45,8 +46,7 @@
   function statusNodes() {
     return {
       button: document.querySelector("[data-ccg-pwa-install-action]"),
-      status: document.querySelector("[data-ccg-pwa-status]"),
-      note: document.querySelector("[data-ccg-pwa-install-note]")
+      status: document.querySelector("[data-ccg-pwa-status]")
     };
   }
 
@@ -57,65 +57,60 @@
     if (button) button.disabled = disabled;
   }
 
-  function refreshInstallPage() {
+  function refreshInstallPage(message) {
     if (!document.querySelector("[data-ccg-pwa-install-page]")) return;
 
     if (state.installed || isStandalone()) {
-      setStatus("CCG is already installed and running as an app on this device.", "CCG App Installed", true);
-      return;
+      setStatus(state.installed ? "Your browser confirmed the installation. Look for CCG in your apps."
+        : "You’re using CCG in an app window.", "CCG App Installed", true);
+    } else if (state.prompting) {
+      setStatus("Confirm or cancel in your browser.", "Opening…", true);
+    } else if (state.deferredPrompt) {
+      setStatus("Your browser is ready. Select Install CCG App to confirm.", "Install CCG App");
+    } else {
+      setStatus(message || (isIosSafari()
+        ? "In Safari, use Share to add CCG to your Home Screen."
+        : "No install prompt here. Check the steps for your browser below."), "View install steps");
     }
+  }
 
-    if (state.deferredPrompt) {
-      setStatus("This browser is ready to install CCG.", "Install CCG App", false);
-      return;
-    }
-
-    if (isIosSafari()) {
-      setStatus("Use Safari's Share menu, then choose Add to Home Screen.", "Show iPhone/iPad Steps", false);
-      return;
-    }
-
-    setStatus("Use your browser menu if the native install button is not available yet.", "Show Installation Help", false);
+  function showSteps() {
+    // A tablet requesting the desktop site can look like a Linux computer.
+    // Keep all routes together when the browser does not identify the OS.
+    const agent = navigator.userAgent || "";
+    const target = isIosSafari() ? "apple-install"
+      : /Android/i.test(agent) ? "android-install"
+      : /Windows/i.test(agent) ? "desktop-install" : "install-steps";
+    const steps = document.getElementById(target) || document.querySelector(".ccg-pwa-install-grid");
+    steps?.focus({ preventScroll: true });
+    steps?.scrollIntoView({ block: "start" });
   }
 
   async function requestInstall() {
-    const { button, note } = statusNodes();
-
-    if (state.installed || isStandalone()) {
-      refreshInstallPage();
+    if (state.installed || isStandalone() || state.prompting) return;
+    const promptEvent = state.deferredPrompt;
+    if (!promptEvent) {
+      showSteps();
       return;
     }
 
-    if (state.deferredPrompt) {
-      const promptEvent = state.deferredPrompt;
-      if (button) {
-        button.disabled = true;
-        button.textContent = "Opening install prompt…";
-      }
-
-      try {
-        await promptEvent.prompt();
-        const choice = await promptEvent.userChoice;
-        state.deferredPrompt = null;
-        if (choice?.outcome === "accepted") {
-          setStatus("Installation accepted. CCG will appear with your other apps.", "Installing CCG…", true);
-        } else {
-          setStatus("Installation was cancelled. You can return here at any time.", "Install CCG App", false);
-        }
-      } catch (error) {
-        setStatus("The browser could not open its install prompt. Use the browser-menu instructions below.", "Show Installation Help", false);
-      }
-      return;
+    // Each prompt can be used only once, including on cancellation or error.
+    state.deferredPrompt = null;
+    state.prompting = true;
+    refreshInstallPage();
+    let message;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      message = choice?.outcome === "accepted"
+        ? "Request accepted. Check your apps for CCG."
+        : "Installation cancelled. You can still use CCG in your browser.";
+    } catch (error) {
+      message = "The prompt couldn’t open. Try the steps below or bookmark CCG Home.";
+    } finally {
+      state.prompting = false;
+      refreshInstallPage(message);
     }
-
-    if (isIosSafari()) {
-      setStatus("In Safari, tap Share and choose Add to Home Screen, then tap Add.", "Instructions Shown", true);
-      if (note) note.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-
-    setStatus("Open the browser menu and choose Install app, Install this site as an app, or Add to Home screen.", "Instructions Shown", true);
-    document.querySelector(".ccg-pwa-install-grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function bindInstallPage() {
@@ -132,6 +127,7 @@
   }
 
   window.addEventListener("beforeinstallprompt", (event) => {
+    if (typeof event.prompt !== "function" || state.installed || isStandalone()) return;
     event.preventDefault();
     state.deferredPrompt = event;
     refreshInstallPage();
@@ -145,7 +141,7 @@
 
   window.CCGPWAInstall = Object.freeze({
     requestInstall,
-    refresh: refreshInstallPage,
+    refresh: () => refreshInstallPage(),
     isInstalled: () => state.installed || isStandalone()
   });
 

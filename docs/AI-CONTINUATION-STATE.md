@@ -1,3 +1,7 @@
+## 30 December 2026 · Tablet web app installation (review only)
+
+The Android Chrome menu can lack both advertised routes. The installation page now offers working help without a prompt and distinguishes an app, shortcut and bookmark. See docs/ai-work/website-ux-audit-20261019.md. Provisional cache v382 on ae7269fcf60a. Keep out of the release queue. No review requests, merge or deployment authorised.
+
 ## 30 December 2026 · Mobile SCORE follow-up
 
 Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.

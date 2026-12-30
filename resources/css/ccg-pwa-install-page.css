@@ -122,3 +122,35 @@
     display: none !important;
   }
 }
+
+.ccg-pwa-install-card ol > li { list-style: decimal; }
+.ccg-pwa-install-card ol > li::marker {
+  color: var(--ccg-accent, #5ee7ff);
+  font-weight: 800;
+}
+.ccg-pwa-install-page :is(.ccg-pwa-install-card, .ccg-pwa-install-grid) {
+  scroll-margin-top: 8rem;
+}
+.ccg-pwa-install-card:target,
+.ccg-pwa-install-card:focus-visible {
+  outline: 2px solid var(--ccg-accent, #5ee7ff);
+  outline-offset: 3px;
+}
+.ccg-pwa-install-page :is(.ccg-pwa-install-card a, .ccg-pwa-help-link) {
+  color: var(--ccg-accent, #5ee7ff);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ccg-pwa-help-link {
+  display: inline-block;
+  padding: 14px 0;
+}
+.ccg-pwa-install-page :is(.ccg-pwa-install-card, .ccg-pwa-install-hero > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ccg-pwa-install-actions .ccg-btn {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}

@@ -259,6 +259,7 @@
 
   function scheduleInstallPanel(visits) {
     window.clearTimeout(state.installTimer);
+    if (document.querySelector("[data-ccg-pwa-install-page]")) return;
     if (visits < 2 || promptDismissed() || isStandalone() || isPrivateArea()) return;
     state.installTimer = window.setTimeout(showInstallPanel, INSTALL_DELAY);
   }
@@ -407,6 +408,8 @@
 
   function bindInstallEvents(visits) {
     window.addEventListener("beforeinstallprompt", (event) => {
+      // The dedicated page owns its one-use prompt, including cancellation.
+      if (document.querySelector("[data-ccg-pwa-install-page]")) return;
       event.preventDefault();
       state.deferredPrompt = event;
       scheduleInstallPanel(visits);
