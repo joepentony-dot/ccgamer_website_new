@@ -336,4 +336,58 @@ for(const kind of ['blocked','preferred','no-safe']){
   }
 }
 
+
+ // R517 generated-floor census: use the actual world, systems, progression
+ // and ammunition placement owners, not the hand-built small-room fixture.
+ // The topology check permits doors to be opened. It is deliberately not a
+ // claim that every route is immediately safe or unlocked in live gameplay.
+{
+  const source=read('game-play.js');
+  const code=[
+    'const window={addEventListener(){}};const setInterval=()=>0,clearInterval=()=>{};',
+    ...['config.js','world.js','progression.js','systems.js'].map(read),
+    'const C=window.CCG_CONFIG,W=window.CCGWorld,PGR=window.CCGProgression,SYS=window.CCGSystems;let host,world,run;',
+    take('r516ReserveReinforcementControls','spawnPuzzleAmbush',source),
+    take('r417NpcAt','r417BumpNpc',source),
+    take('r422ForbiddenLootCell','r423LocalLootCell',source),
+    read('v10-26-ammo-budget.js'),
+    `return {generate(seed,floor){
+      run=PGR.makeRun();run.floor=floor;run.seed=seed;
+      world=W.generate(seed);world.floor=floor;
+      host=W.createHostState(world);SYS.decorate(world,host,run);
+      const budget=window.CCGLostSizzlerAmmoBudgetV126.ensureAmmoPacks();
+      const footprint=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
+      for(const q of [world.start,world.exit,host.rescue])if(q)footprint.add(q.x+","+q.y);
+      const valid=item=>{const active=item.active;item.active=false;
+        try{return r429LootCellValid(item.x,item.y,footprint)}
+        finally{item.active=active}};
+      return {world,host,budget,valid};
+    }}`
+  ].join('\n');
+  const generated=new Function(code)();
+  let worlds=0,packs=0,reserves=0;
+  const key=q=>q.x+','+q.y;
+  for(let floor=1;floor<=15;floor++)for(let sample=0;sample<3;sample++){
+    const seed='R517-SAFETY-'+floor+'-'+sample;
+    const {world,host,budget,valid}=generated.generate(seed,floor);
+    const doors=new Set(host.doors.map(key)),seen=new Set([key(world.start)]),queue=[world.start];
+    for(let j=0;j<queue.length;j++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const x=queue[j].x+dx,y=queue[j].y+dy,k=x+','+y;
+      if(seen.has(k)||(world.map[y]?.[x]!==0&&!doors.has(k)))continue;
+      seen.add(k);queue.push({x,y});
+    }
+    const supplies=host.items.filter(q=>q.active&&(q.kind==='ammo'||q.kind==='mana'));
+    assert.equal(new Set(supplies.map(key)).size,supplies.length,seed+' duplicate cells');
+    assert.ok(budget.meetsAccuracyBudget,seed+' budget deficit');
+    assert.equal(budget.actualPacks,supplies.length,seed+' pack count');
+    for(const item of supplies){
+      assert.ok(seen.has(key(item)),seed+' disconnected '+item.id);
+      assert.ok(valid(item),seed+' unsafe '+item.id);
+    }
+    worlds++;packs+=supplies.length;reserves+=supplies.filter(q=>q.v130ReserveAmmo).length;
+  }
+  assert.equal(worlds,45);assert.ok(packs>0&&reserves>0,'exercise both kinds of ammunition');
+  console.log('Generated ammo safety:',worlds,'worlds,',packs,'packs,',reserves,'reserves');
+}
+
 console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');

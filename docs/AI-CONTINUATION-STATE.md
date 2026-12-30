@@ -1,3 +1,7 @@
+## 30 December 2026 · R517 generated ammunition census
+
+Added 45-world actual-source placement and budget coverage to the existing Solo ammo fixture: 763 packs including 18 reserves, zero unsafe/duplicate/disconnected topological placements or budget deficits. Isolated V8, not native Node or hosted gameplay. See docs/ai-work/dungeon-carnage-runtime.md. No release.
+
 ## 30 December 2026 · R517 objective reserve fallback
 
 Preserve f02ee2092b2 placement guards. If the objective rooms are full, use a free ordinary campaign room under the same footprint, never an optional or dedicated hazard room. Three isolated source-executed comparisons covered blocked, preferred and no-safe cases; native fixture and gameplay qualification remain outstanding. See docs/ai-work/dungeon-carnage-runtime.md. No release.
