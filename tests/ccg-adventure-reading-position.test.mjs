@@ -13,7 +13,7 @@ assert.ok(start>=0&&end>start,'Expected production alignment routine');
 const routine=source.slice(start,end);
 
 function harness({mobile=true,pinned=false}={}){
-  const callbacks=[],scrolls=[],root={style:{scrollBehavior:'smooth'}};
+  const callbacks=[],scrolls=[],root={style:Object.freeze({scrollBehavior:'smooth'})};
   const header={
     getBoundingClientRect:()=>({top:0,height:56})
   };
@@ -25,7 +25,12 @@ function harness({mobile=true,pinned=false}={}){
   const win={
     scrollY:1500,
     matchMedia:()=>({matches:mobile}),
-    scrollTo(_x,top){scrolls.push(top);this.scrollY=top;}
+    scrollTo({left,top,behavior}){
+      assert.equal(behavior,'instant');
+      assert.equal(left,0);
+      scrolls.push(top);
+      this.scrollY=top;
+    }
   };
   const doc={
     documentElement:root,
@@ -52,7 +57,7 @@ test('mobile choice places the story opening below a pinned header',()=>{
   const h=harness({mobile:true,pinned:true});
   runInNewContext("positionPageForReading('story')",h.context);
   assert.equal(h.win.scrollY,832); // 900 - (56 + 12)
-  assert.equal(h.root.style.scrollBehavior,'auto');
+  assert.equal(h.root.style.scrollBehavior,'smooth');
   h.pump();
   h.targets['.story-page'].absoluteTop=920; // viewport/layout adjustment
   h.pump();
@@ -73,7 +78,7 @@ test('Back accounts for phone browser controls changing the visible top without 
   h.pump();h.pump();
   assert.equal(h.win.scrollY,888);
 });
-test('rapid page turns restore the original scroll setting once',()=>{
+test('rapid page turns ignore stale callbacks without changing document scroll behaviour',()=>{
   const h=harness();
   runInNewContext("positionPageForReading('story')",h.context);
   h.targets['.story-page'].isConnected=false;
@@ -81,9 +86,9 @@ test('rapid page turns restore the original scroll setting once',()=>{
   next.getBoundingClientRect=()=>({top:next.absoluteTop-h.win.scrollY});
   h.targets['.story-page']=next;
   runInNewContext("positionPageForReading('story')",h.context);
-  assert.equal(h.root.style.scrollBehavior,'auto');
+  assert.equal(h.root.style.scrollBehavior,'smooth');
   h.pump(); // stale page callback is ignored, latest schedules final alignment
-  h.pump(); // latest restores initial value
+  h.pump(); // latest alone may align
   assert.equal(h.root.style.scrollBehavior,'smooth');
   assert.equal(h.win.scrollY,1108); // 1120 - 12, no header overlap
 });
@@ -97,4 +102,28 @@ test('desktop story opens at spread top; cover opens at its own top',()=>{
   assert.equal(h.win.scrollY,88);
   h.pump();h.pump();
   assert.equal(h.root.style.scrollBehavior,'smooth');
+});
+
+test('fresh cover measures the settled header on the next frame, then stops',()=>{
+  const h=harness();
+  let reads=0;
+  const cover=h.targets['.cover'];
+  const measure=cover.getBoundingClientRect;
+  cover.getBoundingClientRect=()=>{reads++;return measure();};
+  runInNewContext("positionPageForReading('cover',true)",h.context);
+  assert.equal(reads,0);
+  cover.absoluteTop=140;
+  h.pump();
+  assert.equal(h.win.scrollY,128);
+  h.pump();
+  assert.equal(reads,2);
+  assert.deepEqual(h.scrolls,[128]);
+  assert.equal(h.callbacks.length,0);
+});
+
+test('opening the book before the first frame cancels the pending cover scroll',()=>{
+  const h=harness();
+  runInNewContext("positionPageForReading('cover',true);positionPageForReading('story')",h.context);
+  h.pump();h.pump();
+  assert.deepEqual(h.scrolls,[888]);
 });

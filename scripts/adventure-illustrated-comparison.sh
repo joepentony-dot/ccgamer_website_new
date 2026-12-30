@@ -196,6 +196,8 @@ const {chromium}=require('playwright-core');
     await phone.goto(page.url(),{waitUntil:'domcontentloaded'});
     await phone.locator('.illustrated-cover.edition-art-ready').waitFor();
     await phone.waitForFunction(()=>performance.getEntriesByName('first-contentful-paint').length>0);
+    assert.equal(await phone.locator('.edition-cover-art').getAttribute('loading'),'eager',
+      'the shared image loader must leave the cover eager');
     const timing=await phone.evaluate(()=>{
       const fcp=performance.getEntriesByName('first-contentful-paint')[0]?.startTime;
       const started=performance.getEntriesByType('resource');
@@ -236,6 +238,23 @@ const {chromium}=require('playwright-core');
     await cold.addInitScript(()=>{
       window.bookClock=performance.mark('book-clock').startTime;
       window.bookEvents=[];
+      // Keep only numbers and fixed categories, never script URLs or trace data.
+      window.bookFrames=[];
+      if(PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')){
+        new PerformanceObserver(list=>{
+          for(const frame of list.getEntries()){
+            if(window.bookFrames.length>=40)break;
+            const work=frame.scripts.map(s=>{
+              const url=(s.sourceURL||'').split('?')[0];
+              const tag=url.endsWith('/ccg-global.js')?'site':url.endsWith('/ccg-choose-your-own-adventure.js')?'book':
+                url.endsWith('/choose-your-own-adventure/')?'inline':'other';
+              return [tag,Math.round(s.duration),Math.round(s.forcedStyleAndLayoutDuration||0)];
+            }).sort((a,b)=>b[1]-a[1]);
+            window.bookFrames.push([Math.round(frame.startTime),Math.round(frame.duration),
+              Math.round(frame.blockingDuration),work.slice(0,5)]);
+          }
+        }).observe({type:'long-animation-frame',buffered:true});
+      }
       new PerformanceObserver(list=>{
         for(const e of list.getEntries())window.bookEvents.push([
           e.element?.matches('.edition-cover-art')?'portrait':'other',e.loadTime,e.renderTime,e.size
@@ -249,6 +268,8 @@ const {chromium}=require('playwright-core');
     await cold.goto('http://127.0.0.1:8977/choose-your-own-adventure/',{waitUntil:'domcontentloaded'});
     await cold.locator('.illustrated-cover.edition-art-ready').waitFor();
     await cold.waitForFunction(()=>window.bookEvents.some(e=>e[0]==='portrait'),null,{timeout:3500}).catch(()=>{});
+    await cold.waitForLoadState('load');
+    await cold.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     const clock=await cold.evaluate(()=>{
       const loaded=performance.getEntriesByType('resource');
       const cover=loaded.filter(e=>e.name===document.querySelector('.edition-cover-art').currentSrc);
@@ -256,14 +277,19 @@ const {chromium}=require('playwright-core');
       return {mark:window.bookClock,requests:cover.length,download:cover[0]?.responseEnd,
         cssEnd:Math.max(0,...css.map(e=>e.responseEnd)),load:window.portraitLoaded,
         domReady:performance.getEntriesByType('navigation')[0].domContentLoadedEventStart,
-        candidates:window.bookEvents};
+        firstPaint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
+        frames:window.bookFrames,candidates:window.bookEvents};
     });
     const complete=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
     await cdp.send('Tracing.end');
     await complete;
     await cold.close();
     assert.equal(clock.requests,1,'cold phone should fetch one matching portrait');
-    console.log('COVER cold gzip 4x CPU, local network, ms',JSON.stringify(clock));
+    const {frames,...timings}=clock;
+    console.log('COVER cold gzip 4x CPU, local network, ms',JSON.stringify(timings));
+    const slow=frames.filter(([start,ms])=>start+ms>clock.firstPaint)
+      .sort((a,b)=>b[2]-a[2]).slice(0,6);
+    console.log('PHONE long frames crossing or after first paint [start,ms,blocking,script/source ms/forced layout ms]',JSON.stringify(slow));
     const origin=events.find(e=>e.name==='book-clock');
     const paint=clock.candidates.find(e=>e[0]==='portrait')?.[2];
     if(origin&&paint){
@@ -272,6 +298,11 @@ const {chromium}=require('playwright-core');
           (name!=='RunTask'||duration>=50))
         .sort((a,b)=>a[0]-b[0]);
       console.log('COVER before paint [start ms, event, duration ms, source]',JSON.stringify(rows.slice(0,55)));
+      const after=events.map(e=>[Math.round((e.ts-origin.ts)/1000+clock.mark),e.name,Math.round(e.dur/1000),e.tag])
+        .filter(([start,name,duration])=>start+duration>clock.firstPaint&&
+          (name==='RunTask'?duration>=50:['EvaluateScript','Layout','UpdateLayoutTree'].includes(name)))
+        .sort((a,b)=>a[0]-b[0]);
+      console.log('PHONE after first paint [start ms, event, duration ms, source]',JSON.stringify(after.slice(0,35)));
       // Decode events without an image URL cannot be attributed to the cover.
     }else console.log('COVER trace unavailable, no matching mark or portrait candidate');
   }finally{await browser.close();}

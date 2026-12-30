@@ -39,7 +39,7 @@ test('cover uses responsive local artwork and retains inline fallback and credit
   assert.match(cover,/src="\/resources\/images\/adventure\/cover.webp"/);
   assert.match(cover,/cover-480.webp 480w/);
   assert.match(cover,/width="960" height="1200"/);
-  assert.match(cover,/fetchpriority="high"/);
+  assert.match(cover,/loading="eager" fetchpriority="high"/);
   assert.ok(cover.includes('alt="'+ledger.cover.alt+'"'));
   assert.match(cover,/onload="this.hidden=false;this.parentElement.classList.add\('edition-art-ready'\)"/);
   assert.match(cover,/onerror="this.parentElement.classList.remove\('edition-art-ready'\);this.hidden=true"/);
