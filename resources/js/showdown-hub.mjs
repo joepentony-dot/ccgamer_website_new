@@ -53,7 +53,12 @@ export function validateHubSnapshot(x){
 export async function loadHubSnapshot({enabled=SHOWDOWN_HUB_ENABLED,fetcher=globalThis.fetch}={}){
  if(enabled!==true)return inactive();
  const r=await fetcher(SOURCE,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(5000)});
- if(!r.ok||!r.body||Number(r.headers.get('content-length'))>MAX_BYTES)fail();
+ if(!r.ok||!r.body||Number(r.headers.get('content-length'))>MAX_BYTES){
+  // Reject before reading, but release the response stream so an invalid
+  // or oversized response does not continue downloading in the background.
+  if(r.body)await r.body.cancel().catch(()=>{});
+  fail();
+ }
  const reader=r.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let size=0,json='';
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_BYTES)fail();json+=decoder.decode(value,{stream:true});}json+=decoder.decode();}
  finally{await reader.cancel().catch(()=>{});reader.releaseLock();}

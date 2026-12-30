@@ -152,3 +152,16 @@ test('audience opens the round with published voting even when an earlier round 
  renderHub(doc,{schemaVersion:1,status:'inactive'});
  assert.equal(select.children.length,0);assert.equal(select.onchange,null);
 });
+
+test('rejected HTTP responses and declared oversized streams are cancelled before reading',async()=>{
+ for(const scenario of [{ok:false,length:null},{ok:true,length:String(128*1024+1)},{ok:false,length:null,cancelReject:true}]){
+  let cancels=0,reads=0;
+  const fetcher=async()=>({
+   ok:scenario.ok,headers:{get:()=>scenario.length},
+   body:{cancel:async()=>{cancels++;if(scenario.cancelReject)throw new Error('cancel failed');},
+    getReader:()=>{reads++;throw new Error('unexpected body read');}}
+  });
+  await assert.rejects(loadHubSnapshot({enabled:true,fetcher}),/Invalid tournament snapshot/);
+  assert.equal(cancels,1);assert.equal(reads,0);
+ }
+});

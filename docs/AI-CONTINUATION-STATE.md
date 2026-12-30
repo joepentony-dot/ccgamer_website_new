@@ -1,4 +1,9 @@
 
+
+## 30 December 2026 · Showdown rejected response cleanup (BRANCH ONLY)
+
+On exact parent 6813457a48536e525593de1747ee0604fbc30c4a, the future fixed-path hub loader refused non-success HTTP responses and declared oversized bodies before acquiring a reader but never cancelled those response streams. Explicitly cancel rejected bodies before throwing; cancellation rejection does not replace the validation error. No response reads, extra requests, polling, data activation, cache pin, votes or production changes. Three actual-source isolated V8 fixture cases reproduced zero cancellation calls on the parent and passed on corrected source (9 assertions in new regression); native Node/browser and hosted qualification not performed. The hub remains source-disabled and media/backend/release gates remain. Preserve R515 then R516 then #3507 release priority. £0.
+
 ## 30 December 2026 · Showdown active voting round discovery
 
 Branch only: published voting rounds are now labelled and selected first on initial render even if an earlier round is unfinished. New actual-source isolated regression reproduced wrong R1 selection on 3dba396167e4 and passed 10 assertions after correction. No production release or voting change; retain R515 then R516 exclusive release sequence. See docs/ai-work/retro-gaming-showdown.md. £0.
