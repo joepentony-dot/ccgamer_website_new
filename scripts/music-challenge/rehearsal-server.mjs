@@ -8,8 +8,8 @@ import {createBroadcastProjection} from './broadcast-projection.mjs';
 const staticFiles=new Map([['/','index.html'],['/preview.css','../../music-challenge/practice.css'],
   ['/preview.mjs','preview.mjs'],['/fixture-signals.mjs','../../music-challenge/fixture-signals.mjs'],
   ['/session-client.mjs','session-client.mjs'],['/overlay','overlay.html'],['/overlay.css','overlay.css'],['/overlay.mjs','overlay.mjs'],
-  ...['index.html','practice.css','practice.mjs','engine.mjs','fixture-signals.mjs','release-config.mjs'].map(name=>['/music-challenge/'+name,'../../music-challenge/'+name]),
-  ['/music-challenge/','../../music-challenge/index.html']]);
+  ['/music-challenge/index.html','practice.html'],...['practice.css','practice.mjs','engine.mjs','fixture-signals.mjs','release-config.mjs'].map(name=>['/music-challenge/'+name,'../../music-challenge/'+name]),
+  ['/music-challenge/','practice.html']]);
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8'};
 const commands=new Map([['start',['requestId']],['resume',[]],['read',['sessionId']],
   ['cue',['sessionId','roundToken']],['answer',['sessionId','roundToken','choiceId']],['next',['sessionId','roundToken']],

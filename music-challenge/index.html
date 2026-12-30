@@ -3,37 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="CCG Music Challenge practice preview: identify original fictional sound signals. No ranked scores.">
+<meta name="description" content="Play five rounds of the CCG Music Challenge. Recognise a C64 or Amiga tune, name its game or guess who wrote it.">
 <title>Music Challenge | Cheeky Commodore Gamer</title>
 <link rel="stylesheet" href="./practice.css">
-<script type="module" src="./practice.mjs"></script>
+<script defer src="/js/ccg-game-music-player.js"></script>
+<script type="module" src="./soundtrack.mjs"></script>
 </head>
-<body>
+<body class="soundtrack">
 <main>
-<nav aria-label="Music navigation"><a class="hub-link" href="/music/">← Music Hub</a></nav>
+<nav aria-label="Music"><a class="hub-link" href="/music/">← Music Hub</a><span>FREE PLAY</span></nav>
 <header class="masthead">
 <div class="brand"><span class="spectrum" aria-hidden="true"></span> CHEEKY COMMODORE GAMER</div>
 <h1>Music Challenge</h1>
-<p>Guess the Game, Guess the Composer or Name That Year — learn six fictional signals and beat the clock.</p>
-<p class="notice">Free practice preview. Original test pulses, not actual game soundtracks. Scores are local and unranked.</p>
+<p>Five tunes. Fifteen seconds each. How many do you know?</p>
 </header>
-<p id="availability" role="status">Practice is not yet available on this website.</p>
-<section id="practice" hidden aria-labelledby="game-heading">
+<p id="availability" role="status">Music Challenge is currently closed.</p>
+<section id="quiz" hidden aria-label="Music Challenge">
 <div class="layout">
-<section class="game">
-<div class="game-head"><h2 id="game-heading">Five-round challenge</h2><span class="practice-tag">Unranked practice</span></div>
-<fieldset class="modes"><legend>Challenge mode</legend><label><input type="radio" name="mode" id="mode-game" value="game" checked> Guess the Game</label><label><input type="radio" name="mode" id="mode-composer" value="composer"> Guess the Composer</label><label><input type="radio" name="mode" id="mode-year" value="year"> Name That Year</label></fieldset>
-<div class="stats"><span id="round">Round — / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
+<section class="game" aria-label="Play">
+<fieldset class="modes" id="modes"><legend>Choose a challenge</legend>
+<label><input type="radio" name="mode" value="game" checked>Guess the Game</label>
+<label><input type="radio" name="mode" value="system">C64 or Amiga?</label>
+<label><input type="radio" name="mode" value="composer">Name the Composer</label>
+<label><input type="radio" name="mode" value="year">Name That Year</label>
+</fieldset>
+<div class="stats"><span id="round">Round – / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
 <progress id="timer" max="15000" value="15000" aria-label="Time remaining"></progress>
-<div class="signal-panel"><p id="status" role="status">Learn the signals, then start when ready.</p></div>
-<div class="controls"><button id="start">Start challenge</button><button id="replay" disabled>Replay signal</button><button id="hint" disabled>Show text cue</button><button id="next" disabled>Next round</button></div>
+<div class="signal-panel"><div class="signal-bars" aria-hidden="true"></div><p id="status" role="status">Turn up your sound and press start.</p></div>
 <div id="answers" class="grid" aria-label="Answer choices"></div>
-</section>
-<aside class="samples-panel"><h2>Signal library</h2><p>Practise each fictional game, composer or release year’s pulse count before the challenge.</p><div id="samples" class="grid"></div></aside>
+<div class="controls">
+<button id="start">Start challenge</button><button id="replay" hidden>Replay clip</button>
+<button id="hint" hidden>Show clue</button><button id="next" hidden>Next round</button>
+<button id="retry" hidden>Try again</button><button id="swap" hidden>Different tune</button><button id="reset" hidden>New game</button>
 </div>
 </section>
-<noscript>JavaScript is required for the practice challenge.</noscript>
+<aside class="samples-panel" aria-label="Results"><h2>Track list</h2>
+<p id="guide">Each answer reveals the game and composer. Score 100 points for a correct answer and a bonus for speed. Replaying keeps the clock running.</p>
+<ol id="history"></ol><p class="notice">Practice scores stay on this page.</p>
+</aside>
+</div>
+</section>
+<noscript>Enable JavaScript to play.</noscript>
 </main>
 </body>
 </html>

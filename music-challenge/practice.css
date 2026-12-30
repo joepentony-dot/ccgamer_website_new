@@ -51,3 +51,47 @@ button[data-chosen=true]:not([data-correct=true]){background:#632f3e;border-colo
 .hub-link{display:inline-flex;align-items:center;min-height:44px;color:var(--cyan);font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .hub-link:focus-visible{outline:3px solid var(--cyan);outline-offset:4px}
 [hidden]{display:none!important}
+
+/* Website soundtrack edition */
+.soundtrack main{max-width:1010px}
+.soundtrack nav{display:flex;justify-content:space-between;align-items:center}
+.soundtrack nav span{font:700 .75rem monospace;letter-spacing:.12em;color:#9bffce}
+.soundtrack .masthead{padding-top:.6rem}
+.soundtrack h1{font-size:clamp(1.8rem,6vw,3.75rem)}
+.soundtrack .modes{margin-top:0}
+.soundtrack .modes label:has(input:checked){box-shadow:inset 3px 0 var(--cyan)}
+.soundtrack .signal-panel{min-height:104px;margin:10px 0}
+.soundtrack .signal-bars{height:30px;overflow:hidden;gap:clamp(1px,.6vw,5px)}
+.soundtrack .signal-bars i{background:linear-gradient(#93ffe2,#679cff);transform:scaleY(.28);transform-origin:50% 100%}
+.soundtrack .signal-bars.on i{transform:scaleY(.86)}
+@media(prefers-reduced-motion:no-preference){
+  .soundtrack .signal-bars.on i{animation:sid-meter .48s ease-in-out infinite alternate;animation-delay:var(--offset)}
+  @keyframes sid-meter{from{transform:scaleY(.18)}to{transform:scaleY(1)}}
+}
+.soundtrack #answers{min-height:0;margin:0 0 12px}
+.soundtrack #answers:empty{display:none}
+.soundtrack #answers button{overflow-wrap:anywhere}
+.soundtrack #start,.soundtrack #next{grid-column:1/-1;background:linear-gradient(110deg,#7bf1e6,#98bfff);border-color:var(--cyan);font-size:1rem}
+.soundtrack #history{padding:0;list-style-position:inside;margin:.75rem 0}
+.soundtrack #history li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.soundtrack #history a{color:var(--cyan);font-weight:700;text-underline-offset:3px}
+.soundtrack #history small{display:block;color:#bfc9e1;margin-top:3px}
+.soundtrack #reset{color:#c0cce8;background:transparent}
+@media(max-width:760px){
+  .soundtrack main{padding:10px 14px}
+  .soundtrack .masthead{padding:5px 0 12px}
+  .soundtrack .masthead p,.soundtrack .modes label{font-size:.85rem}
+  .soundtrack .modes,.soundtrack #answers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .soundtrack .modes label,.soundtrack #answers button{padding:8px 6px}
+  .soundtrack .brand{font-size:.65rem}
+  .soundtrack .signal-panel{padding:8px;min-height:86px}
+  .soundtrack .game{scroll-margin-top:10px}
+}
+@media(max-height:500px) and (min-width:550px){
+  .soundtrack .layout{grid-template-columns:1fr}
+  .soundtrack .game{padding:10px}
+  .soundtrack .signal-bars{display:none}
+  .soundtrack #status{min-height:1.5em}
+  .soundtrack .signal-panel{min-height:0;padding:6px;margin:6px 0}
+  .soundtrack #answers button{min-height:44px}
+}

@@ -18,6 +18,8 @@ def asset(path):
     if not path.startswith(PREFIX):
         return None
     name = path[len(PREFIX):] or "index.html"
+    if name == "index.html":
+        return ROOT.parent / "scripts" / "music-challenge" / "practice.html"
     return ROOT / name if name in FILES else None
 
 
@@ -117,6 +119,95 @@ def check_locked_origin(browser):
     print("Canonical HTTPS origin remains default-off even with unlock query PASS")
 
 
+def check_soundtrack(browser):
+    # Serve the candidate under the canonical origin without deploying it.
+    # Real R2 media only on the Music Challenge PR. Other CI runs use in-memory
+    # audio and never ask Cloudflare for music.
+    import io
+    import os
+    import wave
+    import json
+    import subprocess
+    subprocess.run(["node", "scripts/music-challenge/build-stream-set.mjs", "--check"], check=True)
+    tracks = json.loads(subprocess.check_output([
+        "node", "--input-type=module", "-e",
+        "import {tracks,grants} from './music-challenge/tracks.mjs';"
+        "import {approved} from './music-challenge/stream-access.mjs';"
+        "console.log(JSON.stringify(tracks.filter(t=>approved(t,grants))))"
+    ], text=True))
+    host = "www.cheekycommodoregamer.co.uk"
+    r2 = "pub-2f6ac7261f6347f59524930d84e71a92.r2.dev"
+    by_path = {"/" + t["slug"] + ".mp3": t for t in tracks}
+    live = os.getenv("GITHUB_REF") == "refs/pull/3460/merge"
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setparams((1, 2, 16000, 0, "NONE", ""))
+        w.writeframes(bytes(32000))
+    for width in [390, 1280]:
+        page = browser.new_page(viewport={"width": width, "height": 850})
+        errors, unexpected, media, machines = [], [], [], set()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        def route_candidate(route):
+            url = urlsplit(route.request.url)
+            path = url.path
+            if url.scheme == "https" and route.request.method == "GET":
+                if url.netloc == host:
+                    if path == "/js/ccg-game-music-player.js":
+                        file = ROOT.parent / "js" / "ccg-game-music-player.js"
+                    elif path.startswith(PREFIX) and (path[len(PREFIX):] or "index.html") in {
+                        "index.html", "engine.mjs", "fixture-signals.mjs", "release-config.mjs",
+                        "player.mjs", "tracks.mjs", "soundtrack.mjs", "practice.css", "stream-access.mjs"
+                    }:
+                        file = ROOT / (path[len(PREFIX):] or "index.html")
+                    else:
+                        file = None
+                    if file:
+                        route.fulfill(body=file.read_bytes(), status=200, content_type=TYPES[file.suffix])
+                        return
+                if url.netloc == r2 and path in by_path and not url.query and route.request.resource_type == "media":
+                    media.append(by_path[path])
+                    if width == 390 and live:
+                        route.continue_()
+                    elif width == 1280 and len(media) == 1:
+                        route.abort()
+                    else:
+                        route.fulfill(status=200, body=buf.getvalue(), content_type="audio/wav")
+                    return
+            unexpected.append(route.request.url)
+            route.abort()
+        page.route("**/*", route_candidate)
+        page.goto("https://" + host + PREFIX)
+        expect(page.locator("#quiz")).to_be_visible()
+        assert not media
+        if width == 1280:
+            page.get_by_role("radio", name="C64 or Amiga?").check()
+        page.locator("#start").click()
+        if width == 1280:
+            expect(page.locator("#swap")).to_be_visible(timeout=10000)
+            expect(page.locator("#time")).to_have_text("15s")
+            page.locator("#swap").click()
+        seen = set()
+        for n in range(5):
+            expect(page.locator("#answers button")).to_have_count(4 if width == 390 else 2, timeout=10000)
+            t = media[-1]
+            assert t["slug"] not in seen
+            seen.add(t["slug"])
+            machines.add(t["system"])
+            if live and width == 390:
+                print("R2 playback started", t["system"], t["slug"], flush=True)
+            page.locator("#answers").get_by_role("button", name=t["title" if width == 390 else "system"], exact=True).click()
+            expect(page.locator("#status")).to_contain_text("Correct!")
+            expect(page.locator("#history li")).to_have_count(n+1)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.locator("#next").click()
+        assert machines == {"C64", "AMIGA"}
+        expect(page.locator("#status")).to_contain_text("5 out of 5")
+        assert not errors and not unexpected, (errors, unexpected)
+        assert not page.context.cookies()
+        page.close()
+        print(f"{width}px soundtrack quiz, both platforms, five unique rounds PASS")
+
+
 def main():
     binary = shutil.which("google-chrome") or shutil.which("chromium")
     assert binary, "System Chromium unavailable"
@@ -135,6 +226,7 @@ def main():
                     finally:
                         page.close()
                 check_locked_origin(browser)
+                check_soundtrack(browser)
             finally:
                 browser.close()
     finally:

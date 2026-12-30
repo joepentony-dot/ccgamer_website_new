@@ -5,3 +5,8 @@ export function practiceAvailable({hostname,protocol}){
   return (hostname==='127.0.0.1'&&protocol==='http:')||
     (PUBLIC_PRACTICE_ENABLED&&hostname==='www.cheekycommodoregamer.co.uk'&&protocol==='https:');
 }
+
+export const PUBLIC_SOUNDTRACK_ENABLED=true;
+export function soundtrackAvailable(location){
+  return PUBLIC_SOUNDTRACK_ENABLED && location.origin==='https://www.cheekycommodoregamer.co.uk';
+}
