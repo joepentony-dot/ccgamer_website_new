@@ -111,6 +111,7 @@ async function check(browser, width, height, scale, failCover = false) {
     }
     await page.locator('.illustrated-cover.edition-art-ready').waitFor();
     await settled(page);
+    assert.equal(await page.locator('body > nav[data-ccg-engagement-breadcrumbs] a[href="/home.html"]').count(),1);
     assert.equal(fetched.length,1,'only one cover, no scene preloads');
     const cover = page.locator('.edition-cover-art');
     await cover.evaluate(i=>i.decode());

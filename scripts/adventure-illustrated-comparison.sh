@@ -89,7 +89,12 @@ const {chromium}=require('playwright-core');
     await page.locator('.illustrated-cover.edition-art-ready').waitFor();
     await page.waitForLoadState('networkidle',{timeout:12000}).catch(()=>{});
     console.log('GEOMETRY ms, scroll, header, app, mast, cover, visual, copy',await page.evaluate(()=>JSON.stringify(window.geometry)));
-    console.log('STYLES',await page.evaluate(()=>JSON.stringify(Array.from(document.styleSheets,s=>s.href&&new URL(s.href).pathname))));
+    const assert=require('node:assert/strict');
+    assert.equal(await page.locator('nav[data-ccg-engagement-breadcrumbs]').count(),1);
+    assert.equal(await page.locator('main.cover nav[data-ccg-engagement-breadcrumbs]').count(),0);
+    const art=await page.locator('.illustrated-cover').boundingBox(), copy=await page.locator('.cover-content').boundingBox();
+    assert.ok(art.x+art.width<=copy.x+1 && Math.abs(art.y-copy.y)<1,'shared shell split cover across two rows');
+    console.log('PASS staged header, single breadcrumb and side-by-side cover');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 NODE
