@@ -1,3 +1,7 @@
+## 30 December 2026 · Resolve R516 qualification conflict
+
+No Actions workflows were created on 8f0ef70665 while GitHub reported a merge conflict. Only docs/AI-CONTINUATION-STATE.md overlapped R516. Preserved both additions and the shared history once. The 22 other branch paths retain their exact contents. No runtime or test changes in the reconciliation. Recheck the branch status, hosted workflows and independent reviews. Keep in draft, preserve private recovery, dispatch pause and separate deployment approval. No sends.
+
 # Announcement release preflight and rollback handoff — 27 December 2026
 
 Status: source-only preparation, no production authority. Existing qualified draft #3462 stays pinned to e9934a7b8e61a1ddd7ec4fc8e5749c5de141e1be (7/7 hosted, independent review 8106835121, 35/35 Node and 18/18 disposable PostgreSQL groups per 8108026755). Do not merge this detached document checkpoint or apply SQL on the strength of these read-only checks.
