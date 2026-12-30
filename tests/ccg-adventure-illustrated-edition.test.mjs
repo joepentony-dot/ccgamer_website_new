@@ -155,3 +155,24 @@ test('archival photographs sit outside the new paintings without changing the fa
     assert.deepEqual(sources(current),sources(original));
   }
 });
+
+test('the shop and teasing choices retain separate illustrations, photographs and saved progress',()=>{
+  const p=fixture();
+  p.go(0);
+  assert.equal(p.state().current,'s002');
+  const before=JSON.stringify(p.state());
+  for(const [choice,id] of ['s005','s006'].entries()){
+    p.go(choice);
+    const page=p.currentPage();
+    assert.equal(JSON.parse(p.storage.get('ccg-gamebook-c64-1983-v2')).current,id);
+    assert.deepEqual([...page.matchAll(/class="edition-scene-art" src="([^"]+)"/g)].map(m=>m[1]),['/resources/images/adventure/scenes/'+id+'.webp']);
+    assert.ok(page.includes('/scenes/'+id+'-480.webp 480w'));
+    if(id==='s005'){
+      const art=p.artSection(story[id],id);
+      for(const key of ['c64','spectrum'])assert.ok(art.includes(p.photos[key].src));
+    }
+    p.back();
+    assert.equal(JSON.stringify(p.state()),before);
+    assert.match(p.currentPage(),/scenes\/s002\.webp/);
+  }
+});

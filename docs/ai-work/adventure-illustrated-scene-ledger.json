@@ -84,9 +84,15 @@
       "title": "The computer shop",
       "theme": "shop",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Period computer shop comparison: C64 breadbin dark keyboard and black rubber-key Spectrum displayed side by side; salesman and two brothers.",
-      "plannedPath": "resources/images/adventure/scenes/s005.webp"
+      "plannedPath": "resources/images/adventure/scenes/s005.webp",
+      "alt": "The younger boy turns towards the computer shop salesman as his brother smiles beside him.",
+      "artBytes": {
+        "large": 94410,
+        "small": 33646
+      },
+      "visualReview": "Scene framed above the demonstration table. The original separate C64 and Spectrum photographs show the two machines. Owner review pending."
     },
     {
       "id": "s006",
@@ -95,9 +101,15 @@
       "title": "An early lesson about older brothers",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Older brother teasing the younger one in family living room; magazine and sweets; expressive natural poses, no computer owned.",
-      "plannedPath": "resources/images/adventure/scenes/s006.webp"
+      "plannedPath": "resources/images/adventure/scenes/s006.webp",
+      "alt": "The younger brother laughs on the carpet while his older brother watches him with a sly smile.",
+      "artBytes": {
+        "large": 122010,
+        "small": 42342
+      },
+      "visualReview": "Same sitting room and clothing as s001 and s002, before either brother owns a computer. Owner review pending."
     },
     {
       "id": "s008",

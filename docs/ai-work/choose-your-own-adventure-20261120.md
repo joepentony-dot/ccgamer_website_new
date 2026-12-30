@@ -1,3 +1,9 @@
+## 30 December 2026 · The computer shop and Mr Calculator
+
+Illustrated edition on 6842864b70. Original s005 and s006 portraits in context, with 960×720 and 480×360 WebP versions. Four new files total 292,408 bytes. The shop view shows the boys and salesman above the counter. Original C64 and Spectrum photo cards remain separate. Six of 130 scenes integrated. Continue at s008 in ledger order. All 26 ending pictures remain among the 124 queued. Separate cover unchanged.
+
+Inspected source art and mobile variants. ImageMagick identify confirmed all four dimensions. Node syntax and node --test tests/ccg-adventure-illustrated-edition.test.mjs passed 12/12 including both choices, archive photo references, saved progress and return to s002. Story HTML unchanged. Current checkout lacks a working Chromium executable. Verify these new scenes on mobile and desktop before acceptance. Preserve previous evidence, pending external photo, cover, remaining artwork, performance, cache, review and release requirements. Branch only, no deployment or spend.
+
 ## 30 December 2026 · Illustrated opening choices
 
 Continued feature/adventure-illustrated-edition-20261228 from 76be218def. Added original magazine discussion s002 and playground debate s004, each 960×720 and 480×360 WebP. Total additional 345,230 bytes. Preserved s001, s003, cover, story HTML and save keys. Ledger now 4/130 integrated, 126 queued including 26 endings. Desktop hardware cards covered parts of the paintings, so illustrated spreads now put them below the image. Mobile retains its story-first strip. The fallback remains available. No changes to shared files outside the continuation log.

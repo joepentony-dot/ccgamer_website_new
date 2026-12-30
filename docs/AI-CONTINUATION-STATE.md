@@ -1,3 +1,7 @@
+## 30 December 2026 · Illustrated Adventure branch
+
+Shop and teasing scenes s005 and s006 bring this branch to six illustrated scenes. Remaining 124 include all 26 endings. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
+
 ## 30 December 2026 · Adventure illustrated edition branch
 
 Opening choices s001–s004 now have original art on this branch. See docs/ai-work/choose-your-own-adventure-20261120.md and the scene ledger for evidence and remaining 126 scenes. Main and public cache unchanged. No release.

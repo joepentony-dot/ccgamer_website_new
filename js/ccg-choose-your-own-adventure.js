@@ -91,7 +91,7 @@ function scenePhotoCodes(scene){
 }
 // Only reviewed, locally present scene assets belong in this registry.
  // Queued scenes keep the existing illustrations without speculative requests.
-const SCENE_ART=Object.freeze({"s001":"A younger brother in a navy jumper looks towards his older brother in the doorway of their 1983 sitting room.","s002":"An older brother points to a magazine while his sceptical younger brother holds a sweet wrapper.","s003":"A boy unfolds a space-themed poster in a 1980s newsagent while the shopkeeper watches.","s004":"A schoolboy stands between two classmates debating computers in a Lancashire playground."});
+const SCENE_ART=Object.freeze({"s001":"A younger brother in a navy jumper looks towards his older brother in the doorway of their 1983 sitting room.","s002":"An older brother points to a magazine while his sceptical younger brother holds a sweet wrapper.","s003":"A boy unfolds a space-themed poster in a 1980s newsagent while the shopkeeper watches.","s004":"A schoolboy stands between two classmates debating computers in a Lancashire playground.","s005":"The younger boy turns towards the computer shop salesman as his brother smiles beside him.","s006":"The younger brother laughs on the carpet while his older brother watches him with a sly smile."});
 function sceneArtAlt(id){
   if(!/^(?:s\d{3}|e\d{2})$/.test(id)||!Object.hasOwn(STORY,id)||!Object.hasOwn(SCENE_ART,id))return '';
   const alt=SCENE_ART[id];
