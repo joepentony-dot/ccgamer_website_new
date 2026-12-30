@@ -3825,3 +3825,91 @@ Preserve the reviewed R510 source from 1834155e9f, combine the shared records an
 ## 29 December 2026 · Community ratings and reviews
 
 Candidate on fix/community-ratings-reviews-20261229, based on 5a2d240191. Three votes required for a chart position. See [community workstream](ai-work/single-game-community-uta-2026-09-22.md). Coordinate service-worker cache and exact test pin with #3489 before release. No deployment or live member writes.
+
+## 30 December 2026 · Music Challenge website playback candidate (#3460)
+
+Owner confirmed composition and recording permission for short clips of all existing hosted C64 and Amiga tracks in the public website quiz. Owner requested the first playable website release as soon as cleared at £0. Website streams only. No YouTube, livestream, ranking, downloads or account writes. The website streams the first eight seconds via the existing game-page Cloudflare R2 helper on demand. No MP3 copied into the repo. The local WAV and synthetic session paths remain separate. Scope is limited to 20 explicit catalogue matches in scripts/music-challenge/rights-ledger.json, ten per platform. The one-year review cutoff is an internal recheck date, not an asserted licence expiry. Revoke by updating that ledger and regenerating with node scripts/music-challenge/build-stream-set.mjs before release.
+
+The previous head 4e89f15675 passed 14 PR workflows and both reviews. New candidate adds the Music Hub link and generator source, four practice modes, five distinct tracks, a clock starting on playback, failed-track replacement and unranked results. Node v24 ran 26 focused stream/engine/mode/site/audio tests successfully before the final stream configuration, then 9/9 stream cases including replacement and current launch coverage. Catalogue --check, generator syntax and browser harness compilation passed. Local Chromium binary missing. Require the existing Site Safety browser step (including a five-track R2 playback sample on this PR), current-head CI, code and security reviews, main/cache coordination and post-release verification. No duplicate workflow or schedule. Base 9b49536ea4 at preparation, paired cache candidate v379. Do not infer deployment from this entry.
+
+## 30 December 2026 · Hosted browser qualification and bounded cue replay
+
+On exact #3460 head 7442fdd76703e2ed87eef22eea2a82026abdaca8, all 14 hosted PR workflows succeeded, including Site Safety job 162935307605 step "Verify first Music Challenge practice in native Chromium". Independent reviews and threads were empty at inspection. Main 9b49536ea40e6ea0013f5cd5992257d98a06711f, branch zero behind. No release or flag authority.
+
+A distinct follow-up was reproduced against the actual controller and engine with a simulated DOM, clock and delayed audio resume: at 50ms remaining the old controller scheduled five oscillators even though the first full pulse alone needs 160ms. Require the complete scheduled signal duration to fit after the post-resume deadline check; otherwise offer the existing text cue. Original simulated case scheduled five late pulses; corrected case scheduled zero, text cue remained available, expiry awarded zero, and next round audio worked. Expanded the existing audio lifecycle Node regression to cover this case. Full Node test file and fresh native/hosted qualification not executed on this new candidate. Keep the green prior head's evidence separate from the changed candidate. No real soundtrack, rights, rank, account, production cache, release flag, scores or permissions changed. £0.
+
+## 30 December 2026 · Music Challenge integration on accepted Arena main
+
+Reconciled detached 3f61ef5a5497902e6fb0d9fbfd8bed851c91833c with actual 9b49536ea40e6ea0013f5cd5992257d98a06711f (#3504, all ten push workflows successful). Owner handoff reports Paradroid and Dropzone opened 29 Dec 23:55 GMT; do not repeat any activation. Preserve main's complete continuation log and Arena boot test, increment paired code cache v378 to provisional v379 for this draft only. Music Challenge remains default-off, fictional fixtures only; no audio rights or ranking activation, no real scores/accounts, no new schedule or production release. Prior local test results preserved; native hosted qualification and review still required. £0.
+
+## 29 December 2026 · Music Challenge delayed WebAudio correction (detached)
+
+New exact-controller regression reproduced audio starting after deadline with a stalled timer; fixed with fresh clock validation on resume. Node 22.16.0 focused fail-before/pass-after and syntax passed. Native Chromium 144 blocked by environment navigation policy, hosted browser still required. No real audio, public flag, score, cache or branch change. #3504 merged 9b49536e with 10/10 push workflows green; interactive activation owner retained. See docs/ai-work/music-challenge.md.
+
+## 29 December 2026 · Music Challenge Name That Year (detached)
+
+Extended 3842966ab4f253486974be296f50262407760440 with third fictional practice mode across existing website, rehearsal and local overlay. 195 isolated engine/controller assertions passed; full Node, hosted native browser, OBS and independent review remain pending. No public release flag, rights, account, score or cache change. Arena #3504 owns next production release. Reconcile accepted main and both cache pins before advancing #3460. See docs/ai-work/music-challenge.md.
+
+## 29 December 2026 · Music Challenge website practice composer mode
+
+Detached successor of 51b54e9a4c98e2691d473b6d1551731200134db6 extends existing default-off practice UI with fictional composer mode and mode-lock/restart checks. 93 simulated DOM assertions passed; full Node and Chromium qualification remain pending. No public flag or real audio change. See docs/ai-work/music-challenge.md. Arena #3504 retains release ownership; do not advance this branch or reserve cache until current accepted main is reconciled.
+
+## 29 December 2026 · Music Challenge numeric cache repair (detached candidate, #3460)
+
+Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflows; Site Safety job 160508818676 and Installable PWA job 160508818353 both reject the nonnumeric v358-music-challenge-3460 suffix. Prepared against actual merged main e52cc6118cb29da356dadc178839605d7408806a (v376): retain its worker and paired Arena assertion, changing only the namespace literal to provisional v377 in both. Both exact logged regex predicates reject the old string and accept the replacement; complete tests and native browser still pending. Main workflow matches the old base, retain the feature's existing browser step; both continuation histories retained. This is a detached candidate, NOT a reserved cache version or release. Ko-fi #3422 has the next shared slot and its own v377; reconcile the actual accepted main and recalculate both pins before any branch advancement, then run all required CI and independent reviews. No public audio or ranked release, no new schedule or expenditure.
+
+## 26 December 2026 — Music Challenge cache and hosted native qualification (draft #3460)
+
+- Prior head 4ce20cdc63e90f5d27a02f6edf67d465e24d9bff: five workflows passed, Public Code Cache Version failed; no independent review. Main 765278d21a62f1de91d71e73fc5d40231c2cabba unchanged. Unique draft cache namespace 2026-12-26-public-code-v358-music-challenge-3460, guard unchanged and locally passes. Master Control must reconcile shared namespace on fresh main before release. Added candidate-specific real browser test to existing Site Safety workflow with same already-installed Playwright/system Chromium, no new workflow/schedule/runner or paid service. 83/83 Node tests and syntax pass, local Chromium binary still unavailable; hosted browser result pending. Public release disabled, no actual soundtrack/score writes or deployment. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge website practice candidate (draft #3460)
+
+- Owner prioritises first playable website release. Previous head 0f822f94f76d9b934996e0a14a066ced8d57d153 six CI workflows passed, no independent review. Main 765278d21a62f1de91d71e73fc5d40231c2cabba unchanged. Added static /music-challenge/ candidate with shared original fixture engine/signals, five rounds, local unranked scores and replay/text fallback; no audio assets, network, account, receipt or rank endpoints. Public flag false and noindex; hub untouched. 83/83 local Node tests and syntax pass, actual HTTP/DOM controller flow; native Chromium missing, independent review and fresh CI/capacity/shell checks and Master Control coordination required before enabling. No published audio, live unlock, new workflow/schedule or expenditure. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge private operator preflight (draft #3460)
+
+- Prior head c0233a9 had six successful hosted workflows, no independent review. Reconciled main 765278d21a62f1de91d71e73fc5d40231c2cabba with merge 62b051cb662c8c3c9aaaa9008ab3584f02288ff0, preserved Arena changes and both checkpoint histories. Implemented private offline operator CLI for authorised digest-named PCM WAV files, bounded reads and fail-closed metadata, hash, duration checks. 80/80 Node tests and syntax pass, temporary synthetic data removed. Empty actual ledger, browser/OBS and backend qualification still outstanding. Keep draft; no public audio/scoring, new infrastructure, schedule or spend. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge offline audio byte preflight (draft #3460)
+
+- Fresh main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Offline verification of explicitly provided local bytes, scope/time/revocation, exact digest, strict canonical PCM WAV frame duration. 77/77 local Node tests and syntax pass using synthetic silence/test samples. Existing ledger remains empty; no approved game music, playback or public release. Prior Lighthouse workflow passed, five pending; independent review, browser/OBS, actual backend coordination remain. No infrastructure/schedule or expenditure. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge local stream overlay (draft #3460)
+
+- Same feature branch; local browser-source style silent read-only overlay, five-minute host-controlled capability, no answer identifiers/cue/receipt or viewer-driven score/round changes. 71/71 local Node tests and syntax checks pass. Native browser unavailable (missing Chromium binary), actual OBS/Streamer.bot unverified, no independent release approval/CI, no real soundtrack approvals or live scoring. Main unchanged at 1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5. Retain all production gates, no additional workflows/schedules/paid expenditure. See docs/ai-work/music-challenge.md.
+
+## 26 December 2026 — Music Challenge second mode and responsive presentation (draft #3460)
+
+- Same draft, prior head `cbb235607bd9609649157b2d55469c737b3a51b5`, current main unchanged. Guess the Composer fictional fixture mode with authoritative session-bound selection, retro responsive loopback UI, mode switching and 68/68 Node tests. Native browser remains unavailable; no real audio, rank, public layout, route, database or schedule. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge private rank admission rehearsal (draft #3460)
+
+- Same draft, reconciled via merge parent with storage-qualified main `1dcc3ddfbb8e6761d7ba4bdf8235a30237fe74b5`; all non-overlapping changes retained. Separate synthetic-only SQLite admission transaction, exact existing-member/qualification binding, atomic retry/evidence-replay protection and private best-score Top 10 with shared ties. 63/63 combined Node tests including independent worker race. No real rank, auth, audio, backend installation, public route or schedule. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge existing member-session binding (draft #3460)
+
+- Same draft; prior head `5ae93672c490256e31f3e31bf0ec7cfcb60fd458`, website main unchanged. Read-only backend main `8e22d34e586ef9cd109ae8f788724cd608579c05` inspection; synthetic adapter matches existing verifyExisting identity contract, re-verifies each operation and binds source session/security generation with no guest fallback. 52/52 combined Node tests. No live authentication, backend route, proof network, account migration, rank admission, audio, deployment or schedule. Existing CRT release restrictions retained. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge durable practice receipts (draft #3460)
+
+- Same draft; prior head `ea128fbc9f13bbf9ae848f4ec2f8ecfe8bc10442`, main unchanged. Opt-in local fixture-only SQLite receipt storage, atomic exact idempotency/conflict and terminal acknowledgement gate; 44/44 combined Node tests including actual preview and reopen persistence. No real identities, score admission, production DB, real audio, public routes or schedule. Active sessions remain volatile; independent review, browser and exact-head CI remain outstanding. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge authoritative playable preview (draft #3460)
+
+- Same draft; prior head `61289aaba4d0290fbdce51b8577be8ce6305f7ee`, main unchanged. Existing fixture preview now uses local authoritative session endpoints rather than client scoring; loopback-only synthetic guest and explicit asset/command allowlists. 36/36 combined Node cases, including exact preview transport and reload/timeout coverage. Native browser executable still missing; no real accounts, audio, database, ranking, production route or schedule. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge server-authority fixture (draft #3460)
+
+- Same draft branch; prior head `539e683609be5255a2d85a8f98d9f885d9e8a0ff`, main unchanged. Existing fixture engine wrapped in single-process authoritative session owner/clock/round-token/settlement layer. 34/34 combined Node tests including native loopback HTTP rejection of forged scores, cross-account access and duplicate settles. No real auth, durable store, audio, production ranking, route, or schedule. Independent review, native browser and exact-head CI remain open. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge catalogue and rights gate (draft #3460)
+
+- Same draft branch; exact prior head `20ecd9228990033101adcef90f9bf073652572ab`, main unchanged. Pinned canonical 669 games audited, zero approved soundtrack grants for website/livestream/YouTube. Offline strict rights eligibility and question-pool adapter, 20/20 local combined Node tests. No public route, audio fetch, rights assertion, ranking, deployment or schedule. Independent review and native browser qualification remain open. See [workstream](ai-work/music-challenge.md).
+
+## 26 December 2026 — Music Challenge fixture rehearsal (draft only)
+
+- First isolated five-round Guess the Game fixture candidate based on `1dea45b702a99837c30379a5a1744283df3d1932`; see [Music Challenge workstream](ai-work/music-challenge.md). Fictional titles and original test signals only, 8/8 local Node tests; native Chromium unavailable. No public route, audio rights approval, score writes, deployment, schedule or paid expenditure. Master Control release coordination and independent exact-head qualification required.
+
+## 30 December 2026 · Music Challenge #3460 on R515
+
+Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.
