@@ -1,3 +1,9 @@
+## 30 December 2026 · Keep SCORE accessible during touch play
+
+The update prompt intercepted SCORE on Dropzone and Paradroid in published mobile check 163312990069. Isolate the CSS fix from 43a3e243fa on fresh main f1fd814fa4bc. Only hide the pending update during coarse-pointer C64 play. Leaving play restores both actions without a reload. Public code v381. The playbar, emulator CSS and original PWA CSS matched the tested inputs. Offline job 163315989233 passed eight cases. Keep the overlap test in pull requests. Node syntax and workflow parsing passed.
+
+Joe approved review and guarded release on 30 December. Require current checks, independent reviews, deployment and post-push verification. Keep #3509 held for live guest acceptance. Never bypass the automated membership guard or infer signed-in scoring from a hit test.
+
 ## 30 December 2026 · Guest prompts after R516
 
 Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
