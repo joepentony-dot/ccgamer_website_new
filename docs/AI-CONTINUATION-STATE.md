@@ -1,3 +1,7 @@
+## 30 December 2026 · Illustrated Adventure reading position and responsiveness
+
+Retained 6c1b7d5470 on the illustrated branch. Run 52781705777 passed including the new cover alignment check. Same production code as efc83af4dc, whose compressed phone medians were 81 performance, 4.383 s LCP and 76 ms TBT. Shared rendering work and performance remain open. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
+
 ## 30 December 2026 · Illustrated Adventure cover timing
 
 At 23b8c67a8b on the illustrated branch, run 52776103212 passed the Chrome and staged jobs. Three compressed phone samples gave median LCP 4.567 s for accepted and 4.251 s for the edition. Blocking time rose from 44 to 165 ms. See docs/ai-work/choose-your-own-adventure-20261120.md for timing, visual review and remaining qualifications. No release.
