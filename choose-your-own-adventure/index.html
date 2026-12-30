@@ -98,6 +98,10 @@
     app.inert = true;
     app.dataset.opening = 'fresh';
     app.replaceChildren(opening.content);
+    // Decode the selected, preloaded portrait while the first layout is being
+    // prepared. Never wait on it. The image's error handler owns the fallback.
+    const portrait = app.querySelector('.edition-cover-art');
+    if (portrait?.decode) portrait.decode().catch(() => {});
   })();
 </script>
 <script>

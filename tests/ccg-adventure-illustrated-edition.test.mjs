@@ -62,6 +62,31 @@ test('cover uses responsive local artwork and retains inline fallback and credit
   }
   assert.equal(total,ledger.cover.bytes);
 });
+test('fresh opening starts one optional portrait decode and never waits on it',()=>{
+  const boot=html.match(/<\/template>\s*<script>([\s\S]*?)<\/script>/)[1];
+  const run=(saved,decode)=>{
+    const nodes=[];
+    const template={content:{}};
+    const app={dataset:{},replaceChildren(fragment){
+      assert.equal(fragment,template.content);
+      nodes.push('mounted');
+    },querySelector(selector){
+      assert.equal(selector,'.edition-cover-art');
+      return decode ? {decode(){nodes.push('decode');return decode();}} : {};
+    }};
+    vm.runInNewContext(boot,{
+      localStorage:{getItem:key=>key===saved?'value':null},
+      document:{getElementById:id=>id==='app'?app:template}
+    });
+    return nodes;
+  };
+  const blocked=()=>new Promise(()=>{});
+  assert.deepEqual(run(null,blocked),['mounted','decode']);
+  assert.deepEqual(run(null,()=>Promise.reject(new Error('missing portrait'))),['mounted','decode']);
+  assert.deepEqual(run(null,null),['mounted']);
+  for(const key of ['ccg-gamebook-c64-1983-v2','ccg-gamebook-c64-endings-v2'])
+    assert.deepEqual(run(key,blocked),[]);
+});
 test('choices, back and saved story state remain unchanged',()=>{
   const p=fixture();assert.equal(p.state().current,'s001');
   assert.match(p.currentPage(),/data-choice="0"/);p.go(0);
