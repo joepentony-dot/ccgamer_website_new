@@ -7,6 +7,7 @@ on:
     paths:
       - "docs/ai-work/announcement-optout-proposal.sql"
       - "community/unsubscribe.html"
+      - "tests/announcement-optout-browser.mjs"
       - "resources/js/auth/unsubscribe-page.js"
       - "admin/announce.html"
       - "admin/js/announce.js"
@@ -86,6 +87,9 @@ jobs:
           node --check tests/announcement-reservation-pg17-isolated.mjs
           docker pull postgres:17
           node tests/announcement-reservation-pg17-isolated.mjs --run-isolated
+
+      - name: Verify opt-out page with synthetic local replies in Chrome
+        run: node tests/announcement-optout-browser.mjs
 
       - name: Check whitespace
         run: git diff --check
