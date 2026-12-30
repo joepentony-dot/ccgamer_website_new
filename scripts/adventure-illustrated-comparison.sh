@@ -23,7 +23,7 @@ route=choose-your-own-adventure
 test -f "$stage/$route/index.html"
 grep -q 'data-ccg-header' "$stage/$route/index.html"
 printf 'Baseline staged estimate %s bytes\n' "$(du -sb "$stage"|cut -f1)"
-npm install --prefix "$reports" --ignore-scripts --no-audit --no-fund lighthouse@13.5.0
+npm install --prefix "$reports" --ignore-scripts --no-audit --no-fund lighthouse@13.5.0 playwright-core@1.55.0
 python3 -m http.server 8976 --bind 127.0.0.1 --directory "$stage" >"$reports/server.log" 2>&1 &
 server=$!
 curl --retry 4 --retry-connrefused -fsS "http://127.0.0.1:8976/$route/" >/dev/null
@@ -64,5 +64,34 @@ node scripts/normalize-public-header-shell.js --root "$stage"
 grep -q 'data-ccg-header' "$stage/$route/index.html"
 bytes="$(du -sb "$stage"|cut -f1)"
 printf 'Candidate staged estimate %s bytes, headroom %s bytes before SEO, analytics and final packaging\n' "$bytes" "$((1000000000-bytes))"
+# Diagnose movement using Chrome's actual before/after rectangles. Never record account data.
+NODE_PATH="$reports/node_modules" CHROME_PATH="$(command -v google-chrome)" node <<'NODE'
+const {chromium}=require('playwright-core');
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+  try{
+    const page=await browser.newPage({viewport:{width:1350,height:940}});
+    await page.addInitScript(()=>{
+      const box=el=>{const r=el?.getBoundingClientRect();return r && [r.x,r.y,r.width,r.height].map(Math.round)};
+      window.geometry=[];
+      let prev='';
+      function frame(){
+        const layout=[scrollY,...['[data-ccg-header]','#app','.mast','main.cover','.cover-visual','.cover-content'].map(s=>box(document.querySelector(s)))];
+        if(JSON.stringify(layout)!==prev && window.geometry.length<15){
+          prev=JSON.stringify(layout);
+          window.geometry.push([Math.round(performance.now()),...layout]);
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+    await page.goto('http://127.0.0.1:8976/choose-your-own-adventure/',{waitUntil:'domcontentloaded'});
+    await page.locator('.illustrated-cover.edition-art-ready').waitFor();
+    await page.waitForLoadState('networkidle',{timeout:12000}).catch(()=>{});
+    console.log('GEOMETRY ms, scroll, header, app, mast, cover, visual, copy',await page.evaluate(()=>JSON.stringify(window.geometry)));
+    console.log('STYLES',await page.evaluate(()=>JSON.stringify(Array.from(document.styleSheets,s=>s.href&&new URL(s.href).pathname))));
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
+NODE
 measure edition
 test "$bytes" -lt 1000000000

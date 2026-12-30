@@ -49,7 +49,7 @@ test('cover uses responsive local artwork and retains inline fallback and credit
   }
   assert.match(cover,/data-action="open"/);
   let total=0;
-  for(const [path,w,h,max] of [[ledger.cover.path,960,1200,200000],[ledger.cover.small,480,600,90000]]){
+  for(const [path,w,h,max] of [[ledger.cover.path,960,1200,200000],[ledger.cover.medium,720,900,110000],[ledger.cover.small,480,600,90000]]){
     const buf=readFileSync(new URL(path,root));
     total+=buf.length;
     assert.equal(buf.toString('ascii',0,4),'RIFF');

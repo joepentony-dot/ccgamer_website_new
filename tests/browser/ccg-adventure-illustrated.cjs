@@ -19,6 +19,7 @@ for (const s of ledger.scenes) {
 }
 files.add(ledger.cover.path);
 files.add(ledger.cover.small);
+files.add(ledger.cover.medium);
 const box = el => el.boundingBox();
 async function settled(page) {
   await page.evaluate(async () => {
@@ -46,7 +47,7 @@ async function check(browser, width, height, scale, failCover = false) {
     if (!files.has(file)) return route.abort();
     if (file.endsWith('.webp')) {
       fetched.push(file);
-      if ((failCover && /\/cover(-480)?\.webp$/.test(file)) || /\/s020(-480)?\.webp$/.test(file)) return route.abort();
+      if ((failCover && /\/cover(-480|-720)?\.webp$/.test(file)) || /\/s020(-480)?\.webp$/.test(file)) return route.abort();
     }
     return route.fulfill({path:path.join(root, file)});
   });
@@ -114,7 +115,7 @@ async function check(browser, width, height, scale, failCover = false) {
     const cover = page.locator('.edition-cover-art');
     await cover.evaluate(i=>i.decode());
     assert.equal(await cover.getAttribute('alt'),ledger.cover.alt);
-    assert.equal(fetched[0],mobile && scale === 1 ? ledger.cover.small : ledger.cover.path);
+    assert.equal(fetched[0],scale > 1 ? ledger.cover.path : mobile ? ledger.cover.small : ledger.cover.medium);
     const frame = await box(cover), title = await box(page.locator('.book-cover-title'));
     // The upper face starts 40% down the portrait. Allow for object-fit cropping.
     const paintedHeight = Math.max(frame.height,frame.width*1.25);
@@ -139,7 +140,7 @@ async function check(browser, width, height, scale, failCover = false) {
     assert.ok(!fetched.some(f=>/\/e\d+/.test(f)), 'ending before discovery');
     await click('[data-choice="2"]');
     await expectPage('e03');
-    const coverCount = () => fetched.filter(f=>f===ledger.cover.small || f===ledger.cover.path).length;
+    const coverCount = () => fetched.filter(f=>f===ledger.cover.small || f===ledger.cover.medium || f===ledger.cover.path).length;
     const beforeReload = coverCount();
     await page.reload();
     await expectPage('e03');

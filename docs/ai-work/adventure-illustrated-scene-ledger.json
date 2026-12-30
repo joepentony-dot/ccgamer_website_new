@@ -7,7 +7,8 @@
     "alt": "Two brothers lean over a game cassette with a rocket on its case in their lamplit 1983 sitting room.",
     "path": "resources/images/adventure/cover.webp",
     "small": "resources/images/adventure/cover-480.webp",
-    "bytes": 205680
+    "medium": "resources/images/adventure/cover-720.webp",
+    "bytes": 302032
   },
   "scenes": [
     {
