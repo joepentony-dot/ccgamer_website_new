@@ -1,3 +1,9 @@
+## 30 December 2026 · Check profile triggers before offering opt-out links
+
+Draft #3462, follow-up to review 5097390882. The historical February guard requires a signed-in owner or admin. The deployed profile trigger is limited to username and display_name. The read-only catalogue check returned BEFORE. The installer and verifier now reject all-column or overlapping profile UPDATE triggers, including disabled triggers. Keep the existing guard intact on incompatible installations. Require separate backend qualification there. Never disable the guard, change identity or send new links to work around a mismatch.
+
+The isolated PG17 test installs the original guard in a disposable fixture, checks refusal before installation, then models a later guard change. It requires a rejected anonymous request to preserve preferences and both links, followed by success in the compatible fixture. Trigger removal here is disposable test cleanup only. Node syntax, actual guard extraction, both function body pins and identical preflight and installation predicates checked locally. Five read-only synthetic trigger cases passed. Hosted PG17, signup acceptance, both reviews, explicit release and all recovery and delivery holds remain. No live data changes or mail.
+
 ## 30 December 2026 · Resolve R516 qualification conflict
 
 No Actions workflows were created on 8f0ef70665 while GitHub reported a merge conflict. Only docs/AI-CONTINUATION-STATE.md overlapped R516. Preserved both additions and the shared history once. The 22 other branch paths retain their exact contents. No runtime or test changes in the reconciliation. Recheck the branch status, hosted workflows and independent reviews. Keep in draft, preserve private recovery, dispatch pause and separate deployment approval. No sends.

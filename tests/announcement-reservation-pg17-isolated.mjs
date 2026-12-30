@@ -151,12 +151,30 @@ try {
     update public.profiles set notify_newsletter=true;`);
   const optoutCheck=readFileSync(new URL('../docs/ai-work/announcement-optout-preflight.sql',import.meta.url),'utf8');
   const verifyOptout=state=>assert.equal(sql(optoutCheck),state);
+  const installOptout=readFileSync(new URL('../docs/ai-work/announcement-optout-proposal.sql', import.meta.url), 'utf8');
+  const legacySource=readFileSync(new URL('../supabase/migrations/20260227_omega_admin_members_phase2_safe.sql', import.meta.url),'utf8');
+  const guard=legacySource.match(/create or replace function public\.ccg_guard_profile_sensitive_fields\(\)[\s\S]*?execute function public\.ccg_guard_profile_sensitive_fields\(\);/i)?.[0];
+  assert.ok(guard,'use the actual repository profile guard');
+  const removeFixtureGuard='drop trigger trg_ccg_guard_profile_sensitive_fields on public.profiles; drop function public.ccg_guard_profile_sensitive_fields();';
+  // Model the deployed name-only trigger without using any live identities.
+  sql(`alter table public.profiles add column username text, add column display_name text;
+    create function public.fixture_names() returns trigger language plpgsql as $$
+    begin raise exception 'unexpected name change'; end $$;
+    create trigger ccg_validate_profile_names before insert or update of username,display_name
+      on public.profiles for each row execute function public.fixture_names();`);
   verifyOptout('BEFORE');
+  sql(guard);
+  verifyOptout('MISMATCH_STOP');
+  reject(installOptout,'PCC03');
+  assert.equal(sql("select to_regnamespace('ccg_announcement_private') is null;"),'t');
+  sql(removeFixtureGuard);
+  verifyOptout('BEFORE');
+  pass('reject incompatible profile guards before installation without changing their protections');
   sql('create schema ccg_announcement_private;');
   verifyOptout('MISMATCH_STOP');
   sql('drop schema ccg_announcement_private;');
   pass('opt-out preflight distinguishes missing and incomplete installation');
-  sql(readFileSync(new URL('../docs/ai-work/announcement-optout-proposal.sql', import.meta.url), 'utf8'));
+  sql(installOptout);
   verifyOptout('AFTER');
   const issued='public.ccg_issue_announcement_link(uuid,text,text)';
   const stopped='public.ccg_stop_announcements(text)';
@@ -198,6 +216,19 @@ try {
   assert.equal(sql('set role authenticated;'+stop(key1)),'f');
   assert.equal(preferences(member),'t|t|t');
   sql("update auth.users set email=id::text || '@fixture.invalid' where id="+literal(member));
+  // Reproduce a schema change after installation. Reject promotion and prove
+  // rollback preserves both private links until the compatible fixture returns.
+  sql(guard);
+  verifyOptout('MISMATCH_STOP');
+  reject('set role anon;'+stop(key1),'not_authorized');
+  assert.equal(preferences(member),'t|t|t');
+  assert.equal(sql('select count(*) from ccg_announcement_private.links;'),'2');
+  sql(removeFixtureGuard);
+  sql('create trigger fixture_preference_guard before update of notify_newsletter on public.profiles for each row execute function public.fixture_names();');
+  verifyOptout('MISMATCH_STOP');
+  sql('drop trigger fixture_preference_guard on public.profiles;');
+  verifyOptout('AFTER');
+  pass('profile guard drift rolls back anonymous opt-out and preserves both links');
   assert.equal(sql('begin; set role anon;'+stop(key1)+'rollback;'),'t');
   assert.equal(preferences(member),'t|t|t');
   assert.equal(sql('set role anon;'+stop(key1)),'t');

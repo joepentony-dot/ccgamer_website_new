@@ -2,6 +2,28 @@
 begin;
 set local lock_timeout = '2s';
 set local statement_timeout = '10s';
+-- An anonymous link cannot satisfy a JWT owner guard. Never bypass profile
+-- protection or impersonate a user. Stop on unqualified UPDATE triggers,
+-- including disabled ones. Name-only triggers do not cover the five columns.
+lock table public.profiles in share update exclusive mode;
+do $compat$
+begin
+  if not (with prefs as (
+    select attnum from pg_catalog.pg_attribute
+    where attrelid='public.profiles'::regclass and not attisdropped
+      and attname in ('notify_new_games','notify_newsletter','notify_new_games_choice_recorded',
+        'notify_newsletter_choice_recorded','notification_preferences_updated_at')
+  )
+  select count(*)=5 and not exists (
+    select from pg_catalog.pg_trigger t
+    where t.tgrelid='public.profiles'::regclass and not t.tgisinternal
+      and (t.tgtype & 16)<>0
+      and (pg_catalog.cardinality(t.tgattr::smallint[])=0
+        or t.tgattr::smallint[] && array(select attnum from prefs))
+  ) from prefs) then
+    raise exception 'Unqualified announcement preference update path' using errcode='PCC03';
+  end if;
+end $compat$;
 create schema ccg_announcement_private;
 revoke all on schema ccg_announcement_private from public, anon, authenticated, service_role;
 create table ccg_announcement_private.links (

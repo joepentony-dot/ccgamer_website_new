@@ -3,15 +3,31 @@
 -- A partial installation, overload or unexpected access must stop promotion.
 begin transaction read only;
 set local search_path = pg_catalog;
+-- An anonymous link cannot satisfy a JWT owner guard. Never bypass profile
+-- protection or impersonate a user. Stop on unqualified UPDATE triggers,
+-- including disabled ones. Name-only triggers do not cover the five columns.
 with objects as (
-  select to_regnamespace('ccg_announcement_private') as ns,
+  select (with prefs as (
+    select attnum from pg_catalog.pg_attribute
+    where attrelid='public.profiles'::regclass and not attisdropped
+      and attname in ('notify_new_games','notify_newsletter','notify_new_games_choice_recorded',
+        'notify_newsletter_choice_recorded','notification_preferences_updated_at')
+  )
+  select count(*)=5 and not exists (
+    select from pg_catalog.pg_trigger t
+    where t.tgrelid='public.profiles'::regclass and not t.tgisinternal
+      and (t.tgtype & 16)<>0
+      and (pg_catalog.cardinality(t.tgattr::smallint[])=0
+        or t.tgattr::smallint[] && array(select attnum from prefs))
+  ) from prefs) as compatible,
+    to_regnamespace('ccg_announcement_private') as ns,
     to_regclass('ccg_announcement_private.links') as links,
     to_regprocedure('public.ccg_issue_announcement_link(uuid,text,text)') as issue,
     to_regprocedure('public.ccg_stop_announcements(text)') as stop,
     (select count(*) from pg_proc where pronamespace='public'::regnamespace
        and proname in ('ccg_issue_announcement_link','ccg_stop_announcements')) as routines
 ), checked as (
-  select ns is null and routines=0 as absent,
+  select compatible, ns is null and routines=0 as absent,
     routines=2 and issue is not null and stop is not null
     and (select count(*)=2 and bool_and((
       p.prokind='f' and p.prosecdef and not p.proisstrict and not p.proretset
@@ -91,6 +107,6 @@ end $stop$ end
     ) from pg_roles r where r.rolname in ('anon','authenticated','service_role')) as installed
   from objects
 )
-select case when absent then 'BEFORE' when installed then 'AFTER' else 'MISMATCH_STOP' end as optout_state
+select case when compatible is not true then 'MISMATCH_STOP' when absent then 'BEFORE' when installed then 'AFTER' else 'MISMATCH_STOP' end as optout_state
 from checked;
 rollback;
