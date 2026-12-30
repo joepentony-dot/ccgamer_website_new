@@ -61,15 +61,44 @@ export async function loadHubSnapshot({enabled=SHOWDOWN_HUB_ENABLED,fetcher=glob
 }
 const label={pending:'Awaiting entrants',ready:'Ready',voting:'Voting open',awaiting:'Result pending',rematch:'24-hour rematch required',decided:'Result'};
 function el(doc,tag,cls,text){const a=doc.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=text;return a;}
-export function renderHub(doc,data){
+// Local time is display-only: a deadline never settles a match, publishes a
+// result or proves the authoritative voting state.
+const renderSessions=new WeakMap();
+export function renderHub(doc,data,{clock=Date.now}={}){
  const x=validateHubSnapshot(data),get=id=>doc.getElementById(id),section=get('showdown-tournament'),status=get('showdown-status');
- if(x.status==='inactive'){section.hidden=true;status.hidden=false;return;}
+ renderSessions.get(doc)?.();renderSessions.delete(doc);
+ const select=get('showdown-round'),root=get('showdown-rounds'),podium=get('showdown-podium');
+ if(x.status==='inactive'){
+  select.onchange=null;select.replaceChildren();root.replaceChildren();podium.replaceChildren();podium.hidden=true;
+  get('showdown-title').textContent='';get('showdown-progress').textContent='';
+  section.hidden=true;status.hidden=false;return;
+ }
  get('showdown-title').textContent=x.genre+' tournament';get('showdown-progress').textContent=x.completed+' / '+x.total+' matches completed';
- const select=get('showdown-round'),root=get('showdown-rounds');select.replaceChildren();
+ select.replaceChildren();
  for(const g of x.groups){const option=el(doc,'option','',g.name);option.value=g.id;select.append(option);}
  const next=x.groups.find(g=>g.cards.some(c=>c.status!=='decided'))??x.groups.at(-2);
  select.value=next.id;
+ const view=doc.defaultView;let timer=null,visibleDeadlines=[];
+ const stop=()=>{if(timer!==null){view.clearTimeout(timer);timer=null;}};
+ const refresh=()=>{
+  stop();if(doc.hidden)return;
+  const now=clock();if(!Number.isSafeInteger(now)||now<0)return;
+  let delay=Infinity;
+  for(const {card,node} of visibleDeadlines){
+   const remaining=card.deadline-now;
+   // Keep the published status separate from the device's time estimate.
+   let message='Scheduled deadline passed (device time)';
+   if(remaining>0){
+    const minutes=Math.ceil(remaining/60000),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),mins=minutes%60;
+    message='Scheduled deadline in '+(days?days+'d ':'')+(hours?hours+'h ':'')+mins+'m (device time)';
+    delay=Math.min(delay,remaining,60000);
+   }
+   if(node.textContent!==message)node.textContent=message;
+  }
+  if(view&&Number.isFinite(delay))timer=view.setTimeout(refresh,Math.max(1,delay));
+ };
  const draw=()=>{
+  stop();visibleDeadlines=[];
   const g=x.groups.find(g=>g.id===select.value);if(!g)return;
   const panel=el(doc,'section','showdown-round-panel'),grid=el(doc,'div','showdown-cards');panel.append(el(doc,'h3','',g.name),grid);
   for(const c of g.cards){
@@ -80,13 +109,20 @@ export function renderHub(doc,data){
     if(s.system)name.append(el(doc,'small','',s.system+(s.winner?' · Winner':'')));
     slot.append(el(doc,'span','',s.choice),name,el(doc,'span','showdown-count',s.votes===null?'—':String(s.votes)));row.append(slot);
    }
-   if(c.deadline!==null)row.append(el(doc,'p','showdown-deadline','Voting deadline: '+new Date(c.deadline).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})));
+   if(c.deadline!==null){
+    row.append(el(doc,'p','showdown-deadline','Scheduled deadline (local time): '+new Date(c.deadline).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})));
+    if(c.status==='voting'){
+     const node=el(doc,'p','showdown-deadline');row.append(node);visibleDeadlines.push({card:c,node});
+    }
+   }
    grid.append(row);
   }
-  root.replaceChildren(panel);
+  root.replaceChildren(panel);refresh();
  };
+ doc.addEventListener?.('visibilitychange',refresh);
+ renderSessions.set(doc,()=>{stop();doc.removeEventListener?.('visibilitychange',refresh);select.onchange=null;visibleDeadlines=[];});
  select.onchange=draw;draw();
- const podium=get('showdown-podium');podium.replaceChildren();podium.hidden=x.podium===null;
+ podium.replaceChildren();podium.hidden=x.podium===null;
  if(x.podium){const grid=el(doc,'div','showdown-podium-grid');for(const [key,title] of [['champion','Champion'],['runnerUp','Runner-up'],['third','Third place'],['fourth','Fourth place']]){
   const box=el(doc,'div','showdown-place');box.append(el(doc,'strong','',title),el(doc,'span','',x.podium[key]));grid.append(box);
  }podium.append(el(doc,'h3','','Final standings'),grid);}

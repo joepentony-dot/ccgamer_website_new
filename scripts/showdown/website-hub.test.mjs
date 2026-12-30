@@ -69,3 +69,43 @@ test('published result totals must fit the same safe integer range as authoritat
  for(const slot of card.slots)slot.votes=max;
  assert.throws(()=>validateHubSnapshot(tied),/Invalid tournament snapshot/);
 });
+
+test('audience deadline estimates update without fetching or changing published results, and stop on inactive state',()=>{
+ const f=fixture(),dto=f.snapshot(f.releases.slice(0,1)),card=get(dto,'R1M1');
+ card.status='voting';
+ let now=card.deadline-61000,nextId=0;const timers=new Map(),listeners=new Map();
+ class Element{constructor(){this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=[...x];}}
+ const elements=new Map(['showdown-tournament','showdown-status','showdown-title','showdown-progress','showdown-round','showdown-rounds','showdown-podium'].map(id=>[id,new Element()]));
+ const doc={hidden:false,getElementById:id=>elements.get(id),createElement:()=>new Element(),
+  defaultView:{setTimeout:(fn,delay)=>{timers.set(++nextId,{fn,delay});return nextId;},clearTimeout:id=>timers.delete(id)},
+  addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);}};
+ const all=node=>[node.textContent,...node.children.flatMap(all)].join(' ');
+ const shown=()=>all(elements.get('showdown-rounds'));
+ const tick=()=>{assert.equal(timers.size,1);const [id,t]=[...timers][0];timers.delete(id);t.fn();};
+ const original=structuredClone(dto);
+ renderHub(doc,dto,{clock:()=>now});
+ assert.match(shown(),/Scheduled deadline in 2m \(device time\)/);
+ assert.equal(timers.size,1);assert.equal([...timers.values()][0].delay,60000);
+ now=card.deadline-1000;tick();assert.match(shown(),/Scheduled deadline in 1m/);assert.equal([...timers.values()][0].delay,1000);
+ doc.hidden=true;listeners.get('visibilitychange')();assert.equal(timers.size,0);
+ now=card.deadline;doc.hidden=false;listeners.get('visibilitychange')();
+ assert.match(shown(),/Scheduled deadline passed \(device time\)/);assert.equal(timers.size,0);
+ assert.match(shown(),/Voting open/);assert.deepEqual(dto,original);assert.equal(card.slots[0].votes,null);
+ const select=elements.get('showdown-round');select.value='R2';select.onchange();assert.doesNotMatch(shown(),/Scheduled deadline/);assert.equal(timers.size,0);
+ select.value='R1';select.onchange();assert.match(shown(),/deadline passed/);
+ renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(listeners.size,0);assert.equal(timers.size,0);
+ assert.equal(elements.get('showdown-rounds').children.length,0);assert.equal(elements.get('showdown-title').textContent,'');assert.equal(select.onchange,null);
+});
+test('replacing an active snapshot cancels its deadline timer and only tracks the current round',()=>{
+ const f=fixture(),dto=f.snapshot(f.releases.slice(0,1));get(dto,'R1M1').status='voting';
+ class Element{constructor(){this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=[...x];}}
+ const elements=new Map(['showdown-tournament','showdown-status','showdown-title','showdown-progress','showdown-round','showdown-rounds','showdown-podium'].map(id=>[id,new Element()]));
+ let id=0;const timers=new Map(),listeners=new Set();
+ const doc={getElementById:id=>elements.get(id),createElement:()=>new Element(),defaultView:{setTimeout:(fn,delay)=>{timers.set(++id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id)},addEventListener:(name,fn)=>listeners.add(fn),removeEventListener:(name,fn)=>listeners.delete(fn)};
+ renderHub(doc,dto,{clock:()=>0});assert.equal(timers.size,1);const oldId=[...timers.keys()][0];
+ renderHub(doc,dto,{clock:()=>0});assert.equal(timers.size,1);assert.equal(timers.has(oldId),false);assert.equal(listeners.size,1);
+ const select=elements.get('showdown-round');select.value='R2';select.onchange();assert.equal(timers.size,0);
+ select.value='R1';select.onchange();assert.equal(timers.size,1);
+ renderHub(doc,f.snapshot(f.releases));assert.equal(timers.size,0);
+ renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(listeners.size,0);
+});
