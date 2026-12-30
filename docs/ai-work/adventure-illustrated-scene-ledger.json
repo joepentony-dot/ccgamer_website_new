@@ -118,9 +118,15 @@
       "title": "The expert with no computer",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "School classroom with embarrassed young protagonist, amused classmates and a girl offering a pencil.",
-      "plannedPath": "resources/images/adventure/scenes/s008.webp"
+      "plannedPath": "resources/images/adventure/scenes/s008.webp",
+      "alt": "A girl offers the embarrassed boy a pencil as two classmates laugh behind them.",
+      "artBytes": {
+        "large": 108090,
+        "small": 36164
+      },
+      "visualReview": "Source and 480px composition checked. Browser and owner review pending."
     },
     {
       "id": "s009",
@@ -129,9 +135,15 @@
       "title": "The first touch of a C64",
       "theme": "c64",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "First C64 shop demo: fingers resting on dark brown keys, blue CRT screen, elder brother looking pleased.",
-      "plannedPath": "resources/images/adventure/scenes/s009.webp"
+      "plannedPath": "resources/images/adventure/scenes/s009.webp",
+      "alt": "Blue light from the C64 screen catches the younger boy’s delighted face as his brother leans in, grinning.",
+      "artBytes": {
+        "large": 92758,
+        "small": 31438
+      },
+      "visualReview": "Source and 480px composition checked. Shop scene focuses on reactions, with hardware shown in separate photo cards. Browser and owner review pending."
     },
     {
       "id": "s010",
@@ -140,9 +152,15 @@
       "title": "A dangerous idea",
       "theme": "spectrum",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "A boy struggles with a black rubber-key ZX Spectrum; younger protagonist and dismayed elder brother, actual 1983 hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s010.webp"
+      "plannedPath": "resources/images/adventure/scenes/s010.webp",
+      "alt": "A boy in round glasses peers at the Spectrum demonstration while the older brother covers one ear.",
+      "artBytes": {
+        "large": 98950,
+        "small": 34460
+      },
+      "visualReview": "Source and 480px composition checked. Shop scene focuses on reactions, with hardware shown in separate photo cards. Browser and owner review pending."
     },
     {
       "id": "s011",
@@ -151,9 +169,15 @@
       "title": "The great pocket-money audit",
       "theme": "money",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Overhead close-up of a child's savings spread on a kitchen table: British coins, bus ticket, marble, stray button, handwritten C64 savings notebook. Older brother's hand points to the total. No computer at home yet.",
-      "plannedPath": "resources/images/adventure/scenes/s011.webp"
+      "plannedPath": "resources/images/adventure/scenes/s011.webp",
+      "alt": "A finger points to a notebook marked ‘C64 FUND’ and ‘SWEETS — NONE’ beside loose change, a bus ticket, a marble and a button.",
+      "artBytes": {
+        "large": 135072,
+        "small": 34602
+      },
+      "visualReview": "Source and 480px composition checked. Browser and owner review pending."
     },
     {
       "id": "s012",
@@ -173,9 +197,15 @@
       "title": "One more demonstration",
       "theme": "shop",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Crowded computer shop, ongoing C64 demonstration, a customer points at the Spectrum, salesman caught between families.",
-      "plannedPath": "resources/images/adventure/scenes/s013.webp"
+      "plannedPath": "resources/images/adventure/scenes/s013.webp",
+      "alt": "The brothers lean over the glowing demonstration counter while the salesman talks to another customer.",
+      "artBytes": {
+        "large": 110034,
+        "small": 36496
+      },
+      "visualReview": "Source and 480px composition checked. Shop scene focuses on reactions, with hardware shown in separate photo cards. Browser and owner review pending."
     },
     {
       "id": "s014",
@@ -195,9 +225,15 @@
       "title": "Rubber-keyed reality",
       "theme": "spectrum",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Protagonist awkwardly typing on rubber-key Spectrum in shop, assistant visibly uncomfortable, elder brother points toward C64.",
-      "plannedPath": "resources/images/adventure/scenes/s015.webp"
+      "plannedPath": "resources/images/adventure/scenes/s015.webp",
+      "alt": "The younger boy grimaces as the salesman pinches the bridge of his nose and the older brother points across the shop.",
+      "artBytes": {
+        "large": 99394,
+        "small": 34904
+      },
+      "visualReview": "Source and 480px composition checked. Shop scene focuses on reactions, with hardware shown in separate photo cards. Browser and owner review pending."
     },
     {
       "id": "s016",

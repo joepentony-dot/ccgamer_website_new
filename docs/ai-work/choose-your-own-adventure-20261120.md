@@ -1,3 +1,9 @@
+## 30 December 2026 · The First Spark and pocket-money audit
+
+Continued feature/adventure-illustrated-edition-20261228 from 7125281f26. Added s008, s009, s010, s011, s013 and s015. All 11 first-chapter scenes plus one in chapter two are now illustrated. Continue with s012, The parental finance committee. 118 scenes remain including all 26 endings. Kept the story, archive photo cards, progress keys and cover unchanged. On mobile the 4:3 frame reserves space for the entire picture and moves the year and item above it to avoid faces.
+
+Inspected original sheets and 480px images. ImageMagick identify confirmed 960×720 and 480×360 WebPs, 852,362 bytes across 12 new assets. Their Git object IDs matched local hashes. node --check js/ccg-choose-your-own-adventure.js and node --test tests/ccg-adventure-illustrated-edition.test.mjs passed (14/14), including choice routes, save data, Back, unique variants and full first-chapter coverage. Chromium launcher lacks its executable here. Check mobile labels, full framing, layout stability and image failure on a working browser. Retain outstanding desktop, photo, cover, approval, performance, cache and release checks below. No deployment or spend.
+
 ## 30 December 2026 · The computer shop and Mr Calculator
 
 Illustrated edition on 6842864b70. Original s005 and s006 portraits in context, with 960×720 and 480×360 WebP versions. Four new files total 292,408 bytes. The shop view shows the boys and salesman above the counter. Original C64 and Spectrum photo cards remain separate. Six of 130 scenes integrated. Continue at s008 in ledger order. All 26 ending pictures remain among the 124 queued. Separate cover unchanged.

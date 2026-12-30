@@ -176,3 +176,41 @@ test('the shop and teasing choices retain separate illustrations, photographs an
     assert.match(p.currentPage(),/scenes\/s002\.webp/);
   }
 });
+
+test('every page in The First Spark has its own painting, with accurate byte counts',()=>{
+  const chapter=ledger.scenes.filter(entry=>entry.chapter==='01 · THE FIRST SPARK');
+  assert.equal(chapter.length,11);
+  for(const entry of chapter)assert.equal(entry.status,'integrated',entry.id);
+  const variants=new Set();
+  for(const entry of ledger.scenes.filter(entry=>entry.status==='integrated')){
+    for(const size of ['large','small']){
+      const path=size==='large'?entry.plannedPath:entry.plannedPath.replace(/\.webp$/,'-480.webp');
+      const data=readFileSync(new URL(path,root));
+      assert.equal(data.length,entry.artBytes[size],path);
+      const bytes=data.toString('base64');
+      assert.ok(!variants.has(bytes),'Repeated artwork at '+path);
+      variants.add(bytes);
+    }
+  }
+});
+
+test('classroom, demonstrations and savings show the selected scene and restore the previous page',()=>{
+  const routes=[
+    [[0,1,1],'s008'],[[0,0,0],'s009','c64'],[[1,1],'s010','spectrum'],
+    [[0,2],'s011'],[[0,0,0,1],'s013','c64'],[[1,1,0],'s015','spectrum']
+  ];
+  for(const [steps,id,photo] of routes){
+    const p=fixture();
+    for(const choice of steps.slice(0,-1))p.go(choice);
+    const before=JSON.stringify(p.state());
+    p.go(steps.at(-1));
+    const page=p.currentPage();
+    assert.equal(p.state().current,id);
+    assert.equal(JSON.parse(p.storage.get('ccg-gamebook-c64-1983-v2')).current,id);
+    assert.deepEqual([...page.matchAll(/class="edition-scene-art" src="([^"]+)"/g)].map(m=>m[1]),['/resources/images/adventure/scenes/'+id+'.webp']);
+    assert.ok(page.includes('/scenes/'+id+'-480.webp 480w'));
+    if(photo)assert.ok(p.artSection(story[id],id).includes(p.photos[photo].src));
+    p.back();
+    assert.equal(JSON.stringify(p.state()),before);
+  }
+});

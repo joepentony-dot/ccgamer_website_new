@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure chapter one artwork
+
+All 11 scenes in The First Spark and the pocket-money audit in chapter two have original artwork on the illustrated edition branch. 12 of 130 integrated. See docs/ai-work/choose-your-own-adventure-20261120.md for the next scene and pending mobile checks. No release.
+
 ## 30 December 2026 · Illustrated Adventure branch
 
 Shop and teasing scenes s005 and s006 bring this branch to six illustrated scenes. Remaining 124 include all 26 endings. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
