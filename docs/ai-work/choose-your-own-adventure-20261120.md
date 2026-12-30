@@ -1,3 +1,11 @@
+## 30 December 2026 · Early cover, shared phone menu and archival images
+
+At fb268b0bacd9fef955965d69f267f4d05278a2d3, the initial cover uses an inert template before the narrative payload. Its contents must match renderCover() exactly. Only first-time readers with no save or collected endings enter that path. Reuse the existing image and enable interaction when the game starts. Saved readers still skip the cover. Compared story JSON byte for byte and ran the focused cover test and syntax checks. Run 52767374454 passed. Job 163323093029 held the deferred engine on a phone, saw the loaded portrait and confirmed the same DOM node survived activation. Four viewports, image failure, Back, journal and saved-page reload passed.
+
+Job 163323092617 staged against 4b7f20b79d2a. Actual public header drawer opened by touch, closed by Escape, and returned to the story. All 11 current Wikimedia thumbnails decoded. Avoid more remote checks unless those sources change or at release. Staged estimate 920,904,028 bytes, 79,095,972 before the 1 GB threshold. This excludes final packaging checks. The second master stylesheet transfer is the intentional no-store release fingerprint after load. Do not remove or delay that safeguard.
+
+One paired Lighthouse run under the local uncompressed server. Mobile performance 60 → 60, LCP 8.298 → 9.975 seconds, CLS 0 → 0. Desktop performance 65 → 86, LCP 1.937 → 1.945 seconds, CLS 0.524 → 0.027. Accessibility, best practices and SEO 100 on both candidates. The photo was high priority and fetched once. The early cover is a functional improvement during script delay, not evidence of a mobile LCP improvement. Measure the shared render-blocking chain and realistic compression before further isolated image work. Keep performance, owner visual approval, independent review, integration, capacity, cache and release holds intact. No deployment.
+
 ## 30 December 2026 · Paired staged results for 14c1febe1a
 
 Run 52766277983 passed both jobs. Chrome 163319359610 checked both phone layouts, tablet, desktop, failure recovery and no cover request on saved-page reload. Staged comparison 163319360071 confirmed one breadcrumb and the intact two-column desktop cover with the real shared header. Single paired Lighthouse 13.5 run against 4b7f20b79d2a on the same local server, not field data.

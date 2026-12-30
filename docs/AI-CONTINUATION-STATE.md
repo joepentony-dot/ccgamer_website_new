@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure early cover and archive checks
+
+fb268b0bac passed job 163323093029 with a delayed game script. The illustrated cover was visible before startup and reused, with the returning-reader path intact. Job 163323092617 verified all 11 archive photographs and shared phone menu. Mobile loading remains open. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
+
 ## 30 December 2026 · Adventure staged layout verified
 
 Run 52766277983 on 14c1febe1a passed the browser and staging checks. Paired desktop CLS 0.508 → 0.025, mobile 0.069 → 0. Mobile LCP 9.956 s needs work. All 130 scenes including 26 endings retained. See docs/ai-work/choose-your-own-adventure-20261120.md for next steps and release holds. No deployment.
