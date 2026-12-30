@@ -31,23 +31,28 @@ test('only explicitly approved current website streaming grants qualify',()=>{
     for(const mode of ['game','composer','year','system'])createMusicChallenge({tracks:usable,mode});
   }
 });
-test('game page helper matches all 20 canonical slugs, including both platforms',()=>{
-  assert.equal(tracks.length,20);
-  assert.equal(tracks.filter(t=>t.system==='AMIGA').length,10);
+test('game page helper matches all reviewed canonical slugs, including both platforms',()=>{
+  const games=JSON.parse(readFileSync(new URL('../games/games.json',import.meta.url)));
+  assert.deepEqual(tracks.map(t=>t.slug).sort(),games.map(t=>t.slug).sort());
+  assert.equal(tracks.length,669);
+  assert.equal(tracks.filter(t=>t.composer).length,510);
+  assert.ok(tracks.every(t=>approved(t,grants,at)));
+  assert.equal(tracks.filter(t=>t.system==='AMIGA').length,105);
   for(const t of tracks)assert.ok(streamUrl(t,buildTrackUrl).endsWith('/'+t.slug+'.mp3'));
   assert.throws(()=>streamUrl({...track,slug:'../unapproved'},buildTrackUrl));
   assert.throws(()=>streamUrl(track,()=> 'https://example.com/'+track.slug+'.mp3'));
 });
-for(const mode of ['game','composer','year','system'])test(mode+' uses five different tracks, distinct options and a clock tied to playback',()=>{
+for(const mode of ['game','composer','year','system'])test(mode+' uses ten different tracks, distinct options and a clock tied to playback',()=>{
   const recent=[];
   let now=0;
   for(let set=0;set<3;set++){
     const round=createMusicChallenge({tracks,recent,mode,clock:()=>now,random:()=>.4});
     const systems=new Set();
-    for(let i=1;i<=5;i++){
+    for(let i=1;i<=10;i++){
       assert.equal(round.next().phase,'loading');
       const t=round.cue();
       assert.ok(!recent.includes(t.id));
+      if(mode==='composer')assert.ok(t.composer.trim());
       recent.push(t.id);systems.add(t.system);
       assert.equal(round.answer(t.id).phase,'loading');
       now+=20000;
@@ -57,9 +62,9 @@ for(const mode of ['game','composer','year','system'])test(mode+' uses five diff
       assert.equal(new Set(state.options.map(o=>o.title)).size,mode==='system'?2:4);
       now+=2000;
       assert.equal(round.begin(t.id).remainingMs,13000);
-      if(i===5)now+=13000;
+      if(i===10)now+=13000;
       const result=round.answer(t.id);
-      assert.equal(result.result.points,i===5?0:113);
+      assert.equal(result.result.points,i===10?0:113);
       assert.equal(round.answer(t.id).score,result.score);
       assert.equal(result.eligibleForSubmission,false);
     }
@@ -108,4 +113,21 @@ test('a failed tune can be replaced without losing points or advancing the round
   assert.equal(quiz.begin(second.id).phase,'loading');
   const s=quiz.begin(spare.id);
   assert.deepEqual([s.round,s.score,s.remainingMs],[2,115,15000]);
+});
+test('Creatures seeks past the intro for both first play and replay, then stops at 23 seconds',async()=>{
+  const track=tracks.find(t=>t.slug==='creatures');
+  let audio,starts=0;
+  const player=createPlayer({buildTrackUrl,meter:()=>{},createAudio:()=>audio={
+    duration:60,currentTime:0,async play(){this.onloadedmetadata();},
+    pause(){this.stopped=true;},removeAttribute(){},load(){}
+  }});
+  for(let i=1;i<=2;i++){
+    player.play(track,{allowed:()=>true,started:()=>starts++,remaining:()=>15000,failed:assert.fail});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(starts,i);
+    assert.match(audio.src,/creatures\.mp3#t=15,23$/);
+    assert.equal(audio.currentTime,15);
+    audio.ontimeupdate();assert.ok(!audio.stopped);
+    audio.currentTime=23;audio.ontimeupdate();assert.ok(audio.stopped);
+  }
 });

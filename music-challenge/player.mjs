@@ -15,7 +15,7 @@ export function createPlayer({createAudio=()=>new Audio(), buildTrackUrl, meter}
     if(!previous)return;
     clearTimeout(previous.timer);
     const audio=previous.audio;
-    audio.ontimeupdate=audio.onended=audio.onerror=audio.onpause=null;
+    audio.onloadedmetadata=audio.ontimeupdate=audio.onended=audio.onerror=audio.onpause=null;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -27,29 +27,39 @@ export function createPlayer({createAudio=()=>new Audio(), buildTrackUrl, meter}
     const audio=createAudio();
     const turn=active={audio};
     function finish(){if(active===turn)stop();}
-    function fail(){
+    function fail(unavailable=false){
       if(active!==turn)return;
       stop();
-      failed();
+      failed(unavailable);
     }
     try{
       audio.preload='none';
-      audio.onerror=fail;
+      const start=track.slug==='creatures'?15:0;
+      const end=start+8;
+      const mediaFailed=()=>fail([2,3,4].includes(audio.error?.code));
+      audio.onerror=mediaFailed;
+      audio.onloadedmetadata=()=>{
+        if(active!==turn || !start)return;
+        if(audio.duration<end){fail(true);return;}
+        // A browser may ignore the media fragment. Seek before playing in that case.
+        if(audio.currentTime<start)audio.currentTime=start;
+      };
       audio.onended=finish;
-      audio.ontimeupdate=()=>{if(audio.currentTime>=8)finish();};
-      audio.src=streamUrl(track,buildTrackUrl)+'#t=0,8';
+      audio.ontimeupdate=()=>{if(audio.currentTime>=end)finish();};
+      audio.src=streamUrl(track,buildTrackUrl)+'#t='+start+','+end;
       turn.timer=setTimeout(fail,8000);
       audio.play().then(()=>{
         if(active!==turn)return;
         clearTimeout(turn.timer);
         if(!allowed()){fail();return;}
+        if(start && !(audio.currentTime>=start && audio.currentTime<end)){fail(true);return;}
         const ms=Math.min(8000,remaining());
         if(ms<=0||active!==turn){finish();return;}
         meter(true);
         turn.timer=setTimeout(finish,ms);
         audio.onpause=finish;
         started();
-      }).catch(fail);
+      }).catch(mediaFailed);
     }catch{fail();}
   }
   return {play,stop};
