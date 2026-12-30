@@ -1,6 +1,6 @@
 ## 30 December 2026 · Tablet web app installation (review only)
 
-The Android Chrome menu can lack both advertised routes. The installation page now offers working help without a prompt and distinguishes an app, shortcut and bookmark. See docs/ai-work/website-ux-audit-20261019.md. Provisional cache v382 on ae7269fcf60a. Keep out of the release queue. No review requests, merge or deployment authorised.
+The Android Chrome menu can lack both advertised routes. The installation page now tries the current app’s Web Install API on a tap where supported, offers working help without a prompt and distinguishes an app, shortcut and bookmark. See docs/ai-work/website-ux-audit-20261019.md. Provisional cache v382 on ae7269fcf60a. Keep out of the release queue. No review requests, merge or deployment authorised.
 
 ## 30 December 2026 · Mobile SCORE follow-up
 

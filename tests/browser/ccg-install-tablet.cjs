@@ -19,7 +19,11 @@ async function verify(browser, width, userAgent, target) {
   });
   page.setDefaultTimeout(20000);
   const errors = [];
-  await page.addInitScript(() => localStorage.setItem('ccg_pwa_public_visits', '2'));
+  await page.addInitScript(() => {
+    localStorage.setItem('ccg_pwa_public_visits', '2');
+    // Keep the no-API fixture deterministic even on newer test browsers.
+    Object.defineProperty(navigator, 'install', { value: undefined, configurable: true });
+  });
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -77,6 +81,28 @@ async function verify(browser, width, userAgent, target) {
         assert.equal(await page.evaluate(() => window.promptCalls), 1);
       }
     }
+  }
+  if (width === 360 || width === 1440) {
+    await page.evaluate(fail => {
+      window.calls = [];
+      Object.defineProperty(navigator, 'install', { value: async (...args) => {
+        window.calls.push([args.length, navigator.userActivation.isActive]);
+        await window.CCGPWAInstall.requestInstall();
+        if (fail) throw new DOMException('Unavailable', 'AbortError');
+      } });
+      window.CCGPWAInstall.refresh();
+      const event = new Event('beforeinstallprompt', { cancelable: true });
+      event.prompt = async () => { window.calls.push('second prompt'); };
+      window.dispatchEvent(event);
+    }, width === 360);
+    assert.equal(await button.textContent(), 'Install or open CCG');
+    assert.deepEqual(await page.evaluate(() => window.calls), []);
+    await button.click();
+    assert.match(await status.textContent(), width === 360 ? /didn’t complete/ : /installed or opened/);
+    assert.equal(await page.evaluate(() => window.CCGPWAInstall.isInstalled()), false);
+    assert.equal(await button.textContent(), 'View install steps');
+    await button.click();
+    assert.deepEqual(await page.evaluate(() => window.calls), [[0, true]]);
   }
   assert.deepEqual(errors, []);
   await page.close();

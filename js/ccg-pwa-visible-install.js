@@ -16,6 +16,7 @@
   const state = {
     deferredPrompt: null,
     prompting: false,
+    webInstallTried: false,
     installed: false
   };
 
@@ -23,6 +24,12 @@
     return window.matchMedia?.("(display-mode: standalone)").matches
       || window.matchMedia?.("(display-mode: minimal-ui)").matches
       || window.navigator.standalone === true;
+  }
+
+  // Only offer the current page’s linked CCG manifest, from a top-level tab.
+  function canRequestWebInstall() {
+    return !state.webInstallTried && window.isSecureContext && window.top === window
+      && typeof navigator.install === "function" && Boolean(document.querySelector("[data-ccg-pwa-install-page]"));
   }
 
   function isIosSafari() {
@@ -54,7 +61,10 @@
     const { button, status } = statusNodes();
     if (status) status.textContent = message;
     if (button && buttonLabel) button.textContent = buttonLabel;
-    if (button) button.disabled = disabled;
+    if (button) {
+      if (disabled && document.activeElement === button) status?.focus({ preventScroll: true });
+      button.disabled = disabled;
+    }
   }
 
   function refreshInstallPage(message) {
@@ -65,6 +75,8 @@
         : "You’re using CCG in an app window.", "CCG App Installed", true);
     } else if (state.prompting) {
       setStatus("Confirm or cancel in your browser.", "Opening…", true);
+    } else if (canRequestWebInstall()) {
+      setStatus("Ask your browser to install CCG or open it if it’s already installed.", "Install or open CCG");
     } else if (state.deferredPrompt) {
       setStatus("Your browser is ready. Select Install CCG App to confirm.", "Install CCG App");
     } else {
@@ -89,7 +101,8 @@
   async function requestInstall() {
     if (state.installed || isStandalone() || state.prompting) return;
     const promptEvent = state.deferredPrompt;
-    if (!promptEvent) {
+    const useWebInstall = canRequestWebInstall();
+    if (!useWebInstall && !promptEvent) {
       showSteps();
       return;
     }
@@ -100,13 +113,22 @@
     refreshInstallPage();
     let message;
     try {
+      if (useWebInstall) {
+        // Stay inside the original click. Never retry with a second prompt automatically.
+        state.webInstallTried = true;
+        await navigator.install();
+        message = "Your browser installed or opened CCG. Check your apps for its icon.";
+        return;
+      }
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       message = choice?.outcome === "accepted"
         ? "Request accepted. Check your apps for CCG."
         : "Installation cancelled. You can still use CCG in your browser.";
     } catch (error) {
-      message = "The prompt couldn’t open. Try the steps below or bookmark CCG Home.";
+      message = useWebInstall
+        ? "Your browser didn’t complete the request. Try the steps below or bookmark CCG Home."
+        : "The prompt couldn’t open. Try the steps below or bookmark CCG Home.";
     } finally {
       state.prompting = false;
       refreshInstallPage(message);
@@ -127,7 +149,7 @@
   }
 
   window.addEventListener("beforeinstallprompt", (event) => {
-    if (typeof event.prompt !== "function" || state.installed || isStandalone()) return;
+    if (state.prompting || typeof event.prompt !== "function" || state.installed || isStandalone()) return;
     event.preventDefault();
     state.deferredPrompt = event;
     refreshInstallPage();
