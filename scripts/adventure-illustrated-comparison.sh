@@ -96,6 +96,9 @@ const images=a['network-requests'].details.items.filter(i=>i.url.includes('/imag
 console.log('RESULT',variant,mode,JSON.stringify(Object.fromEntries(Object.entries(c).map(([key,v])=>[key,Math.round(v.score*100)]))),
   JSON.stringify(metrics),images.map(i=>[new URL(i.url).pathname,i.statusCode]));
 const assets=a['network-requests'].details.items;
+const cues=assets.filter(i=>/\/(?:c64_speech_stayawhile|lemmings-lets-go)\.mp3$/.test(new URL(i.url).pathname));
+console.log('MODE AUDIO',variant,mode,JSON.stringify({count:cues.length,bytes:cues.reduce((n,i)=>n+(i.transferSize||0),0)}));
+if(variant==='edition'&&mode!=='desktop'&&cues.length)throw Error('unexpected mobile mode audio before interaction');
 const styles=assets.filter(i=>i.resourceType==='Stylesheet');
 const rows=a['render-blocking-insight']?.details?.items||[];
 const blocking=rows.flatMap(row=>Array.isArray(row.items)?row.items:[row]).filter(row=>row.url);
@@ -138,6 +141,7 @@ NODE
 measure accepted
 cp "$candidate/$route/index.html" "$stage/$route/"
 cp "$candidate/js/ccg-choose-your-own-adventure.js" "$stage/js/"
+cp "$candidate/js/ccg-mode-engine.js" "$stage/js/"
 cp "$candidate/resources/css/ccg-choose-your-own-adventure.css" "$stage/resources/css/"
 rsync -a "$candidate/resources/images/adventure/" "$stage/resources/images/adventure/"
 node scripts/normalize-public-header-shell.js --root "$stage"
@@ -193,6 +197,25 @@ const {chromium}=require('playwright-core');
     }
     const phone=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:2.625,viewport:{width:390,height:844}});
     phone.setDefaultTimeout(12000);
+    const requested=[];
+    const cueNames=['lemmings-lets-go.mp3','c64_speech_stayawhile.mp3'];
+    phone.on('request',request=>{
+      const name=new URL(request.url()).pathname.split('/').pop();
+      if(cueNames.includes(name))requested.push(name);
+    });
+    // Observe the browser's real playing event. Keep the media methods intact.
+    await phone.addInitScript(()=>{
+      window.playedCues=[];
+      window.Audio=new Proxy(window.Audio,{
+        construct(Audio,args){
+          const element=Reflect.construct(Audio,args);
+          element.addEventListener('playing',()=>{
+            window.playedCues.push(new URL(element.currentSrc).pathname.split('/').pop());
+          });
+          return element;
+        }
+      });
+    });
     await phone.goto(page.url(),{waitUntil:'domcontentloaded'});
     await phone.locator('.illustrated-cover.edition-art-ready').waitFor();
     await phone.waitForFunction(()=>performance.getEntriesByName('first-contentful-paint').length>0);
@@ -217,6 +240,21 @@ const {chromium}=require('playwright-core');
     await phone.locator('[data-action="open"]').tap();
     await phone.locator('.story-page').waitFor();
     console.log('PASS staged touch menu and return to story');
+    assert.deepEqual(requested,[],'no optional mode audio while opening the book');
+    const saved=()=>phone.evaluate(()=>['ccg-gamebook-c64-1983-v2','ccg-gamebook-c64-endings-v2'].map(key=>localStorage.getItem(key)));
+    const before=await saved();
+    const modeButton=phone.locator('[data-ccg-mode-toggle]').first();
+    await phone.waitForFunction(()=>window.CCGModeEngine?.ready);
+    for(const [i,mode] of ['amiga','c64'].entries()){
+      // Some mobile layouts put the control in a closed drawer. Activate
+      // the real handler on the staged control without altering the drawer.
+      await modeButton.evaluate(button=>button.click());
+      await phone.waitForFunction(name=>window.playedCues.includes(name),cueNames[i]);
+      assert.equal(await modeButton.getAttribute('data-ccg-active-mode'),mode);
+      assert.deepEqual([...new Set(requested)],cueNames.slice(0,i+1));
+      assert.deepEqual(await saved(),before);
+    }
+    console.log('PASS both mode cues played on demand and story saves unchanged');
     // A separate cold phone context keeps trace overhead out of Lighthouse
     // and the touch tests. Log only timings and fixed labels, never raw traces.
     const cold=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:1.75,viewport:{width:412,height:823}});

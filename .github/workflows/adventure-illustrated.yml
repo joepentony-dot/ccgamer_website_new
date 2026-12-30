@@ -9,6 +9,8 @@ on:
       - 'choose-your-own-adventure/index.html'
       - 'docs/ai-work/adventure-illustrated-scene-ledger.json'
       - 'js/ccg-choose-your-own-adventure.js'
+      - 'js/ccg-mode-engine.js'
+      - 'tests/ccg-adventure-mode-audio.test.mjs'
       - 'resources/css/ccg-choose-your-own-adventure.css'
       - 'resources/images/adventure/**'
 
@@ -61,9 +63,13 @@ jobs:
             /resources/css/ccg-choose-your-own-adventure.css
             /resources/images/adventure/
             /scripts/adventure-illustrated-comparison.sh
+            /js/ccg-mode-engine.js
+            /tests/ccg-adventure-mode-audio.test.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Test mobile sound timing and desktop defaults
+        run: node --test edition/tests/ccg-adventure-mode-audio.test.mjs
       - name: Compare both books with the same staged public header and Chrome
         env:
           MOBILE_SAMPLES: ${{ contains(github.event.head_commit.message, '[mobile median]') && '3' || '1' }}

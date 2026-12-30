@@ -148,7 +148,7 @@
             };
             const playPromise = audio.play();
             if (!deferModeSoundPriming) {
-                // Retain the established preloaded cue timing outside mobile game pages.
+                // Retain the established preloaded cue timing on pages that warm both cues.
                 startStopTimer();
                 if (playPromise && typeof playPromise.catch === "function") {
                     playPromise.catch((error) => {
@@ -338,10 +338,10 @@
 
         ensureAmigaStyles();
         ensureAmigaChrome();
-        // Mobile game pages must not fetch either optional mode cue before use.
-        // Keep desktop and non-game warm-up behaviour; playModeSound creates the
-        // requested audio synchronously inside the existing toggle gesture.
-        deferModeSoundPriming = rootElement.getAttribute("data-ccg-page") === "single-game"
+        // Game pages and the illustrated adventure load only the mode cue
+        // requested by the reader. Keep desktop and unmarked pages unchanged.
+        deferModeSoundPriming = (rootElement.getAttribute("data-ccg-page") === "single-game"
+            || rootElement.getAttribute("data-ccg-mobile-mode-audio") === "on-demand")
             && typeof window.matchMedia === "function"
             && window.matchMedia("(max-width: 768px)").matches;
         if (!deferModeSoundPriming) primeModeSounds();
