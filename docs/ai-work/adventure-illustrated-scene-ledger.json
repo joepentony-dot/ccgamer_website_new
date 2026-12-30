@@ -186,9 +186,15 @@
       "title": "The parental finance committee",
       "theme": "kitchen",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Warm evening in the family kitchen: mother pouring tea, father seated with a sceptical look, younger boy explaining schoolwork benefits while his brother backs him up. No purchased computer or future games in frame.",
-      "plannedPath": "resources/images/adventure/scenes/s012.webp"
+      "plannedPath": "resources/images/adventure/scenes/s012.webp",
+      "alt": "Mum pours tea as the younger boy makes his case to Dad, backed up by his brother.",
+      "artBytes": {
+        "large": 116762,
+        "small": 50324
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s013",
@@ -214,9 +220,15 @@
       "title": "The price of happiness",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Child's-eye view of the shop counter: an ordinary small cassette case and a handful of insufficient coins, brother and shopkeeper in the background. Generic fictional case artwork, no real cover copied.",
-      "plannedPath": "resources/images/adventure/scenes/s014.webp"
+      "plannedPath": "resources/images/adventure/scenes/s014.webp",
+      "alt": "A brightly illustrated cassette case and five coins sit on the shop counter in front of the brothers.",
+      "artBytes": {
+        "large": 102822,
+        "small": 45744
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s015",
@@ -242,9 +254,15 @@
       "title": "The bargain that costs everything",
       "theme": "spectrum",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "The younger boy carries home a boxed black rubber-key Spectrum; older brother regards the purchase with visible dismay in the hallway. Show no C64 owned, no other path's hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s016.webp"
+      "plannedPath": "resources/images/adventure/scenes/s016.webp",
+      "alt": "The younger boy carries a black box with a rainbow stripe while his brother folds his arms and grimaces.",
+      "artBytes": {
+        "large": 88852,
+        "small": 37604
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s017",
@@ -253,9 +271,15 @@
       "title": "Saturday: paid employment",
       "theme": "kitchen",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Driveway on a grey Saturday: younger brother washing a period family car with bucket and sponge, older brother leaning against the garage doorway offering unhelpful advice. No gaming hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s017.webp"
+      "plannedPath": "resources/images/adventure/scenes/s017.webp",
+      "alt": "The younger boy sponges down a brown car while his brother points from the garage doorway.",
+      "artBytes": {
+        "large": 111466,
+        "small": 49190
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s018",
@@ -264,9 +288,15 @@
       "title": "Saturday market: treasure and tat",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Wide view of a bustling outdoor British market, striped stall canopies, socks and secondhand goods; focal C64 breadbin on a folding table between alarm clocks and an iron, the younger boy staring in delight.",
-      "plannedPath": "resources/images/adventure/scenes/s018.webp"
+      "plannedPath": "resources/images/adventure/scenes/s018.webp",
+      "alt": "The brothers lean over a row of old clocks and an iron beneath a striped market awning.",
+      "artBytes": {
+        "large": 121834,
+        "small": 53284
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s019",
@@ -275,9 +305,15 @@
       "title": "The great borrowing scheme",
       "theme": "kitchen",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Close composition of brothers negotiating a loan at the kitchen table: scattered football stickers, a few coins, amused older brother with arms folded. No computer yet.",
-      "plannedPath": "resources/images/adventure/scenes/s019.webp"
+      "plannedPath": "resources/images/adventure/scenes/s019.webp",
+      "alt": "The younger boy gestures towards coins and football stickers while his brother listens with folded arms.",
+      "artBytes": {
+        "large": 110842,
+        "small": 46266
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s020",
@@ -286,9 +322,15 @@
       "title": "One more job, one more coin",
       "theme": "kitchen",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Low viewpoint along kitchen skirting boards: younger boy scrubbing a corner while father inspects his work and older brother points to a missed patch. Enamel cleaning bucket, dated flooring.",
-      "plannedPath": "resources/images/adventure/scenes/s020.webp"
+      "plannedPath": "resources/images/adventure/scenes/s020.webp",
+      "alt": "Dad inspects the floor as the older brother points out a spot the boy has missed.",
+      "artBytes": {
+        "large": 103368,
+        "small": 43382
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s021",
@@ -297,9 +339,15 @@
       "title": "The family pact",
       "theme": "kitchen",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Both brothers seated with their parents at the kitchen table, a small savings notebook and family agreement gesture. Quiet hopeful expressions; no computer before purchase.",
-      "plannedPath": "resources/images/adventure/scenes/s021.webp"
+      "plannedPath": "resources/images/adventure/scenes/s021.webp",
+      "alt": "The family gather round a notebook as the older brother puts pencil to paper.",
+      "artBytes": {
+        "large": 114286,
+        "small": 48190
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s022",
@@ -308,9 +356,15 @@
       "title": "There it is. The Commodore 64.",
       "theme": "c64",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Triumphant home arrival: brothers at a wooden TV stand connecting a newly unpacked beige breadbin C64 to a period CRT; cardboard packaging and cables nearby; screen shows an authentic blue BASIC-style display without fabricated legible commands.",
-      "plannedPath": "resources/images/adventure/scenes/s022.webp"
+      "plannedPath": "resources/images/adventure/scenes/s022.webp",
+      "alt": "The brothers celebrate among cardboard and packing material in their sitting room.",
+      "artBytes": {
+        "large": 84980,
+        "small": 36700
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s023",
@@ -319,9 +373,15 @@
       "title": "The game you can't play",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger boy studies the worn corners of a generic cassette case in a room without a computer; older brother gesturing towards the television, amused. Keep the cassette central.",
-      "plannedPath": "resources/images/adventure/scenes/s023.webp"
+      "plannedPath": "resources/images/adventure/scenes/s023.webp",
+      "alt": "A boy examines a scratched cassette case as his brother gestures towards the far side of the room.",
+      "artBytes": {
+        "large": 89696,
+        "small": 40108
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s024",
@@ -330,9 +390,15 @@
       "title": "The used-machine negotiation",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "At the secondhand stall, seller searching a tangled box of cables and Christmas lights while older brother examines the C64 ports. Younger brother waits anxiously. Do not portray the purchase as completed.",
-      "plannedPath": "resources/images/adventure/scenes/s024.webp"
+      "plannedPath": "resources/images/adventure/scenes/s024.webp",
+      "alt": "A trader searches through tangled Christmas lights while the older boy holds up a loose plug.",
+      "artBytes": {
+        "large": 119316,
+        "small": 50960
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s025",
@@ -341,9 +407,15 @@
       "title": "The trader's great offer",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Close-up on the trader's bundle: secondhand breadbin C64, two unidentified cassette cases and a battered red-and-black joystick with tape around the handle; brothers inspect before committing.",
-      "plannedPath": "resources/images/adventure/scenes/s025.webp"
+      "plannedPath": "resources/images/adventure/scenes/s025.webp",
+      "alt": "Two cassette cases, a wrapped parcel and a coil of red cable lie on the market stall.",
+      "artBytes": {
+        "large": 110044,
+        "small": 44984
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s026",
@@ -352,9 +424,15 @@
       "title": "The loan agreement",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brothers at the living-room table, informal loan contract written on the back of a cereal packet and a small pile of coins. Older brother looks pleased with his terms. No C64 present.",
-      "plannedPath": "resources/images/adventure/scenes/s026.webp"
+      "plannedPath": "resources/images/adventure/scenes/s026.webp",
+      "alt": "The younger boy signs a piece of cereal packet while his brother smiles over a stack of coins.",
+      "artBytes": {
+        "large": 109598,
+        "small": 46962
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s027",
@@ -363,9 +441,15 @@
       "title": "The £2 cassette gamble",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Close-up on three battered generic cassettes at a market stall, one blank, one discoloured, one with simple handwritten GOOD GAME label, a child's coin held above the selection. No purchased hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s027.webp"
+      "plannedPath": "resources/images/adventure/scenes/s027.webp",
+      "alt": "A hand holds a coin above three battered tapes, one marked ‘GOOD GAME’.",
+      "artBytes": {
+        "large": 110636,
+        "small": 46308
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s028",
@@ -374,9 +458,15 @@
       "title": "Return of the rubber-keyed mistake",
       "theme": "spectrum",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Computer shop returns counter: unopened or neatly repacked Spectrum box beside a regretful younger boy, patient salesman listening, C64 demonstrator visible further back. No completed trade shown.",
-      "plannedPath": "resources/images/adventure/scenes/s028.webp"
+      "plannedPath": "resources/images/adventure/scenes/s028.webp",
+      "alt": "The younger boy rests his head on his fist beside the rainbow-striped box as the salesman listens.",
+      "artBytes": {
+        "large": 86502,
+        "small": 39262
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s029",
@@ -385,9 +475,15 @@
       "title": "PRESS PLAY ON TAPE",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Low angle across a genuine-style Commodore 1530 Datasette and breadbin C64 towards the CRT; both brothers watching the tape counter and waiting. No game title screen yet.",
-      "plannedPath": "resources/images/adventure/scenes/s029.webp"
+      "plannedPath": "resources/images/adventure/scenes/s029.webp",
+      "alt": "The two brothers watch closely, their faces lit in blue.",
+      "artBytes": {
+        "large": 48578,
+        "small": 19060
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s030",
@@ -396,9 +492,15 @@
       "title": "Ten lines of BASIC, endless ambition",
       "theme": "code",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger boy typing BASIC on the breadbin C64 beside its open programming manual, proud father looking over his shoulder; older brother smiling at the looping blue screen. Avoid inaccurate readable BASIC listing.",
-      "plannedPath": "resources/images/adventure/scenes/s030.webp"
+      "plannedPath": "resources/images/adventure/scenes/s030.webp",
+      "alt": "The younger boy shows his father an open manual while his older brother looks on.",
+      "artBytes": {
+        "large": 117988,
+        "small": 47898
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s031",
@@ -407,9 +509,15 @@
       "title": "Your first audience",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Three boys gathered around a CRT in a modest living room, friend with generic computer magazine finally interested, older brother standing near the C64. Warm light, natural expressions.",
-      "plannedPath": "resources/images/adventure/scenes/s031.webp"
+      "plannedPath": "resources/images/adventure/scenes/s031.webp",
+      "alt": "A friend lowers his magazine as the brothers listen with him.",
+      "artBytes": {
+        "large": 81894,
+        "small": 34336
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s032",
@@ -418,9 +526,15 @@
       "title": "A game finally loads",
       "theme": "crt",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Both brothers react with delight to a finally loaded colourful generic 8-bit game on the CRT, Datasette stopped and joystick ready. No named game or copied screenshot.",
-      "plannedPath": "resources/images/adventure/scenes/s032.webp"
+      "plannedPath": "resources/images/adventure/scenes/s032.webp",
+      "alt": "The brothers throw up their arms and cheer in the sitting room.",
+      "artBytes": {
+        "large": 69550,
+        "small": 31562
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s033",
@@ -429,9 +543,15 @@
       "title": "LOAD ERROR. The two cruelest words.",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Close view of frustrated younger brother pressing the spacebar and calm older brother turning the cassette over. Blue CRT with simple LOAD ERROR text; no smashed cassette before choice.",
-      "plannedPath": "resources/images/adventure/scenes/s033.webp"
+      "plannedPath": "resources/images/adventure/scenes/s033.webp",
+      "alt": "One boy clutches his head as his brother examines a cassette.",
+      "artBytes": {
+        "large": 69658,
+        "small": 32734
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s034",
@@ -440,9 +560,15 @@
       "title": "The game your brother cannot win",
       "theme": "code",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger boy grinning beside the C64 after his unfair BASIC game, older brother holding a save cassette out of reach. Distinct comic staging, no destroyed hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s034.webp"
+      "plannedPath": "resources/images/adventure/scenes/s034.webp",
+      "alt": "The older brother holds a tape aloft while the younger one grins at him.",
+      "artBytes": {
+        "large": 84052,
+        "small": 38980
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s035",
@@ -451,9 +577,15 @@
       "title": "New year, same computer argument",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "A school playground at the start of 1984, girl holding a project folder and a friend gesturing excitedly about a game, protagonist caught between them. No future decision depicted.",
-      "plannedPath": "resources/images/adventure/scenes/s035.webp"
+      "plannedPath": "resources/images/adventure/scenes/s035.webp",
+      "alt": "A boy in the wet playground turns from an excited classmate to a girl with a folder.",
+      "artBytes": {
+        "large": 85932,
+        "small": 36450
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s036",
@@ -462,9 +594,15 @@
       "title": "Two brothers. One joystick.",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two brothers in tense competition, one offering the black-and-red joystick to the other while CRT game glow lights their faces; a domestic, humorous rivalry without an actual fight.",
-      "plannedPath": "resources/images/adventure/scenes/s036.webp"
+      "plannedPath": "resources/images/adventure/scenes/s036.webp",
+      "alt": "The brothers face each other in a stand-off over a black cable.",
+      "artBytes": {
+        "large": 96372,
+        "small": 39268
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s037",
@@ -473,9 +611,15 @@
       "title": "The beginning of a collection",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "At a period shop cassette rack, the brothers weigh attractive original fictional cassette artwork against a small handful of coins; older brother holds a generic review magazine.",
-      "plannedPath": "resources/images/adventure/scenes/s037.webp"
+      "plannedPath": "resources/images/adventure/scenes/s037.webp",
+      "alt": "The younger boy studies a rack of illustrated tape cases while his brother shows him a few coins.",
+      "artBytes": {
+        "large": 110680,
+        "small": 46478
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s038",
@@ -484,9 +628,15 @@
       "title": "A BASIC programme for a girl",
       "theme": "romance",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Embarrassed boy shows a girl a BASIC name-printing programme with a spelling error; focus on expressions and paper notes, actual hardware photography only if visible.",
-      "plannedPath": "resources/images/adventure/scenes/s038.webp"
+      "plannedPath": "resources/images/adventure/scenes/s038.webp",
+      "alt": "The younger boy looks down in embarrassment as the girl and his brother laugh.",
+      "artBytes": {
+        "large": 73286,
+        "small": 33406
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s039",
@@ -495,9 +645,15 @@
       "title": "The Saturday championship",
       "theme": "joystick",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Saturday competition: score sheet and tea mugs on a low table, brothers lean forward in rivalry, one holding a genuine photographed joystick. No final winner implied.",
-      "plannedPath": "resources/images/adventure/scenes/s039.webp"
+      "plannedPath": "resources/images/adventure/scenes/s039.webp",
+      "alt": "Two mugs of tea and biscuits sit beside a pencilled scorecard.",
+      "artBytes": {
+        "large": 75460,
+        "small": 31368
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s040",
@@ -506,9 +662,15 @@
       "title": "An ordinary school day goes wrong",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Classroom presentation: boy beside a handwritten computer project poster, girl waiting with her own folder, classmate whispers from a desk. Avoid branded technology.",
-      "plannedPath": "resources/images/adventure/scenes/s040.webp"
+      "plannedPath": "resources/images/adventure/scenes/s040.webp",
+      "alt": "The boy presents a hand-drawn computer project to his class as the girl holds her folder.",
+      "artBytes": {
+        "large": 87060,
+        "small": 36960
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s041",
@@ -517,9 +679,15 @@
       "title": "The review-score obsession",
       "theme": "news",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Newsagent rack, close view of hands turning an original fictional games magazine to a review, brother points to pocket-money coins. No copied covers or screenshots.",
-      "plannedPath": "resources/images/adventure/scenes/s041.webp"
+      "plannedPath": "resources/images/adventure/scenes/s041.webp",
+      "alt": "The older brother points to a magazine review and holds out three coins.",
+      "artBytes": {
+        "large": 114646,
+        "small": 49134
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s042",
@@ -528,9 +696,15 @@
       "title": "Just one more game",
       "theme": "bedroom",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Bedroom doorway at seven: mother asks about homework, unopened textbooks sit away from the boy absorbed in a game. Genuine photographed equipment if visible.",
-      "plannedPath": "resources/images/adventure/scenes/s042.webp"
+      "plannedPath": "resources/images/adventure/scenes/s042.webp",
+      "alt": "A boy stares ahead in blue light while his mother watches from the bedroom door.",
+      "artBytes": {
+        "large": 73640,
+        "small": 33660
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s043",
@@ -539,9 +713,15 @@
       "title": "The longest argument in the house",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Mother interrupts brothers arguing in the sitting room; both look towards the power socket and cease arguing. Emphasise gestures rather than equipment.",
-      "plannedPath": "resources/images/adventure/scenes/s043.webp"
+      "plannedPath": "resources/images/adventure/scenes/s043.webp",
+      "alt": "Mum watches from the doorway as the older brother points at the wall socket.",
+      "artBytes": {
+        "large": 106738,
+        "small": 46780
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s044",
@@ -550,9 +730,15 @@
       "title": "A surprise invitation",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "School corridor with weekend-trip noticeboard; girl asks the boy a question while friend gestures towards a small generic tournament notice. No chosen destination.",
-      "plannedPath": "resources/images/adventure/scenes/s044.webp"
+      "plannedPath": "resources/images/adventure/scenes/s044.webp",
+      "alt": "A girl speaks to the boy in a school corridor while a classmate points at a notice.",
+      "artBytes": {
+        "large": 81828,
+        "small": 34532
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s045",
@@ -561,9 +747,15 @@
       "title": "The almost-date",
       "theme": "romance",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Freshly tidied bedroom; girl confidently takes a turn while the protagonist looks surprised. Keep equipment authentic and clothing age-appropriate.",
-      "plannedPath": "resources/images/adventure/scenes/s045.webp"
+      "plannedPath": "resources/images/adventure/scenes/s045.webp",
+      "alt": "The girl smiles in concentration as the boy stares at her in astonishment.",
+      "artBytes": {
+        "large": 61132,
+        "small": 28534
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s046",
@@ -572,9 +764,15 @@
       "title": "The arcade eats your pocket money",
       "theme": "arcade",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Focal close-up of a single 10p coin in boy's palm, real period arcade photographs composited only if licensed, friend absorbed in a game. No next purchase shown.",
-      "plannedPath": "resources/images/adventure/scenes/s046.webp"
+      "plannedPath": "resources/images/adventure/scenes/s046.webp",
+      "alt": "A single silver coin rests in an open palm against the reflected lights of a rainy window.",
+      "artBytes": {
+        "large": 88838,
+        "small": 37646
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s047",
@@ -583,9 +781,15 @@
       "title": "The magazine verdict",
       "theme": "news",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brothers agree on a review at the newsagent, later jotting a game wish list on a scrap of paper beside their TV. Focus on the handwritten note, avoid copied covers.",
-      "plannedPath": "resources/images/adventure/scenes/s047.webp"
+      "plannedPath": "resources/images/adventure/scenes/s047.webp",
+      "alt": "The younger brother pencils a list of games as the older one looks on.",
+      "artBytes": {
+        "large": 77728,
+        "small": 34460
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s048",
@@ -594,9 +798,15 @@
       "title": "The cassette with no cover",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Market tub of loose cassettes with worn generic handwritten labels; younger boy lifts the one marked AMAZING!!, brother sceptical behind him.",
-      "plannedPath": "resources/images/adventure/scenes/s048.webp"
+      "plannedPath": "resources/images/adventure/scenes/s048.webp",
+      "alt": "The younger boy holds up a tape labelled ‘AMAZING!!’ to his sceptical brother.",
+      "artBytes": {
+        "large": 109830,
+        "small": 48308
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s049",
@@ -605,9 +815,15 @@
       "title": "Homework saved your hide",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Teacher returns a completed exercise book with an approving gesture, boy smiles quietly, school desks in soft daylight. No unrelated hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s049.webp"
+      "plannedPath": "resources/images/adventure/scenes/s049.webp",
+      "alt": "A teacher gives the boy a thumbs-up as he returns a red exercise book.",
+      "artBytes": {
+        "large": 87906,
+        "small": 37466
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s050",
@@ -616,9 +832,15 @@
       "title": "The great cover story",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Mother stands behind brothers as older one attempts to explain a generic platform-game mishap as physics homework. Focus on awkward expressions and textbook.",
-      "plannedPath": "resources/images/adventure/scenes/s050.webp"
+      "plannedPath": "resources/images/adventure/scenes/s050.webp",
+      "alt": "Mum looks down at a physics book while the older brother explains a diagram.",
+      "artBytes": {
+        "large": 110804,
+        "small": 46438
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s051",
@@ -627,9 +849,15 @@
       "title": "1985. One word: Commando.",
       "theme": "news",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1985 chapter opening: brothers study a generic military-themed cassette advert and count coins at the table. Do not copy Commando artwork; no purchase yet.",
-      "plannedPath": "resources/images/adventure/scenes/s051.webp"
+      "plannedPath": "resources/images/adventure/scenes/s051.webp",
+      "alt": "One brother studies a military illustration as the other counts coins.",
+      "artBytes": {
+        "large": 110572,
+        "small": 45610
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s052",
@@ -638,9 +866,15 @@
       "title": "The girl, the game and the bus stop",
       "theme": "romance",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "At a grey British bus stop after school, boy gestures enthusiastically and girl looks distracted. Period bus timetable and school bags, no computer.",
-      "plannedPath": "resources/images/adventure/scenes/s052.webp"
+      "plannedPath": "resources/images/adventure/scenes/s052.webp",
+      "alt": "At a rainy bus stop the boy talks animatedly while his friend rests her head on her hand.",
+      "artBytes": {
+        "large": 92884,
+        "small": 38398
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s053",
@@ -649,9 +883,15 @@
       "title": "An extravagant purchase",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Shop counter, buyer reaches towards a glossy fictional game case while brother tries to object. No identifiable copied cover art.",
-      "plannedPath": "resources/images/adventure/scenes/s053.webp"
+      "plannedPath": "resources/images/adventure/scenes/s053.webp",
+      "alt": "The younger boy hands over money for a sunset-coloured tape while his brother looks on with folded arms.",
+      "artBytes": {
+        "large": 86814,
+        "small": 36866
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s054",
@@ -660,9 +900,15 @@
       "title": "The market stall of dreams",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Overcast Saturday market, damp paving, trader behind newly stacked generic cassette cases, protagonist searches the selection. Distinct from earlier stall scenes.",
-      "plannedPath": "resources/images/adventure/scenes/s054.webp"
+      "plannedPath": "resources/images/adventure/scenes/s054.webp",
+      "alt": "The brothers search a crate of tapes under a market awning in the rain.",
+      "artBytes": {
+        "large": 105234,
+        "small": 45596
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s055",
@@ -671,9 +917,15 @@
       "title": "The Commando price tag",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Tight composition of insufficient coins next to a generic cassette case marked with the game title in plain text, trader waits. No money or purchase invented.",
-      "plannedPath": "resources/images/adventure/scenes/s055.webp"
+      "plannedPath": "resources/images/adventure/scenes/s055.webp",
+      "alt": "A few coins lie beside a cassette marked ‘COMMANDO’ as the trader waits.",
+      "artBytes": {
+        "large": 91330,
+        "small": 38908
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s056",
@@ -682,9 +934,15 @@
       "title": "The brotherly business partnership",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brothers at home discussing a shared purchase, each with a small pile of coins, informal timing agreement on lined paper. No cassette acquired yet.",
-      "plannedPath": "resources/images/adventure/scenes/s056.webp"
+      "plannedPath": "resources/images/adventure/scenes/s056.webp",
+      "alt": "The younger brother points at a divided sheet of paper between two piles of coins.",
+      "artBytes": {
+        "large": 104762,
+        "small": 44106
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s057",
@@ -693,9 +951,15 @@
       "title": "Jobs, jobs and more jobs",
       "theme": "money",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Dusty garden shed with old paint tins, broken toy and polish; boy clearing shelves while brother supervises at the doorway. Warm light against grey outdoors.",
-      "plannedPath": "resources/images/adventure/scenes/s057.webp"
+      "plannedPath": "resources/images/adventure/scenes/s057.webp",
+      "alt": "The younger boy clears a shed shelf while his brother watches from the rain.",
+      "artBytes": {
+        "large": 117030,
+        "small": 47276
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s058",
@@ -704,9 +968,15 @@
       "title": "The arcade date",
       "theme": "arcade",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Girl has just beaten the boy's arcade score and gestures towards the exit for chips; authentic period cabinet photo only if licensed, focus on expressions.",
-      "plannedPath": "resources/images/adventure/scenes/s058.webp"
+      "plannedPath": "resources/images/adventure/scenes/s058.webp",
+      "alt": "A schoolgirl points down the street as she and her friend leave the arcade.",
+      "artBytes": {
+        "large": 93030,
+        "small": 40322
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s059",
@@ -715,9 +985,15 @@
       "title": "A terrible use of your savings",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Disappointed boy slumped at the TV after buying a poor game; brother laughing, generic cassette case in foreground. No copyrighted game screen.",
-      "plannedPath": "resources/images/adventure/scenes/s059.webp"
+      "plannedPath": "resources/images/adventure/scenes/s059.webp",
+      "alt": "The boy rests his head in his hands while his brother throws his head back laughing.",
+      "artBytes": {
+        "large": 70910,
+        "small": 32948
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s060",
@@ -726,9 +1002,15 @@
       "title": "The trade of the century",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "At the market counter, two generic game cases and football sticker album offered in trade; older brother gestures towards a simpler deal. No trade completed.",
-      "plannedPath": "resources/images/adventure/scenes/s060.webp"
+      "plannedPath": "resources/images/adventure/scenes/s060.webp",
+      "alt": "The brothers negotiate with a trader over two cassette cases and a football sticker album.",
+      "artBytes": {
+        "large": 90594,
+        "small": 38418
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s061",
@@ -737,9 +1019,15 @@
       "title": "Commando. The first proper session.",
       "theme": "commando",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "First Commando session: two brothers reach for a single authentic joystick, blue evening light from the window and screen glow; no invented game screenshot.",
-      "plannedPath": "resources/images/adventure/scenes/s061.webp"
+      "plannedPath": "resources/images/adventure/scenes/s061.webp",
+      "alt": "Both brothers lunge forward across the rug in the blue evening light.",
+      "artBytes": {
+        "large": 86674,
+        "small": 36794
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s062",
@@ -748,9 +1036,15 @@
       "title": "A substitute is not the real thing",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Boy on the bus home studies a cheap generic substitute cassette, brother later places the desired review beside him. Focus on regret rather than fake game art.",
-      "plannedPath": "resources/images/adventure/scenes/s062.webp"
+      "plannedPath": "resources/images/adventure/scenes/s062.webp",
+      "alt": "The boy frowns at a cassette on the bus while his older brother holds a magazine open beside him.",
+      "artBytes": {
+        "large": 102740,
+        "small": 43428
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s063",
@@ -759,9 +1053,15 @@
       "title": "The mysterious tape",
       "theme": "market",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Mystery cassette passes from trader's hand to boy at the stall; alternate composition of his perplexed reaction at home, without depicting copied game art.",
-      "plannedPath": "resources/images/adventure/scenes/s063.webp"
+      "plannedPath": "resources/images/adventure/scenes/s063.webp",
+      "alt": "A market trader hands the puzzled boy a tape as his brother looks on.",
+      "artBytes": {
+        "large": 98942,
+        "small": 42256
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s064",
@@ -770,9 +1070,15 @@
       "title": "The two-player agreement",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Overhead of lined paper scoreboard and pencils, both boys writing competing names in oversized handwriting, a genuine joystick photograph only if required.",
-      "plannedPath": "resources/images/adventure/scenes/s064.webp"
+      "plannedPath": "resources/images/adventure/scenes/s064.webp",
+      "alt": "Two pencils compete for space on a ruled score sheet covered in tallies.",
+      "artBytes": {
+        "large": 73624,
+        "small": 35204
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s065",
@@ -781,9 +1087,15 @@
       "title": "A loan with embarrassing conditions",
       "theme": "money",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brother holds a few coins and suggests an embarrassing next purchase; boy hesitates at the shop entrance. No loan accepted in the illustration.",
-      "plannedPath": "resources/images/adventure/scenes/s065.webp"
+      "plannedPath": "resources/images/adventure/scenes/s065.webp",
+      "alt": "Outside the shop the older brother holds out coins and raises a finger while his brother hesitates.",
+      "artBytes": {
+        "large": 95738,
+        "small": 41910
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s066",
@@ -792,9 +1104,15 @@
       "title": "Chips, conversation and a surprise",
       "theme": "romance",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two school friends sit on a low brick wall with chips wrapped in paper, talking at ease in early evening. No electronics or romantic exaggeration.",
-      "plannedPath": "resources/images/adventure/scenes/s066.webp"
+      "plannedPath": "resources/images/adventure/scenes/s066.webp",
+      "alt": "The boy and his school friend share chips on a brick wall as the street lamps come on.",
+      "artBytes": {
+        "large": 89690,
+        "small": 39398
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s067",
@@ -803,9 +1121,15 @@
       "title": "The screen fills with enemies",
       "theme": "commando",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger brother frustrated after a game attempt, older brother takes his turn in silence. Focus on their contrasting expressions, no fabricated screenshot.",
-      "plannedPath": "resources/images/adventure/scenes/s067.webp"
+      "plannedPath": "resources/images/adventure/scenes/s067.webp",
+      "alt": "The younger boy clutches his hair while his brother stares straight ahead in concentration.",
+      "artBytes": {
+        "large": 83704,
+        "small": 35458
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s068",
@@ -814,9 +1138,15 @@
       "title": "The great Commando shoot-out",
       "theme": "commando",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Wide domestic competition scene, handwritten score sheet and cooling tea, mother calls from kitchen doorway. Do not identify winner or show dinner interruption outcome.",
-      "plannedPath": "resources/images/adventure/scenes/s068.webp"
+      "plannedPath": "resources/images/adventure/scenes/s068.webp",
+      "alt": "Mum calls from the doorway while the brothers keep score over mugs of tea.",
+      "artBytes": {
+        "large": 93504,
+        "small": 40266
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s069",
@@ -825,9 +1155,15 @@
       "title": "That SID-chip soundtrack",
       "theme": "crt",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Boy sits quietly listening to the game music, brother waits with an outstretched hand; use light and facial expression instead of visual sound effects.",
-      "plannedPath": "resources/images/adventure/scenes/s069.webp"
+      "plannedPath": "resources/images/adventure/scenes/s069.webp",
+      "alt": "Lost in thought, the boy ignores the hand his older brother holds out.",
+      "artBytes": {
+        "large": 73054,
+        "small": 31184
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s070",
@@ -836,9 +1172,15 @@
       "title": "Side B contains a surprise",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Close-up of a cassette being flipped to side B, then the brothers' puzzled expressions. Use real cassette photography where practical; no invented hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s070.webp"
+      "plannedPath": "resources/images/adventure/scenes/s070.webp",
+      "alt": "The brothers puzzle over a cassette marked ‘B’.",
+      "artBytes": {
+        "large": 84534,
+        "small": 35726
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s071",
@@ -847,9 +1189,15 @@
       "title": "The visitor and the joystick",
       "theme": "romance",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Girl finishes a strong run, older brother impressed and protagonist looks uncertain, handwritten score sheet ready for her initials. No future choice shown.",
-      "plannedPath": "resources/images/adventure/scenes/s071.webp"
+      "plannedPath": "resources/images/adventure/scenes/s071.webp",
+      "alt": "The girl raises a triumphant fist beside the score sheet as the brothers look on.",
+      "artBytes": {
+        "large": 87684,
+        "small": 37102
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s072",
@@ -858,9 +1206,15 @@
       "title": "A joystick in danger",
       "theme": "joystick",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brother examines a damaged joystick held between them, younger boy worried. Use a genuine photographed controller or omit it and focus on faces; no AI hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s072.webp"
+      "plannedPath": "resources/images/adventure/scenes/s072.webp",
+      "alt": "One brother bites a nail as the other examines something under a checked tea towel.",
+      "artBytes": {
+        "large": 90808,
+        "small": 37644
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s073",
@@ -869,9 +1223,15 @@
       "title": "The high-score moment",
       "theme": "commando",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Both boys lean towards the score sheet in disbelief after a personal best, pencil ready to record. Do not invent exact score or copy game screen.",
-      "plannedPath": "resources/images/adventure/scenes/s073.webp"
+      "plannedPath": "resources/images/adventure/scenes/s073.webp",
+      "alt": "Both boys stare wide-eyed at the score sheet, pencil poised.",
+      "artBytes": {
+        "large": 70926,
+        "small": 28640
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s074",
@@ -880,9 +1240,15 @@
       "title": "Some things are better shared",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Older brother calmly explains a tip with a small gesture, younger brother listens, warm domestic evening light. Cooperation rather than rivalry.",
-      "plannedPath": "resources/images/adventure/scenes/s074.webp"
+      "plannedPath": "resources/images/adventure/scenes/s074.webp",
+      "alt": "Sitting cross-legged on the carpet, the younger boy listens as his brother explains a fine point.",
+      "artBytes": {
+        "large": 115642,
+        "small": 49012
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s075",
@@ -891,9 +1257,15 @@
       "title": "The music stays in your head",
       "theme": "crt",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Boy humming on the walk to school while teacher looks puzzled in a classroom vignette; breakfast scene may be secondary, no musical notation required.",
-      "plannedPath": "resources/images/adventure/scenes/s075.webp"
+      "plannedPath": "resources/images/adventure/scenes/s075.webp",
+      "alt": "The boy hums on his way to school, drawing a puzzled look from a teacher.",
+      "artBytes": {
+        "large": 103336,
+        "small": 42734
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s076",
@@ -902,9 +1274,15 @@
       "title": "The cassette that eats afternoons",
       "theme": "tape",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "A long afternoon at home: several generic bargain tapes on table, one brother places a reliable cassette nearby, the other looks resigned. No fabricated screen.",
-      "plannedPath": "resources/images/adventure/scenes/s076.webp"
+      "plannedPath": "resources/images/adventure/scenes/s076.webp",
+      "alt": "The boy rests his chin in his hands while his brother sets down another cassette.",
+      "artBytes": {
+        "large": 104616,
+        "small": 44814
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s077",
@@ -913,9 +1291,15 @@
       "title": "A small victory outside the game",
       "theme": "romance",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Girl waves goodbye at the front gate, older brother teasing the younger one in the doorway. Natural friendly expressions, age-appropriate clothing.",
-      "plannedPath": "resources/images/adventure/scenes/s077.webp"
+      "plannedPath": "resources/images/adventure/scenes/s077.webp",
+      "alt": "The girl waves at the gate as the older brother teases his brother in the doorway.",
+      "artBytes": {
+        "large": 96808,
+        "small": 41510
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s078",
@@ -924,9 +1308,15 @@
       "title": "1986. The game that frightened you.",
       "theme": "horror",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1986 chapter introduction: brothers hear of a horror game, younger one uneasy and older one intrigued. Generic horror-themed cassette case, no prank outcome.",
-      "plannedPath": "resources/images/adventure/scenes/s078.webp"
+      "plannedPath": "resources/images/adventure/scenes/s078.webp",
+      "alt": "The younger boy studies a cassette case showing a bare tree against the moon.",
+      "artBytes": {
+        "large": 97448,
+        "small": 41698
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s079",
@@ -935,9 +1325,15 @@
       "title": "The playground dares you",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "School playground dare, group of mates facing protagonist who tries to look brave, cool autumn light. No fake-blood incident shown.",
-      "plannedPath": "resources/images/adventure/scenes/s079.webp"
+      "plannedPath": "resources/images/adventure/scenes/s079.webp",
+      "alt": "The boy lifts his chin defiantly as schoolmates gather around him in the autumn playground.",
+      "artBytes": {
+        "large": 89942,
+        "small": 38220
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s080",
@@ -946,9 +1342,15 @@
       "title": "A cassette with a warning",
       "theme": "horror",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Hands open a fictional horror cassette package with two small sealed theatrical blood capsules, brother looks on. No real injury or copied box art.",
-      "plannedPath": "resources/images/adventure/scenes/s080.webp"
+      "plannedPath": "resources/images/adventure/scenes/s080.webp",
+      "alt": "The older brother opens a box containing a tape and two red novelty capsules.",
+      "artBytes": {
+        "large": 67230,
+        "small": 27572
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s081",
@@ -957,9 +1359,15 @@
       "title": "You say you aren't bothered",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger boy peers over a comic as older brother plays off-frame, low domestic light and uncertain expression. Keep the prank unrevealed.",
-      "plannedPath": "resources/images/adventure/scenes/s081.webp"
+      "plannedPath": "resources/images/adventure/scenes/s081.webp",
+      "alt": "The boy peers over a spooky comic towards his brother in the dimly lit room.",
+      "artBytes": {
+        "large": 69644,
+        "small": 29706
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s082",
@@ -968,9 +1376,15 @@
       "title": "Your brother is suspiciously cheerful",
       "theme": "horror",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Older brother appears in doorway holding a generic horror cassette case, suspicious grin, younger boy looks uneasy. No blood or outcome.",
-      "plannedPath": "resources/images/adventure/scenes/s082.webp"
+      "plannedPath": "resources/images/adventure/scenes/s082.webp",
+      "alt": "The older boy grins round the door and holds up a cassette while his brother eyes him suspiciously.",
+      "artBytes": {
+        "large": 80152,
+        "small": 33616
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s083",
@@ -979,9 +1393,15 @@
       "title": "Those little blood capsules",
       "theme": "blood",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two small sealed fake-blood capsules in daylight on a palm, brother nearby, younger boy curious. No real injury, no graphic imagery.",
-      "plannedPath": "resources/images/adventure/scenes/s083.webp"
+      "plannedPath": "resources/images/adventure/scenes/s083.webp",
+      "alt": "Two red novelty capsules lie in an open palm under the younger boy’s curious gaze.",
+      "artBytes": {
+        "large": 85736,
+        "small": 35902
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s084",
@@ -990,9 +1410,15 @@
       "title": "Something moves on the screen",
       "theme": "horror",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Over-the-shoulder composition of younger boy concentrating on the game while brother stands behind him holding a tiny theatrical capsule. No actual prank shown.",
-      "plannedPath": "resources/images/adventure/scenes/s084.webp"
+      "plannedPath": "resources/images/adventure/scenes/s084.webp",
+      "alt": "The older brother holds a tiny capsule just behind the concentrating boy.",
+      "artBytes": {
+        "large": 73460,
+        "small": 30484
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s085",
@@ -1001,9 +1427,15 @@
       "title": "The horror film argument",
       "theme": "horror",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two brothers in sitting room discussing horror films, younger boy startled by noise from kitchen, older boy laughing. No film imagery or real violence.",
-      "plannedPath": "resources/images/adventure/scenes/s085.webp"
+      "plannedPath": "resources/images/adventure/scenes/s085.webp",
+      "alt": "The younger brother whips his head round as his brother laughs on the carpet.",
+      "artBytes": {
+        "large": 101836,
+        "small": 44108
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s086",
@@ -1012,9 +1444,15 @@
       "title": "The blood-capsule incident",
       "theme": "blood",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Non-graphic practical joke aftermath: startled younger boy in tears, laughing brother shows a theatrical capsule; small red theatrical stain on tissue only. No injury.",
-      "plannedPath": "resources/images/adventure/scenes/s086.webp"
+      "plannedPath": "resources/images/adventure/scenes/s086.webp",
+      "alt": "The boy clutches a red-stained tissue in tears while his brother laughs and shows him the prank capsule.",
+      "artBytes": {
+        "large": 99508,
+        "small": 41340
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s087",
@@ -1023,9 +1461,15 @@
       "title": "You spot the prank before it happens",
       "theme": "blood",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger boy spots the unopened fake-blood capsule in older brother's hand, triumphant expression, older brother disappointed. No retaliation shown.",
-      "plannedPath": "resources/images/adventure/scenes/s087.webp"
+      "plannedPath": "resources/images/adventure/scenes/s087.webp",
+      "alt": "Grinning, the younger boy points out the red capsule in his disappointed brother’s hand.",
+      "artBytes": {
+        "large": 74158,
+        "small": 30850
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s088",
@@ -1034,9 +1478,15 @@
       "title": "The sound that made you jump",
       "theme": "crt",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Boy turns away from the game in surprise as brother stands nearby, tiny theatrical prop visible. Non-graphic; do not imply actual harm.",
-      "plannedPath": "resources/images/adventure/scenes/s088.webp"
+      "plannedPath": "resources/images/adventure/scenes/s088.webp",
+      "alt": "The startled boy turns to see his brother leaning over him with a tiny red prop.",
+      "artBytes": {
+        "large": 94706,
+        "small": 40150
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s089",
@@ -1045,9 +1495,15 @@
       "title": "Yes. You really cried.",
       "theme": "blood",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Mother comforts upset younger boy while older brother attempts to explain the harmless prank. Tissue and sealed theatrical prop on table, no wounds.",
-      "plannedPath": "resources/images/adventure/scenes/s089.webp"
+      "plannedPath": "resources/images/adventure/scenes/s089.webp",
+      "alt": "Mum rests a hand on the upset boy’s shoulder as his brother tries to explain.",
+      "artBytes": {
+        "large": 89984,
+        "small": 37536
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s090",
@@ -1056,9 +1512,15 @@
       "title": "A shouting match of historic proportions",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Family argument after the prank: mother stands between brothers, switched-off television out of focus only if real photo composited. No physical confrontation.",
-      "plannedPath": "resources/images/adventure/scenes/s090.webp"
+      "plannedPath": "resources/images/adventure/scenes/s090.webp",
+      "alt": "Mum raises both hands between the arguing brothers.",
+      "artBytes": {
+        "large": 121812,
+        "small": 52006
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s091",
@@ -1067,9 +1529,15 @@
       "title": "The laugh afterwards",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brothers begin laughing together after the misunderstanding, older brother gestures an offer of next turn. Warm light, no actual blood or injury.",
-      "plannedPath": "resources/images/adventure/scenes/s091.webp"
+      "plannedPath": "resources/images/adventure/scenes/s091.webp",
+      "alt": "The brothers laugh together on the sitting-room floor, the older one extending a hand.",
+      "artBytes": {
+        "large": 105564,
+        "small": 44918
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s092",
@@ -1078,9 +1546,15 @@
       "title": "Revenge is a dangerous game",
       "theme": "blood",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Younger boy holding a capped red felt-tip and older brother looking unimpressed, kitchen table close-up. No more alarming trick or later outcome depicted.",
-      "plannedPath": "resources/images/adventure/scenes/s092.webp"
+      "plannedPath": "resources/images/adventure/scenes/s092.webp",
+      "alt": "The boy examines a red felt-tip pen while his brother folds his arms.",
+      "artBytes": {
+        "large": 90930,
+        "small": 38698
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s093",
@@ -1089,9 +1563,15 @@
       "title": "Brothers are strange things",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two brothers make peace the following day, sitting together in their familiar room with generic tapes nearby, relaxed expressions. No future scenes foreshadowed.",
-      "plannedPath": "resources/images/adventure/scenes/s093.webp"
+      "plannedPath": "resources/images/adventure/scenes/s093.webp",
+      "alt": "The older boy puts his arm around his brother as they smile at each other.",
+      "artBytes": {
+        "large": 110052,
+        "small": 47842
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s094",
@@ -1100,9 +1580,15 @@
       "title": "The great sulk",
       "theme": "bedroom",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "At teatime younger boy sulks, older brother offers a bowl of potatoes, father looks impatient. Focus on family table; no C64 given away.",
-      "plannedPath": "resources/images/adventure/scenes/s094.webp"
+      "plannedPath": "resources/images/adventure/scenes/s094.webp",
+      "alt": "At teatime the older boy offers potatoes to his sulking brother while Dad looks on.",
+      "artBytes": {
+        "large": 115776,
+        "small": 50100
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s095",
@@ -1111,9 +1597,15 @@
       "title": "Mum has the final say",
       "theme": "kitchen",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Mother explains new sharing rules, both brothers beginning to disagree again. Simple handwritten timetable, kitchen light, no ban yet.",
-      "plannedPath": "resources/images/adventure/scenes/s095.webp"
+      "plannedPath": "resources/images/adventure/scenes/s095.webp",
+      "alt": "Mum points to a handwritten timetable as the boys protest across the kitchen table.",
+      "artBytes": {
+        "large": 102658,
+        "small": 43254
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s096",
@@ -1122,9 +1614,15 @@
       "title": "1987. The C64 is still your world.",
       "theme": "bedroom",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1987 bedroom, older adolescent protagonist beside a growing stack of battered generic cassette cases and schoolbooks. Warm late-afternoon light; no later outcome.",
-      "plannedPath": "resources/images/adventure/scenes/s096.webp"
+      "plannedPath": "resources/images/adventure/scenes/s096.webp",
+      "alt": "The teenager sits beside schoolbooks and a stack of cassettes in the afternoon light.",
+      "artBytes": {
+        "large": 94792,
+        "small": 39328
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s097",
@@ -1133,9 +1631,15 @@
       "title": "A scrapbook of game memories",
       "theme": "news",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Open scrapbook of handwritten game reviews and scores, boy writing while older brother watches with amusement. No modern channel branding.",
-      "plannedPath": "resources/images/adventure/scenes/s097.webp"
+      "plannedPath": "resources/images/adventure/scenes/s097.webp",
+      "alt": "His brother looks over a scrapbook of illustrated game reviews as the younger boy writes.",
+      "artBytes": {
+        "large": 96684,
+        "small": 39788
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s098",
@@ -1144,9 +1648,15 @@
       "title": "Exams versus the C64",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Revision books and pencil spread across desk; brother holds back a controller off-frame, school friend offers notes. No examination result shown.",
-      "plannedPath": "resources/images/adventure/scenes/s098.webp"
+      "plannedPath": "resources/images/adventure/scenes/s098.webp",
+      "alt": "A school friend offers notes to the boy sitting among his revision books.",
+      "artBytes": {
+        "large": 98068,
+        "small": 41540
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s099",
@@ -1155,9 +1665,15 @@
       "title": "One last visit to the dark side",
       "theme": "spectrum",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "At friend's house, protagonist listens to defence of Spectrum with doubtful expression. Show real Spectrum photography if needed, no swap or home C64 in frame.",
-      "plannedPath": "resources/images/adventure/scenes/s099.webp"
+      "plannedPath": "resources/images/adventure/scenes/s099.webp",
+      "alt": "A boy in green makes his case to a sceptical friend in a navy jumper.",
+      "artBytes": {
+        "large": 95942,
+        "small": 39962
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s100",
@@ -1166,9 +1682,15 @@
       "title": "A voice for the games you love",
       "theme": "news",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1988 boy recording memories in an archive notebook while brother eats dinner nearby; notes and generic cassette cases, no invented modern equipment.",
-      "plannedPath": "resources/images/adventure/scenes/s100.webp"
+      "plannedPath": "resources/images/adventure/scenes/s100.webp",
+      "alt": "The younger brother writes beside a pile of tapes as his brother eats dinner.",
+      "artBytes": {
+        "large": 84816,
+        "small": 36816
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s101",
@@ -1177,9 +1699,15 @@
       "title": "Commando: the rematch years later",
       "theme": "commando",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Older brothers revisit familiar score sheet years later, laughing at repeated mistakes. Genuine photographed controller only if necessary; do not assign winner.",
-      "plannedPath": "resources/images/adventure/scenes/s101.webp"
+      "plannedPath": "resources/images/adventure/scenes/s101.webp",
+      "alt": "The brothers laugh over a creased score sheet, pointing out an old entry.",
+      "artBytes": {
+        "large": 89310,
+        "small": 40576
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s102",
@@ -1188,9 +1716,15 @@
       "title": "A pass, and a free afternoon",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Boy arrives home after exams, closes textbook and finds handwritten high-score note near generic tapes. Quiet relief, no next event.",
-      "plannedPath": "resources/images/adventure/scenes/s102.webp"
+      "plannedPath": "resources/images/adventure/scenes/s102.webp",
+      "alt": "The boy closes a thick textbook beside a handwritten note and a pile of tapes.",
+      "artBytes": {
+        "large": 88420,
+        "small": 37590
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s103",
@@ -1199,9 +1733,15 @@
       "title": "A poor exam result and a long lecture",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Disappointed boy holds exam results, parents seated nearby and brother gesturing. No grades invented, no future abandonment shown.",
-      "plannedPath": "resources/images/adventure/scenes/s103.webp"
+      "plannedPath": "resources/images/adventure/scenes/s103.webp",
+      "alt": "The teenager looks down at his results while the family gather round.",
+      "artBytes": {
+        "large": 101736,
+        "small": 42576
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s104",
@@ -1210,9 +1750,15 @@
       "title": "Your friend hears the SID chip",
       "theme": "c64",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Friend listens attentively to the C64's music, brothers exchange a pleased look in the sitting room. Authentic equipment photos or omit hardware.",
-      "plannedPath": "resources/images/adventure/scenes/s104.webp"
+      "plannedPath": "resources/images/adventure/scenes/s104.webp",
+      "alt": "The brothers exchange smiles as a friend in green listens with his eyes closed.",
+      "artBytes": {
+        "large": 97212,
+        "small": 39876
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "s105",
@@ -1221,9 +1767,15 @@
       "title": "One last choice",
       "theme": "final",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Reflective 1989 scene: adolescent boy at table looking at a stack of generic cassettes, old score sheets and notebook; soft warm light. No ending revealed.",
-      "plannedPath": "resources/images/adventure/scenes/s105.webp"
+      "plannedPath": "resources/images/adventure/scenes/s105.webp",
+      "alt": "In the evening light the teenager looks over his old notes, marble and cassettes.",
+      "artBytes": {
+        "large": 108590,
+        "small": 44686
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e01",
@@ -1232,9 +1784,15 @@
       "title": "THE RUBBER-KEYED REGRET",
       "theme": "spectrum",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1983 evening, disappointed younger boy beside an opened Spectrum carton; older brother stands in doorway, amused and unimpressed. Actual Spectrum photo only if rights-cleared; no owned C64.",
-      "plannedPath": "resources/images/adventure/scenes/e01.webp"
+      "plannedPath": "resources/images/adventure/scenes/e01.webp",
+      "alt": "The younger boy sits dejected beside an opened rainbow-striped box as his brother watches from the doorway.",
+      "artBytes": {
+        "large": 103842,
+        "small": 42612
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e02",
@@ -1243,9 +1801,15 @@
       "title": "THE PLAYGROUND EXPERT",
       "theme": "school",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Classroom humiliation at the front of the class, teacher watching, boy frozen mid-demonstration and classmate gently offering help. Keep the computer out of frame unless an authentic period photograph is composited.",
-      "plannedPath": "resources/images/adventure/scenes/e02.webp"
+      "plannedPath": "resources/images/adventure/scenes/e02.webp",
+      "alt": "A boy freezes in front of the blackboard while a classmate holds out a hand.",
+      "artBytes": {
+        "large": 76784,
+        "small": 31806
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e03",
@@ -1254,9 +1818,15 @@
       "title": "THE TANTRUM OF 1983",
       "theme": "kitchen",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Kitchen table after a failed negotiation, closed savings notebook, parents with firm expressions, older brother looking away from younger boy's exaggerated sulk. No purchased machine.",
-      "plannedPath": "resources/images/adventure/scenes/e03.webp"
+      "plannedPath": "resources/images/adventure/scenes/e03.webp",
+      "alt": "A closed notebook sits on the kitchen table between two sulking boys and their parents.",
+      "artBytes": {
+        "large": 115166,
+        "small": 48882
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e04",
@@ -1265,9 +1835,15 @@
       "title": "THE DREAM THAT RAN OUT OF MONEY",
       "theme": "money",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Child walks past a British computer shop window, clutching football stickers and sweets, looking wistfully inside. Show shop display through a genuine licensed photograph or crop to the boy's reflection.",
-      "plannedPath": "resources/images/adventure/scenes/e04.webp"
+      "plannedPath": "resources/images/adventure/scenes/e04.webp",
+      "alt": "The boy clutches sweets and football stickers in a rainy street, looking wistfully to one side.",
+      "artBytes": {
+        "large": 69884,
+        "small": 30322
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e05",
@@ -1276,9 +1852,15 @@
       "title": "THE SPECTRUM YEARS",
       "theme": "spectrum",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Late-afternoon sitting room, boy defending his purchase while older brother silently reads a magazine. Spectrum carton partly visible without manufactured hardware; no acquired C64.",
-      "plannedPath": "resources/images/adventure/scenes/e05.webp"
+      "plannedPath": "resources/images/adventure/scenes/e05.webp",
+      "alt": "The boy defends his rainbow-striped purchase while his brother carries on reading.",
+      "artBytes": {
+        "large": 116238,
+        "small": 48884
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e06",
@@ -1287,9 +1869,15 @@
       "title": "THE DEAD COMPUTER",
       "theme": "market",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Empty Saturday market pitch in drizzle, younger boy holding a plain cardboard box and loose lead, older brother gestures at the vanished trader's stall. No invented computer replica.",
-      "plannedPath": "resources/images/adventure/scenes/e06.webp"
+      "plannedPath": "resources/images/adventure/scenes/e06.webp",
+      "alt": "One brother clutches a box and cable as the other gestures at an empty, rain-soaked stall.",
+      "artBytes": {
+        "large": 114972,
+        "small": 48760
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e07",
@@ -1298,9 +1886,15 @@
       "title": "THE CASSETTE CASUALTY",
       "theme": "tape",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Close-up of two cracked cassette shell halves and loose magnetic tape on a carpet, brothers' shoes and angry posture in the background. No fabricated computer or display.",
-      "plannedPath": "resources/images/adventure/scenes/e07.webp"
+      "plannedPath": "resources/images/adventure/scenes/e07.webp",
+      "alt": "A cassette lies in pieces on the carpet, its brown tape spilling out in loops.",
+      "artBytes": {
+        "large": 93154,
+        "small": 39676
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e08",
@@ -1309,9 +1903,15 @@
       "title": "THE CONFISCATED C64",
       "theme": "school",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Grounded boy on the stairs holding schoolbooks, downstairs doorway lit with a cool glow; older brother enjoying an unseen game. No computer shown in the foreground.",
-      "plannedPath": "resources/images/adventure/scenes/e08.webp"
+      "plannedPath": "resources/images/adventure/scenes/e08.webp",
+      "alt": "A boy hugs his schoolbooks on the stairs and looks down at his brother in the blue glow.",
+      "artBytes": {
+        "large": 86890,
+        "small": 35414
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e09",
@@ -1320,9 +1920,15 @@
       "title": "THE WORST PHYSICS EXPERIMENT",
       "theme": "living",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Parents at the living-room doorway confiscating a gaming privilege, two brothers pointing at each other while a school exercise book sits conspicuously unopened. Screen and computer outside frame.",
-      "plannedPath": "resources/images/adventure/scenes/e09.webp"
+      "plannedPath": "resources/images/adventure/scenes/e09.webp",
+      "alt": "The brothers point at each other over a closed exercise book as their parents watch.",
+      "artBytes": {
+        "large": 106182,
+        "small": 45494
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e10",
@@ -1331,9 +1937,15 @@
       "title": "THE ROMANTIC GAME OVER",
       "theme": "romance",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Saturday street, girl walking away with a disappointed expression, boy holding his handwritten scoreboard, elder brother stifling a laugh at the edge of frame. No romantic caricature or exaggerated expressions.",
-      "plannedPath": "resources/images/adventure/scenes/e10.webp"
+      "plannedPath": "resources/images/adventure/scenes/e10.webp",
+      "alt": "A schoolgirl walks away in the rain, leaving the boy holding his score sheet.",
+      "artBytes": {
+        "large": 100232,
+        "small": 43314
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e11",
@@ -1342,9 +1954,15 @@
       "title": "THE TERRIBLE TASTE AWARD",
       "theme": "tape",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Boy stubbornly defending a disappointing cassette case at the dinner table, brother looking amused, parents sceptical. Use invented generic case art, no actual game label.",
-      "plannedPath": "resources/images/adventure/scenes/e11.webp"
+      "plannedPath": "resources/images/adventure/scenes/e11.webp",
+      "alt": "At the dinner table the boy holds up a sunset-coloured cassette case to his doubtful family.",
+      "artBytes": {
+        "large": 110714,
+        "small": 46860
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e12",
@@ -1353,9 +1971,15 @@
       "title": "THE GREAT CASSETTE BETRAYAL",
       "theme": "market",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Empty space on a cassette shelf, angry older brother holding an empty case, younger brother sheepishly clutching his newly traded cassette. No real game artwork copied.",
-      "plannedPath": "resources/images/adventure/scenes/e12.webp"
+      "plannedPath": "resources/images/adventure/scenes/e12.webp",
+      "alt": "The older brother waves an empty case beside the tape shelf as the younger one hugs a tape.",
+      "artBytes": {
+        "large": 92876,
+        "small": 37656
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e13",
@@ -1364,9 +1988,15 @@
       "title": "THE LOAN THAT WASN’T",
       "theme": "money",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two brothers on opposite sides of the same living-room doorway: older one enjoying a game off-frame, younger one listening unhappily from the hall. No simulated CRT or controller.",
-      "plannedPath": "resources/images/adventure/scenes/e13.webp"
+      "plannedPath": "resources/images/adventure/scenes/e13.webp",
+      "alt": "One boy plays in the warm sitting room while his brother stands in the dark hall with folded arms.",
+      "artBytes": {
+        "large": 92502,
+        "small": 39328
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e14",
@@ -1375,9 +2005,15 @@
       "title": "THE BROKEN JOYSTICK TREATY",
       "theme": "joystick",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Brothers sitting back-to-back in a tense silence beside a repair cloth and small screwdriver; any broken joystick shown only as a genuine photographed prop, otherwise omit.",
-      "plannedPath": "resources/images/adventure/scenes/e14.webp"
+      "plannedPath": "resources/images/adventure/scenes/e14.webp",
+      "alt": "The brothers sit back to back in silence beside a rag and screwdriver.",
+      "artBytes": {
+        "large": 103286,
+        "small": 44010
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e15",
@@ -1386,9 +2022,15 @@
       "title": "THE TEATIME BLACKOUT",
       "theme": "kitchen",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Teatime, mother stands in the doorway with a plate, two brothers staring in disbelief towards a dark off-frame screen. Warm dining-room light contrasts with the abruptly ended game.",
-      "plannedPath": "resources/images/adventure/scenes/e15.webp"
+      "plannedPath": "resources/images/adventure/scenes/e15.webp",
+      "alt": "Mum stands holding a plate as the brothers stare in disbelief across the tea table.",
+      "artBytes": {
+        "large": 92370,
+        "small": 38976
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e16",
@@ -1397,9 +2039,15 @@
       "title": "THE ETERNAL LOADING SCREEN",
       "theme": "tape",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "A stack of generic unlabelled and battered cassette cases, boy with head in hands, older brother collecting his coat to leave. No fake loading screen or computer.",
-      "plannedPath": "resources/images/adventure/scenes/e16.webp"
+      "plannedPath": "resources/images/adventure/scenes/e16.webp",
+      "alt": "The boy buries his face in his hands behind a pile of tapes as his brother takes his coat.",
+      "artBytes": {
+        "large": 92820,
+        "small": 38172
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e17",
@@ -1408,9 +2056,15 @@
       "title": "THE HORROR GAME RETIREMENT",
       "theme": "horror",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1986, darkened sitting room after the harmless prank: boy turns away from his brother's apologetic gesture; the cassette sits unopened on the table. No injury, gore or manufactured gaming hardware.",
-      "plannedPath": "resources/images/adventure/scenes/e17.webp"
+      "plannedPath": "resources/images/adventure/scenes/e17.webp",
+      "alt": "The boy turns away from his brother’s outstretched hand, a cassette between them.",
+      "artBytes": {
+        "large": 95148,
+        "small": 39586
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e18",
@@ -1419,9 +2073,15 @@
       "title": "THE COMPUTER YOU GAVE AWAY",
       "theme": "bedroom",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "View from a front doorway: a departing friend carries a plain box; younger boy watches with regret while his older brother stands speechless. Keep the contents unseen.",
-      "plannedPath": "resources/images/adventure/scenes/e18.webp"
+      "plannedPath": "resources/images/adventure/scenes/e18.webp",
+      "alt": "The brothers watch a friend carry a cardboard box away down the wet street.",
+      "artBytes": {
+        "large": 97830,
+        "small": 40002
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e19",
@@ -1430,9 +2090,15 @@
       "title": "THE PRANK WAR",
       "theme": "blood",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Mother putting red novelty prank capsules in a bin, brothers looking embarrassed in the kitchen. Depict a harmless prank aftermath, not injury or blood on a person.",
-      "plannedPath": "resources/images/adventure/scenes/e19.webp"
+      "plannedPath": "resources/images/adventure/scenes/e19.webp",
+      "alt": "Mum tips the red joke capsules into the bin as both boys look down.",
+      "artBytes": {
+        "large": 100754,
+        "small": 42748
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e21",
@@ -1441,9 +2107,15 @@
       "title": "THE FAMILY SWITCHES OFF",
       "theme": "kitchen",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Family board-game evening at the kitchen table, two sulking brothers opposite one another, parents unimpressed. No games console, monitor or computer necessary.",
-      "plannedPath": "resources/images/adventure/scenes/e21.webp"
+      "plannedPath": "resources/images/adventure/scenes/e21.webp",
+      "alt": "The family sit glumly around a board game on the kitchen table.",
+      "artBytes": {
+        "large": 102468,
+        "small": 43632
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e22",
@@ -1452,9 +2124,15 @@
       "title": "THE UNTHINKABLE TRADE",
       "theme": "spectrum",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "1988 swap aftermath: older brother looks bewildered as the younger boy examines a newly acquired box, with the old space on the desk left empty. Use authentic Spectrum imagery only if available.",
-      "plannedPath": "resources/images/adventure/scenes/e22.webp"
+      "plannedPath": "resources/images/adventure/scenes/e22.webp",
+      "alt": "The teenager examines a rainbow-striped box while his brother scratches his head.",
+      "artBytes": {
+        "large": 96726,
+        "small": 40604
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e23",
@@ -1463,9 +2141,15 @@
       "title": "THE EXAM NIGHT DISASTER",
       "theme": "school",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Poor exam paper on a dining table, disappointed parents and teenager looking away while his older brother gestures toward revision notes. No invented identifiable school or actual exam document.",
-      "plannedPath": "resources/images/adventure/scenes/e23.webp"
+      "plannedPath": "resources/images/adventure/scenes/e23.webp",
+      "alt": "The family sit around an exam paper as the older brother points towards an open textbook.",
+      "artBytes": {
+        "large": 110230,
+        "small": 45896
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e24",
@@ -1474,9 +2158,15 @@
       "title": "THE SECOND SPECTRUM MISTAKE",
       "theme": "spectrum",
       "ending": "bad",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two teenage friends exchange boxes at a front door, protagonist looks doubtful as the older brother laughs from the hall. Different viewpoint from e22; no invented hardware.",
-      "plannedPath": "resources/images/adventure/scenes/e24.webp"
+      "plannedPath": "resources/images/adventure/scenes/e24.webp",
+      "alt": "Two friends exchange boxes at the door as the older brother laughs in the hall.",
+      "artBytes": {
+        "large": 95584,
+        "small": 39562
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e25",
@@ -1485,9 +2175,15 @@
       "title": "THE CHEEKY COMMODORE GAMER",
       "theme": "celebrate",
       "ending": "gold",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Present-day reflective montage of two adult fictional brothers and an organised collection of generic cassettes and handwritten notes. CCG actual logo and authentic hardware photos may be composited after verification; no invented likeness of Joe or family.",
-      "plannedPath": "resources/images/adventure/scenes/e25.webp"
+      "plannedPath": "resources/images/adventure/scenes/e25.webp",
+      "alt": "Now grown up, the brothers examine a cassette among boxes of tapes and handwritten notes.",
+      "artBytes": {
+        "large": 107332,
+        "small": 45494
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e26",
@@ -1496,9 +2192,15 @@
       "title": "BROTHERS TO THE END",
       "theme": "celebrate",
       "ending": "gold",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Two adult fictional brothers laugh together over an old handwritten score sheet during a reunion, hands resting on the table. Any C64 or joystick must be an authentic supplied or licensed photograph composited unchanged.",
-      "plannedPath": "resources/images/adventure/scenes/e26.webp"
+      "plannedPath": "resources/images/adventure/scenes/e26.webp",
+      "alt": "The grey-haired brothers laugh together over a dog-eared score sheet and two mugs of tea.",
+      "artBytes": {
+        "large": 110278,
+        "small": 46398
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     },
     {
       "id": "e27",
@@ -1507,9 +2209,15 @@
       "title": "THE BOX IN THE LOFT",
       "theme": "bedroom",
       "ending": "bittersweet",
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Quiet dusty loft, adult hands open a cardboard box of old cassette cases and handwritten gaming memories, warm light from a small window. Show genuine photographed C64 keyboard only if available; otherwise frame the memories and box without hardware.",
-      "plannedPath": "resources/images/adventure/scenes/e27.webp"
+      "plannedPath": "resources/images/adventure/scenes/e27.webp",
+      "alt": "In a dusty loft, the adult brothers rediscover a box of cassettes and handwritten notes.",
+      "artBytes": {
+        "large": 96306,
+        "small": 40524
+      },
+      "visualReview": "Original artwork and small composition inspected. Browser and owner review pending."
     }
   ],
   "sceneArtProfile": {

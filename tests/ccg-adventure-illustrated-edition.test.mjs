@@ -9,9 +9,9 @@ const narrative=html.match(/id="story-data">([\s\S]*?)<\/script>/)[1];
 const story=JSON.parse(narrative);
 const ledger=JSON.parse(read('docs/ai-work/adventure-illustrated-scene-ledger.json'));
 const src=read('js/ccg-choose-your-own-adventure.js');
-function fixture(art=null){
+function fixture(art=null,saved=[]){
   let modal='';
-  const storage=new Map();
+  const storage=new Map(saved);
   const context=vm.createContext({
     document:{getElementById:id=>id==='story-data'?{textContent:narrative}:null,addEventListener(){},createElement:()=>({addEventListener(){},querySelector(){return null;}}),body:{appendChild(node){modal=node.innerHTML;}}},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}
@@ -213,4 +213,59 @@ test('classroom, demonstrations and savings show the selected scene and restore 
     p.back();
     assert.equal(JSON.stringify(p.state()),before);
   }
+});
+
+test('every illustrated page can be reached, saved, restored and revisited with Back',()=>{
+  const queue=[[]],covered=new Set();
+  const scheduled=new Set(['s001:2']);
+  const saveKey='ccg-gamebook-c64-1983-v2';
+  for(const saved of queue){
+    const p=fixture(null,saved);
+    if(saved.length)assert.equal(JSON.stringify(p.state()),p.storage.get(saveKey));
+    const {current:id,m}=p.state();
+    const scene=story[id];
+    if(!covered.has(id)){
+      const page=p.currentPage();
+      assert.deepEqual([...page.matchAll(/class="edition-scene-art" src="([^"]+)"/g)].map(m=>m[1]),
+        ['/resources/images/adventure/scenes/'+id+'.webp'],id);
+      assert.ok(page.includes('/scenes/'+id+'-480.webp 480w'),id);
+      assert.ok(page.includes('width="960" height="720" loading="lazy"'),id);
+      if(scene.grade){
+        p.modal('journal');
+        const thumbs=[...p.getModal().matchAll(/class="ending-art-thumb" src="([^"]+)"/g)];
+        assert.deepEqual(thumbs.map(m=>m[1]),['/resources/images/adventure/scenes/'+id+'-480.webp'],id);
+        assert.ok(p.getModal().includes(scene.title),id);
+      }
+      covered.add(id);
+      if(covered.size===130)break;
+    }
+    if(scene.grade)continue;
+    for(const [i,choice] of scene.choices.entries()){
+      const before=JSON.stringify(p.state());
+      const branch=fixture(null,p.storage);
+      branch.go(i);
+      if(JSON.stringify(branch.state())===before){
+        const cost=Number((choice.effect||'').match(/m-(\d+)/)?.[1]||0);
+        assert.ok(cost>m,'Unexpectedly blocked '+id+' choice '+i);
+        continue;
+      }
+      assert.equal(branch.state().current,choice.to);
+      assert.equal(branch.storage.get(saveKey),JSON.stringify(branch.state()));
+      // Save each new scene and balance for reload. Only money gates choices.
+      const key=choice.to+':'+branch.state().m;
+      if(!scheduled.has(key)){
+        scheduled.add(key);
+        queue.push([...branch.storage]);
+      }
+      branch.back();
+      assert.equal(JSON.stringify(branch.state()),before);
+      assert.equal(branch.storage.get(saveKey),before);
+      if(story[choice.to].grade){
+        branch.modal('journal');
+        assert.ok(branch.getModal().includes('/scenes/'+choice.to+'-480.webp'));
+      }
+    }
+  }
+  assert.deepEqual([...covered].sort(),Object.keys(story).sort());
+  assert.ok(ledger.scenes.every(s=>s.status==='integrated'));
 });

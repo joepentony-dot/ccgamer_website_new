@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure artwork integrated on branch
+
+The illustrated edition now has 130/130 scenes including all 26 endings. Added 118 illustrations and a full route, save and gallery regression from c169fdd6b2. Local Node 15/15 passed. See docs/ai-work/choose-your-own-adventure-20261120.md for browser, owner visual, cover, performance and release checks. No deployment.
+
 ## 30 December 2026 · Adventure chapter one artwork
 
 All 11 scenes in The First Spark and the pocket-money audit in chapter two have original artwork on the illustrated edition branch. 12 of 130 integrated. See docs/ai-work/choose-your-own-adventure-20261120.md for the next scene and pending mobile checks. No release.
