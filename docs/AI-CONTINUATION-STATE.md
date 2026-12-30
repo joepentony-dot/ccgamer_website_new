@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure phone, tablet and desktop reading
+
+08100e3bf0 passed Chrome on four layouts plus cover failure, job 163310314115. Mobile Back now respects the visible top when browser controls move. See docs/ai-work/choose-your-own-adventure-20261120.md for the paired performance comparison and remaining release gates. Branch only.
+
 ## 30 December 2026 · Illustrated Adventure cover and browser test
 
 Replaced the hardware pilot on the existing Adventure branch. 130 scenes and 26 endings retained. Local tests 18/18. Check browser results and visual acceptance before release work. See docs/ai-work/choose-your-own-adventure-20261120.md. No deployment.

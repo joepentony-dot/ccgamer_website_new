@@ -1,3 +1,9 @@
+## 30 December 2026 · Chrome reading position and paired performance comparison
+
+The first Chrome check showed s012 opening at −8px on Back. Job 163309753273 confirmed visualViewport.offsetTop of 20px while the layout top was 12px. Reverted both experimental CSS changes. At 08100e3bf0 account for the visible offset at normal phone scale without changing pinch zoom. Node reading-position tests 4/4 including controls changing between frames. Chrome job 163310314115 passed 360×800, 390×844 DPR 2.625, 820×1180 and 1440×900 and a separate missing cover. Checked one responsive cover, title clearance, 11 credit links, locked journal, s012, unavailable s020, Back, e03, reload and one unlocked thumbnail. No shared scripts or third-party network in that test.
+
+Compare the source edition against 4b7f20b79d2a on the same temporary site using the Pages header normalizer and Lighthouse mobile/desktop. bash -n passed for scripts/adventure-illustrated-comparison.sh. Consult the comparison job for metrics and the estimated capacity before final packaging. Refresh pinned baseline after relevant main changes. Keep full site navigation and external photo checks, owner visual approval, cache coordination, independent review, final capacity and release approval open. No release.
+
 ## 30 December 2026 · Cover replacement and isolated Chrome test
 
 From 973bdf1ba5 on feature/adventure-illustrated-edition-20261228, replaced the hardware pilot with the brothers and a fictional rocket cassette case. Inspected portrait and phone asset. WebP 960×1200 and 480×600 total 205,680 bytes, down 29,400. Square mobile framing, accurate alt text and responsive image fallback recovery. Story, state, archive credits and all 130 scene pairs retained.

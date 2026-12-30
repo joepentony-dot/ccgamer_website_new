@@ -3,6 +3,7 @@ on:
   push:
     branches: ['feature/adventure-illustrated-edition-20261228']
     paths:
+      - 'scripts/adventure-illustrated-comparison.sh'
       - '.github/workflows/adventure-illustrated.yml'
       - 'tests/browser/ccg-adventure-illustrated.cjs'
       - 'choose-your-own-adventure/index.html'
@@ -37,3 +38,31 @@ jobs:
           export CHROME_PATH="$(command -v google-chrome)"
           test -x "$CHROME_PATH"
           NODE_PATH="$RUNNER_TEMP/adventure/node_modules" node tests/browser/ccg-adventure-illustrated.cjs
+
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: accepted
+          ref: 4b7f20b79d2a4815bef654f8a46a489f51a6e524
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/checkout@v4
+        with:
+          path: edition
+          persist-credentials: false
+          show-progress: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /choose-your-own-adventure/index.html
+            /js/ccg-choose-your-own-adventure.js
+            /resources/css/ccg-choose-your-own-adventure.css
+            /resources/images/adventure/
+            /scripts/adventure-illustrated-comparison.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compare both books with the same staged public header and Chrome
+        run: bash edition/scripts/adventure-illustrated-comparison.sh
