@@ -125,9 +125,33 @@ test('discovered ending gallery lazily requests only its registered small illust
   for(const key of Object.keys(p.photos))assert.match(p.photoCard(key),/loading="lazy"/);
 });
 
-test('actual opening and newsagent illustrations follow the selected path',()=>{
-  const p=fixture();assert.match(p.currentPage(),/\/scenes\/s001\.webp/);
+test('partial artwork keeps fallback when returning to an unillustrated path',()=>{
+  const p=fixture({s001:'Opening',s003:'Newsagent'});assert.match(p.currentPage(),/\/scenes\/s001\.webp/);
   p.go(1);assert.equal(p.state().current,'s003');assert.match(p.currentPage(),/\/scenes\/s003\.webp/);
   p.back();assert.match(p.currentPage(),/\/scenes\/s001\.webp/);
   p.go(0);assert.equal(p.state().current,'s002');assert.doesNotMatch(p.currentPage(),/edition-scene-art/);
+});
+
+test('each opening choice shows only its own illustration and restores the first scene on Back',()=>{
+  const p=fixture();
+  for(const [choice,id] of ['s002','s003','s004'].entries()){
+    p.go(choice);
+    assert.equal(p.state().current,id);
+    assert.deepEqual([...p.currentPage().matchAll(/class="edition-scene-art" src="([^"]+)"/g)].map(m=>m[1]),['/resources/images/adventure/scenes/'+id+'.webp']);
+    p.back();
+    assert.equal(p.state().current,'s001');
+    assert.match(p.currentPage(),/scenes\/s001\.webp/);
+  }
+});
+
+test('archival photographs sit outside the new paintings without changing the fallback layout',()=>{
+  const p=fixture(), legacy=fixture({});
+  for(const id of ['s002','s004']){
+    const current=p.artSection(story[id],id), original=legacy.artSection(story[id],id);
+    assert.match(current,/<\/span><\/div><div class="art-photos">/);
+    assert.match(original,/<\/span><div class="art-photos">/);
+    const sources=s=>[...s.matchAll(/class="photo-img"[^>]+src="([^"]+)"/g)].map(m=>m[1]);
+    assert.ok(sources(current).length);
+    assert.deepEqual(sources(current),sources(original));
+  }
 });

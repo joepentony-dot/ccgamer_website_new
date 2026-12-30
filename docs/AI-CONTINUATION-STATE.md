@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure illustrated edition branch
+
+Opening choices s001–s004 now have original art on this branch. See docs/ai-work/choose-your-own-adventure-20261120.md and the scene ledger for evidence and remaining 126 scenes. Main and public cache unchanged. No release.
+
 ## 28 December 2026 · Landscape swipe follow-up after #3482
 
 #3482 merged 4e70a385442313e83e96f041766a4d2e713cf754, 22/22 workflows, 54/54 checks and three independent review results clear. Prior six real gestures passed in 161807913793. Job 161847543006 received the prior stylesheet before Pages verified this SHA at 15:54:21 GMT. Published 161849282870 and diagnostic retry 161852936695 verified all 448 files, desktop, portrait and the first three touch sizes, then timed out waiting for negative native scroll at 844×390. Do not retry unchanged. Post-deployment qualification remains blocked. No installed handset claim.

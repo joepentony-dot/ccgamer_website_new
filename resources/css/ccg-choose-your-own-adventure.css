@@ -368,6 +368,19 @@
 #gamebook .illustrated-scene.edition-art-ready .edition-scene-art{opacity:1}
 #gamebook .illustrated-scene.edition-art-ready>.art-svg{visibility:hidden}
 
+/* Keep archival cards off the artwork, even while images are loading. */
+@media(min-width:721px){
+  #gamebook .illustrated-scene + .art-photos{
+    position:relative;
+    inset:auto;
+    padding:20px 24px 26px;
+    background:linear-gradient(165deg,#182438,#273549);
+    border-top:1px solid #f7d49459;
+  }
+  #gamebook .illustrated-scene{min-height:0;flex:1 0 auto;aspect-ratio:4/3;width:100%}
+  #gamebook .illustrated-scene .edition-scene-art{object-fit:contain}
+}
+
 /* Discovered ending artwork uses only the small variant; the title and grade
    remain readable even if the image is unavailable. No image in locked tiles. */
 .ending-tile .ending-art-frame{display:grid;place-items:center;position:relative;aspect-ratio:4/3;overflow:hidden;margin-top:10px;border:1px solid #9b856a;background:#ded0b4;border-radius:3px}

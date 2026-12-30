@@ -33,9 +33,15 @@
       "title": "Your brother has opinions",
       "theme": "living",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Older brother cross-legged pointing to an illustrated computer magazine with a beige breadbin computer pictured; younger brother listening. No computer owned.",
-      "plannedPath": "resources/images/adventure/scenes/s002.webp"
+      "plannedPath": "resources/images/adventure/scenes/s002.webp",
+      "alt": "An older brother points to a magazine while his sceptical younger brother holds a sweet wrapper.",
+      "artBytes": {
+        "large": 145818,
+        "small": 46550
+      },
+      "visualReview": "Candidate inspected against opening scene and story. No hardware replicas or copied magazine art. Owner acceptance pending."
     },
     {
       "id": "s003",
@@ -61,9 +67,15 @@
       "title": "The playground computer war",
       "theme": "school",
       "ending": null,
-      "status": "queued",
+      "status": "integrated",
       "artDirection": "Playground at morning break, small groups of uniformed schoolchildren arguing about home computers; focal nervous protagonist.",
-      "plannedPath": "resources/images/adventure/scenes/s004.webp"
+      "plannedPath": "resources/images/adventure/scenes/s004.webp",
+      "alt": "A schoolboy stands between two classmates debating computers in a Lancashire playground.",
+      "artBytes": {
+        "large": 115054,
+        "small": 37808
+      },
+      "visualReview": "Candidate inspected against opening scene and story. No hardware replicas or copied magazine art. Owner acceptance pending."
     },
     {
       "id": "s005",
