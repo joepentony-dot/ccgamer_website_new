@@ -4,7 +4,9 @@ const source=readFileSync(new URL("../js/game-play.js",import.meta.url),"utf8");
 const systems=readFileSync(new URL("../js/systems.js",import.meta.url),"utf8");
 const cut=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert.ok(i>=0&&j>i);return s.slice(i,j)};
 const footprint=new Function('const cell=(x,y)=>x+","+y;'+cut(systems,"  function lootForbiddenCells(","  function uniquePush(")+"return lootForbiddenCells;")();
-const create=new Function("state","footprint",cut(source,"function updateGenerators(","function updateRescue(")+`
+const create=new Function("state","footprint",
+  cut(source,"function r516ReserveReinforcementControls(","function spawnPuzzleAmbush(")+
+  cut(source,"function updateGenerators(","function updateRescue(")+`
 const {host,world,players,remote,sounds}=state,run={floor:12};
 const C={dungeon:{generatorSpawnCap:2}},SYS={lootForbiddenCells:footprint,inSanctuary:(_,x,y)=>world.sanctuary.some(q=>q.x===x&&q.y===y)};
 const W={walkable:(_,x,y)=>!world.walls.some(q=>q.x===x&&q.y===y),sameRoom:()=>false};
@@ -38,6 +40,10 @@ const cases=[
  ["sanctuary",f=>f.world.sanctuary=[east]],
  ["wall",f=>f.world.walls=[east]],
  ["loot",f=>f.host.items=[{...east,active:true}]],
+ ["inactive chest",f=>f.host.chests=[{...east,active:false}]],
+ ["memory activator",f=>f.host.memoryPuzzle={activator:east}],
+ ["memory pad",f=>f.host.memoryPuzzle={tiles:[east]}],
+ ["sequence torch",f=>f.host.sequenceTorchPuzzle={torches:[east]}],
  ["chest",f=>f.host.chests=[{...east,active:true}]],
 ];
 for(const [name,configure] of cases){
@@ -51,7 +57,7 @@ assert.equal(f.host.enemies.length,0);assert.equal(f.g.spawnTotal,undefined);ass
 f.host.r349Questgiver.active=false;f.g.spawnCooldown=0;f.step(1);assert.deepEqual({x:f.host.enemies[0].x,y:f.host.enemies[0].y},south);
 f=fixture();f.host.enemies=[{generatorId:"g",alive:true},{generatorId:"g",alive:true}];f.step(1);assert.equal(f.host.enemies.length,2);assert.equal(f.g.spawnTotal,undefined);
 f=fixture();f.host.r349Questgiver={...east,active:false};f.host.weightBridge={bridgeTiles:[east],rebuilt:true};f.step(1);assert.deepEqual({x:f.host.enemies[0].x,y:f.host.enemies[0].y},east);
-console.log("R492 generator spawn reservations PASS (21 exclusions, blocked retry, population cap, released space)");
+console.log("R492 generator spawn reservations PASS (25 exclusions, blocked retry, population cap, released space)");
 
 // A loose supply on an ordinary threshold behind a destructible crate was
 // stranded on floor five. Reaching a real lock must still stop the proof.
