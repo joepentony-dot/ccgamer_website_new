@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "mode": "single-threaded-non-jit",
+  "source": "https://github.com/danoon2/Boxedwine",
+  "revision": "c2136e3aa99d24b936f889d1afaa554b1453f2c5",
+  "variant": "private-legacy-gl-local-rebuild-not-official",
+  "root": "TinyCore15Wine11.0-web.zip",
+  "files": [
+    {
+      "path": "boxedwine.html",
+      "size": 2588,
+      "sha256": "e948d6f905189bb8d5fe956a4cf1fb5ab802a3123ca9c7c61da76c9c47d8e466"
+    },
+    {
+      "path": "boxedwine.js",
+      "size": 411415,
+      "sha256": "666b1df8a41b1ddae0472c58ef675e887a1e7fb0b50ffe183942e577c103d2bb"
+    },
+    {
+      "path": "boxedwine.wasm",
+      "size": 3144703,
+      "sha256": "70cff63107fb52fdf0613c7c61039d7b8f00c5ecb5229aaeb6fe0fccfde7488a"
+    },
+    {
+      "path": "boxedwine-shell.js",
+      "size": 161166,
+      "sha256": "037e856f44acbcc3854b9aaece0a4c36f4b1ca12fc34a1fa9635e3c5509abbbb"
+    },
+    {
+      "path": "boxedwine.css",
+      "size": 5276,
+      "sha256": "6712a644ebf887ce353059bb5e4666ad538adfb711ed841ab357eddb87d9553b"
+    },
+    {
+      "path": "fsfs.js",
+      "size": 29740,
+      "sha256": "9e3f5c51455614bae2e7cf71a738bef74d7213be6bc57c39e9855878ef521ad0"
+    },
+    {
+      "path": "TinyCore15Wine11.0-web.zip",
+      "size": 96728332,
+      "sha256": "8c04598e413d51f2b28057272e4311d00b2a5bac1940ebae9c40c0d94fa3feb8"
+    }
+  ]
+}

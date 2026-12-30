@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; img-src 'none'">
+<title>Escape from Colditz – Exploration Edition | CCG Games development pilot</title>
+<style>
+html{color-scheme:dark;background:#080d17;color:#eff5ff;font:16px/1.6 system-ui,sans-serif}
+body{max-width:900px;margin:0 auto;padding:clamp(16px,4vw,40px)}
+a{color:#87d7ff} h1{font-size:clamp(1.9rem,5vw,3rem);line-height:1.15;color:#f4f8ff;margin:1rem 0}
+h2{font-size:1.2rem;color:#a2e2ff;margin:0 0 12px} p{margin:.65rem 0}
+.kicker{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:#a2e2ff}
+.panel{border:1px solid #31506d;background:#111e2d;border-radius:16px;padding:clamp(16px,3vw,28px);margin:22px 0}
+button,.action{display:inline-block;box-sizing:border-box;border:1px solid #77caff;background:#104b71;color:white;font:inherit;font-weight:650;padding:10px 16px;border-radius:9px;text-decoration:none;cursor:pointer;min-height:44px}
+button:disabled{opacity:.55;cursor:not-allowed} [hidden]{display:none!important}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffd577;outline-offset:4px}
+input{max-width:100%;font:inherit;min-height:44px} label{display:block;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
+#status{min-height:3.2em;overflow-wrap:anywhere} footer{border-top:1px solid #31506d;padding-top:12px;color:#b6c9db;font-size:.9rem}
+</style>
+<script type="module" src="./pilot.mjs"></script>
+</head>
+<body>
+<nav><a href="/games/ccg-games/">← CCG Games</a></nav>
+<header>
+<p class="kicker">Development pilot · Not a CCG original</p>
+<h1>Escape from Colditz – Exploration Edition</h1>
+<p>Prepare your own compatible Windows copy for a browser-emulator test. All four prisoners start with ten of each supported inventory item. Other cheats are unchanged.</p>
+</header>
+<main>
+<section class="panel" aria-labelledby="prep">
+<h2 id="prep">1. Choose your original game folder</h2>
+<p>If you already have a lawfully held copy, extract the <a href="https://aperture-software.github.io/colditz-escape/" target="_blank" rel="noopener noreferrer">Aperture Software Windows v1.3 release</a>. Select the freshly extracted Colditz Escape folder. Only recognised original files are read; nothing is uploaded or stored by CCG.</p>
+<label for="folder">Original Colditz Escape folder</label>
+<input id="folder" type="file" webkitdirectory multiple>
+<div class="actions"><button type="button" id="build" disabled>Verify and prepare</button><a class="action" id="download" download="Colditz_Exploration_Pilot.zip" hidden>Download verified test package</a></div>
+<p id="status" role="status" aria-live="polite">Choose the original game folder.</p>
+<noscript><p>JavaScript is required to verify and prepare your copy locally.</p></noscript>
+</section>
+<section class="panel" aria-labelledby="test">
+<h2 id="test">2. Browser play</h2>
+<p>The original game now runs in a private browser test using a locally selected folder, without downloading or uploading the game archive. Public play remains disabled while compatibility, runtime security and licensing checks are in progress.</p>
+<p>For the verified test package, the keypad moves the prisoner and the left/right arrow keys select inventory items. This page does not upload your files or send them to another emulator service.</p>
+<div class="actions"><button disabled>Play on CCG (not qualified)</button></div>
+</section>
+</main>
+<footer>Original game: Digital Magic Software (1991). Existing port: Aperture Software (GPLv3 engine). No game data or executable is hosted by this development pilot.</footer>
+</body>
+</html>

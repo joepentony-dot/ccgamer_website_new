@@ -1,0 +1,16 @@
+--- a/platform/sdl/kdspaudio.cpp
++++ b/platform/sdl/kdspaudio.cpp
+@@ -188,11 +188,11 @@
+ 			// The ring holds guest-rate float PCM. Its reader advances only as
+ 			// the worklet resamples those frames into the hardware output clock.
+ 			// One main-thread round trip returns queued frames or a failure.
+-			// Private Web rehearsal: fixed 180 ms producer cushion; do not
++			// Private Web rehearsal: fixed 220 ms producer cushion; do not
+ 			// change the guest-cached capacity or fragment size during playback.
+ 			S32 queued = bw_audio_status(this->webDevice);
+ 			this->webFailed = queued < 0;
+-			U32 frames = KDspAudioMath::getGuestVisibleQueuedFrames(queued < 0 ? 0 : (U32)queued, this->want.freq, 180);
++			U32 frames = KDspAudioMath::getGuestVisibleQueuedFrames(queued < 0 ? 0 : (U32)queued, this->want.freq, 220);
+ 			return frames * this->want.channels * bytesPerSampleWant();
+ 		}
+ 		return this->getEstimatedRealQueuedWant();
