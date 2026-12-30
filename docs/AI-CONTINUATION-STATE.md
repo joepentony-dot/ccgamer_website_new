@@ -1,3 +1,7 @@
+## 30 December 2026 · Clarify what members can opt into
+
+#3462 registration copy and tests. No auth logic or default changes. See docs/ai-work/member-registration-restoration-20261226.md.
+
 ## 30 December 2026 · Announcement confirmation
 
 #3462 protects the selected content, delivery warning and recipient count. See docs/ai-work/announcement-release-preflight-20261227.md. No production changes or live email.

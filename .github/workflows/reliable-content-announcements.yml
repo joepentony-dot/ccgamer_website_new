@@ -13,6 +13,9 @@ on:
       - "admin/announce.html"
       - "admin/js/announce.js"
       - "admin/js/announcement-recipient-preview.js"
+      - "auth/register.html"
+      - "resources/css/auth.css"
+      - "tests/explicit-announcement-preferences.test.mjs"
       - "community/profile.html"
       - "resources/js/auth/profile-page.js"
       - "data/retro-specials.json"
@@ -82,7 +85,7 @@ jobs:
           deno check supabase/functions/send-new-game-notification/index.ts
 
       - name: Run announcement regressions
-        run: node --test tests/reliable-content-announcements.test.mjs tests/announcement-email-offline.test.mjs
+        run: node --test tests/reliable-content-announcements.test.mjs tests/announcement-email-offline.test.mjs tests/explicit-announcement-preferences.test.mjs
 
       - name: Qualify atomic reservation in disposable PostgreSQL 17
         timeout-minutes: 10
