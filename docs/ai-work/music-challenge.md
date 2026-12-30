@@ -151,3 +151,10 @@ On exact predecessor 310775a48d4dae7cbd96c79dcef68465ea360f51, reproduced a dela
 
 Reconciled detached 3f61ef5a5497902e6fb0d9fbfd8bed851c91833c with actual 9b49536ea40e6ea0013f5cd5992257d98a06711f (#3504, all ten push workflows successful). Owner handoff reports Paradroid and Dropzone opened 29 Dec 23:55 GMT; do not repeat any activation. Preserve main's complete continuation log and Arena boot test, increment paired code cache v378 to provisional v379 for this draft only. Music Challenge remains default-off, fictional fixtures only; no audio rights or ranking activation, no real scores/accounts, no new schedule or production release. Prior local test results preserved; native hosted qualification and review still required. £0.
 
+
+
+## 30 December 2026 · Hosted browser qualification and bounded cue replay
+
+On exact #3460 head 7442fdd76703e2ed87eef22eea2a82026abdaca8, all 14 hosted PR workflows succeeded, including Site Safety job 162935307605 step "Verify first Music Challenge practice in native Chromium". Independent reviews and threads were empty at inspection. Main 9b49536ea40e6ea0013f5cd5992257d98a06711f, branch zero behind. No release or flag authority.
+
+A distinct follow-up was reproduced against the actual controller and engine with a simulated DOM, clock and delayed audio resume: at 50ms remaining the old controller scheduled five oscillators even though the first full pulse alone needs 160ms. Require the complete scheduled signal duration to fit after the post-resume deadline check; otherwise offer the existing text cue. Original simulated case scheduled five late pulses; corrected case scheduled zero, text cue remained available, expiry awarded zero, and next round audio worked. Expanded the existing audio lifecycle Node regression to cover this case. Full Node test file and fresh native/hosted qualification not executed on this new candidate. Keep the green prior head's evidence separate from the changed candidate. No real soundtrack, rights, rank, account, production cache, release flag, scores or permissions changed. £0.

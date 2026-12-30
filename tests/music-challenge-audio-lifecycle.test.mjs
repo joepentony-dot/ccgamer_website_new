@@ -46,6 +46,25 @@ test('a delayed audio resume cannot start a cue after the round deadline',async(
     assert.ok(starts>0);
     assert.equal(elements.round.textContent,'Round 2 / 5');
     assert.equal(elements.replay.disabled,false);
+    // Round 2 expires at 30001. A replay with just 50ms left cannot fit even one pulse.
+    const beforeLateReplay=starts;
+    clock=29951;
+    elements.replay.onclick();
+    resolveResume();
+    await Promise.resolve();
+    assert.equal(starts,beforeLateReplay,'a full cue must fit inside the remaining round time');
+    assert.match(elements.status.textContent,/Not enough time for the full signal/);
+    elements.hint.onclick();
+    assert.match(elements.status.textContent,/Text cue:/);
+    clock=30002;
+    elements.hint.onclick();
+    assert.match(elements.status.textContent,/Time up\./);
+    assert.equal(elements.score.textContent,'Score 0');
+    elements.next.onclick();
+    resolveResume();
+    await Promise.resolve();
+    assert.ok(starts>beforeLateReplay,'fresh round audio still works after late replay');
+    assert.equal(elements.round.textContent,'Round 3 / 5');
   }finally{
     events.get('pagehide')?.();
     for(const [key,descriptor] of descriptors){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}

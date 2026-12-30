@@ -9,12 +9,15 @@ if(practiceAvailable(location)){
   let mode='game';
   let game,state,timer,context,nodes=[],lastPhase='',lastRound=-1,generation=0,closed=false;
   const stop=()=>{for(const node of nodes){try{node.stop();}catch{}}nodes=[];};
-  async function sound(signal,valid=()=>true){
+  async function sound(signal,valid=()=>true,remainingMs=()=>Infinity){
     if(!signal||closed)return;
     const version=++generation;stop();
     try{
       context??=new AudioContext();await context.resume();
       if(closed||generation!==version||!valid())return;
+      // Do not schedule an incomplete or post-deadline cue when replay is requested late.
+      const durationMs=(.02+(signal.pulses-1)*.22+.14)*1000;
+      if(remainingMs()<durationMs){status.textContent='Not enough time for the full signal. Use the text cue instead.';return;}
       const at=context.currentTime+.02;
       for(let i=0;i<signal.pulses;i++){
         const o=context.createOscillator(),g=context.createGain(),t=at+i*.22;
@@ -65,7 +68,7 @@ if(practiceAvailable(location)){
       // Audio resume can outlive the deadline while background timers are throttled.
       render(attempt.tick());
       return state.phase==='playing'&&state.round===round&&state.remainingMs>0;
-    });
+    },()=>state.remainingMs);
   }
   function renderSamples(){
     samples.replaceChildren(...FIXTURES.map(f=>{
