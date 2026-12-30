@@ -147,28 +147,16 @@ function positionPageForReading(mode,initialCover=false){
     const top=Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset-visibleInset);
     if(Math.abs(window.scrollY-top)>1)window.scrollTo({left:0,top,behavior:'instant'});
   };
-  // The first ResizeObserver delivery runs after layout, before paint.
-  // Reading the new cover earlier can force layout during header startup.
-  // Stop observing before scrolling, even if the cover is quickly replaced.
-  let firstLayout;
-  if(initialCover&&typeof ResizeObserver==='function'){
-    firstLayout=new ResizeObserver(()=>{
-      firstLayout.disconnect();
-      align();
-    });
-    firstLayout.observe(target);
-  }else if(!initialCover){
-    align();
-  }
-  // Limit corrections to two frames. The final check also handles a missing
-  // observer delivery, a changed mobile viewport or an interrupted opening.
+  // The first portrait is already mounted. Let the shared header finish
+  // initialising before measuring it. Choices and Back still align at once.
+  if(!initialCover)align();
+  // One layout frame is not always enough on a mobile browser that adjusts
+  // its viewport after replacing the book spread. Restrict the correction
+  // to the next two frames; never jump the user after they begin reading.
   requestAnimationFrame(()=>{
-    if(generation!==readingPositionGeneration){firstLayout?.disconnect();return;}
-    if(!firstLayout)align();
-    requestAnimationFrame(()=>{
-      firstLayout?.disconnect();
-      align();
-    });
+    if(generation!==readingPositionGeneration)return;
+    align();
+    requestAnimationFrame(align);
   });
 }
 function render(mode='story'){
