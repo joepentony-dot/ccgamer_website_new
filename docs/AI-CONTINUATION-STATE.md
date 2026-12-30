@@ -1,3 +1,11 @@
+## 30 December 2026 · Button release #3511 integration
+
+Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.
+
+## 30 December 2026 · C64 cartridge controls
+
+Stage 18 more game layouts after #3509 and #3510. See docs/ai-work/browser-c64-emulator.md for exact revision dependencies, guest integration preparation and local checks. The owner authorised protected release of verified custom-button updates at £0 through Master Control. No leaderboard or media changes.
+
 ## 30 December 2026 · Button release #3510 integration
 
 The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.

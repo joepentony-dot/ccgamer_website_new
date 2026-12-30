@@ -14,7 +14,40 @@ const action = (code, label, description, warning = false) => ({ code, label, de
 const jump = action("Jump", "JUMP", "Jump");
 const grenade = action("Space", "GRENADE", "Throw grenade", true);
 const weapon = action("Space", "WEAPON", "Change weapon");
+// The same publisher used different keys, ports and even start menus across
+// cartridges. Match the exact library entry, never a title or a sequel.
+const start = action("F1", "START", "Open options or start play");
+const players = action("F3", "PLAYERS", "Choose one or two players");
+const level = action("F5", "LEVEL", "Select difficulty");
+const stop = action("F9", "PAUSE", "Pause with RUN/STOP");
+const arcade = [
+  ["defender", [action("Space", "BOMB", "Detonate smart bomb", true), start,
+    action("F3", "LEVEL", "Select difficulty"), action("F5", "PLAYERS", "Choose player count")]],
+  ["donkey-kong", [start, players, level]],
+  ["dig-dug", [start, players, level, action("Space", "PAUSE", "Pause or resume")]],
+  ["pac-man", [start, players, level]],
+  ["centipede", [start, players]],
+  ["galaxian", [start, players, level, action("Space", "PAUSE", "Pause or resume")]],
+  ["pole-position", [start, action("F3", "LAPS", "Set lap count"), action("F5", "TRACK", "Choose track")]],
+  ["moon-patrol", [jump, start, players, action("Space", "PAUSE", "Pause and use fire to resume")]],
+  ["gyruss", [start, action("F5", "PLAYERS", "Choose player count")]],
+  ["pitfall", [start]],
+  ["h-e-r-o", [start, action("F3", "LEVEL", "Choose starting level")]],
+  ["river-raid", [action("F1", "OPTIONS", "Open options"), action("F3", "SELECT", "Select option")]],
+  ["international-soccer", [action("F5", "CPU", "Select computer opponent and strength"),
+    action("F1", "LEFT", "Change left kit colour"), action("F3", "RIGHT", "Change right kit colour")]],
+  ["gorf", []],
+  ["frogger", []],
+  ["wizard-of-wor", [stop]],
+  ["choplifter", [stop]],
+];
+
 const presets = new Map([
+  ...arcade.map(([id, actions]) => ["library:owner-crt-" + id, actions]),
+  ["library:owner-crt-more-forbidden-forest", [
+    action("F1", "EASY", "Innocent"), action("F3", "MED", "Trooper"),
+    action("F5", "HARD", "Daredevil"), action("F7", "CRAZY", "Crazy"),
+  ]],
   ["library:owner-crt-more-commando", [grenade]],
   ["library:owner-crt-more-dropzone", [
     action("Space", "BOMB", "Release a strata bomb", true),
@@ -67,6 +100,62 @@ const presets = new Map([
     action("Digit5", "SEEK", "Select seekers"),
   ]],
 ]);
+
+export function fireCaption(gameKey) {
+  // These cartridges jump on the stick's FIRE switch, not on UP.
+  return gameKey === "library:owner-crt-donkey-kong" || gameKey === "library:owner-crt-pitfall"
+    ? "JUMP" : "FIRE";
+}
+
+// On touch devices, remember a manual SWAP for this particular cartridge.
+// Restoring another game or leaving mobile play restores the previous port.
+const cartridgePorts = new Map([
+  ["library:owner-crt-defender", 1],
+  ["library:owner-crt-moon-patrol", 1],
+  ["library:owner-crt-gorf", 1],
+  ["library:owner-crt-frogger", 1],
+  ["library:owner-crt-gyruss", 1],
+  ["library:owner-crt-pac-man", 2],
+  ["library:owner-crt-more-forbidden-forest", 2],
+  ["library:owner-crt-pitfall", 1],
+  ["library:owner-crt-wizard-of-wor", 1],
+  ["library:owner-crt-choplifter", 1],
+  ["library:owner-crt-ghostbusters", 1],
+  ["library:owner-crt-donkey-kong", 1],
+  ["library:owner-crt-dig-dug", 1],
+  ["library:owner-crt-river-raid", 1],
+  ["library:owner-crt-centipede", 2],
+  ["library:owner-crt-galaxian", 2],
+  ["library:owner-crt-more-operation-wolf", 2],
+]);
+
+export function gamePorts(storage) {
+  const globalKey = "ccg.emulator.c64.joystickPort";
+  const session = new Map();
+  let scopedKey = null;
+  let previous;
+  return {
+    select(gameKey, current) {
+      const next = cartridgePorts.has(gameKey) ? gameKey : null;
+      if (next === scopedKey) return current;
+      if (!scopedKey) previous = current;
+      scopedKey = next;
+      if (!next) return previous;
+      if (session.has(next)) return session.get(next);
+      try {
+        const saved = storage().getItem(globalKey + "." + next);
+        if (saved === "1" || saved === "2") return Number(saved);
+      } catch { /* Use the cartridge default when storage is unavailable. */ }
+      return cartridgePorts.get(next);
+    },
+    save(port) {
+      if (scopedKey) session.set(scopedKey, port);
+      try {
+        storage().setItem(scopedKey ? globalKey + "." + scopedKey : globalKey, String(port));
+      } catch { /* The current switch still works without persistent storage. */ }
+    },
+  };
+}
 
 export function defaultActions(gameKey) {
   return presets.get(gameKey) || [jump];

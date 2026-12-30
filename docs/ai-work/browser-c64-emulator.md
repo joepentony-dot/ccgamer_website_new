@@ -1,8 +1,31 @@
+## 30 December 2026 · Button release #3511 integration
+
+Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.
+
+Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
+
+## 30 December 2026 · Cartridge controls and joystick ports
+
+07:19 GMT. Branch feature/c64-cartridge-controls-20261230 follows draft #3510 at 96236ac2267384a8910de07daf2e2e76d5c24167, which follows #3509. Joe authorised independent code and security reviews, refreshes and protected merges of both PRs and all further verified custom-button releases at £0. Master Control coordinates the release order, checks, current reviews, deployment verification and continued catalogue work. Do not merge stacked branches into their parents. Reconcile each delta on accepted main and retarget. Preserve the Arena guest imports, shared checkpoint history and any intervening changes. Recheck all app pins and advance the worker cache beyond the last live value. v381 here is provisional.
+
+This batch adds 18 exact cartridge profiles for 35 presets in total. The mobile editor continues to use the real input codes. Donkey Kong and Pitfall label joystick FIRE as JUMP. Gorf and Frogger remove the redundant joystick-UP button. The mobile joystick now selects a default on 17 known cartridges including two earlier profiles. SWAP on those cartridges remembers only that game. The previous port returns on exit or selection of a game without a port profile.
+
+Evidence and limits
+
+- In the CCG emulator, start/options screens from the exact cartridges confirmed the menu keys on Donkey Kong, Dig Dug, Galaxian, Centipede, Pac-Man, Moon Patrol, Pole Position and River Raid. F3 and F5 vary by title. Moon Patrol leaves F5 in the full keyboard as that key aborts live play. Forbidden Forest shows F1, F3, F5 and F7 for four difficulties.
+- Separate runs with the same initial machine state and one port at a time identified port-sensitive inputs including Defender, Gyruss, Choplifter, Gorf, Pitfall, Frogger, Pac-Man, Centipede and Forbidden Forest. Some games accept both ports, or do not respond during title sequences. These samples do not establish complete playability.
+- Consult [Defender](https://www.c64-wiki.de/wiki/Defender), [Moon Patrol](https://www.c64-wiki.com/wiki/Moon_Patrol), [Galaxian](https://c64-spielefuehrer.c64-wiki.de/wiki/Galaxian), [Dig Dug](https://www.c64-wiki.com/wiki/Dig_Dug), [Donkey Kong](https://www.c64-wiki.com/wiki/Donkey_Kong), [Gyruss](https://www.c64-wiki.com/wiki/Gyruss), [Pitfall](https://www.c64-wiki.com/wiki/Pitfall), [International Soccer](https://www.c64-wiki.com/wiki/International_Soccer), [H.E.R.O.](https://www.c64-wiki.com/wiki/H.E.R.O.), [River Raid](https://www.lemon64.com/doc/river-raid/493), [Wizard of Wor](https://www.c64-wiki.com/wiki/Wizard_of_Wor) and [Choplifter](https://www.c64-wiki.com/wiki/Choplifter) for additional controls and port references.
+- All 84 focused Node checks passed for input, profiles, ports, vault, layouts, boot, cache and local disk. Syntax checks and git diff --check passed. All 10,848 IDs passed profile validation. Chromium loaded the 18 cartridges from local repository responses at 320×568, 568×320, 390×844 and 844×390. All 72 checks passed for in-bounds hit targets of at least 44px and label fit. The Defender to Pitfall to Defender check retained the manual swap only in Defender and restored the previous port on exit. No live account, score submission or physical phone test.
+
+Continue from the remaining catalogue using exact edition checks. For keyboard-only titles such as Thrust, verify movement, firing and simultaneous keys before exposing a preset. For any competing revision, including a shared app or worker change, preserve the latest main and qualify only the current candidate.
+
+Earlier release preparation
+
+The isolated #3509 integration reference 2875f472baa9e1a0c70c434f7a286916b50b511b applies ten runtime and test files on #3507 at fa1a74c156e8115f3f69964e079146ac11916dfc. It is not a deployable tree. Combine only those deltas with both updated checkpoints and check intervening changes on actual main. Local checks against the combined code passed 60 release, bootstrap, artwork, disk and cache tests and 15 Chromium guest-registration layouts for Dropzone, Crossfire and Paradroid. The three games were checked in two runs after fetching missing local cabinet dependencies. Production verification remains separate.
+
 ## 30 December 2026 · Button release #3510 integration
 
 The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.
-
-Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
 
 ## 30 December 2026 · More touch profiles and saved buttons
 
