@@ -1,6 +1,6 @@
 ## 30 December 2026 · Mobile SCORE follow-up
 
-Keep the pending update notice off the mobile C64 playbar until exit. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
 
 ## 30 December 2026 · Guest prompts after R516
 
