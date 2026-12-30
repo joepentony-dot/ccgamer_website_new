@@ -1,3 +1,15 @@
+## 30 December 2026 · Start portrait decode during layout
+
+On feature/adventure-illustrated-edition-20261228, 755f16c53a added a cold Chrome trace to the existing comparison. Run 52775425759 measured a 125 ms portrait response, 76 ms of style and layout in one task and a 408 ms portrait paint. No extra Lighthouse visits for tracing. The separate fourfold CPU slowdown uses a local gzip server. Summaries exclude raw traces, account data and query strings.
+
+23b8c67a8b3a67e67672b341b7b42bb27643f802 asks the first-time reader's existing image to decode when mounted. No wait, replacement node, new asset or change to save keys, embedded story, shared styles, release fingerprint or public cache. The error handler still displays the fallback. bash -n and all four embedded Node syntax checks passed for the comparison. Four local Node tests passed including decode unavailable, pending and rejected, saves, template/media matching and all 130 reachable routes with Back. Visually checked all 130 small variants in contact sheets including all 26 endings. Confirmed 130 distinct 480×360 files and ledger sizes totalling 5,209,854 bytes. Owner visual acceptance remains open.
+
+Run 52776103212 passed Chrome 163352895750 at 360, 390, 820 and 1440 including early cover, fallback, failed boot, retry, both saves, picture viewer and journal. Comparison 163352896186 used staged f1fd814fa4bc and verified desktop layout, mobile drawer, return to book and one cover. In the separate trace, a 25 ms image decode overlapped the 79 ms style and layout work. The decode event is unlabelled. The portrait painted at 528 ms vs 264 ms response. Do not attribute cross-run differences solely to the new hint.
+
+- Accepted → illustrated, three Lighthouse 13.5 samples each. Compressed phone median performance 76 → 80, FCP 3.346 → 2.444 s, LCP 4.567 → 4.251 s, CLS 0.069 → 0, TBT 44 → 165 ms. All three edition LCP samples (4.251, 4.098, 4.542 s) beat the fastest accepted (4.559 s).
+- Uncompressed mobile median performance 59 → 63, LCP 9.229 → 9.094 s, TBT 62 → 117.5 ms. Single desktop performance 66 → 90, LCP 1.861 → 1.904 s and CLS 0.524 → 0.025. Compressed mobile and desktop accessibility, best practices and SEO 100. Staged estimate 920,909,760 bytes before final packaging.
+- Next inspect blocking tasks after first paint, including page alignment and the shared shell. Avoid repeated medians without a material change. Mobile 2.5 s and score 90 remain unmet, and blocking time rose. Keep performance, device, visual, integration, cache, final size, CI, independent review and explicit release holds. No deployment or spend.
+
 ## 30 December 2026 · Recover an interrupted start and compare phone medians
 
 On feature/adventure-illustrated-edition-20261228, dac7070cfa8569dbc837b4e5ecaa2c66fa394d66 adds a pending label for first-time readers after 1.8 seconds and an explicit retry if the deferred engine never mounts. No automatic reload, changes to narrative, saves, art or choices. Local story-data comparison, inline and browser JS checks, workflow YAML, bash -n, four Node blocks and focused cover test passed.

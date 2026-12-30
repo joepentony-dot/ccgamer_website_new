@@ -1,3 +1,7 @@
+## 30 December 2026 · Illustrated Adventure cover timing
+
+At 23b8c67a8b on the illustrated branch, run 52776103212 passed the Chrome and staged jobs. Three compressed phone samples gave median LCP 4.567 s for accepted and 4.251 s for the edition. Blocking time rose from 44 to 165 ms. See docs/ai-work/choose-your-own-adventure-20261120.md for timing, visual review and remaining qualifications. No release.
+
 ## 30 December 2026 · Adventure interrupted-start recovery
 
 dac7070cfa on the illustrated branch passed 52772691931 including blocked startup, explicit retry and restored e03. The accepted public document uses gzip. Three-sample staged mobile medians showed earlier first content but slower LCP (4.699 → 5.345 seconds). Performance remains open. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
