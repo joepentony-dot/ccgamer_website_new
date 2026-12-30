@@ -60,7 +60,12 @@ if(practiceAvailable(location)){
     if(state?.phase!=='playing')return;
     const round=state.round,attempt=game,signal=game.cue();
     render(game.tick());
-    if(signal)void sound(signal,()=>game===attempt&&state.phase==='playing'&&state.round===round);
+    if(signal)void sound(signal,()=>{
+      if(game!==attempt||state.phase!=='playing'||state.round!==round)return false;
+      // Audio resume can outlive the deadline while background timers are throttled.
+      render(attempt.tick());
+      return state.phase==='playing'&&state.round===round&&state.remainingMs>0;
+    });
   }
   function renderSamples(){
     samples.replaceChildren(...FIXTURES.map(f=>{

@@ -1,3 +1,7 @@
+## 29 December 2026 · Music Challenge delayed WebAudio correction (detached)
+
+New exact-controller regression reproduced audio starting after deadline with a stalled timer; fixed with fresh clock validation on resume. Node 22.16.0 focused fail-before/pass-after and syntax passed. Native Chromium 144 blocked by environment navigation policy, hosted browser still required. No real audio, public flag, score, cache or branch change. #3504 merged 9b49536e with 10/10 push workflows green; interactive activation owner retained. See docs/ai-work/music-challenge.md.
+
 ## 29 December 2026 · Music Challenge Name That Year (detached)
 
 Extended 3842966ab4f253486974be296f50262407760440 with third fictional practice mode across existing website, rehearsal and local overlay. 195 isolated engine/controller assertions passed; full Node, hosted native browser, OBS and independent review remain pending. No public release flag, rights, account, score or cache change. Arena #3504 owns next production release. Reconcile accepted main and both cache pins before advancing #3460. See docs/ai-work/music-challenge.md.
