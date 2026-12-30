@@ -1,4 +1,4 @@
-import { gameActions, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v2";
+import { fireCaption, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v3";
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
 import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
@@ -760,6 +760,8 @@ function syncTouchJoystick() {
   applyJoystickInput();
 }
 const touchProfiles = gameActions(() => localStorage);
+const touchPorts = gamePorts(() => localStorage);
+const fireButton = actionDeck?.querySelector(".ccg-c64-touch-fire");
 const editActions = mountActionEditor(mobilePlayConsole, touchProfiles, releaseAllInput, close => {
   configureJump(currentJumpGameId);
   if (close) setMobileKeyboardOpen(false);
@@ -771,6 +773,13 @@ function syncGameActions() {
     activeLibraryEntryId && activeLibraryEntryId !== SIERRA_CROSSFIRE_CRT.id &&
     currentSessionGame.gameKey === "library:" + activeLibraryEntryId
     ? currentSessionGame.gameKey : null;
+  const port = touchPorts.select(key, joystickPort);
+  if (port !== joystickPort) {
+    joystickPort = port;
+    applyJoystickInput();
+    updateJoystickUi();
+  }
+  if (fireButton) fireButton.textContent = fireCaption(key);
   editActions(key);
   const profile = key ? touchProfiles.read(key) : null;
   if (!actionDeck || profile === activeTouchProfile) return;
@@ -1066,7 +1075,7 @@ function applyJoystickInput() {
 
 function swapJoystickPort() {
   joystickPort = joystickPort === 2 ? 1 : 2;
-  localStorage.setItem("ccg.emulator.c64.joystickPort", String(joystickPort));
+  touchPorts.save(joystickPort);
   applyJoystickInput();
   updateJoystickUi();
   if (inputStatus) inputStatus.textContent = `JOYSTICK PORT ${joystickPort} SELECTED`;

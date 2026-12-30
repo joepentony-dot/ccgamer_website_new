@@ -1,3 +1,7 @@
+## 30 December 2026 · C64 cartridge controls
+
+Stage 18 more game layouts after #3509 and #3510. See docs/ai-work/browser-c64-emulator.md for exact revision dependencies, guest integration preparation and local checks. The owner authorised protected release of verified custom-button updates at £0 through Master Control. No leaderboard or media changes.
+
 ## 30 December 2026 · C64 button editor and fifteen more presets
 
 Staged separately on #3509 at 8500a94b1a. See docs/ai-work/browser-c64-emulator.md. Release #3509 through Master Control after its predecessors. Keep this follow-up separate, reconcile with the deployed main and recheck the cache version, workflows, reviews and release authority before any further merge. No score or media changes.
