@@ -60,3 +60,21 @@ for(let x=25;x<420;x+=13)for(let y=35;y<330;y+=11)for(const w of [55,100,220,280
 assert.ok(count>2000);
 assert.match(renderer,/entryNoticeBounds\?\.\(p,v,zoom\)/);
 console.log("R286 mobile notice reservation and player-safe label placement PASS",count);
+
+// Persist the source-executed camera isolation cases rather than relying on
+// one-off viewport exercises. Memory and split-screen take precedence.
+const camStart=renderer.indexOf("function dungeonCameraZoom("),camEnd=renderer.indexOf("// A single gradient",camStart);
+assert.ok(camStart>=0&&camEnd>camStart);
+const cameraFactory=new Function("p2","W","world","host","window","document","C",renderer.slice(camStart,camEnd)+"\nreturn dungeonCameraZoom");
+const camCases=[
+ [540,320,true,true,false,false,1.44],[568,320,true,true,false,false,1.44],
+ [844,390,true,true,false,false,1.44],[915,412,true,false,false,false,1.44],
+ [390,844,true,true,false,false,1.6],[320,568,true,true,false,false,1.6],
+ [844,390,true,true,true,false,1],[390,844,true,true,true,false,1],
+ [844,390,true,true,false,true,1],[390,844,true,true,false,true,1]
+];
+for(const [width,height,touch,coarse,memory,split,expected] of camCases){
+ const camera=cameraFactory(split?{}:null,{roomAt:()=>0},{rooms:[{w:5,h:5}]},{memoryPuzzle:memory?{roomId:0,solved:false}:null},{innerWidth:width,innerHeight:height,matchMedia:()=>({matches:coarse})},{body:{classList:{contains:()=>touch},dataset:{}},fullscreenElement:null},{tile:42});
+ assert.equal(camera({w:600,h:400},{x:1,y:1}),expected,"camera "+[width,height,memory,split].join("/"));
+}
+console.log("R514 camera landscape, portrait, memory and split-screen isolation PASS",camCases.length);

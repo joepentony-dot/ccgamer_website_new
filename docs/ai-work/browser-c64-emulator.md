@@ -1,3 +1,9 @@
+## 30 December 2026 · Button release #3510 integration
+
+The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.
+
+Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
+
 ## 30 December 2026 · More touch profiles and saved buttons
 
 07:02 GMT. Draft #3510 follows #3509 (8500a94b1a), staged on feature/c64-key-editor-20261230. Both independent reviews are authorised for each button release. #3509 has completed both reviews and still has hosted checks pending. Preserve #3506, R516, #3507 and intervening work. Never merge the follow-up into the first branch. Once #3509 is live, reconcile the follow-up delta onto main, retarget, refresh both reviews and confirm checks, slot and release authority. Cache v380 is provisional. Verify the exact Pages commit and installed-app upgrade before reporting live.
@@ -22,6 +28,16 @@ Local checks at £0
 - node --check on the app, profile module and changed rendered test. node --test across the controls, vault, layouts, Arena, disk and cache suites passed 82 checks. The profile suite passed again for all seventeen presets. All 10,848 catalogue IDs round-tripped their final defaults through validation. Ghostbusters buttons passed all nine phone sizes in Chromium. git diff --check passed.
 - Chromium 158 with locally fulfilled repository files. Saved and reloaded a five-button layout, rejected duplicate keys, restored Dropzone, removed all extra buttons and restored again. Verified 50 combinations of button counts, Jump and viewport sizes for touch hit testing, label bounds and minimum 44px targets. Sampled Green Beret, Cybernoid and Hawkeye in portrait and landscape.
 - An in-memory storage sweep of the 10,848 distinct library IDs saved, reloaded and restored all 10,847 editable profiles independently. This measures settings coverage only. The seventeen named presets do not exhaust the games that use extra keys. Continue checking edition-specific manuals and gameplay. No physical phone, live backend, production verification or exhaustive gameplay run.
+
+## 30 December 2026 · Button release #3509 integration
+
+Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+## 30 December 2026 · #3509 Arena reset fixture repair
+
+07:23 GMT. On 8500a94b1a the transport-and-overlay job 163086145086 reported an unbound activeTouchProfile in the isolated reset fixture. The complete node tests/high-score-arena-auto-mount.test.mjs command reproduced exit 1 even though the 11 imported disk tests passed. Running the same command with the updated fixture exited 0. An active Dropzone profile must release inputs before resetting, a stopped machine must do neither, and the original Aztec remount and isolation assertions remain. No production runtime changes in the repair.
+
+Preserve R515 main 225dce067416a610161b1cc9bbf7b4a4c24907f4 and the R516 then #3507 priority. The unmerged reference 2875f472baa9e1a0c70c434f7a286916b50b511b on fa1a74c156e8115f3f69964e079146ac11916dfc rehearses ten runtime and test files against guest prompts. Keep this separate reset fixture fix and both checkpoints when reconciling with actual deployed main. Recheck the worker version. Local integration tests passed 60 Node and 15 Chromium guest layouts. Never deploy the reference tree. Joe authorised standard review refreshes and protected merges for all verified custom-button releases at £0. Follow #3509 with #3510 then #3511, each on the preceding deployed main.
 
 ## 30 December 2026 · C64 game-specific touch buttons
 

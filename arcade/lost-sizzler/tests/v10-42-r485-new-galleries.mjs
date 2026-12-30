@@ -22,12 +22,12 @@ function checkRoute(room,map,cells,solid=[]){
  return seen;
 }
 function checkUnit(type,unit){
- const length=(type==="crusher"||type==="gloomPrism"||type==="aegisLattice")?2:type==="gasVent"?5:(type==="runeMine"||type==="echoSeal")?4:3;
+ const length=(type==="crusher"||type==="gloomPrism"||type==="aegisLattice")?2:type==="gasVent"?5:(type==="runeMine"||type==="echoSeal"||type==="gravewheel")?4:3;
  assert.equal(unit.length,length);assert.equal(new Set(unit.map(q=>q.r485Segment)).size,length);
  const ordered=unit.slice().sort((a,b)=>a.r485Segment-b.r485Segment),first=ordered[0];
  for(let i=0;i<length;i++){const q=ordered[i];assert.equal(q.r485Segment,i);assert.equal(q.r485Length,length);assert.equal(q.group,first.group);assert.equal(q.r485Unit,first.r485Unit)}
  if(type==="gasVent")for(const q of ordered.slice(1))assert.equal(dist(q,first),1);
- else if(type==="runeMine"||type==="echoSeal"){assert.deepEqual(ordered.map(q=>[q.x-first.x,q.y-first.y]),[[0,0],[1,0],[0,1],[1,1]])}
+ else if(type==="runeMine"||type==="echoSeal"||type==="gravewheel"){assert.deepEqual(ordered.map(q=>[q.x-first.x,q.y-first.y]),[[0,0],[1,0],[0,1],[1,1]])}
  else if(type==="siphonGrate"){assert.equal(dist(ordered[1],first),1);assert.equal(dist(ordered[2],first),1);assert.equal(dist(ordered[1],ordered[2]),2);assert.equal((ordered[1].x-first.x)*(ordered[2].x-first.x)+(ordered[1].y-first.y)*(ordered[2].y-first.y),0)}
  else{const dx=ordered[1].x-first.x,dy=ordered[1].y-first.y;assert.equal(Math.abs(dx)+Math.abs(dy),1);for(let i=0;i<length;i++)assert.deepEqual([ordered[i].x,ordered[i].y],[first.x+dx*i,first.y+dy*i])}
 }
@@ -69,6 +69,7 @@ const fourth={
 let generated=0,units=0;
 for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++)for(const generation of (floor===15?['legacy','r510','new']:floor>=12?['legacy','new']:['new'])){
  const run=PGR.makeRun({seed:"R485-galleries-"+seed,difficulty:"ARCADE"});run.floor=floor;box.run=run;
+ delete run.r517GravewheelMix; // golden matrix predates the new rollout
  if(generation==='legacy')delete run.r505GalleryMix;
  if(generation!=='new')delete run.r511MawMix;
  const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);SYS.decorate(w,h,run);generated++;
@@ -130,3 +131,64 @@ let frames=0;for(const type of newTypes)for(const phase of ["idle","warning","ac
 }
 assert(render.includes('r485DrawGalleryCell(s,hazard,cell,state,reduced);continue'));
 console.log("R485/R486/R492 ten advanced gallery types: full units, permanent safe paths, exact timed states, damage route and renderer PASS",{counts,generated,units,layoutCases,stateCases,frames});
+
+{
+ const type="gravewheel",floor=13,seeds=[];
+ for(let i=0;i<128&&seeds.length<3;i++){const s="R517-gravewheel-"+i;if((W.hashString(s+"-R517-GRAVEWHEEL-F13")>>>12)%4===0)seeds.push(s)}
+ assert.equal(seeds.length,3);
+ for(const seed of seeds){
+  const run=PGR.makeRun({seed,difficulty:"ARCADE"});run.floor=floor;box.run=run;
+  const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);SYS.decorate(w,h,run);
+  assert.equal(h.hazardRooms.length,4);assert.equal(h.hazardRooms.filter(q=>q.type===type).length,1);
+  const hz=h.hazardRooms.find(q=>q.type===type),room=w.rooms.find(r=>r.id===hz.roomId);
+  const blocked=new Set([...(h.items||[]),...(h.chests||[]),...(h.doors||[]),...(h.switches||[]),...(h.shrines||[])].filter(q=>q.active!==false).map(q=>key(q.x,q.y)));
+  const solid=(h.blockingDecor||[]).filter(q=>q.destroyed!==true&&Number(q.hp??1)>0&&q.x>=room.x&&q.x<=room.x+room.w&&q.y>=room.y&&q.y<=room.y+room.h);
+  assert(!room.sanctuary&&!room.sigilRoom);checkLayout(room,w.map,type,hz.cells,blocked,solid);
+  assert(hz.cells.every(q=>SYS.lootForbiddenCells(h).has(key(q.x,q.y))));
+  for(let cycle=0;cycle<hz.groups*2;cycle++)for(let pulse=0;pulse<4;pulse++){
+   const safeSegment=[0,1,3,2][cycle>=hz.groups?3-pulse:pulse],base=cycle*hz.period+pulse*1450-hz.phase;
+   if(base<0)continue;
+   for(const q of hz.cells){
+    const safe=q.group===cycle%hz.groups&&q.r485Segment===safeSegment,danger=q.group===cycle%hz.groups&&!safe;
+    const before=SYS.hazardCellState(hz,q.x,q.y,base+949),after=SYS.hazardCellState(hz,q.x,q.y,base+950);
+    assert.equal(before.warning,danger);assert.equal(before.active,false);assert.equal(after.active,danger);
+    assert.equal(after.warning,false);assert.equal(after.stage==="safe",safe);assert.equal(after.cycle,cycle*4+pulse);
+   }
+  }
+  for(const legacy of ["old","daily"]){
+   const r=PGR.makeRun({seed,difficulty:"ARCADE",daily:legacy==="daily"});r.floor=floor;box.run=r;
+   if(legacy==="old")delete r.r517GravewheelMix;
+   const w=W.generate(PGR.floorSeed(r));w.floor=floor;const h=W.createHostState(w);SYS.decorate(w,h,r);
+   assert(!h.hazardRooms.some(q=>q.type===type),legacy+" roster preserved");
+  }
+  for(const stage of ["idle","safe","warning","active"])for(const reduced of [true,false]){
+   calls=[];draw({x:0,y:0},hz,hz.cells[0],{stage,warning:stage==="warning",active:stage==="active",progress:.5},reduced);
+   assert.equal(depth,0);assert(calls.length>8);assert.equal(calls.some(v=>v[0]==="border"),stage==="warning"||stage==="active");
+  }
+ }
+ console.log("R517 Gravewheel generated worlds, safe routes, timed quadrants and static art PASS");
+}
+
+// R515. An enemy immediately below the Gravewheel used to obscure the lower
+// two plates. Exercise the real label solver for desktop and compact views.
+{
+ const helpers=render.slice(render.indexOf("let r286MobileLabels="),render.indexOf("function r286FlushMobileLabels("));
+ const reserve=render.slice(render.indexOf("function reserveGravewheelPlate("),rb);
+ assert(render.includes('if(hazard.type==="gravewheel")reserveGravewheelPlate(s,state);'));
+ for(const compact of [false,true]){
+  const bounds={x:0,y:0,w:600,h:250};
+  const labels=new Function("view","C","focus","ws","compact",helpers+reserve+`
+    if(compact)r286MobileLabels={bounds:view,rows:[],occupied:[]};
+    const original=r286MobileLabels;
+    reserveGravewheelPlate({x:120,y:100},{stage:"idle"});
+    if(r286MobileLabels!==original||original?.occupied.length)throw Error("idle reservation");
+    for(const [x,y,stage] of [[320,80,"safe"],[362,80,"warning"],[320,122,"active"],[362,122,"active"]])
+      reserveGravewheelPlate({x,y},{stage});
+    const row={cx:341,y:164,w:108};
+    return {before:r286MobileLabelRect(row,view,[]),after:r286MobileLabelRect(row,view,r286MobileLabels.occupied)};
+  `)(bounds,{tile:42},{rx:278,ry:80},(x,y)=>({x,y}),compact);
+  const overlaps=r=>r.x<404&&r.x+r.w>320&&r.y<164&&r.y+r.h>80;
+  assert(overlaps(labels.before));assert(labels.after);assert(!overlaps(labels.after));
+ }
+ console.log("R515 Gravewheel warning and strike label clearance PASS");
+}

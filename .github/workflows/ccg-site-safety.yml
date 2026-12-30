@@ -19,6 +19,7 @@ on:
       - "_headers"
       - "**/.htaccess"
       - "scripts/audit-site-safety.py"
+      - "tests/browser/music-challenge-practice.py"
       - "tests/dungeon-development-and-registration-notices.test.mjs"
       - "scripts/audit-legacy-game-routes.js"
       - "scripts/audit-music-navigation.js"
@@ -250,6 +251,10 @@ jobs:
         run: |
           python -m pip install playwright==1.55.0
           python tests/browser/single-game-presentation-polish.py
+
+      - name: Verify first Music Challenge practice in native Chromium
+        if: ${{ hashFiles('music-challenge/index.html') != '' }}
+        run: python tests/browser/music-challenge-practice.py
 
       - name: Verify homepage support artwork and CCG Games Home link
         env:
