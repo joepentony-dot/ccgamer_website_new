@@ -275,6 +275,11 @@ async function resumePausedRun(){
   if(!fullscreen)return false;
   clearPauseAttackCadence("handler-before-resume");
   const resumed=pause(true);
+  // A new press after Continue must not be deduplicated against a pre-pause press.
+  if(mode==="playing"&&typeof attackIntentTimes!=="undefined"){
+    if(p1)attackIntentTimes.delete(p1);
+    if(typeof p2!=="undefined"&&p2)attackIntentTimes.delete(p2);
+  }
   if(mode!=="paused"){settlePauseAttackCadence("handler-after-resume");return true}
   return Boolean(resumed)
 }

@@ -10,6 +10,22 @@ export function createArenaBoardReader({openTransport,isCurrent=()=>true,onBoard
   if(!current()||!Array.isArray(rows)||order<=published)return false;
   published=order;onBoard(rows);return true;
  }
+ // Allow one accepted run's read-only refresh to finish during the
+ // next game. Only the hosts own admission, notices and diagnostics.
+ let previous=null;
+ function discardPrevious(){
+  const old=previous;previous=null;old?.close();
+ }
+ function retainPrevious(run){
+  if(!current()||!['recorded','not-ranked'].includes(run?.phase))return false;
+  const pending=run.pendingRefresh;
+  if(!pending)return false;
+  discardPrevious();previous=run;
+  const release=()=>{if(previous===run)discardPrevious();};
+  pending.then(release,release);
+  return true;
+ }
+ const isPrevious=run=>previous!==null&&previous===run;
  async function drain(){
   if(!current())return false;
   let updated=false;
@@ -34,8 +50,8 @@ export function createArenaBoardReader({openTransport,isCurrent=()=>true,onBoard
   return pending;
  }
  function dispose(){
-  disposed=true;queued=false;
+  disposed=true;queued=false;discardPrevious();
   const t=transport;transport=null;try{t?.close();}catch{}
  }
- return Object.freeze({read,beginRead,publish,dispose});
+ return Object.freeze({read,beginRead,publish,retainPrevious,isPrevious,discardPrevious,dispose});
 }

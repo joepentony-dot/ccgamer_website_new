@@ -84,11 +84,11 @@ try{
         const methods=["translate","rotate","arc","ellipse","fill","stroke","fillRect","strokeRect","fillText"];
         const actor=JSON.stringify(host.stalker),calls=[],saved={};
         ctx.font='bold 14px Consolas, "Courier New"';
-        if(!(ctx.measureText("COUNT LOADULA").width>0))throw new Error("Browser fonts unavailable; text legibility cannot be qualified");
+        if(!(ctx.measureText("COUNT VEYR").width>0))throw new Error("Browser fonts unavailable; text legibility cannot be qualified");
         let recording=false;
         window.drawStalker=function(){recording=true;try{return original()}finally{recording=false}};
         for(const key of methods){saved[key]=ctx[key];ctx[key]=function(...args){
-          if(recording||key==="fillText"&&String(args[0]).startsWith("COUNT LOADULA"))calls.push([key,...args,ctx.shadowBlur,ctx.fillStyle,ctx.strokeStyle]);
+          if(recording||key==="fillText"&&String(args[0]).startsWith("COUNT VEYR"))calls.push([key,...args,ctx.shadowBlur,ctx.fillStyle,ctx.strokeStyle]);
           return saved[key].apply(this,args);
         }}
         try{
@@ -116,7 +116,7 @@ try{
       if(name==="normal")assert.notDeepEqual(first,next,"normal animation remains active");
       else assert.deepEqual(first,next,"accessibility drawing stays static across render time");
       const text=next.filter(([op])=>op==="fillText").map(([,value])=>value);
-      assert.ok(text.includes("COUNT LOADULA — VULNERABLE"));
+      assert.ok(text.includes("COUNT VEYR — VULNERABLE"));
       assert.ok(text.includes(`${Math.ceil(result.hp)}/${Math.ceil(result.maxHp)} HP`));
       assert.ok(next.some(([op,x,y,rx,ry,rotation,start,end])=>op==="ellipse"&&x===0&&y===15&&rx===25&&ry===8&&rotation===0&&start===0&&end===Math.PI*2),"vulnerable state has a valid native Canvas ellipse");
       if(name==="severe"){

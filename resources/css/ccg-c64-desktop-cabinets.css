@@ -120,3 +120,52 @@
   .ccg-c64-screen-stage > .ccg-library-score + .ccg-library-score { top:56% !important; }
   .ccg-library-score strong { display:block; color:#ffda75; font-size:1.16em; }
 }
+
+/* Uridium only. Leave the 24–76% PAL opening and closed HUD alone. */
+.ccg-uridium-toggle, .ccg-uridium-board { display:none; }
+@media (min-width:960px) and (hover:hover) and (pointer:fine) {
+  .ccg-c64-console:not(.is-mobile-playing,:fullscreen)
+  .ccg-c64-screen-stage[data-ccg-desktop-cabinet="uridium"]:not([data-ccg-arena-frame],:fullscreen) {
+    & > :is(.ccg-uridium-toggle,.ccg-uridium-board) {
+      position:absolute; right:2%; width:20%; z-index:3; box-sizing:border-box;
+      border:1px solid var(--cabinet-light); border-radius:5px;
+      background:linear-gradient(#12253d,#050b18 55%,#09172b);
+      box-shadow:inset 0 0 10px #1686d536,0 0 7px #020510;
+      text-align:center; color:#ebfbff; font:700 clamp(10px,.8vw,14px)/1.1 monospace;
+    }
+    & > .ccg-uridium-toggle {
+      display:block; bottom:11%; height:9%; min-height:24px; padding:0;
+      white-space:nowrap; cursor:pointer;
+    }
+    & > .ccg-uridium-toggle:is(:hover,:focus-visible,[aria-expanded="true"]) {
+      background:#103249; color:#ffda75; border-color:#ffda75;
+    }
+    &:has(> .ccg-uridium-toggle[aria-expanded="true"]) > .ccg-library-score {
+      top:15%; padding:.22em .1em;
+    }
+    &:has(> .ccg-uridium-toggle[aria-expanded="true"]) > .ccg-library-score + .ccg-library-score {
+      top:29% !important;
+    }
+    & > .ccg-uridium-board:not([hidden]) {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      container-type:size; top:42%; height:37%; padding:.35%; overflow:hidden;
+      pointer-events:none;
+    }
+  }
+  .ccg-uridium-board {
+    & .ccg-arena-compact-title { font:700 clamp(10px,6.2cqw,15px)/1.15 Arial,sans-serif; color:#ffbd53; text-shadow:0 0 5px #d3822259; }
+    & .ccg-arena-compact-status { font:700 clamp(10px,5.5cqw,13px)/1.2 Arial,sans-serif; color:#ffda75; }
+    & ol { width:100%; flex:1; min-height:0; margin:2px 0; padding:0; list-style:none;
+      display:grid; grid-template-rows:repeat(10,minmax(0,1fr)); }
+    & li { display:flex; align-items:center; justify-content:space-between; gap:2px;
+      padding:0 2%; background:linear-gradient(90deg,#102a59,#050e24); box-shadow:inset 0 1px #204871; font:600 clamp(10px,5cqh,14px)/1.25 Arial,sans-serif; }
+    & li:first-child { box-shadow:inset 0 1px #ba8740; }
+    & .ccg-arena-compact-name { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    & .ccg-arena-compact-points { color:#4ecbff; font-family:monospace; text-shadow:0 0 4px #078fff; }
+  }
+  /* A narrow cabinet cannot fit ten empty rows at a readable size. */
+  @container (height < 165px) {
+    .ccg-uridium-board > ol { display:none; }
+    .ccg-uridium-board > .ccg-arena-compact-status { margin-top:6px; }
+  }
+}

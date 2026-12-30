@@ -25,7 +25,7 @@ const exact=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.k
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const nameOK=n=>typeof n==='string'&&n.trim().length>0&&n.length<=128;
 const dateOK=d=>typeof d==='string'&&Number.isFinite(Date.parse(d));
-export function createHostedAcceptanceEvidence(game){
+export function createHostedAcceptanceEvidence(game,{publicAccess=false}={}){
  if(!Object.hasOwn(GAMES,game))throw Error('Unsupported pilot game');
  const gameKey=GAMES[game],profile=arenaScoreProfile(gameKey);
  const {minScore:min,maxScore:max,catalogId,mediaSha256,mediaBytes,finalKind}=profile;
@@ -51,7 +51,7 @@ export function createHostedAcceptanceEvidence(game){
   streak=0;prior=null;replaced=retained=false;
  }
  const seen=new Set();
- let pilotCheck=game==='crossfire'?'not-required':'unobserved',lastPilotRequest=0;
+ let pilotCheck=publicAccess||game==='crossfire'?'not-required':'unobserved',lastPilotRequest=0;
  let attemptOutcome='unobserved';
  const snapshot=()=>({game,pilotCheck,attemptOutcome,attempts,failures,confirmedRuns,consecutiveRuns:streak,bestReplaced:replaced,lowerScoreRetained:retained,accepted:accepted?{score:accepted.score,status:accepted.status,publicRankingUpdated:accepted.updated}:null,boardConfirmed:board,personalBestConfirmed:best,receiptAndRefreshConfirmed:!!accepted&&board&&best});
  // Record competing finish requests before either asynchronous reply can win.
@@ -68,7 +68,7 @@ export function createHostedAcceptanceEvidence(game){
  function observe({origin,url,method,body,response,httpStatus,requestOrder,responseOrder}={}){
   if(origin!==SITE||method!=='POST'||typeof url!=='string'||!url.startsWith(SOURCE)||body?.p_game_key!==gameKey)return snapshot();
   const rpc=url.slice(SOURCE.length);
-  if(rpc==='ccg_arena_top5_pilot_admitted'&&game!=='crossfire'){
+  if(!publicAccess&&rpc==='ccg_arena_top5_pilot_admitted'&&game!=='crossfire'){
    // Diagnostic only. Never substitute an admission check for a ranked start.
    if(exact(body,['p_game_key'])&&positive(requestOrder)&&positive(responseOrder)&&requestOrder>lastPilotRequest&&requestOrder<responseOrder&&responseOrder>lastResponse){
     lastPilotRequest=requestOrder;
@@ -199,5 +199,14 @@ export function freshLoadUrl(game){
  const url=new URL('/emulator/c64/',SITE);
  url.searchParams.set('game',profile.catalogId);
  url.searchParams.set('arena-pilot','1');
+ return url.href;
+}
+
+// Public acceptance never requests a pilot or extends the game allow-list.
+export function publicAcceptanceUrl(game){
+ if(!Object.hasOwn(GAMES,game))throw Error('Unsupported public game');
+ if(game==='crossfire')return hostedAcceptanceUrl(game);
+ const url=new URL(freshLoadUrl(game));
+ url.searchParams.delete('arena-pilot');
  return url.href;
 }

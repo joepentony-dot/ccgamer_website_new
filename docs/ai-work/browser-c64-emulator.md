@@ -1,3 +1,21 @@
+## 29 December 2026 · Optional Uridium board palette
+
+In the detached shared Top 10 side-panel change, Uridium's existing closed desktop panel uses matching amber and cyan styling and inset row separators. The local displays, toggle, short-height fallback, input and scoring remain unchanged. Ten isolated Uridium layouts passed in tests/arena-cabinet-top10-layout.cjs. Integrate only with the shared Arena release and retain full cabinet coverage checks.
+
+## 29 December 2026 · Optional Uridium desktop Community Top 10
+
+Base 697a0eb232. Joe chose a closed community board. The exact approved Uridium desktop cabinet starts collapsed. TOP 10 loads the shared renderer on demand with a null model and SCORING CLOSED. The player and game high remain local. Small cabinets show the heading and status when ten blank rows will not fit. The toggle returns focus to the canvas. Disposal removes both controls. No scores API, account access, ranking, pilot, new art or mobile controls. Preserve Dropzone and Paradroid priority under #3497.
+
+Local qualification passed on the candidate at £0.
+
+- node --test tests/cabinet-scores.test.mjs passed 42/42.
+- node tests/uridium-native-display.mjs replayed 1,420 frames. Player 1 reached 0, 10 and 110. Game high remained 12,000.
+- node tests/cabinet-coverage-browser.mjs --uridium-native passed in Chromium 158 with the checkout policy, desktop, both phone configurations and six keyboard checks. The added assertions cover the closed board, focus, layout, toggle, cleanup and exclusion outside Uridium desktop.
+- A separate local mouse and keyboard layout probe passed eight configurations from 960 to 1920 px including expanded display. No overlap, clipping or movement of the screen. No Arena module fetched before opening the panel.
+- node --test --test-name-pattern="local disk release pins" tests/high-score-arena-owner-d64-boot.test.mjs passed. Service worker public code v376 and its paired assertion must stay together. Reconcile against current main at release.
+
+Development only. Full catalogue CI, independent code and security reviews, owner release authority, the Master Control slot and published verification remain separate. Public scoring requires separate approval and verified results.
+
 ## 28 December 2026 · Isolate the published header during mobile play
 
 Pages 161907785531 verified #3485 at 9695a36759. Published job 161909589680 verified 448 files, desktop and portrait, then failed at 844×390. Reproduced locally in Chromium with published HTML and pinned styles. The injected .ccg-header-actions sat over the canvas. Hide its header only while coarse-pointer mobile play owns the screen. Check header suppression at all six sizes, restore on exit and preserve the actual swipe threshold, timeout and matrix RETURN. Model the missing header in the checkout fixture only. CSS v3 / public cache v370. Local focused Chromium against the published shell with the proposed stylesheet passed all six sizes, and node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11. Full CI, independent reviews, current main and published qualification required before clearing the release queue. Keep R505 separate, gates closed and £0.

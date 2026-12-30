@@ -139,6 +139,57 @@ try {
   sql(originalHelper+';');
   expectPreflight('AFTER',true,0);
   pass('release verifier rejects a compromised admin helper and accepts the restored definition');
+  // Isolated schema fixture for the opt-out path. No real identities, addresses or deliveries.
+  sql(`alter table auth.users add column email text, add column email_confirmed_at timestamptz, add column deleted_at timestamptz;
+    alter table public.profiles add column notify_new_games boolean default true,
+      add column notify_new_games_choice_recorded boolean default false,
+      add column notify_newsletter_choice_recorded boolean default false,
+      add column notification_preferences_updated_at timestamptz,
+      add column notify_weekly_challenge boolean default true;
+    create table public.email_subscriptions(profile_id uuid, status text);
+    update auth.users set email=id::text || '@fixture.invalid',email_confirmed_at=now();
+    update public.profiles set notify_newsletter=true;`);
+  sql(readFileSync(new URL('../docs/ai-work/announcement-optout-proposal.sql', import.meta.url), 'utf8'));
+  const issue = (address=member+'@fixture.invalid',channel='notify_new_games') =>
+    "select public.ccg_issue_announcement_link("+literal(member)+","+literal(address)+","+literal(channel)+");";
+  const stop = key => "select public.ccg_stop_announcements("+literal(key)+");";
+  const preferences = id => sql("select notify_new_games,notify_newsletter,notify_weekly_challenge from public.profiles where id="+literal(id));
+  for(const client of ['anon','authenticated']){
+    reject('set role '+client+';'+issue(),'42501');
+    reject('set role '+client+'; select * from ccg_announcement_private.links;','42501');
+    assert.equal(sql('set role '+client+';'+stop('a'.repeat(64))),'f');
+  }
+  assert.equal(sql(role(issue('wrong@fixture.invalid'))),'');
+  assert.equal(sql(role(issue(undefined,'invalid'))),'');
+  sql("insert into public.email_subscriptions values ("+literal(member)+",'unsubscribed');");
+  assert.equal(sql(role(issue())),'');
+  sql('truncate public.email_subscriptions;');
+  pass('private issuance, member binding, legacy opt-out and role isolation');
+  const key1=sql(role(issue())),key2=sql(role(issue(undefined,'notify_newsletter')));
+  assert.match(key1,/^[a-f0-9]{64}$/);assert.match(key2,/^[a-f0-9]{64}$/);assert.notEqual(key1,key2);
+  assert.equal(sql("set role anon;"+stop(sql("select unsub_token from public.profiles where id="+literal(member)))),'f');
+  sql("update auth.users set email='changed@fixture.invalid' where id="+literal(member));
+  assert.equal(sql('set role authenticated;'+stop(key1)),'f');
+  assert.equal(preferences(member),'t|t|t');
+  sql("update auth.users set email=id::text || '@fixture.invalid' where id="+literal(member));
+  assert.equal(sql('begin; set role anon;'+stop(key1)+'rollback;'),'t');
+  assert.equal(preferences(member),'t|t|t');
+  assert.equal(sql('set role anon;'+stop(key1)),'t');
+  assert.equal(preferences(member),'f|f|t');
+  assert.equal(preferences(actor),'t|t|t');
+  assert.equal(sql(role(issue())),'');
+  pass('private links require the correct address, work transactionally and affect only two intended choices');
+  sql("update public.profiles set notify_new_games=true where id="+literal(member));
+  assert.equal(sql('set role authenticated;'+stop(key1)),'f');
+  assert.equal(sql('set role anon;'+stop(key2)),'f');
+  assert.equal(preferences(member),'t|f|t');
+  const nextLink=sql(role(issue()));
+  assert.equal(sql('set role authenticated;'+stop(nextLink)),'t');
+  assert.equal(preferences(member),'f|f|t');
+  pass('retired links cannot override a later opt-in, fresh links work signed in');
+  sql('begin; drop function public.ccg_stop_announcements(text); drop function public.ccg_issue_announcement_link(uuid,text,text); drop table ccg_announcement_private.links; drop schema ccg_announcement_private; commit;');
+  assert.equal(preferences(member),'f|f|t');
+  pass('isolated removal preserves opt-outs');
   await race('rpc-rpc',claim('rpc-rpc'),claim('rpc-rpc'),false);
   await race('legacy-rpc',legacy('legacy-rpc'),claim('legacy-rpc'),false);
   await race('rpc-legacy',claim('rpc-legacy'),legacy('rpc-legacy'),false);

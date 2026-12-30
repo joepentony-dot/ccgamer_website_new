@@ -71,6 +71,27 @@ function restoreApprovedHomeHierarchy(html) {
 
 function stripApprovedHomeCls(html) {
   let output = stripApprovedMobileLaunchpad(restoreApprovedHomeHierarchy(restoreHomeDiscoveryRefresh(html)));
+  // Owner-approved destination-only switch: normalize the exact desktop and
+  // mobile CTA anchors to the historical baseline. Never permit mixed or altered anchors.
+  const beerLinks = [
+    [
+      "<a class=\"home-support-art__hotspot home-support-art__hotspot--paypal\"\n                       href=\"https://ko-fi.com/cheekycommodoregamer\"\n                       target=\"_blank\" rel=\"noopener noreferrer\"\n                       data-ccg-revenue-link=\"ko-fi-beer\"\n                       aria-label=\"Buy Joe a Beer – optional Ko-fi donation\">Buy Joe a Beer</a>",
+      "<a class=\"home-support-art__hotspot home-support-art__hotspot--paypal\"\n                       href=\"https://www.paypal.com/donate/?hosted_button_id=LGG86ZV9P4YKL\"\n                       target=\"_blank\" rel=\"noopener noreferrer\"\n                       data-ccg-revenue-link=\"paypal-beer\"\n                       aria-label=\"Buy Joe a Beer – optional PayPal donation\">Buy Joe a Beer</a>"
+    ],
+    [
+      "<a class=\"home-support-art__mobile-primary\" href=\"https://ko-fi.com/cheekycommodoregamer\" target=\"_blank\" rel=\"noopener noreferrer\" data-ccg-revenue-link=\"ko-fi-beer\">Buy Joe a Beer</a>",
+      "<a class=\"home-support-art__mobile-primary\" href=\"https://www.paypal.com/donate/?hosted_button_id=LGG86ZV9P4YKL\" target=\"_blank\" rel=\"noopener noreferrer\" data-ccg-revenue-link=\"paypal-beer\">Buy Joe a Beer</a>"
+    ]
+  ];
+  const supportPanel = output.match(/<section\b[^>]*class=["'][^"']*\bhome-support-art\b[^"']*["'][^>]*>[\s\S]*?<\/section>/i)?.[0];
+  if (supportPanel && beerLinks.some(([updated]) => supportPanel.includes(updated))) {
+    if (beerLinks.some(([updated]) => supportPanel.split(updated).length !== 2)) {
+      throw Error('Incomplete or altered approved Ko-fi homepage support links');
+    }
+    let normalizedPanel = supportPanel;
+    for (const [updated, previous] of beerLinks) normalizedPanel = normalizedPanel.replace(updated, previous);
+    output = output.replace(supportPanel, normalizedPanel);
+  }
   // Owner-approved split of existing mobile support copy into heading and paragraph.
   // Reverse only this exact prefix; all links, artwork and surrounding markup
   // remain protected by the full baseline comparison.

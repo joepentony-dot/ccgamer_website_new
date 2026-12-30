@@ -33,7 +33,6 @@ type NotifyPayload = {
 type Recipient = {
   id: string;
   email: string;
-  unsubscribeToken: string;
 };
 
 type InlineAttachment = {
@@ -173,6 +172,11 @@ async function sendViaResend(args: {
     throw new Error(Number.isInteger(status) && status >= 100 && status <= 599
       ? `Email provider returned HTTP ${status}`
       : "Email provider returned an invalid response");
+  }
+  // Acceptance is distinct from delivery. Never retry an ambiguous response.
+  const acknowledgement = await response.json().catch(() => null);
+  if (typeof acknowledgement?.id !== "string" || !acknowledgement.id.trim() || acknowledgement.error) {
+    throw new Error("Email provider acknowledgement unavailable");
   }
 }
 
@@ -357,11 +361,11 @@ Deno.serve(async (req: Request) => {
     let recipients: Recipient[] = [];
 
     if (testEmail) {
-      recipients = [{ id: actorId, email: actorEmail, unsubscribeToken: "" }];
+      recipients = [{ id: actorId, email: actorEmail }];
     } else {
       const { data: profileRows, error: profilesError } = await serviceClient
         .from("profiles")
-        .select("id, notify_new_games, notify_newsletter, banned, unsub_token")
+        .select("id, notify_new_games, notify_newsletter, banned")
         .eq("banned", false)
         .eq(preference, true);
 
@@ -372,7 +376,6 @@ Deno.serve(async (req: Request) => {
         .map((profile) => ({
           id: text(profile.id),
           email: emails.get(text(profile.id)) || "",
-          unsubscribeToken: text(profile.unsub_token),
         }))
         .filter((recipient) => recipient.id && recipient.email);
     }
@@ -381,26 +384,21 @@ Deno.serve(async (req: Request) => {
     const label = contentTypeLabel(contentType, category);
 
     const deliveries = await mapLimit(recipients, SEND_CONCURRENCY, async (recipient) => {
-      const unsubscribeUrl = recipient.unsubscribeToken
-        ? `${siteOrigin}/community/unsubscribe.html?token=${encodeURIComponent(recipient.unsubscribeToken)}`
-        : preferencesUrl;
-
-      const brandedArgs = {
-        title,
-        contentType,
-        category,
-        mode,
-        contentUrl,
-        thumbnail,
-        preferencesUrl,
-        unsubscribeUrl,
-        siteOrigin,
-        recipientEmail: recipient.email,
-        subject,
-        isTest: testEmail,
-      };
-
       try {
+        let unsubscribeUrl = preferencesUrl;
+        if (!testEmail) {
+          const { data: token, error } = await serviceClient.rpc("ccg_issue_announcement_link", {
+            p_member: recipient.id, p_address: recipient.email, p_channel: preference,
+          });
+          if (error || typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) {
+            throw new Error("Unable to verify recipient and opt-out link");
+          }
+          unsubscribeUrl = `${siteOrigin}/community/unsubscribe.html#stop=${token}`;
+        }
+        const brandedArgs = {
+          title, contentType, category, mode, contentUrl, thumbnail, preferencesUrl,
+          unsubscribeUrl, siteOrigin, recipientEmail: recipient.email, subject, isTest: testEmail,
+        };
         await sendViaResend({
           apiKey: resendApiKey,
           from: emailFrom,

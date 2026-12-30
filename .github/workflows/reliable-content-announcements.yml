@@ -5,6 +5,9 @@ on:
     branches:
       - main
     paths:
+      - "docs/ai-work/announcement-optout-proposal.sql"
+      - "community/unsubscribe.html"
+      - "resources/js/auth/unsubscribe-page.js"
       - "admin/announce.html"
       - "admin/js/announce.js"
       - "community/profile.html"

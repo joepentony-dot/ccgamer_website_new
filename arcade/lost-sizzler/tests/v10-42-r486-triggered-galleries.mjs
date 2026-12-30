@@ -52,11 +52,11 @@ for(const type of ["counterweight","runeMine"]){
 // Execute the production damage and resource delivery path, not a mock of it.
 const play=read("game-play.js"),a1=play.indexOf("const canonicalPlayerDamage=hurtPlayer;"),b1=play.indexOf("const runtimeDeathRecovery=",a1),a2=play.indexOf("const r298HazardSamples="),b2=play.indexOf("function surroundingsTick(",a2);
 const native=new Function("SYS","W","world","hazard","players",`
- let authoritativeTrapDamageDepth=0;const damage=[],events=[],noise=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:100000},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},C={player:{ammoFlashMs:120}},S={sfx:n=>noise.push(n)},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),CustomEvent=function(n,options){return {name:n,detail:options.detail}},dispatchEvent=e=>events.push(e);
+ let authoritativeTrapDamageDepth=0,mode="playing",briefing=false;const r491InBriefing=()=>briefing;const damage=[],events=[],noise=[],floats=[],host={floorElapsed:0,hazardRooms:[hazard]},run={elapsed:100000,alert:40},localPlayers=()=>players,P={orange:"orange",red:"red",green:"green",cyan:"cyan"},C={player:{ammoFlashMs:120}},S={sfx:n=>noise.push(n)},window={},burst=()=>{},floatText=(x,y,msg)=>floats.push(msg),CustomEvent=function(n,options){return {name:n,detail:options.detail}},dispatchEvent=e=>events.push(e);
  let syncs=0;const sync=()=>syncs++;
  const hurtPlayer=(p,n,friendly,source)=>{if(authoritativeTrapDamageDepth!==1)throw new Error("noncanonical hazard damage");p.health-=n;p.__ccgLastDamageAt=(p.__ccgLastDamageAt||0)+1;damage.push([n,source])};
  `+play.slice(a1,b1)+play.slice(a2,b2)+`
- return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},damage,events,noise,floats,syncs:()=>syncs};`);
+ return {tick(t,dt=16){host.floorElapsed=t;updateDedicatedHazards(dt)},damage,events,noise,floats,syncs:()=>syncs,mode:v=>mode=v,briefing:v=>briefing=v,alert:()=>run.alert,setAlert:v=>run.alert=v,host,run};`);
 {
  const h=make("counterweight"),p=player(3,3),q=player(4,3),api=native(SYS,W,world,h,[p,q]);
  api.tick(0);api.tick(1099);assert.equal(q.health,8);api.tick(1100);assert.equal(p.health,8);assert.equal(q.health,7);assert.equal(api.events[0].detail.type,"counterweight");
@@ -90,3 +90,125 @@ let frames=0;for(const type of types)for(const phase of ["idle","warning","activ
 }
 assert(render.includes('r486DrawGalleryCell(s,hazard,cell,state,reduced);continue'));
 console.log("R486 trigger hammers, expendable mines and resource-only grates: native runtime, persisted state, schedule and renderer PASS",{cases,roster:roster.length,frames});
+
+ for(const condition of ["paused","briefing","dead","invalid health"]){
+  const h=make("siphonGrate"),p=player(3,3,12),api=native(SYS,W,world,h,[p]);
+  if(condition==="paused")api.mode("paused");
+  if(condition==="briefing")api.briefing(true);
+  if(condition==="dead")p.health=0;
+  if(condition==="invalid health")p.health=NaN;
+  api.tick(1250);assert.equal(p.mana,12);assert.equal(h.r486SiphonContacts,undefined);assert.equal(api.syncs(),0);
+  api.mode("playing");api.briefing(false);p.health=8;
+  api.tick(1300);assert.equal(p.mana,9);assert.equal(api.syncs(),1);
+  api.tick(1400);assert.equal(p.mana,9);assert.equal(api.syncs(),1);
+ }
+ console.log("R507 siphon protection and same-charge recovery PASS");
+
+ // R507 alarm conduit: a floor-wide consequence, not a health/resource drain.
+ const alarm=()=>({...make("counterweight"),id:"alarm",type:"alarmConduit",period:3700,warningMs:1500,activeMs:600});
+ {
+  const h=alarm(),p=player(3,3),q={...player(4,3),id:"q"},api=native(SYS,W,world,h,[p,q]);
+  api.tick(1499);assert.equal(api.alert(),40);
+  api.tick(1500);assert.equal(api.alert(),52);assert.equal(api.host.alertLevel,52);
+  api.tick(1850);assert.equal(api.alert(),52);assert.equal(api.syncs(),1);
+  p.x=5;api.tick(2200);assert.equal(api.alert(),52);
+  assert.equal(p.health,8);assert.equal(q.health,8);assert.equal(p.mana,10);assert.equal(api.damage.length,0);
+  const restored=native(SYS,W,world,JSON.parse(JSON.stringify(h)),[p]);restored.setAlert(52);restored.tick(2200);assert.equal(restored.alert(),52);
+  restored.tick(1500);assert.equal(restored.alert(),52);
+  p.x=3;p.y=7;api.tick(5200);assert.equal(api.alert(),64);
+  p.y=3;api.setAlert(97);api.tick(9600);assert.equal(api.alert(),100);assert.equal(api.host.alertLevel,100);
+  api.tick(9700);assert.equal(api.alert(),100);
+ }
+ for(const protect of ["paused","briefing","dead","sanctuary","trainingRun","trainingWorld","trainingHost","invalidAlert"]){
+  const h=alarm(),p=player(3,3),w={...world},api=native(SYS,W,w,h,[p]);
+  if(protect==="paused")api.mode("paused");
+  if(protect==="briefing")api.briefing(true);
+  if(protect==="dead")p.health=0;
+  if(protect==="sanctuary")w.sanctuaryRooms=[0];
+  if(protect==="trainingRun")api.run.tutorialSandbox=true;
+  if(protect==="trainingWorld")w.r413Training=true;
+  if(protect==="trainingHost")api.host.trainingFixture={};
+  if(protect==="invalidAlert")api.setAlert(NaN);
+  api.tick(1500);assert.equal(h.r507AlarmCycle,undefined);assert.equal(api.syncs(),0);
+ }
+ {
+  const h=alarm();
+  for(let i=0;i<3;i++){assert(at(h,i,1500+350*i-1).warning);assert(at(h,i,1500+350*i).active);assert(!at(h,i,2100+350*i).active);}
+  for(let i=0;i<3;i++)assert(at(h,i,7400+1500+350*(2-i)).active);
+  const plans=new Function("W",src.slice(a,b)+"return r492GalleryTypes")(W);
+  for(let floor=12;floor<=15;floor++){
+   const oldRun={seed:"R505-VARIETY-0",r505GalleryMix:1},newRun={...oldRun,r507AlarmMix:1};
+   const previous=plans(floor,4,oldRun),next=plans(floor,4,newRun);
+   assert(!previous.includes("alarmConduit"));assert(!plans(floor,4,{...newRun,daily:true}).includes("alarmConduit"));
+   assert(!plans(floor,4,{...newRun,tutorialSandbox:true}).includes("alarmConduit"));
+   if(floor===14){assert.equal(next[3],"alarmConduit");assert.deepEqual(next.slice(0,3),previous.slice(0,3));}
+   else assert.deepEqual(next,previous);
+  }
+  const first=src.indexOf("  function r485GalleryLayout("),last=src.indexOf("  function r485GalleryTypes(",first);
+  const layout=new Function(src.slice(first,last)+"return r485GalleryLayout")();
+  const map=Array.from({length:18},()=>Array(18).fill(0)),room={x:2,y:2,w:12,h:12},blocked=new Set(["6,6"]);
+  for(let variant=0;variant<10;variant++){
+   const cells=layout(room,map,"alarmConduit",variant,[{x:2,y:8},{x:14,y:8}],blocked);
+   assert(cells.length>=3&&cells.length%3===0);assert(cells.every(q=>q.r485Length===3&&!blocked.has(q.x+","+q.y)&&Math.abs(q.x-2)+Math.abs(q.y-8)>2&&Math.abs(q.x-14)+Math.abs(q.y-8)>2));
+  }
+  const renderEnd=render.indexOf("function drawDedicatedHazards()",rb);
+  const alarmDraw=new Function("C","ctx",render.slice(rb,renderEnd)+"return r485DrawGalleryCell")({tile:42},ctx);
+  for(const phase of ["idle","warning","active","recover"])for(const cell of h.cells)for(const reduced of [true,false]){
+   calls=[];alarmDraw({x:0,y:0},h,cell,{warning:phase==="warning",active:phase==="active",stage:phase,progress:.5},reduced);
+   assert.equal(depth,0);assert(calls.length>=8);assert.equal(calls.some(v=>v[0]==="border"),phase==="warning"||phase==="active");
+  }
+  assert(render.includes('"aegisLattice","alarmConduit"].includes(hazard.type)'));
+ }
+ console.log("R507 alarm conduit timing, shared alert, protected contacts, reload ledger, layout and render path PASS");
+
+// Iron Maw. The two outside plates and the centre use the same saved
+// trigger, with independent warnings and no overlap between impacts.
+{
+ const maw=()=>({...make("ironMaw"),period:5000,warningMs:1250,activeMs:550});
+ const plan=new Function("W",src.slice(a,b)+"return r492GalleryTypes")(W);
+ const opts={seed:"R505-VARIETY-5",r505GalleryMix:1,r507AlarmMix:1,r511MawMix:1};
+ assert.deepEqual(plan(15,4,opts),["arrows","gloomPrism","arcRune","ironMaw"]);
+ for(const flag of ["daily","tutorial","tutorialSandbox","specialMode"])
+   assert(!plan(15,4,{...opts,[flag]:true}).includes("ironMaw"));
+ for(let segment=0;segment<3;segment++){
+   const h=maw(),p=player(3+segment,3),advance=t=>SYS.r486AdvanceGalleryTriggers(world,{hazardRooms:[h]},[p],t);
+   advance(100);
+   const restored=JSON.parse(JSON.stringify(h));
+   for(const [age,outer,inner] of [[0,"warning","armed"],[1249,"warning","armed"],[1250,"active","armed"],[1799,"active","armed"],[1800,"recover","warning"],[3049,"recover","warning"],[3050,"recover","active"],[3599,"recover","active"],[3600,"recover","recover"],[5000,"idle","idle"]]){
+     for(const q of [h,restored])for(let i=0;i<6;i++){
+       const state=at(q,i,age+100),expected=i>=3?"idle":i===1?inner:outer;
+       assert.equal(state.stage,expected);
+       assert.equal(state.active,expected==="active");
+       assert.equal(state.warning,expected==="warning");
+     }
+   }
+   advance(5100);advance(5400);assert.equal(at(h,0,5400).stage,"idle");
+   p.x=2;advance(5500);p.x=4;advance(5600);assert.equal(at(h,0,5600).cycle,2);
+   advance(100);assert(!at(h,0,6850).active,"rewound clock cannot replay a bite");
+ }
+ const h=maw(),left=player(3,3),centre={...player(4,3),id:"p2"},api=native(SYS,W,world,h,[left,centre]);
+ api.tick(0);api.tick(1249,1249);assert.equal(api.damage.length,0);
+ api.tick(1250,1);api.tick(1500,250);assert.deepEqual([left.health,centre.health],[7,8]);
+ left.y=2;api.tick(1800,300);api.tick(3050,1250);api.tick(3500,450);
+ assert.deepEqual([left.health,centre.health],[7,7]);assert.equal(api.events.length,2);
+ for(const problem of ["missing","duplicate","dead","sanctuary","stepped clear"]){
+   const hz=maw(),p=player(3,3);
+   if(problem==="missing")hz.cells.splice(1,1);
+   if(problem==="duplicate")hz.cells[1].r485Segment=0;
+   if(problem==="dead")p.health=0;
+   const w=problem==="sanctuary"?{...world,sanctuaryRooms:[0]}:world;
+   const session=native(SYS,W,w,hz,[p]);session.tick(0);
+   if(problem==="stepped clear")p.y--;
+   session.tick(1250,1250);session.tick(3050,1800);
+   assert.equal(session.damage.length,0,problem);
+ }
+ const paint=new Function("C","ctx",render.slice(rb,render.indexOf("function drawDedicatedHazards(",rb))+"return r485DrawGalleryCell")({tile:42},ctx);
+ assert.match(render,/\["ironMaw",[^\]]+\]\.includes\(hazard.type\)\)\{r485DrawGalleryCell/);
+ let samples=0;
+ for(const axis of ["h","v"])for(const reduced of [false,true])for(const t of [0,1250,1800,3050,3600,5000])for(let i=0;i<3;i++){
+   const state=at(h,i,t);calls=[];paint({x:0,y:0},h,{...h.cells[i],r485Axis:axis},state,reduced);
+   assert.equal(depth,0);assert.equal(calls.filter(v=>v[0]==="path").length,10);
+   assert.equal(calls.some(v=>v[0]==="border"),state.warning||state.active);samples++;
+ }
+ console.log("Iron Maw dual strike, escape, saved trigger, co-op and rendering PASS",samples,"frames");
+}

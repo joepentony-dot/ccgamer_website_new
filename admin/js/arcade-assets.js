@@ -7,16 +7,16 @@ const LOST_SIZZLER_MUSIC_CACHE_SECONDS='31536000';
 const SCENES=['bedroom','beads','budget','fighter','invaders','christmas','maze','amiga','guru'];
 const LABELS={bedroom:'Bedroom',beads:'Electric Bead Run',budget:'Budget Rack',fighter:'36% Bout',invaders:'Alien Formation',christmas:'Christmas Morning',maze:'Dot-Maze',amiga:'Amiga Upgrade',guru:'Guru Meditation'};
 const LOST_SIZZLER_MUSIC=[
-  ['music','lostSizzlerAutoPlaylist','Lost Sizzler — Auto-categorise Music Batch',{playlist:true,auto:true}],
-  ['music','lostSizzlerExploration','Lost Sizzler — General Exploration',{playlist:true}],
-  ['music','lostSizzlerDanger','Lost Sizzler — Danger / Combat Rooms',{playlist:true}],
-  ['music','lostSizzlerSanctuary','Lost Sizzler — Sanctuary / Safe Rooms',{playlist:true}],
-  ['music','lostSizzlerNamed','Lost Sizzler — Named Enemy Encounter',{playlist:true}],
-  ['music','lostSizzlerStalker','Lost Sizzler — Death Stalker / Count Loadula',{playlist:true}]
+  ['music','lostSizzlerAutoPlaylist','Dungeon Carnage — Auto-categorise Music Batch',{playlist:true,auto:true}],
+  ['music','lostSizzlerExploration','Dungeon Carnage — General Exploration',{playlist:true}],
+  ['music','lostSizzlerDanger','Dungeon Carnage — Danger / Combat Rooms',{playlist:true}],
+  ['music','lostSizzlerSanctuary','Dungeon Carnage — Sanctuary / Safe Rooms',{playlist:true}],
+  ['music','lostSizzlerNamed','Dungeon Carnage — Named Enemy Encounter',{playlist:true}],
+  ['music','lostSizzlerStalker','Dungeon Carnage — Death Stalker / Count Veyr',{playlist:true}]
 ];
 const SLOT_GROUPS=[
   ['Main Backgrounds',SCENES.map(s=>['backgrounds',s,`${LABELS[s]} Background`])],
-  ['Lost Sizzler Music',LOST_SIZZLER_MUSIC],
+  ['Dungeon Carnage Music',LOST_SIZZLER_MUSIC],
   ['Sound Effects',[['sfx','jump','Jump'],['sfx','pickup','Collect / Pickup'],['sfx','hit','Player / Enemy Hit'],['sfx','shot','Player / Boss Shot'],['sfx','bosswarn','Boss Warning'],['sfx','shield','Action Replay Shield'],['sfx','shieldlow','Shield Low Warning'],['sfx','unlock','Achievement Unlock'],['sfx','punch','Punch'],['sfx','kick','Kick']]],
   ['Commodore Quest Scene Music',[['music','title','Title Music'],['music','bedroom','Bedroom Music'],['music','bedroomBoss','Bedroom Boss Music'],['music','beads','Electric Bead Music'],['music','budget','Budget Rack Music'],['music','budgetBoss','Budget Boss Music'],['music','fighter','36% Bout Music'],['music','invaders','Alien Formation Music'],['music','christmas','Christmas Music'],['music','christmasBoss','Christmas Boss Music'],['music','maze','Dot-Maze Music'],['music','amiga','Amiga Music'],['music','amigaBoss','Amiga Boss Music'],['music','guru','Guru Music'],['music','guruBoss','Guru Boss Music']]]
 ];
@@ -56,7 +56,7 @@ function inferPlaylistSlot(filename){
   if(/combat|danger|battle|fight/.test(name))return slotMap.get('music:lostSizzlerDanger');
   if(/sanctuary|safe|rest|calm/.test(name))return slotMap.get('music:lostSizzlerSanctuary');
   if(/named|enemy|boss/.test(name))return slotMap.get('music:lostSizzlerNamed');
-  if(/loadula|lodula|stalker|death/.test(name))return slotMap.get('music:lostSizzlerStalker');
+  if(/veyr|loadula|lodula|stalker|death/.test(name))return slotMap.get('music:lostSizzlerStalker');
   return null;
 }
 function selectedSlot(){return slotMap.get($('#arcade-slot')?.value);}
@@ -78,7 +78,7 @@ function slotUi(){
   input.multiple=Boolean(slot.playlist);
   $('#arcade-upload').textContent=slot.playlist?'Upload Music Tracks':'Upload Asset';
   const hint=$('#arcade-file-hint');
-  if(hint)hint.textContent=slot.auto?'Select all prepared Lost Sizzler MP3s together. Filenames containing exploration, combat, sanctuary, named, loadula/lodula or stalker are categorised automatically.':slot.playlist?'You may select one or several tracks. Each file is added to this category without replacing existing music.':'Selecting a new file replaces the current asset in this slot.';
+  if(hint)hint.textContent=slot.auto?'Select all prepared Dungeon Carnage MP3s together. Filenames containing exploration, combat, sanctuary, named, veyr or stalker are categorised automatically.':slot.playlist?'You may select one or several tracks. Each file is added to this category without replacing existing music.':'Selecting a new file replaces the current asset in this slot.';
 }
 function preview(){
   const files=[...($('#arcade-file').files||[])],slot=selectedSlot(),holder=$('#arcade-preview');holder.textContent='';
@@ -150,12 +150,12 @@ async function upload(event){
     if(slot.playlist){
       const assignments=files.map(file=>({file,slot:slot.auto?inferPlaylistSlot(file.name):slot}));
       const unknown=assignments.find(item=>!item.slot);
-      if(unknown)throw new Error(`Could not categorise ${unknown.file.name}. Rename it to include exploration, combat, sanctuary, named, loadula/lodula or stalker, or upload it through a specific category.`);
+      if(unknown)throw new Error(`Could not categorise ${unknown.file.name}. Rename it to include exploration, combat, sanctuary, named, veyr or stalker, or upload it through a specific category.`);
       for(const[itemIndex,item]of assignments.entries()){
         status(`Uploading ${itemIndex+1}/${assignments.length}: ${item.file.name}`,'info');
         await uploadPlaylistFile(item.slot,item.file,itemIndex);completed++;
       }
-      status(`${completed} Lost Sizzler music track${completed===1?'':'s'} added. Reload the game to use the updated playlists.`,'success');
+      status(`${completed} Dungeon Carnage music track${completed===1?'':'s'} added. Reload the game to use the updated playlists.`,'success');
     }else{
       await replaceSingleAsset(slot,files[0]);completed=1;
       status(`${slot.label} updated. Reload the relevant game to use it.`,'success');

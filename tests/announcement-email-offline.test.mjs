@@ -108,12 +108,21 @@ const profiles=[
   {id:'orphan',notify_new_games:true,notify_newsletter:true,banned:false,unsub_token:'fixture-token-z'}
 ];
 const users=profiles.filter(p=>p.id!=='orphan').map(p=>({id:p.id,email:p.id+'@fixture.invalid',email_confirmed_at:p.id==='unconfirmed'?null:'2026-12-01T00:00:00Z'}));
-function notificationHarness({role='admin',invalidSession=false,duplicate=false,providerFailure=[],env={},recipientProfiles=profiles,outcomeFault='',activityFault='',providerDetail='{}',providerThrow=false}={}) {
+function notificationHarness({role='admin',invalidSession=false,duplicate=false,providerFailure=[],env={},recipientProfiles=profiles,outcomeFault='',activityFault='',providerDetail='{"id":"fixture-message"}',providerThrow=false,linkFault=''}={}) {
   let sends=[], queries=[], writes=[];
   const providerFailed=new Set(providerFailure);
   const service={
     auth:{admin:{listUsers:async({page})=>({data:{users:page===1?users:[]},error:null})}},
-    async rpc(name,{p_claim}){
+    async rpc(name,{p_claim,p_member,p_address,p_channel}){
+      if(name==='ccg_issue_announcement_link'){
+        assert.equal(p_address,p_member+'@fixture.invalid');
+        assert.ok(recipientProfiles.some(p=>p.id===p_member&&p[p_channel]===true&&!p.banned));
+        if(linkFault==='throw')throw Error('private fixture');
+        if(linkFault==='invalid')return {data:'bad',error:null};
+        if(linkFault==='missing')return {data:null,error:null};
+        if(linkFault==='error')return {data:null,error:{message:'private fixture'}};
+        return {data:({'both':'b','game-only':'a','news-only':'c'})[p_member].repeat(64),error:null};
+      }
       assert.equal(name,'ccg_reserve_member_announcement');
       assert.equal(p_claim.recipient_scope,'members');
       assert.equal(p_claim.status,'processing');
@@ -169,7 +178,7 @@ test('game announcements send only to confirmed, opted-in, non-banned members wi
   assert.equal(r.status,200);assert.equal(result.attempted,2);assert.equal(result.sent,2);assert.equal(result.failed,0);
   assert.deepEqual(h.sends.map(m=>m.to[0]).sort(),['both@fixture.invalid','game-only@fixture.invalid']);
   assert.ok(h.queries.some(q=>q.table==='profiles'&&q.filters.some(([k,v])=>k==='notify_new_games'&&v===true)&&q.filters.some(([k,v])=>k==='banned'&&v===false)));
-  assert.match(h.sends.find(m=>m.to[0]==='both@fixture.invalid').text,/fixture-token-b/);
+  assert.match(h.sends.find(m=>m.to[0]==='both@fixture.invalid').text,/#stop=b{64}/);
 });
 test('newsletter recipients are selected independently of game consent',async()=>{
   let h=notificationHarness();let r=await h.handler(req({...goodPayload,content_type:'retro_special'},goodHeaders));let result=await r.json();
@@ -212,25 +221,42 @@ test('announcement missing required config fails closed before accessing any pro
   let h=notificationHarness({env:{RESEND_API_KEY:''}});let r=await h.handler(req(goodPayload,goodHeaders));assert.equal(r.status,500);assert.equal(h.sends.length,0);assert.equal(h.writes.length,0);
 });
 
-test('plain-text and HTML member emails include only their own one-click unsubscribe link; test emails expose no member token',async()=>{
+test('plain-text and HTML member emails include only their own recipient-specific unsubscribe link; test emails expose no member token',async()=>{
   const h=notificationHarness();
   const response=await h.handler(req(goodPayload,goodHeaders));assert.equal(response.status,200);
-  for (const [id,token,other] of [['both','fixture-token-b','fixture-token-g'],['game-only','fixture-token-g','fixture-token-b']]) {
+  for (const [id,token,other] of [['both','b'.repeat(64),'a'.repeat(64)],['game-only','a'.repeat(64),'b'.repeat(64)]]) {
     const mail=h.sends.find(m=>m.to[0]===id+'@fixture.invalid');
     for (const message of [mail.html,mail.text]) {
-      assert.ok(message.includes('/community/unsubscribe.html?token='+token));
-      assert.ok(!message.includes(other));
+      assert.ok(message.includes('/community/unsubscribe.html#stop='+token));
+      assert.ok(!message.includes(other));assert.doesNotMatch(message,/fixture-token-/);
     }
   }
   const t=notificationHarness();await t.handler(req({...goodPayload,notify_members:false,test_email:true},goodHeaders));
-  assert.equal(t.sends.length,1);assert.doesNotMatch(t.sends[0].text,/unsubscribe\.html\?token=|Stop these emails:/);
+  assert.equal(t.sends.length,1);assert.doesNotMatch(t.sends[0].text,/unsubscribe\.html(?:\?token=|#stop=)|Stop these emails:/);
   assert.match(t.sends[0].text,/Manage notification choices:/);
 });
-test('a missing unsubscribe token falls back to account preference link, without duplicate or fabricated token',async()=>{
-  const recipientProfiles=[{...profiles[0],unsub_token:''}];
-  const h=notificationHarness({recipientProfiles});let response=await h.handler(req(goodPayload,goodHeaders));assert.equal(response.status,200);
-  assert.equal(h.sends.length,1);assert.match(h.sends[0].text,/Manage notification choices:/);
-  assert.doesNotMatch(h.sends[0].text,/unsubscribe\.html\?token=|Stop these emails:/);
+test('missing, rejected or malformed private link prevents member mail without falling back to profile tokens',async()=>{
+  for(const linkFault of ['missing','invalid','error','throw']){
+    const h=notificationHarness({linkFault});
+    const response=await h.handler(req(goodPayload,goodHeaders));
+    assert.equal(response.status,502);assert.equal(h.sends.length,0);
+    assert.doesNotMatch(await response.text(),/private fixture|fixture-token/);
+  }
+});
+test('administrator tests bypass member link issuance even when issuance is down',async()=>{
+  const h=notificationHarness({linkFault:'throw'});
+  const r=await h.handler(req({...goodPayload,notify_members:false,test_email:true},goodHeaders));
+  assert.equal(r.status,200);assert.equal(h.sends.length,1);
+  assert.doesNotMatch(h.sends[0].html,/#stop=|fixture-token/);
+});
+test('a successful HTTP status without an unambiguous message ID is never recorded as acceptance or retried',async()=>{
+  for(const providerDetail of ['{}','invalid','null','{"id":"  "}','{"id":42}','{"id":"test","error":"private fixture"}']){
+    const h=notificationHarness({providerDetail});
+    const r=await h.handler(req(goodPayload,goodHeaders));
+    assert.equal(r.status,502);assert.equal(h.sends.length,2);
+    assert.equal(h.writes.find(w=>w.method==='update').row.status,'failed');
+    assert.doesNotMatch(await r.text(),/private fixture/);
+  }
 });
 
 test('two concurrent same-key member announcements reserve one synthetic audit row before any sends',async()=>{
@@ -281,5 +307,46 @@ test('provider errors containing synthetic private values never enter audit or a
     assert.equal(update.row.error_detail,providerThrow?'Email provider acknowledgement unavailable':'Email provider returned HTTP 429');
     const retained=JSON.stringify({body,writes:h.writes});
     assert.doesNotMatch(retained,/private-recipient@fixture\.invalid|synthetic-private-token/);
+  }
+});
+
+const unsubscribeSource = read('../resources/js/auth/unsubscribe-page.js')
+  .replace(/^import .* from '.\/ui-helpers.js';/m,'');
+function optOutPage(url, outcome) {
+  const location = new URL(url,site), calls = [], messages = [];
+  let click, scrubbed = false;
+  const button = {disabled:true,addEventListener(type,handler){assert.equal(type,'click');click=handler;}};
+  const client = {async rpc(name,params){calls.push([name,params.p_token]);return outcome;}};
+  const context = vm.createContext({URLSearchParams,location,
+    history:{replaceState(_a,_b,path){assert.equal(path,location.pathname);scrubbed=true;}},
+    byId:id=>id==='unsubBtn'?button:{},setMessage:(_el,_msg,kind)=>messages.push(kind),
+    window:{ccgSupabase:{getClient:async()=>client}}});
+  vm.runInContext(unsubscribeSource,context,{timeout:1000});
+  assert.equal(calls.length,0,'opening a link must not change preferences');
+  return {button,calls,click,scrubbed,messages};
+}
+test('rendered announcement link works only after confirmation, including rapid duplicate clicks',async()=>{
+  const h=notificationHarness();await h.handler(req(goodPayload,goodHeaders));
+  const url=h.sends[0].text.match(/https:\/\/[^\s]+#stop=[a-f0-9]{64}/)[0];
+  const page=optOutPage(url,{data:true,error:null});
+  assert.equal(page.scrubbed,true);assert.equal(page.button.disabled,false);
+  await Promise.all([page.click(),page.click()]);
+  assert.deepEqual(page.calls,[['ccg_stop_announcements',new URL(url).hash.slice(6)]]);
+  assert.equal(page.messages.at(-1),'success');assert.equal(page.button.disabled,true);
+});
+test('invalid, rejected and failed opt-outs never display success and never use an alternate token',async()=>{
+  for(const url of ['/community/unsubscribe.html','?token=legacy#stop=bad','#stop=']){
+    const page=optOutPage(url,{});assert.equal(page.button.disabled,true);assert.equal(page.click,undefined);
+  }
+  for(const outcome of [{data:false},{data:{success:true}},{data:true,error:{message:'failure'}}]){
+    const page=optOutPage('#stop='+'c'.repeat(64),outcome);await page.click();
+    assert.equal(page.messages.at(-1),'error');assert.equal(page.calls.length,1);
+    assert.equal(page.button.disabled,!outcome.error);
+  }
+});
+test('legacy mailing-list links accept boolean replies without claiming announcement changes',async()=>{
+  for(const query of ['?t=old','?token=old']){
+    const page=optOutPage(query,{data:true});await page.click();
+    assert.deepEqual(page.calls,[['unsubscribe_by_token','old']]);assert.equal(page.messages.at(-1),'success');
   }
 });

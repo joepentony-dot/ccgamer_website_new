@@ -46,6 +46,8 @@ function runObserver(t,game,scenario){
  assert.equal(report.attempts,1);assert.equal(report.receiptAndRefreshConfirmed,false);
  assert.doesNotMatch(r.stdout+JSON.stringify(report),/SECRET_TEST|a{64}|33333333-3333-4333-8333-333333333333/);
  const url=r.stdout.match(/^NAV (.*)$/m)[1];
+ assert.equal(new URL(url).searchParams.has('arena-pilot'),false);
+ assert.doesNotMatch(r.stdout,/must already have granted private access/i);
  assert.equal(r.stdout.match(/^Exact qualification URL: (.*)$/m)[1],url);
  if(game!=='crossfire'){assert.ok(!new URL(url).searchParams.has('autoplay'));assert.match(r.stdout,/press LOAD/i);}
  return report;

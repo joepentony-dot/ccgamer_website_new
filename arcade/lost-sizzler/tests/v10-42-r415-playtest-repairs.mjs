@@ -138,7 +138,20 @@ contract.p.x=10;assert.equal(contract.preview(),null);
 console.log("R418 explicit contract acceptance and idempotent reward checks PASS");
 assert.match(render,/for\(const resident of host\.r414Residents/);
 assert.match(play,/r413InstructorInteraction\(p\);r418RecordQuestDeparture\(p\)/);
-assert.match(play,/if\(run\?\.tutorialSandbox&&world\?\.r413Training\)return;/);
+// A room transition can publish the run, world and host flags in any order.
+// Exercise the installed function's guard and the normal campaign countdown.
+{
+ const from=play.indexOf("function updateRoomEvents(dt)"),to=play.indexOf("function processAchievements()",from);
+ assert.ok(from>=0&&to>from);
+ const step=new Function("run","world","host","dt",play.slice(from,to)+"\nupdateRoomEvents(dt);");
+ for(let mask=0;mask<8;mask++){
+  const sampleRun=mask&1?{tutorialSandbox:true}:{};
+  const sampleWorld=mask&2?{r413Training:true}:{};
+  const sampleHost={nextEvent:500,...(mask&4?{trainingFixture:{id:"trap-basics"}}:{})};
+  step(sampleRun,sampleWorld,sampleHost,16);
+  assert.equal(sampleHost.nextEvent,mask?500:484,"training event clock, flag mask "+mask);
+ }
+}
 const lo=core.indexOf("function r415LevelCard("),hi=core.indexOf("function showNextLevelChoice(",lo);
 const ui=new Function(core.slice(lo,hi)+"return {card:r415LevelCard,art:r415LevelArt}")();
 for(const id of ["might","vitality","agility","endurance","luck","arcana"])for(const value of [5,6,9,10,15]){
@@ -153,21 +166,39 @@ console.log("R412–R415 authored practice, fantasy scenery, Sanctuary resident 
 // R416: NPC markers must not enter the large label renderer.
 const markerStart=render.indexOf("function merchantInteractionLabel("),markerEnd=render.indexOf("// R286:",markerStart);
 assert.ok(markerStart>=0&&markerEnd>markerStart);
-const markerCalls=[],markerCtx={save(){markerCalls.push("save")},restore(){markerCalls.push("restore")},beginPath(){},arc(...args){markerCalls.push(["arc",...args])},fill(){},stroke(){},fillText(...args){markerCalls.push(["text",...args])}};
-const marker=new Function("C","ctx",render.slice(markerStart,markerEnd)+"return {merchantInteractionLabel,r416NpcMarker}")({tile:40},markerCtx);
-assert.equal(marker.merchantInteractionLabel({}),"$");
-assert.equal(marker.merchantInteractionLabel({v142Alchemist:true}),"A");
-for(const glyph of ["!","?","…","i","$","A"])marker.r416NpcMarker({x:0,y:30},"#fff",glyph);
-assert.equal(markerCalls.filter(x=>x==="save").length,6);
-assert.equal(markerCalls.filter(x=>x==="restore").length,6);
-assert.equal(markerCalls.filter(x=>Array.isArray(x)&&x[0]==="arc"&&x[3]<=8&&x[3]>=5).length,6);
-assert.equal(markerCalls.filter(x=>Array.isArray(x)&&x[0]==="text").map(x=>x[1]).join(""),"!?…i$A");
+// R510: exercise real paint commands. No arc/text method is supplied to
+// the in-world renderer, even when the active speaker is directly above us.
+const markerCalls=[],markerCtx={save(){markerCalls.push("save")},restore(){markerCalls.push("restore")},fillRect(...args){markerCalls.push(args)}};
+const camera={x:0,y:0,w:640,h:360},hero={x:3,y:5},distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const markerFactory=new Function("C","ctx","mode","md","focus","view",render.slice(markerStart,markerEnd)+"return {merchantInteractionLabel,r416NpcMarker,r510DrawDirections}");
+for(const tile of [28,42,64]){
+ const marker=markerFactory({tile},markerCtx,"playing",distance,hero,camera);
+ assert.equal(marker.merchantInteractionLabel({}),"$");
+ assert.equal(marker.merchantInteractionLabel({v142Alchemist:true}),"A");
+ for(const [glyph,verb] of [["!","Quest"],["?","Reward"],["…","Progress"],["i","Talk"],["$","Trade"],["A","Brew"]]){
+   const hints=[];
+   markerCalls.length=0;
+   marker.r416NpcMarker({x:10,y:30},"#fff",glyph,{x:3,y:4},hints);
+   assert.equal(markerCalls.shift(),"save");assert.equal(markerCalls.pop(),"restore");assert.ok(markerCalls.length>=8);
+   for(const [x,y,w,h] of markerCalls){
+     assert.ok(y>=30+tile*.6&&y+h<=30+tile&&x>=10&&x+w<=10+tile);
+     assert.ok(x+w<=10+tile*.4||x>=10+tile*.6);
+   }
+   assert.deepEqual(hints.map(h=>h.arrow+h.verb),["↑"+verb]);
+ }
+ const hints=[];
+ for(const [x,y] of [[3,6],[4,5],[2,5],[3,7],[4,4]])marker.r416NpcMarker({x:10,y:30},"#fff","i",{x,y},hints);
+ assert.deepEqual(hints.map(h=>h.arrow),["↓","→","←"]);
+ markerFactory({tile},markerCtx,"questdialogue",distance,hero,camera).r416NpcMarker({x:10,y:30},"#fff","i",{x:3,y:4},hints);
+ marker.r416NpcMarker({x:641,y:30},"#fff","i",{x:3,y:4},hints);
+ assert.equal(hints.length,3);
+}
 assert.ok(!render.includes("CONTRACT ACTIVE")&&!render.includes("ALCHEMIST — STEP ON"));
 assert.ok(!render.includes('label(r.following?"SCOUT FOLLOWING":"TRAPPED SCOUT"'));
 assert.match(render,/md\(questNpc,focus\)<=2[^\n]*r416NpcMarker/);
 assert.match(render,/md\(resident,focus\)<=2[^\n]*r416NpcMarker/);
 assert.match(render,/md\(t,focus\)<=2\)r416NpcMarker/);
-console.log("R416 compact NPC marker checks PASS");
+console.log("R416/R510 boot-level NPC cues and adjacent directions PASS");
 // R417: solid stationary NPCs, adjacent shop entry and movement guard.
 const npcStart=play.indexOf("function r417NpcAt("),npcEnd=play.indexOf("\nfunction ",play.indexOf("function diagonalClear(",npcStart)+10);
 const moveStart=play.indexOf("function movePlayer("),moveEnd=play.indexOf("function dashPlayer(",moveStart);

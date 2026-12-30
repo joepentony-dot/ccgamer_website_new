@@ -58,7 +58,8 @@ for(const type of advanced)for(let v=0;v<3;v++)for(const [w,h] of [[6,6],[8,7],[
  for(const type of advanced)assert.equal(isolated.r462SafeGallery(room,map,type,0).length,0,"reject a mechanism that severs the only corridor");
 }
 // Golden fourth gallery for R485-galleries-0/1/2, independent of the
-// production scheduler. Exercise both save generations on every late floor.
+// production scheduler. Keep the previous fourth slot on existing saves. Test new floor 15
+// worlds separately so both sides of the Iron Maw rollout are pinned.
 const fourth={
  12:["counterweight","siphonGrate","runeMine"],
  13:["counterweight","counterweight","runeMine"],
@@ -66,14 +67,16 @@ const fourth={
  15:["aegisLattice","flameJet","runeMine"]
 };
 let generated=0,units=0;
-for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++)for(const legacy of (floor>=12?[true,false]:[false])){
+for(let floor=1;floor<=15;floor++)for(let seed=0;seed<(floor>=8?3:1);seed++)for(const generation of (floor===15?['legacy','r510','new']:floor>=12?['legacy','new']:['new'])){
  const run=PGR.makeRun({seed:"R485-galleries-"+seed,difficulty:"ARCADE"});run.floor=floor;box.run=run;
- if(legacy)delete run.r505GalleryMix;
+ if(generation==='legacy')delete run.r505GalleryMix;
+ if(generation!=='new')delete run.r511MawMix;
  const w=W.generate(PGR.floorSeed(run));w.floor=floor;const h=W.createHostState(w);SYS.decorate(w,h,run);generated++;
  const target=floor>=12?4:floor>=8?3:floor>=3?2:1,actual=h.hazardRooms;
  const expected=plan(floor,target);
- if(floor>=12&&!legacy)expected[3]=fourth[floor][seed];
- assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),expected.sort(),"F"+floor+" seed"+seed+" legacy="+legacy+" intended gallery roster");
+ if(floor>=12&&generation!=='legacy')expected[3]=fourth[floor][seed];
+ if(floor===15&&generation==='new'&&seed===2)expected[3]='ironMaw';
+ assert.equal(actual.length,target, "hazard budget F"+floor);assert.deepEqual(Array.from(actual,q=>q.type).sort(),expected.sort(),"F"+floor+" seed"+seed+" generation="+generation+" intended gallery roster");
  const protectedIds=new Set([w.startRoomId,w.exitRoomId,h.sigilRoomId,h.rescue?.roomId,h.memoryPuzzle?.roomId,h.sequenceTorchPuzzle?.roomId,h.weightBridge?.roomId,h.bloodClue?.roomId]);
  for(const hz of actual.filter(q=>advanced.includes(q.type))){
   counts[hz.type]++;const room=w.rooms.find(r=>r.id===hz.roomId);assert(!protectedIds.has(hz.roomId));assert(!room.sanctuary&&!room.sigilRoom);

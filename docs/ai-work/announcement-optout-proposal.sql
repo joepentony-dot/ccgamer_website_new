@@ -1,0 +1,64 @@
+-- Disposable qualification only. Requires independent backend review before release.
+begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '10s';
+create schema ccg_announcement_private;
+revoke all on schema ccg_announcement_private from public, anon, authenticated, service_role;
+create table ccg_announcement_private.links (
+  token_hash bytea primary key,
+  member_id uuid not null references public.profiles(id) on delete cascade,
+  email_hash bytea not null,
+  issued_at timestamptz not null default clock_timestamp()
+);
+alter table ccg_announcement_private.links enable row level security;
+revoke all on ccg_announcement_private.links from public, anon, authenticated, service_role;
+
+-- Recheck the delivery address and chosen channel at the sending boundary.
+create function public.ccg_issue_announcement_link(p_member uuid, p_address text, p_channel text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  secret text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  perform 1 from public.profiles p join auth.users u on u.id=p.id
+    where p.id=p_member and not p.banned and u.email=p_address and u.email_confirmed_at is not null
+      and u.deleted_at is null
+      and ((p_channel='notify_new_games' and p.notify_new_games)
+        or (p_channel='notify_newsletter' and p.notify_newsletter))
+      and not exists (select from public.email_subscriptions s where s.profile_id=p.id and s.status='unsubscribed')
+    for update of p;
+  if not found then return null; end if;
+  insert into ccg_announcement_private.links(token_hash,member_id,email_hash)
+    values(sha256(convert_to(secret,'UTF8')), p_member, sha256(convert_to(p_address,'UTF8')));
+  return secret;
+end $$;
+revoke all on function public.ccg_issue_announcement_link(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.ccg_issue_announcement_link(uuid,text,text) to service_role;
+
+-- One deliberate click cancels both announcement channels and retires sibling links.
+-- No account identifier, address or current preference is accepted from the browser.
+create function public.ccg_stop_announcements(p_token text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  target uuid;
+  key_hash bytea;
+begin
+  if p_token is null or p_token !~ '^[0-9a-f]{64}$' then return false; end if;
+  key_hash := sha256(convert_to(p_token,'UTF8'));
+  select p.id into target from ccg_announcement_private.links l
+    join public.profiles p on p.id=l.member_id
+    join auth.users u on u.id=p.id
+    where l.token_hash=key_hash and l.email_hash=sha256(convert_to(u.email,'UTF8'))
+      and u.deleted_at is null for update of p;
+  if not found then return false; end if;
+  delete from ccg_announcement_private.links where token_hash=key_hash and member_id=target;
+  if not found then return false; end if;
+  delete from ccg_announcement_private.links where member_id=target;
+  update public.profiles set notify_new_games=false, notify_newsletter=false,
+    notify_new_games_choice_recorded=true, notify_newsletter_choice_recorded=true,
+    notification_preferences_updated_at=clock_timestamp() where id=target;
+  if not found then raise exception 'Preference update unavailable'; end if;
+  return true;
+end $$;
+revoke all on function public.ccg_stop_announcements(text) from public, service_role;
+grant execute on function public.ccg_stop_announcements(text) to anon, authenticated;
+commit;

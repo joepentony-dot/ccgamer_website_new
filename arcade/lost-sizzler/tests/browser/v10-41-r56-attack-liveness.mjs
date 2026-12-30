@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{try{const pathname=decodeURIComponent
 server.on("connection",socket=>{sockets.add(socket);socket.on("close",()=>sockets.delete(socket))});
 await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0,"127.0.0.1",resolve)});
 const origin=`http://127.0.0.1:${server.address().port}`;
-const browser=await chromium.launch({headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
 try{
   const context=await browser.newContext({viewport:{width:1560,height:800}});
@@ -75,11 +75,25 @@ try{
   });
   for(let i=0;i<12;i++){
     await page.keyboard.press("KeyP");await page.waitForFunction(()=>mode==="paused",null,{timeout:3000});
-    await page.evaluate(()=>{fire1=9999;fireBuffer1=500;p1.hitStunMs=9999;p1.controlLocked=true;p1.controlsLocked=true});
+    await page.evaluate(()=>{
+      fire1=9999;fireBuffer1=500;p1.hitStunMs=9999;p1.controlLocked=true;p1.controlsLocked=true;
+      attackIntentTimes.set(p1,{at:performance.now(),owner:"firearm"});
+    });
     await page.click("#resume-btn");await page.waitForFunction(()=>mode==="playing",null,{timeout:3000});
-    const before=await page.evaluate(()=>({mana:Number(p1.mana),bullets:Number(bullets?.length||0)}));
+    const before=await page.evaluate(()=>({mana:Number(p1.mana),bullets:Number(bullets?.length||0),staleIntent:attackIntentTimes.has(p1)}));
+    assert.equal(before.staleIntent,false,"Continue must discard the pre-pause fire intent");
     await page.keyboard.press("Space");
-    await page.waitForFunction(before=>Number(p1.mana)<before.mana||Number(bullets?.length||0)>before.bullets,before,{timeout:2500});
+    try{
+      await page.waitForFunction(before=>Number(p1.mana)<before.mana||Number(bullets?.length||0)>before.bullets,before,{timeout:2500});
+    }catch(error){
+      const state=await page.evaluate(()=>({
+        mode,focus:document.activeElement?.id,fire:fire1,buffer:fireBuffer1,stun:p1?.hitStunMs,
+        ammo:p1?.mana,bullets:bullets?.length,
+        trace:authoritativeFireTrace.slice(-12).map(({stage,reason,active,max,owner,fired})=>({stage,reason,active,max,owner,fired}))
+      })).catch(e=>({unavailable:e.message}));
+      console.error("Firearm did not fire after Continue",JSON.stringify({cycle:i+1,before,state}));
+      throw error;
+    }
     const after=await page.evaluate(()=>({mana:Number(p1.mana),fire:Number(fire1),buffer:Number(fireBuffer1),stun:Number(p1.hitStunMs||0)}));
     assert.ok(after.mana<before.mana,`firearm cycle ${i+1}: plentiful-ammo gun must consume ammo and fire: ${JSON.stringify({before,after})}`);
     if(after.mana<80)await page.evaluate(()=>{p1.mana=240});

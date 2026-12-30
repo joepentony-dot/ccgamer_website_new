@@ -35,7 +35,7 @@ window.CCGProgression=(()=>{
     {id:"EXTRA_DARK",name:"EXTRA DARK",desc:"Normal vision is reduced by one tile radius."},
     {id:"ARMOURED_ENEMIES",name:"ARMOURED ENEMIES",desc:"Enemies have extra health."},
     {id:"DOUBLE_TREASURE",name:"DOUBLE TREASURE",desc:"More valuable chests appear deeper in the floor."},
-    {id:"STALKER_ACTIVE",name:"COUNT LOADULA ACTIVE",desc:"The stalker enters this floor much earlier."},
+    {id:"STALKER_ACTIVE",name:"COUNT VEYR ACTIVE",desc:"The stalker enters this floor much earlier."},
     {id:"RESTLESS_DUNGEON",name:"RESTLESS DUNGEON",desc:"Generators and room events activate more often."}
   ];
   const objectiveNames={keys:"Recover the three main vault keys",generators:"Destroy the monster generators",rescue:"Find and escort the trapped CCG follower",explore_guardian:"Map 70% of the floor and defeat its guardian",guardian:"Defeat the Zzap! Citadel guardian"};
@@ -53,7 +53,7 @@ window.CCGProgression=(()=>{
     const treasureFloor=2+Math.floor(seededRandom(`${seed}-TREASURE-FLOOR`)()*4);
     return{
       floor:1,maxFloors:C.maxFloors,difficulty,seed,daily:Boolean(opts.daily),gold:0,score:0,alert:0,elapsed:0,
-      treasureFloor,r505GalleryMix:opts.daily?0:1,
+      treasureFloor,r505GalleryMix:opts.daily?0:1,r507AlarmMix:opts.daily?0:1,r511MawMix:opts.daily?0:1,
       bankedXP:0,floorXP:0,deepest:1,bankedGames:[],floorGames:[],modifier:null,
       enemyDefeats:[],
       stats:{kills:0,champions:0,secrets:0,damageTaken:0,friendlyFire:0,rooms:0,chests:0,shrines:0,generators:0,stalkerEscapes:0,floors:0,namedEncounters:0,namedDefeats:0,deathCachesRecovered:0,deaths:0},
@@ -355,7 +355,7 @@ window.CCGProgression=(()=>{
   // A charm absorbs one valid ordinary hostile hit, never environmental
   // damage, friendly fire or mandatory ward-dependent hunter attacks.
   function absorbGuardianCharm(player,damage,friendly,source,environment){
-    if(player?.r314GuardianCharm!==true||!Number.isFinite(damage)||damage<=0||friendly||environment||/death stalker|count loadula|ward[- ]?break|boulder|lava|poison|burn|hazard/i.test(String(source||"")))return false;
+    if(player?.r314GuardianCharm!==true||!Number.isFinite(damage)||damage<=0||friendly||environment||/death stalker|count veyr|count loadula|ward[- ]?break|boulder|lava|poison|burn|hazard/i.test(String(source||"")))return false;
     player.r314GuardianCharm=false;return true;
   }
   function tickTacticalSupplies(player,dt){
