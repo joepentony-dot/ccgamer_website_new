@@ -337,8 +337,8 @@
 .cover-credit button{background:transparent;border:0;padding:6px 0;min-height:36px;color:#623d29;font-weight:bold;text-decoration:underline;text-underline-offset:3px}
 .cover-credit button:focus-visible{outline-color:#623d29}
 .illustrated-cover{isolation:isolate;background:#171a25}
-.illustrated-cover .edition-cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 55%;z-index:1;opacity:0}
-.illustrated-cover.edition-art-ready .edition-cover-art{opacity:1}
+.illustrated-cover .edition-cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 55%;z-index:1}
+.illustrated-cover .edition-cover-art[hidden]{display:none}
 .illustrated-cover.edition-art-ready>.art-svg{visibility:hidden}
 .illustrated-cover .book-cover-title{top:7%;left:6%;right:6%;z-index:3;color:#fff0ca;text-shadow:0 2px 15px #20180d,0 2px 3px #20180d}
 .illustrated-cover:after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,#160f09b3 0%,#160f0920 26%,transparent 42%,transparent 92%,#19131066);pointer-events:none}

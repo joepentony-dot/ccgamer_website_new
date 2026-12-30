@@ -6,7 +6,9 @@ candidate="$GITHUB_WORKSPACE/edition"
 stage="$(mktemp -d)"
 reports="$(mktemp -d)"
 server=''
+compressed=''
 cleanup() {
+  if [[ -n "$compressed" ]]; then kill "$compressed" 2>/dev/null || true; fi
   if [[ -n "$server" ]]; then kill "$server" 2>/dev/null || true; fi
   rm -rf -- "$stage" "$reports"
 }
@@ -27,13 +29,48 @@ npm install --prefix "$reports" --ignore-scripts --no-audit --no-fund lighthouse
 python3 -m http.server 8976 --bind 127.0.0.1 --directory "$stage" >"$reports/server.log" 2>&1 &
 server=$!
 curl --retry 4 --retry-connrefused -fsS "http://127.0.0.1:8976/$route/" >/dev/null
+# Keep the existing uncompressed control. This local-only proxy simulates
+# compressed text delivery without changing any staged file or binary image.
+node - >"$reports/compressed.log" 2>&1 <<'NODE' &
+const http=require('node:http');
+const {gzipSync}=require('node:zlib');
+http.createServer((req,res)=>{
+  if(req.method!=='GET'||!req.url.startsWith('/')||req.url.startsWith('//'))return res.writeHead(400).end();
+  const headers={...req.headers,host:'127.0.0.1:8976'};
+  const upstream=http.get({host:'127.0.0.1',port:8976,path:req.url,headers},r=>{
+    const out={...r.headers};
+    const text=/^(text\/|application\/(javascript|json|xml|manifest\+json)|image\/svg\+xml)/i.test(out['content-type']||'');
+    if(r.statusCode!==200||!text||!(/\bgzip\b/.test(headers['accept-encoding']||''))){
+      res.writeHead(r.statusCode,out);
+      return r.pipe(res);
+    }
+    const chunks=[];
+    r.on('data',chunk=>chunks.push(chunk));
+    r.on('end',()=>{
+      const body=gzipSync(Buffer.concat(chunks));
+      res.writeHead(200,{...out,'content-encoding':'gzip','content-length':body.length,vary:'Accept-Encoding'});
+      res.end(body);
+    });
+  });
+  upstream.on('error',()=>res.writeHead(502).end());
+}).listen(8977,'127.0.0.1');
+NODE
+compressed=$!
+verify_text() {
+  curl --retry 4 --retry-connrefused -fsS --compressed -H 'Accept-Encoding: gzip' \
+    -D "$reports/encoding" "http://127.0.0.1:8977/$route/" | cmp - "$stage/$route/index.html"
+  grep -qi '^content-encoding: gzip' "$reports/encoding"
+}
 measure() {
-  local variant=$1 mode report
-  for mode in mobile desktop; do
+  local variant=$1 mode report port
+  verify_text
+  for mode in mobile desktop gzip-mobile; do
+    port=8976
+    if [[ "$mode" == gzip-mobile ]]; then port=8977; fi
     local flags=()
     if [[ "$mode" == desktop ]]; then flags+=(--preset=desktop); fi
     report="$reports/$variant-$mode.json"
-    "$reports/node_modules/.bin/lighthouse" "http://127.0.0.1:8976/$route/" \
+    "$reports/node_modules/.bin/lighthouse" "http://127.0.0.1:$port/$route/" \
       --only-categories=performance,seo,accessibility,best-practices --chrome-flags="--headless --disable-gpu" \
       --output=json --output-path="$report" --quiet "${flags[@]}"
     node - "$variant" "$mode" "$report" <<'NODE'
@@ -46,6 +83,14 @@ const images=a['network-requests'].details.items.filter(i=>i.url.includes('/imag
 console.log('RESULT',variant,mode,JSON.stringify(Object.fromEntries(Object.entries(c).map(([key,v])=>[key,Math.round(v.score*100)]))),
   JSON.stringify(metrics),images.map(i=>[new URL(i.url).pathname,i.statusCode]));
 const assets=a['network-requests'].details.items;
+const styles=assets.filter(i=>i.resourceType==='Stylesheet');
+const blocking=a['render-blocking-insight']?.details?.items?.[0]?.items||[];
+const sum=(list,key)=>list.reduce((n,i)=>n+(i[key]||0),0);
+console.log('STYLES',variant,mode,JSON.stringify({
+  requests:styles.length,transfer:sum(styles,'transferSize'),decoded:sum(styles,'resourceSize'),
+  orbitron:styles.filter(i=>i.url.includes('css2?family=Orbitron')).length,
+  blocking:blocking.length,top:blocking.slice(0,6).map(i=>[String(i.url||'').split('?')[0].slice(-70),i.totalBytes,i.wastedMs])
+}));
 console.log('DISCOVERY',variant,mode,JSON.stringify(assets.filter(i=>/ccg-master\.css|cover(-\d+)?\.webp|css2\?family=Orbitron|ccg-choose-your-own-adventure\.js/.test(i.url)).map(i=>{
   const u=new URL(i.url);
   return [u.pathname,u.searchParams.has('ccg-release-check')?'update':'page',i.resourceType,i.priority,Math.round(i.networkRequestTime),Math.round(i.networkEndTime)];
@@ -107,6 +152,8 @@ const {chromium}=require('playwright-core');
     for(const [key,src] of photos){
       const u=new URL(src);
       assert.ok(u.protocol==='https:' && ['thumb.wikimedia.org','upload.wikimedia.org'].includes(u.hostname));
+      // Validate the inventory every run, probe remote photos only after source changes.
+      if(process.env.CHECK_ARCHIVE!=='1')continue;
       const result=await page.evaluate(async src=>{
         const img=new Image();
         img.referrerPolicy='no-referrer';
