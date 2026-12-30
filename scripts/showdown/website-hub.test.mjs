@@ -85,7 +85,8 @@ test('audience deadline estimates update without fetching or changing published 
  const original=structuredClone(dto);
  renderHub(doc,dto,{clock:()=>now});
  assert.match(shown(),/Scheduled deadline in 2m \(device time\)/);
- assert.equal(timers.size,1);assert.equal([...timers.values()][0].delay,60000);
+ assert.equal(timers.size,1);assert.equal([...timers.values()][0].delay,1000);
+ now=card.deadline-60000;tick();assert.match(shown(),/Scheduled deadline in 1m/);assert.equal([...timers.values()][0].delay,60000);
  now=card.deadline-1000;tick();assert.match(shown(),/Scheduled deadline in 1m/);assert.equal([...timers.values()][0].delay,1000);
  doc.hidden=true;listeners.get('visibilitychange')();assert.equal(timers.size,0);
  now=card.deadline;doc.hidden=false;listeners.get('visibilitychange')();

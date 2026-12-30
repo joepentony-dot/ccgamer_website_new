@@ -9,3 +9,9 @@
 - 126/126 local tests including inactive zero-fetch, published DTO and privacy refusals, bounded fixed-path loader and minimal DOM round/podium render. This is not native browser testing; Chromium executable remains unavailable here. No actual public snapshot, media assets, live site or hosted build claimed.
 
 30 December 2026: visible-round scheduled-deadline estimates and inactive-state teardown implemented; no polling, no authority inferred from local time, no new public asset or fetch. Five isolated synchronous regression cases passed; native browser and release gates remain outstanding.
+
+## 30 December 2026 · Showdown countdown boundary and local qualification
+
+Branch only, hub disabled. On 63d6cdc071 a 61-second remainder showed two minutes for another minute. Schedule the single visible timer at the earliest displayed minute change. Preserve the published match state, hidden-tab teardown and no polling. No release, votes, public exposure or spending.
+
+Native Node on the 72 non-doc files of 93c3eb796b passed 134/134. The new 63d6cdc071 hub suite then passed 7/7. The local Chromium preview at 320, 390 and 1280px with 1920×1080 overlay passed the 16/32/64 fixtures including tie, rematch, podium, reset and isolation. Local real-hub DOM with analytics stubbed passed inactive, advisory expiry without settlement, round switch and teardown checks at 320 and 1280. A new minute boundary case then failed before correction in Node (60,000 vs 1,000 ms) and Chromium. After correction both affected deadline tests passed (node --test --test-name-pattern=deadline scripts/showdown/website-hub.test.mjs) and both actual Chromium widths changed from 2m to 1m on time without requests. No hosted qualification, real media, backend, release or rights clearance implied.

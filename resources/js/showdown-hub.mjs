@@ -91,7 +91,9 @@ export function renderHub(doc,data,{clock=Date.now}={}){
    if(remaining>0){
     const minutes=Math.ceil(remaining/60000),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),mins=minutes%60;
     message='Scheduled deadline in '+(days?days+'d ':'')+(hours?hours+'h ':'')+mins+'m (device time)';
-    delay=Math.min(delay,remaining,60000);
+    // The displayed minutes round up. At 61 seconds the label changes in
+    // one second, while an exact whole minute stays valid for 60 seconds.
+    delay=Math.min(delay,remaining%60000||60000);
    }
    if(node.textContent!==message)node.textContent=message;
   }

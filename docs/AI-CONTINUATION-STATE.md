@@ -1,3 +1,7 @@
+## 30 December 2026 · Showdown countdown boundary and local qualification
+
+Branch only, hub disabled. On 63d6cdc071 a 61-second remainder showed two minutes for another minute. Schedule the single visible timer at the earliest displayed minute change. Preserve the published match state, hidden-tab teardown and no polling. No release, votes, public exposure or spending. See the Showdown register.
+
 ## 30 December 2026 — Showdown audience deadline and inactive-state lifecycle (BRANCH ONLY)
 
 On exact parent 93c3eb796b76345f61e69758085f6a632bb72a91, the real website renderer now gives a minute-resolution scheduled deadline estimate for visible voting cards and identifies elapsed scheduled deadlines without changing the published match state, result, counts or voting authority. Uses one bounded timer for the selected round, pauses while hidden, stops on expiry/round switch/re-render, removes the listener and previous results on inactive state. No polling or new fetch, no changes to shared styles, data schema, cache, auth, publication or voting gates. Device time is explicitly advisory; a fresh trusted snapshot is still necessary for published result/state. Two new regression cases fail on the exact parent and pass with the change; three existing synchronous renderer/validator tests also pass in isolated V8 with JSON clone/assert adapters. Full native Node/browser, hosted qualification, independent review, actual rights/backend and release approval remain outstanding. Public gate remains false, no real votes, media, API, account or release operations. £0.
