@@ -1,3 +1,7 @@
+## 30 December 2026 · R517 solo pickup follow-up
+
+Keep enemy ammunition clear of puzzle controls, reward chests and the entrance. Report only rounds that fit. See docs/ai-work/dungeon-carnage-runtime.md. Development only.
+
 ## 30 December 2026 · R517 development · Solo enemy ammunition
 
 Start from deployed R516 #3512 (3c670dd9c6). The active local runtime has playMode and no net binding. A simulated lethal hit raised a caught ReferenceError and lost the drop. Check the current solo mode, exclude special modes, remote play and passive characters, and use the existing loot rules for the enemy tile and its four neighbours within the room. Skip a blocked drop. Honour the installed R24 ten rounds immediately and preserve the five-round legacy fallback. Keep enemy and objective amounts fixed in either budget wrapper order while retaining normal Scavenger bonuses.

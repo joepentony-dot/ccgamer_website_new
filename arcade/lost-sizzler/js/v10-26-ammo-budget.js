@@ -178,8 +178,11 @@
     };
     applyItem=function applyItemV126(i,p){
       if(i?.kind!=="ammo"&&i?.kind!=="mana")return oldItem(i,p);
-      const base=Number(i.ammoRounds||packRounds(floorNumber())),bonus=i.v141SoloEnemyAmmo?1:i.v130ReserveAmmo?1:1+Math.max(0,Number(p?.scavenger||0)),n=Math.max(1,Math.round(base*bonus));normalisePlayer(p);p.mana=Math.min(p.maxMana,p.mana+n);p.ammoFlashMs=C.player.ammoFlashMs;p.emergencyRechargeMs=0;
-      try{S.sfx("pickup");showToast("AMMO PACK",`${p===p2?"P2":"P1"} gains ${n} rounds.`,"cyan");awardXP(p,typeof pickupXP==="function"?pickupXP(i.kind):3,"AMMO PACK collected");updateQuests();PGR.checkAchievements(run,p)}catch(_){}
+      const base=Number(i.ammoRounds||packRounds(floorNumber())),bonus=i.v141SoloEnemyAmmo?1:i.v130ReserveAmmo?1:1+Math.max(0,Number(p?.scavenger||0)),n=Math.max(1,Math.round(base*bonus));
+      normalisePlayer(p);
+      const gained=Math.min(p.maxMana-p.mana,n),who=p===p2?"P2":"P1";
+      p.mana+=gained;p.ammoFlashMs=C.player.ammoFlashMs;p.emergencyRechargeMs=0;
+      try{S.sfx("pickup");showToast("AMMO PACK",gained?`${who} gains ${gained} round${gained===1?"":"s"}.`:`${who} ammo is full.`,"cyan");awardXP(p,typeof pickupXP==="function"?pickupXP(i.kind):3,"AMMO PACK collected");updateQuests();PGR.checkAchievements(run,p)}catch(_){}
       return true;
     };
     applyLoot=function applyLootV126(loot,p){

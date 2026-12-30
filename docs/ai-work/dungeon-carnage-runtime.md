@@ -1,3 +1,9 @@
+## 30 December 2026 · R517 solo pickup follow-up
+
+Reproduced a drop on the memory activator and a second case on the entrance. Use the shared puzzle and chest reservation helper for the five-cell drop search. Keep the entrance, exit and scout clear. With 118 of 120 rounds the pickup message claimed ten instead of two. Show the actual increase, including one round or full capacity. Preserve pickup rewards and ordinary Scavenger arithmetic.
+
+On 39daff8711 with this change, node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs passed from arcade/lost-sizzler. These are local fixtures and contracts. Rendered gameplay, mobile, release metadata, cache, reviews and separate authorisation remain outstanding. Public access stays closed.
+
 ## 30 December 2026 · R517 development · Solo enemy ammunition
 
 Start from deployed R516 #3512 (3c670dd9c6). The active local runtime has playMode and no net binding. A simulated lethal hit raised a caught ReferenceError and lost the drop. Check the current solo mode, exclude special modes, remote play and passive characters, and use the existing loot rules for the enemy tile and its four neighbours within the room. Skip a blocked drop. Honour the installed R24 ten rounds immediately and preserve the five-round legacy fallback. Keep enemy and objective amounts fixed in either budget wrapper order while retaining normal Scavenger bonuses.

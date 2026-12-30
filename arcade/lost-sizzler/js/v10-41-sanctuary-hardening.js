@@ -335,13 +335,17 @@
   function soloAmmoDropCell(enemy){
     const {x,y}=enemy;
     if(!Number.isInteger(x)||!Number.isInteger(y)||!world?.map||
-       typeof r429LootCellValid!=="function"||typeof SYS==="undefined"||!SYS?.lootForbiddenCells)return null;
-    const room=roomIdAt(x,y),players=escortPlayers(),footprint=SYS.lootForbiddenCells(host);
+       typeof r429LootCellValid!=="function"||typeof r516ReserveReinforcementControls!=="function"||
+       typeof SYS==="undefined"||!SYS?.lootForbiddenCells)return null;
+    const room=roomIdAt(x,y),players=escortPlayers();
+    const footprint=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
+    for(const q of [world.start,world.exit,host.rescue]){
+      if(q&&Number.isInteger(q.x)&&Number.isInteger(q.y))footprint.add(q.x+","+q.y);
+    }
     // Preserve the local five-cell search. A blocked square never becomes a fallback.
     for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
       const px=x+dx,py=y+dy;
       if(roomIdAt(px,py)!==room||players.some(p=>p.x===px&&p.y===py))continue;
-      if(world.exit?.x===px&&world.exit?.y===py)continue;
       if(r429LootCellValid(px,py,footprint))return {x:px,y:py};
     }
     return null;

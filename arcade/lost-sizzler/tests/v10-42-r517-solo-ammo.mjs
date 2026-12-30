@@ -18,13 +18,13 @@ function game(r24=true,lateBudget=false){
     setInterval:noop,clearInterval:noop,addEventListener:noop,startWorld:noop,
     drawEnemy:noop,tryDoor:noop,triggerArena:noop,triggerTimed:noop,update:noop,
     applyItem:noop,equipWeapon:noop,applyLoot:noop,broadcastWorld:noop,sync:noop,
-    S:{sfx:noop},PGR:{checkAchievements:noop},showToast:noop,awardXP:noop,updateQuests:noop
+    S:{sfx:noop},PGR:{checkAchievements:noop},notices:[],showToast:(...args)=>ctx.notices.push(args),awardXP:noop,updateQuests:noop
   });
   ctx.window=ctx;ctx.C=ctx.CCG_CONFIG;
   const execute=name=>vm.runInContext(read(name),ctx,{filename:name});
   execute('world.js');ctx.W=ctx.CCGWorld;
   execute('systems.js');ctx.SYS=ctx.CCGSystems;
-  vm.runInContext(take('r417NpcAt','r417BumpNpc')+take('r422ForbiddenLootCell','r423LocalLootCell'),ctx);
+  vm.runInContext(take('r516ReserveReinforcementControls','spawnPuzzleAmbush')+take('r417NpcAt','r417BumpNpc')+take('r422ForbiddenLootCell','r423LocalLootCell'),ctx);
   if(!lateBudget)execute('v10-26-ammo-budget.js');
   execute('v10-41-sanctuary-hardening.js');
   if(r24)execute('v10-41-r24-live-regressions.js');
@@ -86,5 +86,31 @@ for(const obstacle of [
   assert.equal(c.p1.mana,32,"ordinary packs retain their Scavenger benefit");
   c.applyItem({kind:"ammo",v130ReserveAmmo:true,ammoRounds:10},c.p1);
   assert.equal(c.p1.mana,42,"objective reserves retain their fixed quantity");
+}
+{
+  const c=game();
+  c.host.memoryPuzzle={activator:enemy(),tiles:[{x:4,y:3}]};
+  c.host.sequenceTorchPuzzle={torches:[{x:2,y:3}]};
+  c.host.chests=[{x:3,y:4,active:false}];
+  c.damageEnemy(enemy(),1);
+  assert.equal(c.host.items.length,1);
+  const drop=c.host.items[0];
+  assert.deepEqual([drop.x,drop.y],[3,2],'only the north tile is clear of puzzle controls and future rewards');
+}
+for(const key of ['start','rescue']){
+  const c=game();
+  (key==='start'?c.world:c.host)[key]=enemy();
+  c.damageEnemy(enemy(),1);
+  assert.equal(c.host.items.length,1);
+  const drop=c.host.items[0];
+  assert.equal(Math.abs(drop.x-3)+Math.abs(drop.y-3),1,'keep '+key+' clear');
+}
+for(const before of [118,119,120]){
+  const c=game();
+  c.p1.mana=before;
+  c.damageEnemy(enemy(),1);
+  c.applyItem(c.host.items[0],c.p1);
+  assert.equal(c.p1.mana,120);
+  assert.equal(c.notices.at(-1)[1],before===120?'P1 ammo is full.':before===119?'P1 gains 1 round.':'P1 gains 2 rounds.');
 }
 console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');
