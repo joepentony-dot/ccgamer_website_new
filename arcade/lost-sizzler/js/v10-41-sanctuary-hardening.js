@@ -317,7 +317,12 @@
   }
 
   function normalSoloDungeonMode(){
-    if(!run||mode!=="playing"||net?.mode!=="solo")return false;
+    // Current local campaigns have playMode but no network transport.
+    if(!run||mode!=="playing"||run.tutorialSandbox||typeof playMode==="undefined"||playMode!=="solo")return false;
+    if(typeof net!=="undefined"&&net?.mode!=="solo")return false;
+    if(typeof remote!=="undefined"&&remote?.size)return false;
+    const controller=window.CCGLostSizzlerModeRuntime?.detect?.();
+    if(controller&&controller!=="dungeon-solo")return false;
     if((typeof p2!=="undefined"&&p2)||Boolean(run.daily)||tutorialActive()||specialModeActive())return false;
     return true;
   }
@@ -328,31 +333,25 @@
   }
 
   function soloAmmoDropCell(enemy){
-    const candidates=[
-      {x:Number(enemy.x),y:Number(enemy.y)},
-      {x:Number(enemy.x)+1,y:Number(enemy.y)},
-      {x:Number(enemy.x)-1,y:Number(enemy.y)},
-      {x:Number(enemy.x),y:Number(enemy.y)+1},
-      {x:Number(enemy.x),y:Number(enemy.y)-1}
-    ];
-    const usable=cell=>{
-      if(!world?.map?.[cell.y]||world.map[cell.y][cell.x]!==0)return false;
-      try{if(!W.walkable(world.map,cell.x,cell.y,host))return false}catch(_){return false}
-      if((host?.blockingDecor||[]).some(item=>item?.x===cell.x&&item?.y===cell.y))return false;
-      if((host?.enemies||[]).some(other=>other!==enemy&&other?.alive&&other.x===cell.x&&other.y===cell.y))return false;
-      if(escortPlayers().some(player=>player?.x===cell.x&&player?.y===cell.y))return false;
-      return true;
-    };
-    const empty=candidates.find(cell=>usable(cell)&&!(host?.items||[]).some(item=>item?.active&&item.x===cell.x&&item.y===cell.y));
-    return empty||candidates.find(usable)||{x:Number(enemy.x),y:Number(enemy.y)};
+    const {x,y}=enemy;
+    if(!Number.isInteger(x)||!Number.isInteger(y)||!world?.map||
+       typeof r429LootCellValid!=="function"||typeof SYS==="undefined"||!SYS?.lootForbiddenCells)return null;
+    const room=roomIdAt(x,y),players=escortPlayers(),footprint=SYS.lootForbiddenCells(host);
+    // Preserve the local five-cell search. A blocked square never becomes a fallback.
+    for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
+      const px=x+dx,py=y+dy;
+      if(roomIdAt(px,py)!==room||players.some(p=>p.x===px&&p.y===py))continue;
+      if(world.exit?.x===px&&world.exit?.y===py)continue;
+      if(r429LootCellValid(px,py,footprint))return {x:px,y:py};
+    }
+    return null;
   }
 
   function releaseSoloEnemyAmmo(enemy){
     if(!normalSoloDungeonMode()||!enemyEligibleForSoloAmmo(enemy)||enemy._v141SoloAmmoDropped||!host)return false;
-    enemy._v141SoloAmmoDropped=true;
     const cell=soloAmmoDropCell(enemy);
-    host.items=host.items||[];
-    host.items.push({
+    if(!cell)return false;
+    const item={
       id:`v141-solo-enemy-ammo-${String(enemy.id||"enemy")}-${Date.now()}`,
       x:cell.x,
       y:cell.y,
@@ -362,7 +361,16 @@
       ammoRounds:SOLO_ENEMY_AMMO_ROUNDS,
       title:"ENEMY AMMO DROP · 5 ROUNDS",
       v141SoloEnemyAmmo:true
-    });
+    };
+    // Match the installed pickup rule immediately, before the first balance tick.
+    const balance=window.CCGLostSizzlerV141R24LiveRegressions;
+    if(balance?.state?.ammoInstalled){
+      item.ammoRounds=balance.constants.SOLO_ENEMY_AMMO_ROUNDS;
+      item.title="ENEMY AMMO DROP · "+item.ammoRounds+" ROUNDS";
+    }
+    host.items=host.items||[];
+    host.items.push(item);
+    enemy._v141SoloAmmoDropped=true;
     host.revision=(host.revision||0)+1;
     try{broadcastWorld?.();sync?.()}catch(_){}
     return true;

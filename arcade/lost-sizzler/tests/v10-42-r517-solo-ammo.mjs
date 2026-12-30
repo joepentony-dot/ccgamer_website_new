@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=name=>fs.readFileSync(new URL('../js/'+name,import.meta.url),'utf8');
+const gameplay=read('game-play.js');
+const take=(start,end)=>{const a=gameplay.indexOf('function '+start+'('),b=gameplay.indexOf('function '+end+'(',a);assert(a>=0&&b>a);return gameplay.slice(a,b)};
+function game(r24=true,lateBudget=false){
+  const noop=()=>{},warnings=[];
+  const host={items:[],enemies:[],revision:0},map=Array.from({length:7},()=>Array(7).fill(0));
+  const ctx=vm.createContext({
+    host,world:{map,rooms:[{id:1,x:0,y:0,w:6,h:6}],exit:{x:5,y:5}},
+    p1:{x:1,y:1,health:6,mana:2,maxMana:120,scavenger:2},p2:null,
+    run:{floor:1},mode:'playing',playMode:'solo',remote:new Map(),
+    CCG_CONFIG:{worldWidth:7,worldHeight:7,player:{ammoFlashMs:20}},
+    document:{body:{dataset:{}},getElementById:()=>true},performance:{now:()=>0},
+    damageEnemy(enemy,power){if(power>0)enemy.alive=false;return 42},
+    console:{warn:(...args)=>warnings.push(String(args.at(-1))),log:noop},warnings,
+    setInterval:noop,clearInterval:noop,addEventListener:noop,startWorld:noop,
+    drawEnemy:noop,tryDoor:noop,triggerArena:noop,triggerTimed:noop,update:noop,
+    applyItem:noop,equipWeapon:noop,applyLoot:noop,broadcastWorld:noop,sync:noop,
+    S:{sfx:noop},PGR:{checkAchievements:noop},showToast:noop,awardXP:noop,updateQuests:noop
+  });
+  ctx.window=ctx;ctx.C=ctx.CCG_CONFIG;
+  const execute=name=>vm.runInContext(read(name),ctx,{filename:name});
+  execute('world.js');ctx.W=ctx.CCGWorld;
+  execute('systems.js');ctx.SYS=ctx.CCGSystems;
+  vm.runInContext(take('r417NpcAt','r417BumpNpc')+take('r422ForbiddenLootCell','r423LocalLootCell'),ctx);
+  if(!lateBudget)execute('v10-26-ammo-budget.js');
+  execute('v10-41-sanctuary-hardening.js');
+  if(r24)execute('v10-41-r24-live-regressions.js');
+  if(lateBudget)execute('v10-26-ammo-budget.js');
+  return ctx;
+}
+const enemy=()=>({id:'foe',alive:true,x:3,y:3});
+for(const modern of [true,false])for(const late of [false,true]){
+  const c=game(modern,late),e=enemy(),n=modern?10:5;
+  assert.equal(c.damageEnemy(e,0),42);
+  assert.equal(c.host.items.length,0);
+  assert.equal(c.damageEnemy(e,1),42);
+  assert.deepEqual(c.warnings,[]);
+  assert.equal(c.host.items.length,1);
+  const item=c.host.items[0];
+  assert.equal(item.ammoRounds,n);
+  assert.equal(item.title,'ENEMY AMMO DROP · '+n+' ROUNDS');
+  c.applyItem(item,c.p1);
+  assert.equal(c.p1.mana,2+n);
+  assert.equal(item.v141SoloEnemyAmmo,true);
+  assert.equal(item.v130ReserveAmmo,undefined);
+  c.damageEnemy(e,2);
+  assert.equal(c.host.items.length,1);
+  assert.equal(c.host.revision,1);
+}
+for(const change of [
+  {mode:'paused'},{run:{daily:true}},{run:{tutorialSandbox:true}},
+  {playMode:'online'},{playMode:'split'},{playMode:undefined},{p2:{x:1,y:2}},
+  {net:{mode:'online'}},{CCGLostSizzlerSpecialModes:{active:{type:'horde-survivor'}}},
+  {CCGLostSizzlerModeRuntime:{detect:()=> 'spy-online'}},{remote:new Map([['p',{}]])}
+]){
+  const c=Object.assign(game(),change);c.damageEnemy(enemy(),1);
+  assert.equal(c.host.items.length,0);assert.deepEqual(c.warnings,[]);
+}
+for(const flag of ['passiveNpc','lostAdventurer','gildedElf']){
+  const c=game();c.damageEnemy({...enemy(),[flag]:true},1);assert.equal(c.host.items.length,0);
+}
+for(const obstacle of [
+  {traps:[enemy()]},{doors:[{...enemy(),open:true}]},{hazardRooms:[{cells:[enemy()]}]},
+  {weightBridge:{pitTiles:[enemy()]}},{r349Questgiver:enemy()},{generators:[enemy()]},
+  {chests:[enemy()]},{switches:[enemy()]},{boulderTrap:{start:{x:2,y:3},end:{x:4,y:3}}},
+  {deathCaches:[enemy()]},{shrines:[enemy()]},{items:[{...enemy(),active:true}]}
+]){
+  const c=game();Object.assign(c.host,obstacle);
+  c.damageEnemy(enemy(),1);const drop=c.host.items.find(i=>i.v141SoloEnemyAmmo);
+  assert.ok(drop);assert.equal(Math.abs(drop.x-3)+Math.abs(drop.y-3),1);assert.deepEqual(c.warnings,[]);
+}
+{
+  const c=game(),e=enemy();
+  c.world.exit={x:3,y:3};c.host.items=[{active:true,x:4,y:3}];c.host.blockingDecor=[{x:2,y:3}];
+  c.p1.x=3;c.p1.y=4;c.world.map[2][3]=1;
+  c.damageEnemy(e,1);
+  assert.equal(c.host.items.length,1);assert.equal(c.host.revision,0);
+  assert.equal(e._v141SoloAmmoDropped,undefined);assert.deepEqual(c.warnings,[]);
+}
+{
+  const c=game(true,true);
+  c.applyItem({kind:"ammo",ammoRounds:10},c.p1);
+  assert.equal(c.p1.mana,32,"ordinary packs retain their Scavenger benefit");
+  c.applyItem({kind:"ammo",v130ReserveAmmo:true,ammoRounds:10},c.p1);
+  assert.equal(c.p1.mana,42,"objective reserves retain their fixed quantity");
+}
+console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');
