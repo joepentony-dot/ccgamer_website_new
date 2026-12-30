@@ -1,6 +1,12 @@
+## 30 December 2026 · R517 level-up drops and floor collection
+
+A defeat can open the skill picker before the damage call returns. Reproduced a missing drop with the real upgrade queue in a synthetic Solo encounter. Honour a hit begun during gameplay in the same run and host when it opens that menu. Ignore attacks started in the picker and avoid dropping in a replaced host, run or paused state. Test the real floor collection path with 0, 1, 2, 3, 6 and 10 rounds free. The installed ten-round pack remains on the floor below three free spaces.
+
+From arcade/lost-sizzler, node tests/v10-42-r517-solo-ammo.mjs and node tests/v10-41-sanctuary-progression.mjs passed. These are isolated fixtures. All existing R517 release holds remain in place.
+
 ## 30 December 2026 · R517 solo pickup follow-up
 
-Reproduced a drop on the memory activator and a second case on the entrance. Use the shared puzzle and chest reservation helper for the five-cell drop search. Keep the entrance, exit and scout clear. With 118 of 120 rounds the pickup message claimed ten instead of two. Show the actual increase, including one round or full capacity. Preserve pickup rewards and ordinary Scavenger arithmetic.
+Reproduced a drop on the memory activator and a second case on the entrance. Use the shared puzzle and chest reservation helper for the five-cell drop search. Keep the entrance, exit and scout clear. The direct item handler reported ten rounds even when only two fit. The floor pickup guard allows partial collection from three free spaces, so 117 of 120 is a gameplay example. Show the actual increase, including one round or full capacity. Preserve pickup rewards and ordinary Scavenger arithmetic.
 
 On 39daff8711 with this change, node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs passed from arcade/lost-sizzler. These are local fixtures and contracts. Rendered gameplay, mobile, release metadata, cache, reviews and separate authorisation remain outstanding. Public access stays closed.
 

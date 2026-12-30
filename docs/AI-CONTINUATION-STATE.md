@@ -1,3 +1,7 @@
+## 30 December 2026 · R517 level-up drops
+
+Keep the Solo ammo drop when the same kill opens an upgrade. Confirmed the minimum pickup rule in the floor collection fixture. See docs/ai-work/dungeon-carnage-runtime.md. Development only.
+
 ## 30 December 2026 · R517 solo pickup follow-up
 
 Keep enemy ammunition clear of puzzle controls, reward chests and the entrance. Report only rounds that fit. See docs/ai-work/dungeon-carnage-runtime.md. Development only.

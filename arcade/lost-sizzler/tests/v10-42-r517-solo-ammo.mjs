@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const read=name=>fs.readFileSync(new URL('../js/'+name,import.meta.url),'utf8');
-const gameplay=read('game-play.js');
-const take=(start,end)=>{const a=gameplay.indexOf('function '+start+'('),b=gameplay.indexOf('function '+end+'(',a);assert(a>=0&&b>a);return gameplay.slice(a,b)};
+const gameplay=read('game-play.js'),local=read('game-local-runtime.js'),core=read('game-core.js');
+const take=(start,end,source=gameplay)=>{const a=source.indexOf('function '+start+'('),b=source.indexOf('function '+end+'(',a);assert(a>=0&&b>a);return source.slice(a,b)};
 function game(r24=true,lateBudget=false){
   const noop=()=>{},warnings=[];
   const host={items:[],enemies:[],revision:0},map=Array.from({length:7},()=>Array(7).fill(0));
@@ -13,7 +13,7 @@ function game(r24=true,lateBudget=false){
     run:{floor:1},mode:'playing',playMode:'solo',remote:new Map(),
     CCG_CONFIG:{worldWidth:7,worldHeight:7,player:{ammoFlashMs:20}},
     document:{body:{dataset:{}},getElementById:()=>true},performance:{now:()=>0},
-    damageEnemy(enemy,power){if(power>0)enemy.alive=false;return 42},
+    damageEnemy(enemy,power){if(power>0){enemy.alive=false;ctx.onDefeat?.()}return 42},
     console:{warn:(...args)=>warnings.push(String(args.at(-1))),log:noop},warnings,
     setInterval:noop,clearInterval:noop,addEventListener:noop,startWorld:noop,
     drawEnemy:noop,tryDoor:noop,triggerArena:noop,triggerTimed:noop,update:noop,
@@ -112,5 +112,45 @@ for(const before of [118,119,120]){
   c.applyItem(c.host.items[0],c.p1);
   assert.equal(c.p1.mana,120);
   assert.equal(c.notices.at(-1)[1],before===120?'P1 ammo is full.':before===119?'P1 gains 1 round.':'P1 gains 2 rounds.');
+}
+// Use the actual floor collection path, including its minimum usable amount.
+for(const free of [0,1,2,3,6,10]){
+  const c=game(),noop=()=>{};
+  c.p1.id='p1';c.p1.mana=120-free;
+  c.damageEnemy(enemy(),1);
+  const drop=c.host.items[0];
+  Object.assign(c,{pendingItems:new Set(),explored:new Map(),findLocal:()=>c.p1,
+    P:{},ring:noop,burst:noop,floatPickupText:noop,setTimeout:noop,
+    SYS:{...c.SYS,updateObjective:noop},PGR:{...c.PGR,portableSupply:()=>null,roomCompletion:()=>0}});
+  vm.runInContext(take('r297AutoTorchPickup','storeConsumable',local)+take('pickupXP','applyItem',local),c);
+  assert.equal(c.requestCollect(drop,c.p1),free>=3);
+  assert.equal(drop.active,free<3);
+  assert.equal(c.p1.mana,free<3?120-free:120);
+  if(free<3)assert.equal(c.notices.at(-1)[0],free?'SAVE THE AMMO':'AMMO FULL');
+  else assert.equal(c.notices.at(-1)[1],`P1 gains ${free} rounds.`);
+}
+{
+  const c=game(),noop=()=>{};
+  c.p1.pendingLevels=1;
+  Object.assign(c,{levelQueue:[],input:{clear:noop},UI:{levelCopy:{},levelChoices:{querySelector:noop},levelUp:{classList:{remove:noop}}},
+    PGR:{...c.PGR,skillChoices:()=>[]}});
+  vm.runInContext(take('pendingLevelCount','deferLevelChoice',core)+core.split('\n').find(line=>line.startsWith('function showNextLevelChoice(')),c);
+  c.onDefeat=()=>c.queueLevelChoice(c.p1);
+  c.damageEnemy(enemy(),1);
+  assert.equal(c.mode,'levelup');
+  assert.equal(c.host.items.length,1,'a defeat that opens an upgrade must still drop ammunition');
+  assert.equal(c.host.items[0].ammoRounds,10);
+  c.damageEnemy(enemy(),1);
+  assert.equal(c.host.items.length,1,'damage initiated during the menu must not create another drop');
+}
+for(const changed of ['host','run','paused']){
+  const c=game();
+  c.onDefeat=()=>{
+    c.mode=changed==='paused'?'paused':'levelup';
+    if(changed==='host')c.host={enemies:[],items:[]};
+    if(changed==='run')c.run={floor:2};
+  };
+  c.damageEnemy(enemy(),1);
+  assert.equal(c.host.items.length,0);
 }
 console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');

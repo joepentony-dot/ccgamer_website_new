@@ -316,9 +316,9 @@
     return true;
   }
 
-  function normalSoloDungeonMode(){
+  function normalSoloDungeonMode(levelledUp=false){
     // Current local campaigns have playMode but no network transport.
-    if(!run||mode!=="playing"||run.tutorialSandbox||typeof playMode==="undefined"||playMode!=="solo")return false;
+    if(!run||(mode!=="playing"&&!(levelledUp&&mode==="levelup"))||run.tutorialSandbox||typeof playMode==="undefined"||playMode!=="solo")return false;
     if(typeof net!=="undefined"&&net?.mode!=="solo")return false;
     if(typeof remote!=="undefined"&&remote?.size)return false;
     const controller=window.CCGLostSizzlerModeRuntime?.detect?.();
@@ -351,8 +351,8 @@
     return null;
   }
 
-  function releaseSoloEnemyAmmo(enemy){
-    if(!normalSoloDungeonMode()||!enemyEligibleForSoloAmmo(enemy)||enemy._v141SoloAmmoDropped||!host)return false;
+  function releaseSoloEnemyAmmo(enemy,levelledUp=false){
+    if(!normalSoloDungeonMode(levelledUp)||!enemyEligibleForSoloAmmo(enemy)||enemy._v141SoloAmmoDropped||!host)return false;
     const cell=soloAmmoDropCell(enemy);
     if(!cell)return false;
     const item={
@@ -384,10 +384,13 @@
     if(state.ammoDropWrapped||typeof damageEnemy!=="function")return state.ammoDropWrapped;
     const original=damageEnemy;
     damageEnemy=function damageEnemyV141SoloAmmoDrop(enemy){
-      const wasAlive=Boolean(enemy?.alive);
+      // A lethal hit can open the skill picker synchronously inside awardXP.
+      // Only finish the original gameplay hit in the same campaign and world.
+      const wasAlive=Boolean(enemy?.alive),startedPlaying=mode==="playing";
+      const originalHost=host,originalRun=run;
       const result=original.apply(this,arguments);
-      if(wasAlive&&enemy&&!enemy.alive){
-        try{releaseSoloEnemyAmmo(enemy)}catch(error){console.warn("[Lost Sizzler V10.41] solo enemy ammo drop failed safely",error)}
+      if(wasAlive&&enemy&&!enemy.alive&&startedPlaying&&host===originalHost&&run===originalRun){
+        try{releaseSoloEnemyAmmo(enemy,mode==="levelup")}catch(error){console.warn("[Lost Sizzler V10.41] solo enemy ammo drop failed safely",error)}
       }
       return result;
     };
