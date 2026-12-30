@@ -42,7 +42,70 @@ const arcade = [
   ["choplifter", [stop]],
 ];
 
+const thrust = "library:owner-crt-more-thrust";
+const flightKeys = Object.freeze([
+  [1, "ShiftLeft"], [2, "Space"], [4, "KeyA"], [8, "KeyS"], [16, "Enter"],
+]);
+
+// Only translate the on-screen pad. A diagonal holds two independent keys.
+export function padKeys(gameKey) {
+  return gameKey === thrust ? flightKeys : null;
+}
+
 const presets = new Map([
+  ["library:owner-crt-more-head-over-heels", [
+    action("F10", "SELECT", "Choose joystick or play, then jump and carry together"),
+    action("ArrowDown", "NEXT", "Move menu cursor"),
+    action("F5", "SWAP", "Switch Head and Heels"), action("F3", "CARRY", "Pick up or drop"),
+    action("ShiftLeft", "SHOOT", "Fire doughnut"),
+  ]],
+  ["library:owner-crt-more-arkanoid", [
+    action("KeyJ", "STICK", "Choose joystick"), action("Digit1", "1P", "One player"),
+    action("Digit2", "2P", "Two players"),
+  ]],
+  ["library:owner-crt-more-jumpman-junior", [
+    ...[1, 2, 3, 4, 5].map(n => action("Digit" + n, String(n), n < 5 ? "Players or speed " + n : "Speed 5")),
+  ]],
+  ["library:owner-crt-more-xevious", [start, players, level]],
+  ["library:owner-crt-more-cauldron", []],
+  [thrust, [
+    action("Space", "SHIELD", "Start, shield, refuel or tow"),
+    action("ShiftLeft", "THRUST", "Fire thruster"),
+    action("F5", "PAUSE", "Pause game"), action("F7", "RESUME", "Resume game"),
+  ]],
+  ["library:owner-crt-robotron-2084", [
+    start, players, level, action("F7", "STICKS", "Set joystick count"),
+  ]],
+  ["library:owner-crt-more-bruce-lee", [
+    jump, action("F7", "START", "Start game"), players,
+    action("F5", "FOE", "Choose computer or human opponent"), action("Space", "PAUSE", "Pause play"),
+  ]],
+  ["library:owner-crt-more-fort-apocalypse", [
+    action("F3", "SELECT", "Select option"), action("F5", "CHANGE", "Change option"),
+    action("F7", "START", "Start or restart", true),
+  ]],
+  ["library:owner-crt-more-archon", [
+    action("F7", "START", "Start when ready"), action("F3", "CPU", "Choose computer side"),
+    action("F5", "FIRST", "Choose starting side"), stop,
+  ]],
+  ["library:owner-crt-more-spindizzy", [
+    action("Space", "GRIP", "Increase grip"),
+    ...["F1", "F3", "F5", "F7"].map((code, i) => action(code, "VIEW " + (i + 1), "Camera view " + (i + 1))),
+  ]],
+  ["library:owner-crt-more-exolon", [
+    action("Digit1", "START", "Start game"), action("Digit4", "PORT 1", "Select joystick one in game"),
+    action("Digit5", "PORT 2", "Select joystick two in game"),
+  ]],
+  ["library:owner-crt-more-sanxion", [
+    action("F1", "PLAYERS", "Select players"), action("F3", "INPUT", "Switch keyboard and joystick"),
+    action("F5", "SOUND", "Toggle sound"), stop,
+  ]],
+  ["library:owner-crt-more-raid-on-bungeling-bay", [stop]],
+  ["library:owner-crt-more-airwolf", [
+    action("Space", "MUSIC", "Toggle music"), action("F10", "PAUSE", "Pause or resume with the Commodore key"),
+  ]],
+  ["library:owner-crt-more-starquake", [action("F3", "PAUSE", "Pause until movement resumes")]],
+  ["library:owner-crt-more-spy-vs-spy", [stop]],
   ...arcade.map(([id, actions]) => ["library:owner-crt-" + id, actions]),
   ["library:owner-crt-more-forbidden-forest", [
     action("F1", "EASY", "Innocent"), action("F3", "MED", "Trooper"),
@@ -103,13 +166,20 @@ const presets = new Map([
 
 export function fireCaption(gameKey) {
   // These cartridges jump on the stick's FIRE switch, not on UP.
-  return gameKey === "library:owner-crt-donkey-kong" || gameKey === "library:owner-crt-pitfall"
+  return gameKey === "library:owner-crt-donkey-kong" || gameKey === "library:owner-crt-pitfall" ||
+    gameKey === "library:owner-crt-more-jumpman-junior" || gameKey === "library:owner-crt-more-head-over-heels"
     ? "JUMP" : "FIRE";
 }
 
 // On touch devices, remember a manual SWAP for this particular cartridge.
 // Restoring another game or leaving mobile play restores the previous port.
 const cartridgePorts = new Map([
+  ["library:owner-crt-more-archon", 1],
+  ["library:owner-crt-more-bruce-lee", 1],
+  ["library:owner-crt-robotron-2084", 1],
+  ["library:owner-crt-more-jumpman-junior", 2],
+  ["library:owner-crt-more-head-over-heels", 1],
+  ["library:owner-crt-more-cauldron", 2],
   ["library:owner-crt-defender", 1],
   ["library:owner-crt-moon-patrol", 1],
   ["library:owner-crt-gorf", 1],

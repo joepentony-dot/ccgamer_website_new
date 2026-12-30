@@ -1,3 +1,7 @@
+## 30 December 2026 · Flight, puzzle and cartridge controls
+
+Stage 17 more exact C64 layouts after #3509, #3510 and #3511. Thrust uses manual touch directions and Fire as C64 keys, including simultaneous controls. The catalogue now has 52 presets and 23 per-game joystick port defaults on this branch. See docs/ai-work/browser-c64-emulator.md for evidence, test limits, dependencies and release order. The new layouts are awaiting release.
+
 ## 30 December 2026 · Button release #3511 integration
 
 Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.

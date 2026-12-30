@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KEY_MAP } from "../js/ccg-c64/core/cia.js";
-import { actionKeys, defaultActions, fireCaption, gameActions, gamePorts, validateActions } from "../js/ccg-c64/game-actions.js";
+import { actionKeys, defaultActions, fireCaption, padKeys, gameActions, gamePorts, validateActions } from "../js/ccg-c64/game-actions.js";
 
 const id = name => "library:owner-crt-more-" + name;
 const codes = actions => actions.map(item => item.code);
@@ -116,4 +116,85 @@ test("switches are remembered per cartridge while other game and desktop ports s
   denied.save(2);
   assert.equal(denied.select(null, 2), 2);
   assert.equal(denied.select(defender, 1), 2);
+});
+
+test("flight, puzzle and menu layouts match only the mounted editions", () => {
+  const keys = {
+    "more-thrust": ["Space", "ShiftLeft", "F5", "F7"],
+    "more-head-over-heels": ["F10", "ArrowDown", "F5", "F3", "ShiftLeft"],
+    "more-arkanoid": ["KeyJ", "Digit1", "Digit2"],
+    "more-jumpman-junior": ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"],
+    "more-xevious": ["F1", "F3", "F5"], "more-cauldron": [],
+    "robotron-2084": ["F1", "F3", "F5", "F7"],
+    "more-bruce-lee": ["Jump", "F7", "F3", "F5", "Space"],
+    "more-fort-apocalypse": ["F3", "F5", "F7"],
+    "more-archon": ["F7", "F3", "F5", "F9"],
+    "more-spindizzy": ["Space", "F1", "F3", "F5", "F7"],
+    "more-exolon": ["Digit1", "Digit4", "Digit5"],
+    "more-sanxion": ["F1", "F3", "F5", "F9"],
+    "more-raid-on-bungeling-bay": ["F9"], "more-airwolf": ["Space", "F10"],
+    "more-starquake": ["F3"], "more-spy-vs-spy": ["F9"],
+  };
+  for (const [name, expected] of Object.entries(keys)) {
+    const key = cartridge(name);
+    const buttons = defaultActions(key);
+    assert.deepEqual(codes(buttons), expected, name);
+    assert.deepEqual(validateActions(key, buttons), buttons);
+    assert.equal(fireCaption(key), ["more-jumpman-junior", "more-head-over-heels"].includes(name) ? "JUMP" : "FIRE");
+    assert.deepEqual(codes(defaultActions(key + "-demo")), ["Jump"]);
+  }
+  const ports = gamePorts(() => null);
+  assert.equal(ports.select(id("bruce-lee"), 2), 1);
+  assert.equal(ports.select(id("archon"), 1), 1);
+  assert.equal(ports.select(cartridge("robotron-2084"), 1), 1);
+  assert.equal(ports.select(id("jumpman-junior"), 1), 2);
+  assert.equal(ports.select(id("head-over-heels"), 2), 1);
+  assert.equal(ports.select(id("cauldron"), 1), 2);
+  assert.equal(ports.select(null, 2), 2);
+});
+
+test("Thrust translates the touch pad and respects other keyboard holders", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { runInNewContext } = await import("node:vm");
+  const app = readFileSync(new URL("../js/ccg-c64/app.js", import.meta.url), "utf8");
+  const keys = padKeys(id("thrust"));
+  assert.deepEqual(keys, [[1, "ShiftLeft"], [2, "Space"], [4, "KeyA"], [8, "KeyS"], [16, "Enter"]]);
+  for (const name of [null, id("thrust-ii"), cartridge("thrust"), id("dropzone")]) assert.equal(padKeys(name), null);
+  const down = new Set();
+  const heldMatrixKeys = new Map();
+  const touchHeldButtons = new Map();
+  const ctx = {
+    KEY_MAP, keys, fireButton: {}, touchDpadDirections: new Map([1,2,4,8].map(bit => [bit, {}])),
+    touchHeldButtons, touchFunctionKeyHolds: new Map(), mobileVirtualHeld: new Map(),
+    touchHeldMask: 0, touchJoyByte: 255, heldMatrixKeys, shiftLeftPhysical: false, shiftRightPhysical: false,
+    pollGamepad() {}, applyJoystickInput() {},
+    machine: { cia1: { setKey(col, row, pressed) {
+      const bit = col + "," + row;
+      if (pressed) down.add(bit);
+      else down.delete(bit);
+    } } },
+  };
+  runInNewContext(app.slice(app.indexOf("function syncMobileMatrixBit("), app.indexOf("function releaseMobileVirtualKeys(")) +
+    app.slice(app.indexOf("let activePadKeys ="), app.indexOf("const touchProfiles =")) +
+    "\nactivePadKeys = keys;", ctx);
+  const step = (mask, ...codes) => {
+    touchHeldButtons.set("pad", {mask});
+    ctx.syncTouchJoystick();
+    assert.deepEqual(down, new Set(codes.map(code => KEY_MAP[code].join(","))));
+    assert.equal(ctx.touchJoyByte, 255);
+  };
+  step(5, "KeyA", "ShiftLeft");
+  step(25, "KeyS", "ShiftLeft", "Enter");
+  step(2, "Space");
+  heldMatrixKeys.set("Space", {col: 7, row: 4});
+  step(0, "Space");
+  heldMatrixKeys.clear();
+  ctx.syncMobileMatrixBit(7, 4);
+  assert.equal(down.size, 0);
+  assert.equal(ctx.touchFunctionKeyHolds.size, 0);
+  runInNewContext("activePadKeys = null; syncTouchJoystick();", ctx);
+  touchHeldButtons.set("pad", {mask: 9});
+  ctx.syncTouchJoystick();
+  assert.equal(ctx.touchJoyByte, 246);
+  assert.equal(down.size, 0);
 });
