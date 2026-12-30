@@ -1,3 +1,7 @@
+## 30 December 2026 · Resolve R516 qualification conflict
+
+No Actions workflows were created on c83559dcc6 while GitHub reported a merge conflict. Only docs/AI-CONTINUATION-STATE.md overlapped R516. Preserved both additions and the shared history once. The 9 other branch paths retain their exact contents. No runtime or test changes in the reconciliation. Recheck the branch status, hosted workflows and independent reviews. Keep SID, host and Arena cache expectations aligned on the final release parent. Require physical listening and separate release approval.
+
 ## 30 December 2026 · #3517 SID startup and upgrade regression checks
 
 Reproduced the obsolete startup URL in desktop job 163153034339 at 08eead1e35. Local disk and Arena checks also reproduced four pin failures. Keep exact expectations for the updated bootstrap, app, service worker v380 and unchanged community modules. Extend the cache tests to the SID worklet, including a stale iOS v4 worklet entry in the new cache, mixed tabs and v378/v379 eviction. No runtime, artwork, deployment or CI workflow changes.

@@ -116,6 +116,7 @@ async function checkTorchSight(screen){
 // Use an assisted campaign fixture. The real objective, exit, banking, Stay
 // and Descend owners must carry this player from the Threshold to floor two.
 async function checkCampaignPortal(screen,underfoot){
+ const unavailable=screen.viewportSize().width===844;
  const direction=await screen.evaluate(()=>{
    quitToMenu();
    localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
@@ -143,6 +144,12 @@ async function checkCampaignPortal(screen,underfoot){
    await screen.waitForFunction(()=>p1.x===world.exit.x&&p1.y===world.exit.y);
    assert.equal(await screen.evaluate(()=>mode==="playing"&&!host.exitOpen&&!run.floorComplete),true);
  }
+ // Model a library that became unreadable mid-run. Banking still owes the
+ // player a title, and must leave the original bytes available for recovery.
+ if(unavailable)await screen.evaluate(()=>{
+   localStorage.setItem("ccg-quest-collection",'{"legacy":true}');
+   run.floorGames.push("Portal regression");
+ });
  await screen.evaluate(()=>{host.guardian.hp=0;host.guardian.alive=false});
  await screen.waitForFunction(()=>host.exitOpen||mode==="dossier",null,{timeout:5000});
  if(await screen.evaluate(()=>mode==="dossier"))await screen.locator("#named-dossier-close-top").tap();
@@ -160,6 +167,7 @@ async function checkCampaignPortal(screen,underfoot){
  assert.ok(await reachable(),"Both portal choices must be reachable without scrolling");
  const bank=await screen.evaluate(()=>[run.stats.floors,run.bankedXP]);
  assert.equal(bank[0],1);
+ if(unavailable)assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
  await screen.locator("#stay-floor-btn").tap();
  const exit=screen.locator('#v104-touch-controls [data-action="door"][data-exit]');
  await exit.waitFor({state:"visible",timeout:4000});
@@ -171,6 +179,9 @@ async function checkCampaignPortal(screen,underfoot){
  await choice.tap();
  await screen.waitForFunction(()=>run.floor===2&&!run.floorComplete&&UI.floorComplete.classList.contains("hidden"),null,{timeout:6000});
  assert.match(await screen.evaluate(()=>PGR.floorInfo(run).name),/ironforge depths/i);
+ if(unavailable)assert.deepEqual(await screen.evaluate(()=>[
+   localStorage.getItem("ccg-quest-collection"),run.bankedGames.filter(g=>g==="Portal regression").length,run.stats.floors
+ ]),['{"legacy":true}',1,1]);
  console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot});
 }
 
