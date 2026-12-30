@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KEY_MAP } from "../js/ccg-c64/core/cia.js";
-import { actionKeys, defaultActions, fireCaption, padKeys, gameActions, gamePorts, validateActions } from "../js/ccg-c64/game-actions.js";
+import { actionKeys, defaultActions, fireCaption, padKeys, padLabel, gameActions, gamePorts, validateActions } from "../js/ccg-c64/game-actions.js";
 
 const id = name => "library:owner-crt-more-" + name;
 const codes = actions => actions.map(item => item.code);
@@ -197,4 +197,46 @@ test("Thrust translates the touch pad and respects other keyboard holders", asyn
   ctx.syncTouchJoystick();
   assert.equal(ctx.touchJoyByte, 246);
   assert.equal(down.size, 0);
+});
+
+test("arcade presets and extra controls are limited to exact cartridge identities", () => {
+  const keys = {
+    "spy-hunter": ["KeyZ", "KeyK", "KeyN", "KeyE", "Space"],
+    "more-davids-midnight-magic": ["F10", "Space", "KeyZ", "KeyM", "F1"],
+    "ms-pac-man": ["F1", "F3", "F5"], "jungle-hunt": ["F1", "F3", "F5"],
+    battlezone: ["F1"], popeye: ["Digit1", "Digit2"], "q-bert": ["Digit1", "Digit2"],
+    "radar-rat-race": ["F1", "KeyS"], "jupiter-lander": [],
+    "gateway-to-apshai": ["F3", "F5", "F7"], beamrider: ["F1", "F9"],
+    "star-trek": ["F1", "F7"], "star-wars": ["Space", "F9"],
+    tapper: ["KeyJ", "Digit1", "Digit2", "KeyA", "KeyE"],
+    "more-uridium-14770873b1ee": ["F1", "F3", "F7"],
+  };
+  for (const [name, expected] of Object.entries(keys)) {
+    const key = cartridge(name);
+    const controls = defaultActions(key);
+    assert.deepEqual(codes(controls), expected, name);
+    assert.deepEqual(validateActions(key, controls), controls);
+    assert.deepEqual(codes(defaultActions(key + "-alt")), ["Jump"]);
+  }
+  const spy = cartridge("spy-hunter");
+  const pinball = id("davids-midnight-magic");
+  assert.equal(fireCaption(spy), "FRONT");
+  assert.equal(fireCaption(pinball), "RIGHT");
+  assert.equal(fireCaption(cartridge("jupiter-lander")), "THRUST");
+  assert.deepEqual(padKeys(spy), [[1,"KeyI"],[2,"KeyK"],[4,"KeyJ"],[8,"KeyL"],[16,"KeyA"]]);
+  assert.deepEqual(padKeys(pinball), [[1,"F5"],[2,"F7"],[4,"F10"],[8,"ShiftRight"],[16,"ShiftRight"]]);
+  assert.match(padLabel(pinball), /flippers/);
+  assert.match(padLabel(spy), /steer/);
+  assert.match(padLabel(null), /joystick/);
+  assert.equal(padKeys(id("spy-hunter")), null);
+  assert.deepEqual(codes(defaultActions(id("uridium"))), ["Jump"]);
+  const ports = gamePorts(() => null);
+  for (const name of ["ms-pac-man", "jungle-hunt", "jupiter-lander", "radar-rat-race", "popeye", "q-bert", "star-wars"]) {
+    assert.equal(ports.select(cartridge(name), 2), 1);
+    assert.equal(ports.select(null, 1), 2);
+  }
+  for (const name of ["gateway-to-apshai", "tapper"]) {
+    assert.equal(ports.select(cartridge(name), 1), 2);
+    assert.equal(ports.select(null, 2), 1);
+  }
 });

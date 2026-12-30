@@ -1,3 +1,7 @@
+## 30 December 2026 · Spy Hunter, pinball and arcade controls
+
+Stacked after #3514. This adds 15 exact C64 layouts, including Spy Hunter, David's Midnight Magic, Uridium and Gateway to Apshai. Totals on this branch are 67 profiles, 32 port defaults and three touch pads that send C64 keys. See docs/ai-work/browser-c64-emulator.md for validation, remaining work and release requirements. No deployment claimed.
+
 ## 30 December 2026 · Flight, puzzle and cartridge controls
 
 Stage 17 more exact C64 layouts after #3509, #3510 and #3511. Thrust uses manual touch directions and Fire as C64 keys, including simultaneous controls. The catalogue now has 52 presets and 23 per-game joystick port defaults on this branch. See docs/ai-work/browser-c64-emulator.md for evidence, test limits, dependencies and release order. The new layouts are awaiting release.

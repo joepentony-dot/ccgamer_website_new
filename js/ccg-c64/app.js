@@ -1,4 +1,4 @@
-import { fireCaption, padKeys, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v4";
+import { fireCaption, padKeys, padLabel, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v5";
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
 import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
@@ -791,9 +791,7 @@ function syncGameActions() {
   if (nextPadKeys !== activePadKeys) {
     releaseAllInput();
     activePadKeys = nextPadKeys;
-    touchDpad?.setAttribute("aria-label", activePadKeys
-      ? "Rotate left or right, up to thrust, down for Space to start or shield"
-      : "Eight-way touch joystick; slide to change direction");
+    touchDpad?.setAttribute("aria-label", padLabel(key));
   }
   const port = touchPorts.select(key, joystickPort);
   if (port !== joystickPort) {
@@ -1578,7 +1576,8 @@ function handleC64Key(event, pressed) {
   if (event.code === "ShiftRight") {
     event.preventDefault();
     shiftRightPhysical = pressed;
-    machine.cia1.setKey(6, 4, pressed);
+    if (touchFunctionKeyHolds.size) syncMobileMatrixBit(6, 4);
+    else machine.cia1.setKey(6, 4, pressed);
     return;
   }
 
@@ -4021,7 +4020,7 @@ function setTouchDpadMask(mask) {
   }
   syncTouchJoystick();
   if (inputStatus) {
-    if (mask) inputStatus.textContent = activePadKeys ? "THRUST // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
+    if (mask) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     else if (!touchHeldMask && !gamepadConnected) inputStatus.textContent = "KEYBOARD READY";
   }
 }
@@ -4062,7 +4061,7 @@ for (const button of document.querySelectorAll("[data-joy-mask]")) {
     if (button.hidden) return;
     touchHeldButtons.set(button, { mask, pointerId: event.pointerId });
     syncTouchJoystick();
-    if (inputStatus) inputStatus.textContent = activePadKeys ? "THRUST // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
+    if (inputStatus) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     try { button.setPointerCapture?.(event.pointerId); } catch {}
   };
   const release = event => {
