@@ -1,3 +1,7 @@
+## 30 December 2026 · Separate signup consent regression
+
+On #3462 edb6ae7c37, announcement qualification 52736521071 passed. Member signup 52736521083 used the old combined label on the standalone page. Keep the separate community-form check. Bind the standalone test to both current labels, verify both start unticked and cover all four combinations using the intercepted provider. Keep retry, single-flight and post-confirmation guards. Python compilation, exact label matching and an offline simulation of the real handler with stubbed auth transport passed. Hosted browser rerun required on the corrected head. No production, signup, email or preference changes. Retain draft and release holds.
+
 ## 30 December 2026 · Announcement draft qualification on R516
 
 #3462 combined 8f0ef70665 with deployed 3c670dd9c6. The only shared path was this continuation log. Both histories preserved. Worker v380 is provisional on v379. Reconcile against the eventual release parent before shipping. Require current hosted checks, both independent reviews and release approval. Draft only. No provider calls, delivery or database changes.

@@ -1,3 +1,7 @@
+## 30 December 2026 · Separate signup consent regression
+
+On #3462 edb6ae7c37, announcement qualification 52736521071 passed. Member signup 52736521083 used the old combined label on the standalone page. Keep the separate community-form check. Bind the standalone test to both current labels, verify both start unticked and cover all four combinations using the intercepted provider. Keep retry, single-flight and post-confirmation guards. Python compilation, exact label matching and an offline simulation of the real handler with stubbed auth transport passed. Hosted browser rerun required on the corrected head. No production, signup, email or preference changes. Retain draft and release holds.
+
 ## 30 December 2026 · Explain separate notification choices
 
 The optional second box referred only to newsletters even though the service uses it for videos and Retro Specials. Give each box a specific description. Restore the explicit unticked note. No changes to the registration script, defaults, identity fields, authentication or assets. The older preference test still expected a three-argument call and historical stylesheet. Pin the active five-argument identity-preserving call, both explicit checkbox reads, both empty defaults and the current registration CSS. Keep the member preferences stylesheet checks.

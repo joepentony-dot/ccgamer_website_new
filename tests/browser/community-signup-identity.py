@@ -409,18 +409,33 @@ def check_standalone_registration(browser, width, height):
         expect(message).to_contain_text("Too many attempts")
         expect(submit).to_be_enabled()
         expect(username).to_have_value("Se\u0301amus64")
-        form.get_by_label("Email me about new games and content", exact=True).check()
-        submit.click()
-        page.wait_for_function("window.__signupProbe.calls.length === 2")
-        chosen = page.evaluate("window.__signupProbe.calls[1].options.data")
-        assert chosen["notify_new_games"] is True and chosen["notify_newsletter"] is False
-        assert chosen["notification_preferences_presented"] is True
+        games = form.get_by_label("Email me about new games", exact=True)
+        news = form.get_by_label("Email me about videos, Retro Specials and newsletters", exact=True)
+        expect(games).not_to_be_checked()
+        expect(news).not_to_be_checked()
+        # Exercise the other three choices with the intercepted provider only.
+        # The last request confirms, so the existing post-confirmation guard still runs.
+        choices = ((False, True), (True, True), (True, False))
+        for attempt, (new_games, newsletter) in enumerate(choices, start=2):
+            games.set_checked(new_games)
+            news.set_checked(newsletter)
+            submit.click()
+            page.wait_for_function("n => window.__signupProbe.calls.length === n", arg=attempt)
+            expect(submit).to_be_disabled()
+            chosen = page.evaluate("window.__signupProbe.calls.at(-1).options.data")
+            assert chosen["notify_new_games"] is new_games
+            assert chosen["notify_newsletter"] is newsletter
+            assert chosen["notification_preferences_presented"] is True
+            if attempt < 1 + len(choices):
+                page.evaluate("window.__signupProbe.finish({error:{status:429}})")
+                expect(message).to_contain_text("Too many attempts")
+                expect(submit).to_be_enabled()
         page.evaluate("window.__signupProbe.finish({data:{user:{id:'fixture-only'},session:null},error:null})")
         expect(message).to_contain_text("confirmation link")
         expect(form).not_to_be_visible()
         assert password.input_value() == "" and confirm.input_value() == ""
         form.dispatch_event("submit")
-        assert page.evaluate("window.__signupProbe.calls.length") == 2
+        assert page.evaluate("window.__signupProbe.calls.length") == 1 + len(choices)
         assert page.evaluate("window.__signupProbe.profileAccess") == 0
         assert not external, external
         print(f"PASS {width}x{height}: standalone registration validation, confirmation, single-flight and retry; no real network")
