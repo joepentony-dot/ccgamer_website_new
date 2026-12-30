@@ -6113,6 +6113,17 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
       rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
       rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
       if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="gravewheel"){
+      const safe=state.stage==="safe",left=cell.r485Segment%2===0,top=cell.r485Segment<2;
+      const cx=left?.81:.19,cy=top?.81:.19,metal=active?"#f6a881":warning?"#e8c078":safe?"#92d5a0":"#827d73";
+      rect("#202125",.08,.08,.84,.84);rect("#746d60",.13,.13,.74,.74);rect("#35363b",.18,.18,.64,.64);
+      for(const [x,y] of [[.22,.22],[.72,.22],[.22,.72],[.72,.72]])rect("#b3a28a",x,y,.055,.055);
+      circle("#1e2025",cx,cy,.14);circle(metal,cx,cy,.11,false);
+      path(metal,.055,[[.30,.50],[.50,.30],[.70,.50],[.50,.70],[.30,.50]]);
+      if(safe){path("#c8f0b6",.065,[[.32,.49],[.46,.63],[.68,.35]]);circle("#92d5a0",.50,.50,.26,false)}
+      else if(active){path("#ed9a73",.09,[[.28,.28],[.72,.72]]);path("#ed9a73",.09,[[.72,.28],[.28,.72]])}
+      else if(warning){circle("#e8c078",.5,.5,.24,false)}
+      rect(metal,.42,.82,.16,.06);
     }else if(hazard.type==="ironMaw"){
       // Paired riveted jaws. One notch on each end, two on the late plate.
       // Keep the open and closed silhouettes distinct with motion disabled.
@@ -6199,6 +6210,18 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
     }
   }finally{ctx.restore()}
 }
+// Keep the safe quadrant and strike warnings readable under actor names.
+// Use the collision solver on desktop only while timed plates are visible.
+// renderView restores the previous label state after each player's view.
+function reserveGravewheelPlate(s,state){
+  if(state.stage==="idle")return;
+  if(!r286MobileLabels){
+    r286MobileLabels={bounds:view,rows:[],occupied:[],centerX:view.x+view.w/2,centerY:view.y+view.h/2};
+    const player=ws(focus.rx,focus.ry);
+    r286ReserveMobileLabel({x:player.x+4,y:player.y-5,w:C.tile-8,h:C.tile+7});
+  }
+  r286ReserveMobileLabel({x:s.x,y:s.y,w:C.tile,h:C.tile});
+}
 function drawDedicatedHazards(){
   const elapsed=host.floorElapsed??run.elapsed??0,reduced=dungeonReducedMotion()||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),now=reduced?0:performance.now();
   for(const hazard of host.hazardRooms||[]){
@@ -6206,8 +6229,9 @@ function drawDedicatedHazards(){
     for(const cell of hazard.cells||[]){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
+    if(hazard.type==="gravewheel")reserveGravewheelPlate(s,state);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["ironMaw","crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["ironMaw","gravewheel","crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 
