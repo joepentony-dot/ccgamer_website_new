@@ -87,6 +87,13 @@ event("ccg:toast-shown",{title:"FIRE TRAP",text:"World generation preview."});
 assert.equal(voice.state.active,null,"menu/world-generation notices must not play encounter speech");
 
 ctx.mode="playing";now+=1000;
+for(const trainingChamber of ["combat-basics","equipment-basics"]){
+  ctx.run={...run,tutorialSandbox:true,trainingChamber};
+  event("ccg:run-started",{run:ctx.run});
+  await new Promise(resolve=>setTimeout(resolve,250));
+  assert.equal(voice.state.active,null,"practice must not replay the welcome");
+}
+ctx.run=run;
 event("ccg:run-started",{run});
 await new Promise(resolve=>setTimeout(resolve,250));
 assert.equal(voice.state.active?.key,"welcome","new-run startup speaks the Welcome clip");

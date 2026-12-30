@@ -275,6 +275,11 @@ async function resumePausedRun(){
   if(!fullscreen)return false;
   clearPauseAttackCadence("handler-before-resume");
   const resumed=pause(true);
+  // A new press after Continue must not be deduplicated against a pre-pause press.
+  if(mode==="playing"&&typeof attackIntentTimes!=="undefined"){
+    if(p1)attackIntentTimes.delete(p1);
+    if(typeof p2!=="undefined"&&p2)attackIntentTimes.delete(p2);
+  }
   if(mode!=="paused"){settlePauseAttackCadence("handler-after-resume");return true}
   return Boolean(resumed)
 }
@@ -294,7 +299,16 @@ $("solo-btn")?.addEventListener("click",()=>{void requestPlayFullscreen();startS
 $("rulebook-btn")?.addEventListener("click",showRulebook);$("rulebook-close-btn")?.addEventListener("click",()=>UI.rulebook?.classList.add("hidden"));$("support-btn")?.addEventListener("click",showSupport);$("support-close-btn")?.addEventListener("click",()=>UI.support?.classList.add("hidden"));$("share-btn")?.addEventListener("click",shareQuest);$("item-info-close")?.addEventListener("click",hideItemInfo);$("named-dossier-btn")?.addEventListener("click",showNamedDossier);
 $("inventory-dossier-btn")?.addEventListener("click",showNamedDossier);$("named-dossier-close")?.addEventListener("click",hideNamedDossier);$("shop-close")?.addEventListener("click",closeShop);$("save-now-btn")?.addEventListener("click",()=>{saveFloorCheckpoint(false);closeSavePrompt()});$("save-continue-btn")?.addEventListener("click",()=>{if(savePromptReason==="rest"&&run)run.consecutiveDeaths=0;closeSavePrompt()});$("save-return-btn")?.addEventListener("click",()=>{if(run)run.consecutiveDeaths=0;saveFloorCheckpoint(true)});
 $("inventory-close-top")?.addEventListener("click",returnToGameFromPanel);$("named-dossier-close-top")?.addEventListener("click",returnToGameFromPanel);
-$("artefact-score-btn")?.addEventListener("click",()=>claimBanishmentArtefact("score"));$("artefact-xp-btn")?.addEventListener("click",()=>claimBanishmentArtefact("xp"));$("level-up-later")?.addEventListener("click",deferLevelChoice);$("quick-level-up")?.addEventListener("click",()=>reopenPendingLevelChoice(p1));UI.levelUp?.addEventListener("click",event=>{if(event.target===UI.levelUp)deferLevelChoice()});
+$("artefact-score-btn")?.addEventListener("click",()=>claimBanishmentArtefact("score"));$("artefact-xp-btn")?.addEventListener("click",()=>claimBanishmentArtefact("xp"));$("level-up-later")?.addEventListener("click",deferLevelChoice);$("quick-level-up")?.addEventListener("click",()=>reopenPendingLevelChoice(p1));
+$("inventory-upgrades")?.addEventListener("click",()=>{
+  if(mode!=="inventory"||!pendingLevelCount(p1))return;
+  toggleInventory();reopenPendingLevelChoice(p1);
+});
+$("pause-upgrades")?.addEventListener("click",()=>{
+  if(mode!=="paused"||pauseReturnMode!=="playing"||!pendingLevelCount(p1))return;
+  if(closePauseMenu())reopenPendingLevelChoice(p1);
+});
+UI.levelUp?.addEventListener("click",event=>{if(event.target===UI.levelUp)deferLevelChoice()});
 UI.sound.addEventListener("click",toggleSound);$("fullscreen-btn")?.addEventListener("click",toggleFullscreen);UI.descend?.addEventListener("click",()=>descendFloor());UI.stay?.addEventListener("click",stayOnFloor);UI.extract?.addEventListener("click",extractRun);UI.inventoryClose?.addEventListener("click",toggleInventory);
 $("again-btn").addEventListener("click",quitToMenu);
 

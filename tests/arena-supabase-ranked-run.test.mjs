@@ -178,3 +178,39 @@ for(const [gameKey,kind] of [[CROSS,FINAL.kind],['c64-dropzone','dropzone-crt-lo
  assert.equal(await x.run.checkStatus(),null);x.run.close();
  });
 }
+
+for(const [gameKey,kind] of [['c64-dropzone','dropzone-crt-local-final-candidate'],['c64-paradroid','paradroid-crt-local-final-candidate']]){
+ for(const event of ['sleep','rollback']){
+  test(gameKey+' receipt timing bounds / '+event,async t=>{
+   let elapsed=0;
+   t.mock.method(performance,'now',()=>elapsed);
+   const x=setup({gameKey,dropzoneAdmission:true,paradroidAdmission:true});
+   const polls=[];
+   x.t.finish=async()=>{x.calls.push(['finish']);return null;};
+   x.t.status=async()=>{polls.push(elapsed);return null;};
+   await start(x);frame(x);
+   await x.run.complete({...FINAL,kind},{frameIndex:0,terminalObserved:true});
+   if(event==='sleep'){
+    x.advance(STATUS_WINDOW_MS);
+    await x.run.checkStatus();
+    assert.deepEqual(polls,[]);
+   }else{
+    x.advance(-7200000);
+    for(elapsed=0;elapsed<=STATUS_WINDOW_MS;elapsed+=1000){
+     await x.run.checkStatus();
+     await x.run.checkStatus();
+    }
+    assert.deepEqual(polls.slice(0,8),[0,5000,10000,15000,20000,25000,40000,55000]);
+    assert.equal(polls.length,70);
+    assert(polls.length<=STATUS_MAX_CHECKS);
+    for(let i=1;i<polls.length;i++){
+     const gap=polls[i]<30000?5000:polls[i]<120000?15000:60000;
+     assert(polls[i]-polls[i-1]>=gap);
+    }
+   }
+   assert.equal(x.run.phase,'status-window-ended');
+   assert.equal(x.boards.length,0);
+   assert.deepEqual(x.calls.filter(([k])=>['finish','cancel','close'].includes(k)),[['finish'],['close']]);
+  });
+ }
+}

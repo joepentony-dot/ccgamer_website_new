@@ -1,3 +1,487 @@
+## 30 December 2026 — Showdown fresh-main reconciliation and published-count integrity (BRANCH ONLY)
+
+Reconciled existing Showdown cfb5a6986a975a239bb1aa27831492092d71812a with accepted Arena main 9b49536ea40e6ea0013f5cd5992257d98a06711f; 26 intervening commits, 77 feature additions and one shared continuation log. Both histories retained. The disabled public hub validator now rejects aggregate vote totals above Number.MAX_SAFE_INTEGER, matching authoritative settlement; individual counts alone previously permitted impossible combined totals. Seven isolated V8 checks on actual source passed after correction, including two reproduced fail-before cases (decided and tied overflow), valid boundary and ordinary results. Existing native Node regression expanded; the actual added test block using the real engine and projection failed on parent and passed on candidate in isolated V8. Full native suite, browser, hosted checks and independent review not executed for this candidate. Public hub remains default-off; no real votes, media, API, account, cache allocation, production release or expenditure. Preserve all rights, backend and Master Control release gates. £0.
+
+## 29 December 2026 · Coordinate #3504 with Dungeon R514
+
+R514 #3503 merged at cab4bfeeb1 on top of Ko-fi. Preserve both workstreams below. Integration changes only this shared checkpoint relative to the independent feature deltas. Await fresh release checks, reviews and deployment verification. Database access is unchanged.
+
+## 29 December 2026 · Unified Arena result imports
+
+Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.
+
+## 29 December 2026 · #3504 desktop fixture correction
+
+Workflow 52617380061 found a stale desktop cabinet import in the runtime test. Match the new pinned URL and check stylesheet removal with or without a version query. All six lifecycle tests passed locally. No product change. Ko-fi served release d07f8f7a98 verified. Backend #57 merged after four checks and independent reviews. Its release operation has not opened scoring.
+
+## 29 December 2026 · Community boards and public qualification
+
+The owner requested public Dropzone and Paradroid for eligible signed-in players without a new private window. Crossfire stays enabled. Uridium has no qualified terminal detector or server profile and stays local. Aztec remains off. Ordinary local scores cannot be adopted as receipts. Reuse the shared Arena compact board and automatic participation panel for future leaderboard titles.
+
+The standalone emulator omits the community profile modal. Reproduced stalled membership with a simulated signed-in session. If the helper is absent on the production origin, the existing client reads only the signed-in member ID and display name, rechecking the session before showing a choice. The standalone browser fixture now shows local play, opt-in and personal best with no attempt on opening. All 19 participation tests passed.
+
+Integrated the side-panel palette and two-axis sizing from cdd58b26f5, keeping expanded and mobile rules distinct. All 54 isolated desktop layouts passed on the combined CSS, including ten for the closed Uridium board. No new arcade media, network client or charge.
+
+This candidate follows Ko-fi #3422. It enables the two exact website switches, updates the release allow-list test, separates closed and unavailable play, and keeps member consent ahead of the scrolling phone Top 10. The public observer now uses the pinned manual LOAD URLs without a pilot. The original pilot diagnostics remain separately tested. No database change is made by this website release.
+
+See docs/ai-work/high-score-arena-crossfire.md for qualification and release boundaries. No public database activation or authenticated acceptance is implied.
+
+## 29 December 2026 · R514 landscape candidate
+
+R513 #3501 merged at 6a59f3fbf9 with nine green PR workflows and independent code and security reviews. Pages and production smoke verified V10.42 r513 and closed access at 19:55 GMT. All five push workflows passed. R514 #3503 on dungeon/r514-landscape-hud widens the phone view, restores both totals, shades terrain, fixes portal access and reduces torch map work. Joe authorised release after tests and both reviews pass. Requalify the revised commit. See docs/ai-work/dungeon-carnage-runtime.md for local evidence and remaining checks.
+
+## 29 December 2026 · Uridium optional desktop Community Top 10
+
+Development on development/uridium-optional-community-top10-20261229 from 697a0eb232. Joe chose a closed community board. Preserve the #3497 Dropzone and Paradroid owner-test priority and all scoring gates. Uridium stays local-only with an optional closed panel. No pilot, backend, mobile layout or artwork changes. See docs/ai-work/browser-c64-emulator.md for scope and release dependencies.
+
+## 29 December 2026 · R513 touch pause
+
+R512 #3500 merged at 697a0eb232. All nine PR and five push workflows passed, with closed access verified on production. Joe authorised R513 after tests and independent reviews. Branch dungeon/r513-touch-pause prevents a single phone tap on PAUSE also activating Restart Training. Keep the member gate and distribution unchanged. See docs/ai-work/dungeon-carnage-runtime.md for evidence and release checks.
+
+## 29 December 2026 · Dungeon Carnage R512 mobile controls and stability
+
+Joe authorised development, independent reviews, qualification, merge and deployment after clearance. Based on 4b8ec35545 after #3495, #3490 and #3497. The #3497 push failed Dungeon browser checks for Quest Basics, merchant rotation and firing after pause. Branch dungeon/r512-mobile-ward addresses those paths and the obstructed phone BANISH control. See docs/ai-work/dungeon-carnage-runtime.md. Require current-head code and security reviews, green checks and an uncontested main before release. Preserve the closed member gate.
+
+## 29 December 2026 · #3497 owner launch evidence
+
+Both manual game links loaded their original cartridges in desktop Chromium with the correct artwork, video active and SCORING CLOSED. Local launch only. Keep the pilot and both public boards disabled through deployment. Record live verification separately.
+
+## 29 December 2026 · #3497 awaiting accepted main at 13:12 GMT
+
+Full fix 4c50e27a remains detached. Draft 7778e581 still needs hosted Node 22 confirmation of the Dropzone fix and fresh Dungeon qualification after quest journal and merchant viewport failures. 21/24 workflows passed. #3495 merged first as 8e73b484. Master Control has #3490 next, then #3497. See docs/ai-work/high-score-arena-crossfire.md for job links and reconciliation details. No release or access changes.
+
+## 29 December 2026 · Arena qualification on R510
+
+Joe authorised one PR, independent code and security reviews with refresh, and protected release of the client fixes through Master Control at £0. Keep Dropzone and Paradroid public scoring and private pilot OFF. Crossfire stays available. Aztec Challenge remains deferred and cannot block the other boards. No further cabinet score rollout. Future candidates should combine arcade competition with excellent desktop artwork.
+
+Reconciled the 30 paths from 1a0812f6420fa3f23ab994b08b4c4e99bbb959bb with R510 main 703d978bd598636e84a06996b3b788e030185b9d. Keep the ratings and R511 release order, then reconcile with the accepted main, verify the worker version and complete all required checks before protected release. Genuine signed-in gameplay and separate per-game activation decisions are still outstanding. See docs/ai-work/high-score-arena-crossfire.md.
+
+## 29 December 2026 · Arena reconciled with merged #3493 and rollback rehearsed
+
+At 12:01 GMT main c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 matched the cabinet base used for rehearsal. Detached candidate a632b1c530c3199e05523d055034900a0f43767d recreated the exact 30-file Arena delta from 852fe3d34c12ed02b8b6f5bdc29db40adb28217d with that single main parent. The previous v373 to provisional v374 upgrade evidence applies to the same tree. The reverse file operation restored the exact main tree. In a new offline simulation the restored v373 worker served the emulator entry and all 15 scoped modules twice, including once offline. A missing cleanup control failed as intended.
+
+Next present the 30-file delta for Master Control qualification after confirming fresh main and worker. Preserve full CI, independent code and security reviews, renewed ready review, performance, rollback and deployment gates. Crossfire alone public per prior evidence. Dropzone and Paradroid need genuine signed-in gameplay and separate activation authority. Pilot off, Aztec deferred. No PR, branch, production, account, score, database or access changes.
+
+## 29 December 2026 · Offline Arena and cabinet cache compatibility
+
+R509 candidate 4b0cd3b218993cb0ccb3c769ec06a09a280f2d15 preserves the Dropzone and Paradroid work in e18ed6006a01a240770cc7a67473fe35f5b2921b on 61bb7964727ef51901cb99d2ceb65ce137d4b379. Its provisional v372 worker is too old to follow cabinet #3493. At 11:00 GMT #3493 was open at 2ce13f9669402c6d68d3e724f9846221f6e3d558. This detached rehearsal uses that exact head, a v373 predecessor and provisional v374. The new guard refused v372, and the simulated v373 to v374 upgrade passed. No PR edits, release, live requests or access changes. Crossfire alone public per prior receipt. Pilot off. Aztec parked.
+
+Next compare the actual merged cabinet tree, main and worker before Master Control integration. Reuse this rehearsal only for matching inputs. Keep hosted CI, independent code and security review, renewed ready review, performance, rollback and deployment checks. Genuine signed-in gameplay and separate per-game authorisation remain outstanding.
+
+## 29 December 2026 · Dropzone and Paradroid Top 10 cooldown
+
+Offline follow-up to eb141e697aec0e3ba9870ad6815295131082a92d. A device clock correction could silence Top 10 refresh for an hour or let focus trigger a second read too soon. Both games now use elapsed browser time for the existing ten-second cooldown. Eight new mounted cases failed on the parent and passed with the fix. All 26 affected checks passed. No public flag, pilot, account, submission, Crossfire or Aztec code changes.
+
+Main e35077c928b343429d51a242443c93b3a1e5a99a still used worker v371 at 09:59 GMT. Candidate v372 remains provisional. Crossfire alone public per last receipt. Next compare the worker and import paths with fresh main before Master Control integration. Preserve hosted CI, independent code and security review, renewed ready review, performance, rollback and deployment checks. Genuine signed-in play and separate per-game authorisation remain outstanding.
+
+## 29 December 2026 · Dropzone and Paradroid private best after a failed refresh
+
+Detached Arena checkpoint ea3268863cda21a0ff45cff00ab408a2d8ff1775 reconciles 8441e1bcb2f80ed7fc7f5ad0451e7ba3e99aed4b with R508 main e35077c928b343429d51a242443c93b3a1e5a99a. Only the continuation log overlapped. Both tree constructions matched 0f8a45de9b55f948c54672f989df3cf4be6bf00e. All 30 Arena paths carried over, including provisional worker v372 over v371.
+
+The follow-up preserves the last confirmed personal best as a lower bound when a refresh returns no usable result. Both games hide the number until a qualifying private read arrives. Changing members clears the bound. Six stale responses reproduced the fault before the fix. All eight new cases and 128 related checks passed offline. Crossfire alone public per prior evidence. Pilot off, no Aztec runs, no production or access changes. Next recheck main and the worker before Master Control integration, then qualify the candidate with all required CI, reviews and release gates. Genuine signed-in gameplay and separate activation authority remain outstanding.
+
+## 29 December 2026 · Dropzone and Paradroid results before another FIRE
+
+Offline fix 258f4fd4ea890a43a66ad4d693f9bf5b7cb961f7 follows 04d3dd9e946de547e1b4a495ad7c7253840cffa7. Both games now ask the player to wait while the result is pending and explain a confirmed unsaved score before the next FIRE. A temporary busy reply followed by acceptance cleared the wait and refreshed the Top 10 and personal best once each. Eight new cases and 119 related checks passed across the revisions. No change to admission, retry policy or score submission.
+
+At 08:02 GMT main was still f55acfc58a13a8e06c0abe5e1fedf868fdb23747 with worker v371. The detached candidate keeps the same 30 paths and provisional v372. Crossfire alone public per prior evidence. Pilot off. No branch changes, production activity, access changes or Aztec runs. Next compare fresh main and cache with this candidate for Master Control qualification. Retain all hosted checks, independent code and security reviews, renewed ready review, performance, rollback, post-deployment verification and separate genuine gameplay and activation gates.
+
+## 29 December 2026 · Lost reply recovery across device clock changes
+
+Offline fix edcfad6f6a58be09c5756e2aecec30695e304ba4 on 4a28b8a5aa77961a6532e4905714517b84cfd198. After an uncertain finish, changing the clock backwards could strand both Dropzone and Paradroid in receipt checking and prevent a fresh game. Both now recover through status reads or end the wait unconfirmed at the existing deadline. No finish resubmission. Six mounted cases, four timing cases and 131 adjacent checks passed. The timing tests are the only additional path beyond the prior 29.
+
+At 07:04 GMT main was still f55acfc58a13a8e06c0abe5e1fedf868fdb23747, worker v371. Candidate v372 remains provisional. Crossfire is the only public leaderboard per existing evidence. Pilot off and Aztec deferred. No access, production, shared branch or workflow change. Next verify fresh main and the shared cache number for Master Control and present the 30-path candidate for coordinated qualification. Preserve all hosted checks, performance, independent code and security reviews, renewed ready review, rollback and post-deployment checks. Genuine signed-in acceptance and separate per-game activation approval are outstanding.
+
+## 29 December 2026 · Arena reconciled after cabinet #3489
+
+Cabinet #3489 merged at 05:53:38 GMT as f55acfc58a13a8e06c0abe5e1fedf868fdb23747. The actual tree matched 1582dd360fec336dcebfa550fb7ef4685699d18a. Detached Arena commit 00d44d531459b4440a500e1242fe37b0db97bcbe uses that squash as its only parent. All 29 paths from 854c4e30396eb5282c1bff128729ca1243f4e531 reproduced the exact candidate tree d3cd990d8706bce174e2df89f605f64beae2da9a. This replaces the pending cabinet dependency in earlier notes.
+
+Offline only. Expanded the delivery test for older tabs and the updated Dropzone and Paradroid panel. Four checks passed and a stale response control was caught. No further runtime change, branch movement, release, hosted jobs, score or access changes. Crossfire alone public per previous evidence. Pilot off, Aztec deferred.
+
+Next compare fresh main with f55acfc58a13a8e06c0abe5e1fedf868fdb23747 and check the shared cache number before Master Control integration. If either changed, reconcile the delta first. Keep v372 provisional. Preserve required CI, independent code and security reviews, renewed ready review, performance, rollback, exact deployment and postpush checks. Genuine signed-in play and separate activation authority remain outstanding for both games.
+
+## 29 December 2026 · Ranked start waits in Dropzone and Paradroid
+
+Detached work following 909ae4a6c8a2b5d6ccd7c797cb747fb00bb828ca. Checkpoint 3b36cc1eb2a477424454484a416b4d5dd6ed7479 corrected stale retry notices. The final refinement shows TRY AGAIN SHORTLY during the last 30 seconds and accounts for a backwards clock correction. Expiry prompts a new FIRE and never starts a game, grants access, retries a request or submits a score. The server still decides admission. Ten focused and 167 related offline cases passed across the two revisions, including Crossfire regression coverage.
+
+Main was 6ffbcc6687454f2e3e5e465bed829871cd02fe19 at 05:05 GMT. Cabinet #3489 was still open on 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856 at dependency check. Next compare its actual merged tree with 1582dd360fec336dcebfa550fb7ef4685699d18a. If identical and still current, reconcile the candidate with the real main parent and verify the 29 paths and provisional v372 cache. If different, review the dependency delta first. Preserve all mandatory hosted checks, independent code and security review, ready review, performance, rollback, Master Control release coordination and post-deployment checks. Genuine signed-in qualification and separate per-game activation approval remain outstanding. Crossfire alone public per prior evidence, private pilot off, Aztec deferred. No release, branch change, hosted run, score or access write.
+
+## 29 December 2026 · Private best verification after rapid replay
+
+Offline fix 3f42fed36f966ad16fe89a466a39b1c274abab25 on 07f75436b54c9d34e7a9dbed638c257778109453. Ten focused tests and 145 adjacent checks passed, including 38 Crossfire cases. Both mounted games preserved the better private result when a lower replay completed first, without another request. A score receipt alone never supplies a displayed personal best.
+
+Main remained 6ffbcc6687454f2e3e5e465bed829871cd02fe19 at 04:02 GMT. This detached series depends on unmerged cabinet #3489 at 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856. Compare its actual squash tree with 1582dd360fec336dcebfa550fb7ef4685699d18a before integration. If still identical and current, use the candidate tree with the real main parent and recheck the 29 paths and cache. Otherwise reconcile the changed dependencies. Master Control owns release coordination. Preserve hosted checks, independent reviews, ready review, performance, rollback, deployment verification, genuine gameplay and separate activation approval. No grant, score write, branch movement or live change. Crossfire alone public per prior receipt. Aztec deferred.
+
+## 29 December 2026 · Delayed private best across a lower replay
+
+Offline on 07f75436b54c9d34e7a9dbed638c257778109453, cabinet base 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856 still open on main 6ffbcc6687454f2e3e5e465bed829871cd02fe19 at 03:59 GMT. A lower second finish or a zero followed by focus could let a stale read replace the pending first personal best. Reproduced in both cabinets. For Dropzone and Paradroid only, keep a member-specific lower bound from a confirmed result until a matching or higher private read arrives. It cannot populate the display. Membership changes clear the bound. No additional reads or writes. New tests 10/10 offline. No real scores, access changes, pilot, deployment or Aztec gameplay.
+
+Next check adjacent personal best, guest, focus and replay behaviour. Master Control owns all releases. Compare the actual cabinet merge tree before any use. No hosted verification, signed-in acceptance or activation implied.
+
+## 29 December 2026 · Membership retry on the R506 cabinet base
+
+Standalone Arena a897099694e58ee5058cab94403f5198c459ac85 adds FIRE recovery when membership is stuck checking. Dropzone and Paradroid no longer need a tab switch to retry. A retry cannot start play. A fresh FIRE press after recovery still goes through the normal guest, consent and session gates. Offline checks passed 9 new, 205 adjacent and 5 delivery checks.
+
+At 03:07 GMT main 6ffbcc6687454f2e3e5e465bed829871cd02fe19 had R506 and cabinet #3489 was open at 8d2705611c8a312dfbeb93bfa3f1fc4f3464a856. This detached candidate is based on that unmerged cabinet head. No shared branch moved. Crossfire alone public per prior verified receipt. No access change, pilot, score writes or Aztec gameplay.
+
+Next compare the actual merged cabinet tree with 1582dd360fec336dcebfa550fb7ef4685699d18a. If the observed tree matches and is still current, reuse only the candidate tree on a new single parent at real main after verifying the delta and cache. Otherwise reconcile changed dependencies first. Do not promote this detached commit itself. Master Control owns releases. Preserve mandatory CI, performance, independent code, security and renewed ready reviews, rollback and deployment checks. Genuine signed-in qualification and per-game approval remain outstanding.
+
+## 29 December 2026 · Recover a failed membership check on FIRE
+
+Offline Arena work on 2b508d10e919db2bf2139e043d77d05f7d2ada1b. Dropzone offered a retry but only read the existing checking state. Paradroid also stayed blocked until an external refresh. At the start boundary a fresh FIRE edge now asks participation to recheck a failed lookup. A healthy pending read has ten seconds before it may be superseded. Manual retries are limited to one per second. A later FIRE press is required, with the ordinary session and consent checks. No timer, automatic start, access change or new endpoint.
+
+Nine new offline checks passed, including a guest and opted-out member staying local, both games completing a ranked fixture and refreshing after recovery, stale answers at four lookup steps, sign-out and throttling. No real gameplay or scoring. Pilot off and Aztec work deferred. Reconcile with current main 6ffbcc6687454f2e3e5e465bed829871cd02fe19 and the changed cabinet head before hosted qualification. Keep all release gates.
+
+## 29 December 2026 · Arena delivery after the cabinet cache change
+
+Detached rehearsal 440e801ac7ac683cdfeb405fedb91053abfc9654 combined Arena 2b508d10e919db2bf2139e043d77d05f7d2ada1b with #3489 dcdbde52109091891c89e332140b346549cd0d1a. At 02:03 GMT #3489 was still open on main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. All 50 paths matched. Provisional v372 removed the v371 code, shell and page caches, fetched six current modules once apiece and reused all six on replay. Static import and cache pin passed. No branch changes, PR, release, pilot, production reads or writes. Crossfire alone public per prior verified receipt. Dropzone and Paradroid remain disabled and Aztec gameplay is parked.
+
+Next compare the actual landed cabinet tree to 503070723eba0930dd271c4e1621cd34505be562 before preparing the Arena change on real main. Do not advance a branch to the rehearsal. Master Control owns release coordination. Keep the hosted, performance, independent code and security, renewed ready, rollback and deployment checks. Activation separately requires genuine native and authenticated gameplay and owner approval.
+
+## 29 December 2026 · Offline Arena rehearsal after cabinet #3489
+
+Original Arena 2b508d10e919db2bf2139e043d77d05f7d2ada1b and cabinet dcdbde52109091891c89e332140b346549cd0d1a share main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Isolated rehearsal only. Retained the cabinet readers, reconciled the three overlapping files and reserved no release slot. Arena would advance the cabinet worker from v371 to provisional v372 with the corresponding exact test expectation. Neither head has been advanced. Do not publish this merge commit or copy its ancestry after a squash.
+
+Next check the offline upgrade from the cabinet cache. Before integration compare the actual landed tree with the cabinet input, re-evaluate the current worker and rebuild on the real main. Keep all review and release gates. No score, account, pilot or activation changes.
+
+## 29 December 2026 · Dropzone and Paradroid FIRE retry after stalled auth
+
+Offline transport fix e05a3f5e8eefd4bbfd4479de95dea585911a9a1f on 04e6597496bc3bfe5f994a21a9875efeb748957f. After a zero finish, a missing client or session answer no longer holds ranked FIRE indefinitely. Both mounted cabinets offered retry at ten seconds, ignored the late answer and held FIRE, then accepted a fresh press and refreshed Top 10 and personal best once after the next positive finish. 452 distinct targeted offline tests passed including shared Crossfire safeguards. Main 5a2d240191a5d82707c1c544f6ac9bc7f477ad77 at 01:04 GMT. Only Crossfire public per prior verified receipt. No live change, pilot or Aztec work.
+
+Next reconcile the cumulative candidate and provisional cache with current main through Master Control before hosted qualification. Preserve required CI, independent code, security and ready reviews, performance, rollback, deployment checks and Joe’s genuine signed-in acceptance. Keep scoring closed for Dropzone and Paradroid pending separate authorisation.
+
+## 29 December 2026 · Paradroid paused receipts and cabinet departure
+
+Offline candidate 5314e70dc0ad59e9d14c1490889daced24b001ca includes c17f7481325880d9a82a3cd9a7bced89572beda4. Paradroid now updates desktop and phone score messages when a result arrives without another frame. Dropzone and Paradroid avoid starting stale automatic reads after a switch, including a switch during session lookup. 456 distinct targeted checks passed with local fixtures. At 00:05 GMT main remained 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. No release or production changes. Crossfire alone public per prior readback, private pilot off, Aztec parked. Next reconcile main and shared cache with Master Control for a single review candidate. Hosted CI, independent reviews, rollout verification and genuine signed-in gameplay remain separate gates.
+
+## 28 December 2026 · Same-member personal best after replay
+
+Detached fix 56220ea450115e9d6eceb23c2484f47b2c0aeca0 after 5f76f3c95e3f6e3b06ad4934302f500e9e27d901. At 23:07 GMT main remained 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Stale private reads could lower a confirmed best or block the automatic improvement after an accepted finish. 17 regressions reproduced with the parent panel. All 20 new and 161 affected offline tests passed on the fix. No extra requests, submission or access changes. The previous live readback has only Crossfire public. Keep the pilot off and Aztec parked. Next coordinate the cumulative candidate with Master Control after fresh main and cache reconciliation. Hosted checks, independent reviews, deployment checks and genuine signed-in acceptance remain separate.
+
+## 28 December 2026 · Dropzone and Paradroid browser cache candidate
+
+Detached Arena candidate 59ca42d728dec8cc654489a9fbdc7bb539e75fe4 on 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. The replay and automatic refresh fixes now share revision 20261228_arena_replay_v1 and provisional worker code cache v371. Offline checks passed 40/40. A local worker simulation verified five fresh loads and ten cache hits. No branch movement, deployment, score writes, pilot or access changes. Crossfire alone is public per the 21:58 GMT aggregate. Aztec remains deferred. Next compare fresh main and the worker version before coordinating a review branch with Master Control. Full CI, independent reviews, deployment verification and genuine signed-in per-game acceptance remain outstanding.
+
+## 28 December 2026 · Dropzone and Paradroid recovery of expired result reads
+
+Detached fix 33ddb76a40e0ca4dd5b55df0946f3e94ae1336da, after 775ea0797bc91fb0d14a6955bd6a9dd7643686a0 on 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. One retry for a timed-out post-acceptance read. 38 new offline cases, 358 affected checks and a separate two-game original Dropzone cartridge run passed with isolated responses. The 20:59 GMT aggregate confirmed only Crossfire publicly enabled and no pilot. No production changes. Next reconcile the cumulative Arena module and worker cache versions with fresh main before independent review through Master Control. No authenticated acceptance implied.
+
+## 28 December 2026 · Dropzone and Paradroid replay refresh
+
+Isolated Arena integration of 759a1b9b79350a65ed97e7aa42019ed01bee7272 with 5a2d240191a5d82707c1c544f6ac9bc7f477ad77. Source and test content identical to the detached fix. 206/206 related offline checks and the separate delayed-acknowledgement two-game Dropzone cartridge probe passed. Reads already timed out before FIRE still need recovery. Next cover recovery of missed refreshes without submitting a score again. No active pilot or production change. Public scoring still requires the full per-game gates.
+
+## 28 December 2026 · Paradroid automatic refresh during rapid FIRE replay
+
+Detached Arena fix 2c6630d11530c64738281ac9b7a105ab5a6920ea follows 696facc65fbe9fefaf19bb4d04361167e5b6512c on 9695a367592efac3600aee3a9d11aad3e929437a. Nine mounted cases and 228 related checks passed offline. Only Crossfire was publicly enabled at the 19:03 GMT aggregate read. Dropzone and Paradroid remain disabled. No pilot, release, real account play or production writes. Next check Dropzone's own host for the same interruption at the restart legend. Preserve the separate manual evidence and parked Aztec work.
+
+## 28 December 2026 · Arena repeat-play receipt qualification, offline only
+
+On 9695a367592efac3600aee3a9d11aad3e929437a, detached change 384f6ace4b9b03fc5fae660f22caad1cce0ed4f7 separates a previous ranked receipt from a later local game during a delayed personal-best refresh. 137 selected UI and controller cases and 2 cartridge integrations passed offline. The strengthened mounted Dropzone assertion also passed separately. No release, pilot, flags, score writes or registration changes. Only Crossfire public. Keep Aztec parked. Next cover the delayed private response across a mounted Paradroid briefing and FIRE replay. Preserve all release and genuine acceptance gates.
+
+## 29 December 2026 · Ratings #3490 on the R511 release
+
+#3495 merged at 13:06:52 GMT while #3490 was still qualifying. The 8e73b484e9 squash tree matches dbb4d1675e exactly. R511 passed all ten workflows after retrying the failed browser jobs in 52520751141. The 320 × 568 inventory and both quest journal profiles passed on retry. R510 completed 5/5 post-deployment workflows.
+
+Retain all 17 non-document files from 276bd490f6 including the three-member threshold and v374 cache and test. Combine both histories on the existing ratings branch. Confirm R511 deployment and post-deployment results, independent reviews, open threads and all checks on the combined revision before protected release. Keep the game closed and #3496 paused. No member data changes.
+
+## 29 December 2026 · Ratings #3490 after R510
+
+Joe chose #3494 before ratings. #3493 completed 10/10 postpush. R510 #3494 passed all ten workflows and both independent reviews. Squash 703d978bd598636e84a06996b3b788e030185b9d matched the reviewed content of all 14 changed files. Pages 162477587263 confirmed the served commit and production smoke 162477608486 confirmed V10.42 r510 / 20261229r510 and closed member access at 12:11 GMT. Confirm all five postpush workflows before releasing ratings.
+
+Preserve R510 and both histories. Retain the 17 non-document paths from 08968113eb, including the three-vote ranking minimum, public-code v374 and paired assertion. Require checks and reviews against the integrated revision before protected release. R511 #3495 remains a separate draft after ratings. £0.
+
+## 29 December 2026 · #3490 reconciliation on published cabinet batch 2
+
+Cabinet #3493 protected squash c9f1ef9d6c9d5b63b7a916802c7fa4e62d082629 on R509, with exact Pages and published cabinet coverage reported at 11:40 GMT. All 20 local readers published; 8/10 push workflows observed successful, remaining Dungeon Full 52510575407 and Lighthouse 52510575530 not yet accepted. Candidate retains all current main runtime and test changes including R508 shop timing, original 19-path community scope, three-vote chart threshold, public-code v374 and matching exact Arena test assertion. Require predecessor acceptance, fresh exact-head checks, independent code/security and readiness reviews, protected expected-head squash and published verification. £0.
+
+## 29 December 2026 · #3489 live acceptance / #3490 integration
+
+Cabinet #3489 protected squash `f55acfc58a13a8e06c0abe5e1fedf868fdb23747` at 05:53:38 GMT. Exact Pages job 162286191342 verified at 05:56:30; live published cabinet job 162306176949 passed 448 selections across three layouts and all six keyboard sizes. [Cabinet owner smoke receipt](https://github.com/joepentony-dot/ccgamer_website_new/pull/3489#issuecomment-8177121522) records real public Pitfall and Uridium gameplay, all 18 exact-edition source labels, 430 not tracked; no ranked writes or physical handset claim. All nine postpush workflows now successful, including the targeted failed Dungeon qualification retry 52459956935. Do not repeat completed work. #3490 is reconciled on that accepted main, preserving all intervening source and documentation; public-code v372 and the matching Arena assertion advance together. Original 19-path scope, three-vote ranking, no data migration or permission changes. Fresh exact-head CI, independent code/security reviews and readiness remain mandatory; no production merge or live community claim yet. £0.
+
+## 29 December 2026 · R511 #3495 seeded gallery check
+
+Both independent reviews cleared on 8966304e34. R485 expected Rune Mine on the third floor 15 seed for every run. Keep that assertion for pre-Maw saves, add separate new-run expectations including Iron Maw, and retain legacy schedules. No runtime changes. Local R485 passed 46 worlds, 294 units, 120 layout cases and 560 timing states. Global activation, Echo and Flame, Prism survey, Aegis and Gloom passed. The wider 16-seed audit covered 240 floors, 640 galleries and all 15 mechanisms. No observed placement failures or blocked adjacent squares among 1,186 friendly placements. Repeat reviews and main-based qualification.
+
+## 29 December 2026 · R510 verified and R511 #3495 integration
+
+R510 #3494 on #3493 passed 22 checks, 10 workflows, independent code and security reviews on f39751ca39 and all 10 predecessor workflows. Squash 703d978bd598636e84a06996b3b788e030185b9d matches reviewed tree 17eef4c58e5a00421abfe520a8e832236324fc70. Pages 162477587263 and production smoke 162477608486 verified V10.42 r510 / 20261229r510 with access closed at 12:11 GMT. The revised Alchemist test waits for the reopened panel scale to settle and passed on the final candidate. No voiceover added. Check postpush before moving #3495 out of draft.
+
+Preserve both parents and the latest shared release notes. All eleven R511 game and test paths had identical predecessor blobs on 1834155e9f and live R510. Apply only the reviewed Iron Maw changes from 694f4c3313 to the verified tree. Local merged checkout passed R36, R51, R195, Stage 7, R491 HUD, R486 (72 rendering cases), R505 and R464. Owner authorised #3495 reviews and a guarded release after clearance. Require renewed reviews, full main-based qualification, fresh shared release slot and live verification. Keep member gate closed, £0 and no itch changes.
+
+## 29 December 2026 · R511 Iron Maw (development only)
+
+R509 #3492 verified with all five push workflows green and access closed. R510 #3494 at 1834155e9f passed independent code, security and readiness reviews. Its first focused Chromium job lost the page context during quest training launch on both views at R492 line 209. A retry was already active. Check current results and reconcile with the accepted main and Master Control before release. Keep #3493's slot, #3490 and any intervening work intact.
+
+Branch dungeon/r511-iron-maw starts at that R510 commit. New local campaign floor 15 has a one-in-four seed bucket for the Iron Maw instead of the fourth repeat gallery. Each group of three plates arms on entry, bites at the two ends then the centre with independent 1250 ms warnings, and needs a fresh step after recovery. Retain ordinary damage, clear paths, floor budgets, previous saves and daily schedules. No additional media, audio, public access or distribution changes.
+
+See docs/ai-work/dungeon-carnage-runtime.md for the branched changes and local evidence. R511 remains unmerged and needs its own review and qualification.
+
+## 29 December 2026 · R510 #3494 merchant integration
+
+79d828d742 passed both reviews and visual baseline. Both Node suites then reached the Stage 7 merchant harness, which extracts the shop loop outside its viewport and omitted the new hint list. Supply actual viewport inputs. Check 96 combinations across four identities, visibility, active state, distances 1–3 and both shop sources, including adjacent Trade or Brew, discovery, no overhead badges and both boot marks. Stage 7 and R195 pass locally. No runtime changes.
+
+Additional assisted local coverage on this renderer found 39 interactions covering all seven speakers across floors 2–15 without missing portraits, horizontal overflow or gold changes on exit. In 16 seeds across 240 composed floors all 1,186 friendly placements had an adjacent walkable square, with no gallery cell overlap. 640 galleries across 14 mechanisms, no audited placement failures. This checks adjacency, not full path completion. Renew reviews and qualification.
+
+## 29 December 2026 · R510 #3494 merchant presentation
+
+Both CI suites on 14f851a9de stopped in R195. Its old assertion required the dollar sign, information glyph and other badges at face height. Replaced that assertion with checks for both boot marks, clear central and upper sprite regions, no arc or text, the adjacent hint owner and existing proximity restriction. R195 passed locally with unchanged gear, quality, motion, shadow, context and large-label checks. Renew reviews and CI before release.
+
+## 29 December 2026 · R510 #3494 split-screen check
+
+Both hosted Node jobs at 100b116a8a stopped at the same R29 renderer guard. Keep the existing standalone priorMobileLabels declaration and allocate NPC prompts separately per viewport. No guard or runtime behaviour changes. R29, R189 label isolation, R286 render order and R295 scout motion passed locally. Renew both reviews, full qualification and release checks.
+
+## 29 December 2026 · R510 friendly characters and conversations
+
+R508 #3491 postpush passed after a failed-job rerun of Chromium 4 (Solo startup). R509 #3492 corrected a release note that the changelog test parsed as a month. Head da55fbe516ab3c4a6d2c4e77d52e639c602f4397 passed code, security, ready review and hosted checks. Squash 61bb7964727ef51901cb99d2ceb65ce137d4b379 matches reviewed tree fa5e19ba34771d29d6176180c2349b2219ef4cee. Pages and production smoke 162422652207 / 162422652101 verified V10.42 r509 and closed access. Check postpush before the next merge.
+
+Owner approved R510 review and protected release after clearance. Replace face-covering NPC badges with boot-level marks and camera-local movement prompts. Use cropped copies of original actor frames for quest, resident and instructor dialogue. Correct journal instructions and use inventory display tier in reward previews. No audio additions or changes to trading, quest rules, rewards, saves or public access.
+
+Local Node R415, R487, R491 quest suite, R499 jacket, R68 voice, R36, R51 and release ownership passed. Chromium 140 R492 desktop and mobile quest checks and five-size briefings passed (one parallel browser lost a startup promise, clean isolated rerun). R508 mobile shopping passed. Assisted touch checks covered four approaches, decline, native scrolling and accepting a campaign item quest. Partial checkout with mocked services, no physical phone. Require fresh main, Master Control coordination, independent reviews, complete CI, deployed identity and postpush verification. No spend or itch changes.
+
+## 29 December 2026 · #3493 integration on R509
+
+The base advanced to #3492 at 61bb7964727ef51901cb99d2ceb65ce137d4b379. Preserved the two shared logs and the entire R509 runtime. All other batch files match f2230ebdb8676742a72f034ee54d8183aa76e3fe, including the R508 shop test correction. Cabinet job 162413547001 passed all three 448-selection profiles and six keyboard sizes on that earlier head. Require fresh hosted checks, reviews, protected merge and public verification on the integrated head. Master Control coordinates #3493 ahead of the ratings cache reconciliation.
+
+## 29 December 2026 · Cabinet #3493 browser test correction
+
+Original dcb5cd5e85 passed 15/16 workflows, cabinet coverage at all three sizes, code, security and renewed review. Dungeon browser group 6 twice failed the Alchemist button geometry assertion after reopening. The test now waits for the existing panel animation to finish, preserving every assertion. The amended R508 test passed locally. All score code, gameplay, media and cache pins are unchanged from that candidate. Require fresh checks and reviews before Master Control releases the batch at £0.
+
+## 29 December 2026 · Cabinet score batch 2 awaiting release
+
+Bomb Jack and Radar Rat Race add two first-round local score displays to the 18 published with #3489. Branch development/cabinet-native-scores-batch2-20261229 starts on R508 e35077c928b343429d51a242443c93b3a1e5a99a. Both native replays, all six focused Chromium profiles and 42 score tests passed. See docs/ai-work/cabinet-native-score-readers-2026-12-28.md. Master Control coordinates the approved £0 release after both reviews, hosted checks and predecessor verification. Keep the cache and its test aligned with the actual release order. This draft proposes v373 with #3490 targeting v372.
+
+## 29 December 2026 · R509 #3492 training event regression
+
+On 50871662e3 the code, security and ready reviews cleared. Both Node jobs stopped at R415 line 141, which required the retired two-flag AND expression. Reproduced locally, then tested the actual room-event countdown under all eight combinations of run, world and host markers. R415 passed including 180 generated-floor contracts, resident, inventory and dialogue checks. R492 late events passed all event bands. No runtime changes. Fresh reviews and hosted qualification required before the approved protected release.
+
+## 29 December 2026 · R509 campaign integration after #3491
+
+R508 #3491 squash e35077c928 on f55acfc58a, 9/9 workflows, 21/21 checks, both independent reviews and renewed ready review clean. Exact reviewed tree a6281fbd63de9e917fefde1570dbc3b083243144. Pages 162373555765 and production smoke 162373556445 verified V10.42 r508 / 20261229r508 and closed access at 09:01 GMT. Hosted browser job 162365291426 confirmed scrolling, paging, practice trades and Alchemist at five phone sizes. Full postpush qualification still running at integration.
+
+Integrate R507 fa0e6d2d8d into verified R508 on the same branch. Preserve R508 shop layout, controls and feedback. Its single stock scroller supersedes the experimental modal scroller. Adapt the R494 tests to check both ordinary merchant and Alchemist after rotation with balances intact. Preserve R507 campaign work and both histories. Advance both entries, bootstrap and version together. Local play exposed repeated net errors from the Gilded Elf. Restore the existing seeded encounter to local campaigns with protected training, daily and checkpoint boundaries, retain hit cooldown and payout rules and use the reachable reward owner.
+
+Node checks covered galleries, room events, supply paths, loot, elf, shop, minibosses, art, voices, training routes, both release identities and bootstrap. Local Chromium 140 passed R494 on two phones and R508 on five sizes. Assisted local checks on the candidate runtime also captured the elf with 11 distinct safe coins, one score credit on a repeated pickup, plus a floor 14 alarm, saved run flag and once-only recovery potion. Partial local checkout with service mocks and omitted media, no physical handset. Owner approved R509 review and protected release after R508, fresh main and full clearance. Coordinate with Master Control, verify deployment and postpush. Keep public access closed, no itch or spend.
+
+## 29 December 2026 · R508 mobile shop and scrolling
+
+Owner authorised the mobile shop PR, standard code/security reviews and refresh, then protected release only once cleared with Master Control at £0. Branch dungeon/r508-mobile-shop on f55acfc58a13a8e06c0abe5e1fedf868fdb23747 (#3489, 9/9 postpush). #3488 R506 merged 6ffbcc6687. Reserve R507 for the separate campaign-room branch. Carry its independent work forward when integrating, preserving the newest build identity. Keep access closed.
+
+Reproduced 6px stock height for the Supply Desk and Alchemist at 844×390. Keep the portrait, merchant, wallet, Leave Shop and transaction results above one touch list. Trading help follows stock. Add sticky sections, a proportional scroll indicator, page buttons, reachable training and distillation actions, safe-area spacing and 44px controls. No pricing, save or inventory rules changed.
+
+Local checks passed in Chromium 140 with a local executable and fonts. Node shop feedback contract and R55 desktop browser test (executable path only), R508 mobile shop browser test on the canonical route (844×390, 390×844, 320×568, 568×320, 768×354), three real practice trades, native touch scroll on two Alchemist sizes, section changes, paging, reopening and blocked transaction feedback. Shop scroll heights 276, 718, 442, 206 and 240px respectively. JS syntax and git diff --check passed. No physical device or production writes. Require fresh hosted qualification, independent reviews including ready review, current base, coordinated squash and published verification.
+
+## 29 December 2026 · R507 campaign qualification before #3491
+
+On 42df0c04a7, the Alarm Conduit displaced all three R505 variations on floor 14. Preserve the earlier roll in three seed buckets and use the fourth for the alarm only on new non-daily campaigns. Original, R505, checkpoint, daily and practice cases covered. Extended composed-floor coverage and exact renderer rosters, supplied the actual playing and briefing inputs to the R69 fixture. Reproduced seven failures before repairs. Thirteen targeted Node suites passed across the initial and corrected runs, including 31 composed floors, 84 galleries, 14 types. Local Chromium on a temporary R508 shop fixture also checked a floor 14 checkpoint, safe potion pickup, no instant healing and no duplicate issue.
+
+#3491 ready review clear. Wait for verified R508 before integrating. Keep its single stock scroller, paging, trade feedback and build history. Reconcile the R507 merchant tests with that scroller. A local browser run exposed repeated Gilded Elf warnings from the retired net binding. Address separately without introducing tutorial spawns or changing rewards. No main push, publication, access change or spend.
+
+## 29 December 2026 · R507 owner-reported mobile merchant viewport (development only)
+
+Parent 808e28c49963a0766ce29c690638b455160d6722. Main observed f55acfc58a13a8e06c0abe5e1fedf868fdb23747; existing R507 work preserved, Master Control owns shared production slot. Owner screenshots showed the shop stock squeezed to a narrow strip by the non-shrinking header, instructions, wallet, feedback and notes in landscape. Mobile/short viewport shop now has one scroll owner (the modal), a compact sticky merchant header and Leave Shop, an explicit browse cue, readable bottom feedback, responsive 1/2 column stock, 44px transaction targets, and full trading notes in the same scroll flow; landscape prioritises stock over instructions and compacts the wallet. Opening a shop resets scroll, not transaction state; existing desktop rules and transaction owners remain unchanged. Native local Chromium ran an isolated representative HTML/CSS layout fixture (not the actual game) at 320x568, 390x844, 568x320, 844x390, 915x412 and 768x354: all six allowed CDP touch swipe, stock-button navigation and exit-button interaction with no nested stock clipping or horizontal overflow. Added actual runtime assertions to existing R494 browser test for training, rotation, ordinary shop and real alchemist; those hosted checks are not yet run. Changed game-core and amended browser-test syntax parsed in isolated V8; direct native checkout retry failed DNS. No pricing, inventory, campaign, access, cache token, workflow or schedule changes; no production merge, public unlock, itch or spend. Reconcile fresh main, verify the full actual mobile shop/browser matrix and acquire release approval after qualification.
+
+## 29 December 2026 · R507 Alarm Conduit Gallery (development only)
+
+Parent 2d895c68a93c87c2b7b4a392ec32c9c3069d3349. Main observed f55acfc58a13a8e06c0abe5e1fedf868fdb23747; Master Control retains shared release ownership. One distinct non-damage hazard candidate for floor 14 on new non-daily runs only: linked brass resonators with sequential reversible warning/active windows, safe cardinal network from existing gallery owner, shared floor alert +12 max 100 once per charge, no resource loss or direct spawn. Existing seeded saves and daily plans retain their original schedule; paused/dead/briefing/sanctuary/training contacts excluded. Persisted monotonic cycle ledger prevents duplicate same-charge/replayed contacts in simulated restore. Original renderer path with fixed cues and reduced motion. Existing triggered-gallery source contract plus new alarm checks passed 954 assertions in isolated V8 using strict assertion adapter; syntax parsed; generation layout tested directly, not full seeded campaign generation. Native checkout remains DNS-blocked; native Node/Chromium, real save/load, actual floor generation, visual review, release qualification and owner approval outstanding. New distinct trap candidate, not live or accepted. No merge, public gate change, itch or spend. Continue existing branch; reconcile shared register with main and qualify with Master Control.
+
+## 29 December 2026 · R507 Lost Apothecary's Cache (development only)
+
+Parent da325e316306a4e1c86e79bd4e57fe75d77aed9d. Main observed f55acfc58a13a8e06c0abe5e1fedf868fdb23747 (#3489 cabinet batch merged); #3490 remains open, Master Control owns shared release slot. New real recovery room event on floors 13–15, only when the existing late event cannot act and a living survivor is at or below half health without a carried potion. One ordinary potion pickup in a previously visited reachable non-hazard room, using the same three-room bounded path owner as the existing ammo cache; no direct healing or inventory grant. Existing late events retain priority. Host issuance flag plus fixed item ID prevent repeated issuance in the active floor state; actual save/reload persistence, collection and browser qualification still require native verification. Source-derived existing and new room-event contract passed 1237 assertions in isolated V8 with a strict assertion adapter; baseline failed at new cache expectation; full game-play syntax parsed. Native checkout retry still DNS-blocked. No new trap type counted; one new room event candidate, no PR, version/cache bump, production release, public activation, itch or spend. Reconcile shared continuation notes with fresh main before qualification; preserve all earlier R507 changes. Next distinct campaign hazards and native qualification.
+
+## 29 December 2026 · R507 tutorial campaign-event isolation (development only)
+
+On c3f93df4d23c423c950de8942d92f6d2292d59d5. Source-driven reproduction showed MONSTER NEST AWAKENS when only tutorialSandbox is set, because the early event gate required both run and world flags and the later guard covered only late events. Freeze every campaign event band whenever any training ownership marker is present (run tutorialSandbox, world r413Training, host trainingFixture). Preserve normal campaign cadence and objective locks. Extended the existing room-event contract with 32 marker/event-band cases, asserting unchanged timers, alert, enemies, nests, loot, health, armour and light; corrected obsolete expectations that training could produce the fallback event. Baseline failed the new assertion; isolated V8 execution of the amended source-driven room-event suite passed 1041 assertions using a strict assertion adapter; complete game-play syntax parsed. This is simulated partial-marker coverage, not evidence of a real transition defect or native browser acceptance. Checkout remains DNS-blocked; native Node and Chromium outstanding. No new trap counted, no deployment, no gate change, no itch, £0. Next mechanically distinct campaign hazards and qualification of the existing R507 work; Master Control retains production coordination.
+
+## 29 December 2026 · R507 protected trap contacts and patrol roster (development only)
+
+On existing R507 successor 5f58f563052ba1d161db26f7ca688369631c8dc9. Reproduced ambient Patrol Shift selecting protected arena ID zero, saved sigil defenders, named champions, Death Stalker and passive actors despite the reverse event excluding them; resource traps inconsistent about paused/briefing protection. Both patrol events share the ordinary-enemy predicate. Gloom Prism and Siphon Grate use the Aegis playing/living/sanctuary/briefing guard before consuming a charge; normal contact and same-charge deduplication preserved. Added assertions to existing room-event, Gloom and triggered-gallery contracts. Baseline failed new room and resource checks; isolated V8 passed 743 room-event assertions and 72 targeted contact assertions with simulated hazard state, plus full game-play syntax parse. Native Node/Chromium and full modified gallery suites remain unrun due to checkout DNS failure. No new trap type counted, no release, no gate change, no itch, £0. Next native qualification and mechanically distinct campaign hazards; preserve R507 event work and Master Control ownership.
+
+## 29 December 2026 · R507 late-floor room events (development only)
+
+Base 6ffbcc6687454f2e3e5e465bed829871cd02fe19, R506 #3488 merged 02:09:28 GMT. Master Control reports production acceptance; no postpush rerun. New bounded distant ordinary patrol dispersal on floors 13–15, using existing search-to-idle AI ownership. No live chase or authored defenders, nearby threats or resource changes. Emergency ammo can try up to three visited eligible rooms if the first is unreachable; exactly one cache at most, canonical reachable loot owner retained. Existing event cadence, protected objective locks, course and campaign gates unchanged. Both amended source-driven suites failed on baseline at the new assertions and passed in isolated V8 (761 assertions total); full game-play syntax parsed. No native Node/browser qualification or release; direct checkout DNS unavailable. New room-event behaviour, not a new trap count. Separate R507 development branch only; no PR, version/cache bump, public activation, itch or spend. Next native qualification and additional mechanically distinct trap work. Master Control retains shared production slot; no duplicate testing.
+
+## 29 December 2026 · Cabinet #3489 cache-pin correction (not live)
+
+The original candidate `4d8e040d748b3fbf42370fb194b9bf3f37cc2db0` passed the complete hosted Cabinet workflow 52422752336 / job 162162521761: 448 exact WebPs, all three 448-selection viewport profiles and all six real keyboard sizes. Independent code/security reviews 8170096229 and 8170115058 were clean. Shared Arena job 162162522649 failed only the final owner D64 import-chain assertion because it still pinned the previous v370 namespace; its preceding ten assertions passed. Advance this single test expectation to the already selected v371 (no production or other assertion changes); the exact targeted local import-chain test passed. Preserve all other healthy old-head workflows; refresh exact-head reviews and hosted qualification only for the corrected commit. No additional native exploration. Master Control remains sole release owner; £0.
+
+## 29 December 2026 · Cabinet native score batch (release candidate, not live)
+
+Owner explicitly prioritised one cumulative release at £0, with Master Control as sole release owner. Freeze exploratory reader expansion until the batch is verified live. Reuse development/cabinet-native-score-readers-20261228; exact native/source checkpoint `234dec129e1be308995341a41b568ac4583518e7` over accepted #3487 `5a2d240191a5d82707c1c544f6ac9bc7f477ad77` (5/5 postpush). Eighteen exact-selection readers (seventeen new plus Uridium retention); 38/38 local units and documented native and original focused Chromium results, including five formerly outstanding focuses, 15/15 profiles and 30/30 real keyboard size cases. See [native reader evidence](ai-work/cabinet-native-score-readers-2026-12-28.md). Advance only the public code cache to v371; no CSS, media, firmware, controls, access, score submission or rank changes. Keep 430 other selections untracked, the four Arena boards independent and FaceOff excluded. Only Uridium is currently live. Require existing fresh exact-head CI including the full 448-selection three-layout browser gate, independent code/security reviews and renewed ready review, accepted actual main, guarded owner-coordinated squash, exact Pages and published cabinet coverage plus live gameplay smoke. No repeated completed exploratory tests, separate qualification workflow, stale merge, physical-phone claim, or bypass. Preserve independent Dungeon #3488 work and serialize only production/cache slots.
+
+## 29 December 2026 · R506 #3488 Count Veyr browser coverage
+
+On 3ec0d4a580 the five original workflow failures cleared. The staged music request was aborted once. Local package verification, matching exploration.wav hashes, full PCM read and local Solo/Tutorial browser smoke passed. GitHub failed-job retry cleared the unchanged package gate. Both independent reviews clear on that commit. Chromium groups 3 and 5 still expected the old rendered name and playback of the retired spoken name. Reproduced both locally.
+
+Only test changes here. R166 asserts Count Veyr's vulnerable label and damage in normal, reduced and severe modes on both desktop and phone. R106 uses the actual voice director and the existing simulated audio environment. Require a single alert on the retained encounter key, cooldown, no speech and both original cue IDs intact. Keep 123 other owner recordings and 3 fallbacks, Level Up, opening welcome, Bronze Key and death checks. Both browser tests passed locally. Refresh independent reviews and require fresh full qualification, no conflicts and ready review before owner-authorised protected squash. Keep access closed and coordinate on fresh main. £0.
+
+## 29 December 2026 · R506 #3488 qualification repair
+
+Owner authorised both review requests and their refresh, then protected merge only after full clearance at £0. #3488 is draft on verified #3487. On 9fc42613a9 admin navigation and SEO both expected the former group label. Legacy voice and playlist checks expected the old title and filename rule. Reproduced all three locally. Update exact assertions including recognition of Veyr and both legacy filename variants. All six admin checks and both legacy Node tests passed. Arcade Quest browser job 162148448203 failed installing Playwright 1.55 on Ubuntu 26.04. Pin only that job to 24.04 as for Dungeon Chromium. Parsed workflow differs only in browser runs-on. Keep actual installation, tests, permissions and triggers intact. Refresh reviews and require all hosted checks plus readiness review, current main and Master Control coordination. Gate closed, no spend.
+
+## 29 December 2026 · R506 achievements, Count Veyr and mobile layout
+
+On dungeon/r506-training-directions after 83d1f85de0. R505 #3487 remains the released baseline. Restore Training Archive Graduate from confirmed local completion and award on guided graduation. Separate practice, run and floor progress. Correct live triggers and descriptions including melee, environmental defeats, wards, objectives, bounties, items and victories. Solo previously had a 4% vortex roll before room checks. Offer one purple spiral on the first safe floor from 3–5 with room for knockback, map guidance and an intact exit route. Keep seeded weekly selection. Use Dungeon Carnage in game and admin copy. Count Veyr replaces the old display name and uses an alert instead of stale voice clips. Preserve legacy identifiers, saves, paths, access and audio files. Separate the phone landscape controls, map and stats and retain readable alerts through rotation.
+
+Local checks across this change included node --check, 424 canonical Node contracts with repository workflow exclusions and individual reruns after dependency and assertion fixes, the route/access and R119–122 voice, sanctuary and Flask checks. R506 badges exercised 84/84 in isolation with mock profile sync. Chromium R491 full course passed 21 assisted objectives, 20 keyboard crossings and graduation. R490 assisted campaign completed 15 floors. R506 vortex passed eight generated seeds with assisted positioning and actual melee. R506 mobile reports passed 320×568, 390×844, 568×320 and 844×390, plus fullscreen probes including 780×360 and 915×412. No physical handset or live profile writes. A retired R29 Spy installer check outside the workflow remains incompatible with the baseline. No workflow exclusions changed.
+
+Coordinate with Master Control on fresh main before release. R506 still needs explicit approval, hosted qualification and independent code and security reviews. No deployment, access change, itch release or expenditure.
+
+## 29 December 2026 · R506 phone messages above the map
+
+On dungeon/r506-training-directions after b8148dbf8a. Reproduced the hidden quest banner at 390×844. Its parent is below the map. Show mobile quest completions and major reports, including score-halved respawns, in the fullscreen shell one level above the map (6 → 7 portrait and 17 → 18 landscape). Reserve the control area and pass touches through. Allow at least 10 seconds, paginate by whole lines and pause the quest clock during a major alert. Keep the desktop duration and original accessible notification rail. Same unreleased R506 cache token.
+
+Local node tests/browser/v10-42-r506-mobile-reports.mjs passed at 390×844, 320×568, 844×390 and 568×320 in Chromium with local service mocks, including a real campaign penalty and respawn with assisted damage, layer hit tests, pause, final page, resumption and cleanup. R492 quest journal passed desktop and CCG_MOBILE=1. R491 full course passed 21 assisted objectives and 20 keyboard crossings. Node R491 quest contracts, retained toast, mobile notifications, R93/R95, R506 routes and four site route/access checks passed. Hosted qualification, independent reviews and explicit release approval pending. No production, access or spend change.
+
+## 28 December 2026 · R506 training directions on verified R505
+
+R505 #3487 merged at 5a2d240191a5d82707c1c544f6ac9bc7f477ad77 on #3486. 22/22 checks and 10/10 workflows, code, security and ready reviews clear. Exact merged tree f5da60adc0333ac808dad55cfe62c19d3f516284. Pages job 161985768261 and smoke 161985768259 verified the deployment and closed access. All six postpush workflows and 16 checks passed. Do not repeat that release.
+
+R506 reproduced a stationary Lesson 14 at the Sanctuary threshold, player (25,14) and Scout (24,14). Keep the existing 12-cell escort and require the Scout itself to enter. Direct players farther inside at that point. Reuse the safe doorway path rendering for gold task arrows to the Scout and Sanctuary, cracked wall, Bronze Key and chest, active Alchemy shrines and Alchemist. Keep green exit arrows, other lessons and campaign rules unchanged. Both entries, bootstrap and version target V10.42 r506 / 20261228r506.
+
+Local Node passed R506 training routes, R348, R415, R451–453, R491 escort integrity, all three R504 movement contracts, R93 and four route/access contracts. Chromium passed v10-42-r506-touch-guidance.mjs using only touch controls after lesson selection at 320×568 and 390×844, including key pickup/spend, escort threshold, 0–3 Essence, distillation and three next doors. R491 full course passed 21 assisted objectives and 20 keyboard transitions. R490 assisted campaign completed all 15 floors. R495 hazard recovery, R498 puzzle retries and Sanctuary recovery passed at both phone sizes. Hosted qualification, independent reviews and explicit release approval still required. Coordinate with Master Control on current main. No access change, itch release or spend.
+
+## 28 December 2026 · R505 inventory order and Alchemist directions
+
+Local Node qualification on 49f22edb49 caught the existing Warden interface contract. Restore compactInventory before any Inventory rendering, including the new saved-point action. The unchanged v10-42-warden-interface-consistency-contract.mjs now passes. A 390×844 Chromium touch traversal verified the Bronze Key pickup and spend, three shrine awards, Alchemist distillation and both doorway routes. Clarify shrine and Alchemist offsets in the HUD with distances. Assisted campaign cleared all 15 floors and the desktop and compact census covered 30 generated worlds on 49f22edb49. Repeat qualification and independent reviews on this correction. Master Control holds the merge through predecessor acceptance. £0.
+
+## 28 December 2026 · R505 training continuity on #3486
+
+#3486 merged at 7c8e790ffa. Pages 161948715832 served the repair and published rerun 161952113495 passed all 448 selections on three layouts and keyboard travel in both orientations. Reconciled #3487 at 94e5bf8681 with this base. Added four staggered crossbow lanes, a required Bronze Key and locked chest, and real shrine awards from an empty Vessel before distilling a Ward-Break Charge. Reduced practice Guardian HP to 8 and exit practice to 6. Marked safe routes to each next door, suppressed the practice greeting and provided Inventory and Pause access to deferred upgrade choices. Count Loadula now takes blade and projectile hits through the existing damage owner after ward break, including during movement stun. Practice actors cannot occupy the same tile.
+
+Local Chromium passed v10-42-r491-full-course.mjs (21 assisted objectives, 20 keyboard crossings, arrow paths, key spending, Essence, actual blade then point-blank fire, both Guardian HP checks and no page errors), R495 at 320 and 390 and R52 saved upgrades at 390 and desktop. R170 voice routing and the twelve PR site contracts passed. Require renewed hosted checks and independent reviews, accepted predecessor and fresh main before squash. Keep public access closed. No external distribution or expenditure.
+
+## 28 December 2026 · R505 gallery regression coverage
+
+Local full contracts on #3487 at 9686e03df9 exposed two old assumptions. R485 and its R353 importer expected the legacy fourth gallery even for new campaigns. R53 required a call without run state. Preserve the exact legacy roster and independently pin all twelve seed/floor expectations for new games. Reject an omitted run, stale planner or discarded obstacle set. Local R485 passed 43 generated worlds, 120 layout cases, 560 state cases and 24 frames. R53 passed. No game or workflow changes in this correction. Local Chromium assisted campaign completed 15/15 with all three keys. Desktop and compact census passed 30 worlds, 1,837 items, 1,256 doors and 80 galleries. Mobile control remap, disconnect, puzzle retries and Sanctuary recovery passed. Full requalification and refreshed independent reviews required, with #3486 verified live first. £0.
+
+## 28 December 2026 · R505 campaign integration after #3485
+
+Integrated five preserved commits through 306d409fa3 with main 9695a36759. Reconciled the continuation log and retained the five original source/test blobs. Updated both game entries, bootstrap and version metadata to V10.42 r505 / 20261228r505. Added v10-42-r505-supply-paths.mjs to cover the actual game path search, doors, hazards, NPCs, occupied loot and a second living or fallen player. Node passed eight supply cases, late room events, gallery mix and version checks. Route and protected play, member and tester gates passed. Local Chromium v10-42-r491-full-course.mjs passed 21 assisted objectives, 20 keyboard door crossings and completion with zero page errors. Independent reviews, full hosted qualification, fresh main and verification of the separate #3486 landscape repair are required before the owner-authorised merge. Keep public gate closed. No itch release or spend.
+
+## 28 December 2026 · R505 ambient patrol and reachable supply isolation
+
+Parent `0b5a5639aaa1e18669c5d3df4052ed731078df91`. Main observed `4e70a385442313e83e96f041766a4d2e713cf754`; compare found four main commits after cabinet, no Dungeon source overlap, shared continuation reconciliation pending. Patrol shift now affects at most four living idle ordinary generated enemies or ordinary generator spawns, not named/scripted encounters. Emergency ammo chooses only visited ordinary non-hazard/non-Sanctuary/non-Sigil/non-exit rooms; canonical reachable loot search must return a tile in that same room for a living player. No eligible location means no cache. Existing timing, alert and reward values retained. Actual-source isolated V8 amended room-event suite passed 691 assertions, original failed the amended contract; full gameplay syntax parsed. Reachability dependency isolated in event tests; native path/browser qualification remains necessary. Direct checkout DNS failed; no hosted rerun, PR, release, version or gate change. No new mechanism count claimed. Inventory canonical base caps confirmed 10 potions, 10 teleports, 5 torches plus sacks; no redundant change. £0.
+
+## 28 December 2026 · R505 deterministic late-gallery replay variety
+
+Existing R505 parent `e556831902f462df1e388303415a2e32d5f15fec`; current main observed `4e70a385442313e83e96f041766a4d2e713cf754`. The current campaign used the same gallery type schedule for every seed. New non-daily campaigns now choose one repeat gallery on each of floors 12–15 using a seed-derived hash, without drawing another PRNG value. Retain the existing four-gallery budget, crossbow and signature late gallery; reuse existing fully authored mechanics and the same placement safety owner. Legacy checkpoints without the new run flag and daily challenges retain their original schedule; the flag is persisted by the existing checkpoint clone. No new mechanical trap type claimed. Actual config/world/progression/systems paired isolated V8 generation: 32 late-floor pairs, 208 checks, 21 schedule differences, no failures; the added repository regression executed in isolated V8 (241 assertions), including saved/daily controls. No native Node/Chromium, full installed-runtime census, physical input or release qualification claimed. Branch only, no PR, version, public gate or spending change. Fresh-main integration and independent review remain outstanding; Master Control owns production. £0.
+
+## 28 December 2026 · R505 ambient nest event isolation
+
+Existing R505 branch parent `e859980fcf4163aa1ef5aace057f8f2bf4667183`. Actual source reproduced the legacy ambient wake selecting a scripted nest instead of the only eligible ordinary nest. Restrict wake to living, powered ordinary gen IDs outside the Sigil room with finite positive cooldown. Preserve event cadence and legitimate wake, leave dead, unpowered, already-due and scripted nests untouched. Modified canonical late-room-events suite passed 644/644 assertions in isolated V8 (old source failed new mixed-nest assertion); full game-play.js syntax parsed. No native Node/Chromium qualification, new event count, release approval, PR, cache or public access change. Current main observed 21e4bb257f51515169c95f0c4f4f583491d23a55; Master Control coordinates production. Next assess meaningful trap variation, cumulative targets and native qualification on fresh main. £0.
+
+## 28 December 2026 · R505 arena isolation and late-floor restorative event
+
+Parent `3c212fec4f4c48985289eebd89e87ac4cfa1ecd7` on the existing independent Dungeon branch. Current main observed `21e4bb257f51515169c95f0c4f4f583491d23a55`, three commits ahead of the cabinet base; no Dungeon source overlap, shared continuation document needs reconciliation later. Owner reports R504 fully live and 5/5, cabinet published 448x3 and publishing runner repair under Master Control; no duplicated postpush checks or competing release.
+
+Extend sealed event suspension to active two-wave arenas; cleared and untriggered arenas do not retain the lock. Add Restorative Draft on floors 13–15 only when the existing ember event cannot extend an active flame: one HP per living wounded player with valid integer health/cap, no revive, over-heal, potion use or gear changes. Ember takes priority; ordinary early-floor behavior retained. Actual-source isolated V8 suite: previous code fails new arena assertion, modified code passes 634/634 assertions, 40 sealed lock/resume cases and nine late-floor/roll cases plus boundary, invalid health, multiplayer, resource and protected scenarios. Full gameplay body syntax parsed. Native Node/Chromium, additional trap variety, cumulative acceptance audit, fresh-main integration and review still outstanding. No new trap count, version bump, PR, release or access change. £0.
+
+## 28 December 2026 · R505 campaign room-event isolation
+
+Base is merged cabinet #3481 `7d9fb99d02234a29755da31f1c2baa4d290803ab` (tree `de0bdd4da9ee139ad023337539f44fae37489158`) on complete R504 #3480. Interactive Master Control owns cabinet deployment/postpush and shared release slot through 14:00 GMT or handoff. Do not duplicate those checks or release work. New independent Dungeon candidate only; no release approval, version bump, access changes or new PR. R504 already includes the Sanctuary startup notification test correction, so do not repeat it.
+
+See [Dungeon runtime](ai-work/dungeon-carnage-runtime.md). Campaign event clock isolation implemented; 434 isolated assertions passed. No production action.
+
+## 28 December 2026 · Isolate the published header during mobile play
+
+Pages 161907785531 verified #3485 at 9695a36759. Published job 161909589680 verified 448 files, desktop and portrait, then failed at 844×390. Reproduced locally in Chromium with published HTML and pinned styles. The injected .ccg-header-actions sat over the canvas. Hide its header only while coarse-pointer mobile play owns the screen. Check header suppression at all six sizes, restore on exit and preserve the actual swipe threshold, timeout and matrix RETURN. Model the missing header in the checkout fixture only. CSS v3 / public cache v370. Local focused Chromium against the published shell with the proposed stylesheet passed all six sizes, and node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11. Full CI, independent reviews, current main and published qualification required before clearing the release queue. Keep R505 separate, gates closed and £0.
+
+## 28 December 2026 · Landscape swipe follow-up after #3482
+
+#3482 merged 4e70a385442313e83e96f041766a4d2e713cf754, 22/22 workflows, 54/54 checks and three independent review results clear. Prior six real gestures passed in 161807913793. Job 161847543006 received the prior stylesheet before Pages verified this SHA at 15:54:21 GMT. Published 161849282870 and diagnostic retry 161852936695 verified all 448 files, desktop, portrait and the first three touch sizes, then timed out waiting for negative native scroll at 844×390. Do not retry unchanged. Post-deployment qualification remains blocked. No installed handset claim.
+
+Candidate to test the nested scrolling and resize handoff. During typing only, the bezel clips zoomed pixels without becoming a scroll container. Permit vertical native touch and pinch on the canvas. Confirm geometry and an actual stage hit after resetting the prompt position. Preserve the real touch input, existing 2500ms timeout, scroll threshold, fixed keyboard, geometry, RETURN and close checks. Print measured bounds and hit target on failure. Root cause not established yet. Cache v369 and keyboard CSS v2 must be reconciled against actual main before integration. No server, media, scoring, input binding or workflow changes.
+
+Node 24.24.0 with filesystem-only permissions, no fetch. 11/11 high-score-arena-owner-d64-boot checks passed. Service worker and browser script syntax passed. Hosted Chromium and independent code/security reviews, owner authority, current main, predecessor disposition and live qualification still required. No companion release or access grants. £0.
+
+## 28 December 2026 · Wide landscape phones
+
+Job 161804619647 on 2c28732138 passed 568×320 including actual travel and matrix RETURN. The 844×390 keyboard measured only 120.44px. Above 760px the desktop READY/WARP hint also enters the grid. While the virtual keyboard is open, exclude that duplicate help block from the reading layout and assert it occupies no space. Check restoration on close. All prior checks remain required.
+
+## 28 December 2026 · Keyboard beside the short landscape control row
+
+Job 161801281608 on 83f279b1df measured 209.21875px for the right panel at 568×320. Seven 24px rows, six gaps, header, padding and border need 225px. Keep all keys and game actions, letting the right column span both the action and picture tracks up to 375px tall. Keep the signed-off portrait and desktop layouts. Require the same browser checks and renewed reviews.
+
+## 28 December 2026 · Short landscape keyboard fit
+
+The 568×320 browser check in job 161797511840 caught the bottom row extending below the panel on e047affc21. Size the seven grid tracks from the space left by the header, keeping their 24px minimum and the panel scroll fallback. Reclaim vertical padding in short landscape only, respecting safe insets. Retain all portrait, landscape, fractional zoom, real pan, matrix RETURN and restore assertions. Requalify before release.
+
+## 28 December 2026 · Mobile keyboard integration after publishing recovery
+
+#3483 passed all eight push workflows including the actual Crossfire browser launch in job 161782584195. #3484 deployed as 21e4bb257f51515169c95f0c4f4f583491d23a55 with the exact served release verified in job 161788764240 and live navigation and short links both successful. #3482 retains the seven intended paths from 2b01636475, identical to the detached f189ea33fc tree before reconciliation. Preserve the two publishing workflow changes, publication log and generated sitemaps. Cache v367 → v368. Initial stacked checks and reviews passed. Require fresh full qualification, independent reviews, current main and coordinated protected release. No scoring, account or access changes. £0.
+
+## 28 December 2026 · Mobile text-adventure keyboard development
+
+Owner requested a movable C64 display for text adventures. Separate successor to cabinet #3481 at 04cabb2e49 on R504. With the on-screen keyboard open on coarse pointers, reserve space below the screen in portrait or beside it in landscape. Use native pan within the stage, keep the PAL ratio and optical zoom, start clipped views at the command line. Reuse the existing keyboard and normal controls on close. No code changes to input, game logic or score readers. Bump the stylesheet revision and public code cache to v368 with the exact-token test kept in sync. Node 24 passed 17/17 checks across ccg-c64-mobile-layout, ccg-c64-mobile-consolidation, ccg-c64-mobile-in-game-vault and high-score-arena-owner-d64-boot. Browser script syntax and extracted setup parse passed. Added Chromium layout, swipe, RETURN matrix and restoration coverage at six sizes to the cabinet suite. Browser result, independent reviews and hosted release checks still required. Local Chromium launcher has no executable. No release until #3481 live and verified and separate authority confirmed. Reconcile with actual main and latest cache before integration. Keep closed gates and £0.
+
+## 28 December 2026 · Corrective publishing runner gate after #3481
+
+#3481 live exact 7d9fb99d02234a29755da31f1c2baa4d290803ab (Pages job 161744736172); Reliable Games Publishing run 52300142276/job 161744737429 passed the 73-step authoritative rebuild and stopped before browser execution because Playwright 1.56.0 cannot install Chromium on ubuntu26.04-x64. No generated output commit or publishing-merge step executed. Owner approved a separately qualified corrective release. Pin the existing publishing job to Ubuntu 24.04 and its conditional browser step to Python 3.12, matching the already-qualified short-link browser workflow. Preserve the pinned Playwright, real changed-target verification and all publication guards. Publishing-workflow changes now also require a real Crossfire launch on the producer and its existing read-only PR browser gate, even if route data is unchanged. Local YAML parse, four Git trigger cases, three dispatch cases and one fail-closed browser command passed. The dispatch fixture stubs only test invocation, not Chromium; require real hosted proof plus review, current main, all unrelated #3481 postpush gates, guarded corrective merge, and successful new publishing run before clearing #3481's blocker and proceeding with #3482. No catalogue, cache, score access or deployment changes in this candidate. £0.
+
+## 28 December 2026 · #3481 qualification
+
+#3481 integrated R504 9a76236ac5 at 9f80572a2e. R504 passed 22 checks and both independent reviews plus ready review. Pages 161713215406 verified the exact deployment and smoke 161713215465 confirmed V10.42 r504 with the access gate closed. #3481 job 161714850475 verified 448 artwork selections on each of three browser profiles including Uridium restoration after rotation, 161714848325 verified the Sierra Crossfire route. Job 161714849262 passed 257/259 in its Supabase/Top Five group but the separate result-cache test expected the older Arena token on the two launch edges. Reproduced 33/35 locally and changed only these two expectations. Node 24 passed all 35 result-cache checks and three isolated negative controls each rejected a wrong version at the HTML, bootstrap or app layer. No runtime or score changes. Require fresh CI, independent code and security reviews, ready review, R504 postpush and current main before conditional release. Keep public and pilot restrictions unchanged.
+
+## 28 December 2026 · #3481 qualification
+
+Arena workflow 52273739474 stopped at the previous bootstrap pins on 8fbc24c252. Align the two changed entry point checks to 20261228_cabinet_scores_v1 and the code cache to v367. Keep the Arena and local D64 modules pinned to their respective original tokens. Node owner D64 boot suite passed 11/11. No game file, database or permission changes.
+
+## 28 December 2026 · #3481 qualification
+
+Owner approved standard reviews and conditional release only after #3480 deployment and full clearance. #3481 first pass 8fbc24c252 verified all 448 selections on each of three hosted profiles (job 161656792716). Independent review also found temporary hiding retired Uridium scores despite retaining the verified artwork. Local portrait → hidden for 325 ms → portrait reproduced 2 → 0 and now preserves both panels. Selection change and disposal cleared all. Bind to media and artwork lifetime, add browser rotation regression. Refresh independent reviews on integrated head. Preserve existing scores, private/pilot restrictions, £0 and closed Dungeon access.
+
+## 28 December 2026 · Cabinet score and launch candidate
+
+Launch routing and local, unranked Uridium display in arena/cabinet-scores-uridium-direct-launch off #3478. See emulator checkpoint. Keep #3480 first and rebase safely after deployment. No approval to publish or activate this successor.
+
+## 28 December 2026 · R504 connected course 21/21 browser pass
+
+#3480 c31442c7a8 passed the assisted native 21-room course including 20 keyboard crossings. An older broad startup test waited for the retired auto-transition popup. Replace that expectation with real doorway movement. Full fresh checks and reviews remain required, access closed.
+
+The 320-wide equipment check crossed by touch then could not see campaign Items. Use the existing session's real tap and require visible activated controls. Fresh browser validation pending.
+
+## 28 December 2026 · R504 HUD regression harness
+
+#3480 at 900517ccc5 cleared R415, 21 authored starts and R504 doorway checks. Full qualification stopped in R93 at a missing course helper. Import the real course HUD functions in the extracted test and check the directions in addition to existing standalone and campaign assertions. Native Node R93 passed locally. Hosted checks and reviews must follow this new head.
+
+## 28 December 2026 · R504 memory replay framing
+
+Owner reported pad 1 disappeared on reset. Reproduced the training camera pan at 640 and 720. Keep all five pads and replay rune framed. Pending fresh exact-head reviews and hosted course checks on #3480. Closed access retained.
+
+## 28 December 2026 · R504 connected tutorial candidate #3480
+
+Both checks on 6de6b4ab failed at the same R415 open-floor expectation. Reproduced and corrected the blade-only contract, verified both release routes locally and updated the guided browser regressions for physical crossings. Owner authorised reviews and conditional merge after full clearance. Hosted qualification, current reviews and closed-gate production proof pending. See runtime checkpoint.
+
+## 28 December 2026 · R504 Warden qualification dependency
+
+Draft #3480 at 7a0e229649c809a33f672a89addb1e191713a65a passed the earlier R133 gate but both native Node workflows stopped at the R362 Warden fixture: its extracted harness omitted the canonical baseWeapon constructor now used by the R504 loadout. Import the real constructor into that harness and add explicit equipped Pulse Blaster, unlocked firearm and full usable ammo assertions. Eight Warden/difficulty cases and 181 assertions passed in isolated V8 after reproducing the exact ReferenceError. Existing combat assertions retained. No runtime, Sanctuary test, predecessor, public access or release change. Hosted native course remains pending.
+
+## 28 December 2026 · R504 qualification correction
+
+Both R504 draft #3480 Node gates failed at the existing R133 extracted movement owner (missing new training-only helper). Scope the three new dash, enemy-roster and Warp dispatches to authored tutorial worlds, keeping normal campaign callers outside the training-only helpers. Actual-source isolated reproduction corrected, 18 dash cases and 813 doorway/Warp assertions passed; native CI and Chromium remain outstanding. No predecessor check, access, version or release change. See runtime record.
+
+## 28 December 2026 · R504 hosted qualification integration
+
+Existing R504 branch reconciled with Arena #3478 main 7c957bc554169001402106f0edbeded323cffb76; both continuation histories retained. Prepare a single draft PR for native Chromium qualification, not a release. No release approval, access change, production merge or repeated predecessor checks. R504 build markers remain unchanged until release preparation.
+
+## 28 December 2026 · R504 course runtime validation preparation
+
+On existing branch only: doorway planning excludes solid merchants and residents; focused actual-source red/green checks passed. Updated the existing assisted course browser regression for real forward keyboard doorway crossings rather than timed automatic transitions. Native browser execution remains outstanding; see [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release authority or version bump.
+
+## 28 December 2026 · R504 movement-owned connected-room candidate
+
+Existing R504 branch only. Completed nonfinal course lessons unlock an actual forward threshold; a deliberate cardinal crossing queues the next lesson at the next simulation frame rather than using the old automatic menu cycle. The next authored room is streamed with an aligned doorway arrival, not its centre briefing spawn. Standalone and final course completion retain the existing menu owner. This is a development candidate: see Dungeon runtime record for source-executed tests and remaining visual/native acceptance. No release authority or version bump.
+
+## 28 December 2026 · R504 connected doorway topology and practice Warp guard
+
+Existing successor only. A completed authored fixture can plan and open an isolated two-cell threshold from its hazard-free reachable component. The doorway helper is not yet connected to course advancement. Authored P1 Warp use is denied before consuming the spell. See runtime record for 21 actual-layout topology checks and remaining movement integration. No version bump or release authority.
+
+## 28 December 2026 · R504 training work in progress
+
+Focused R504 movement boundary correction is committed on the existing successor only; see runtime continuation for exact scope and outstanding native checks. No new release authority.
+
+R503 #3477 deployed as bb2f2e9e76715a74470790cc5b68a878d1ccc549. Smoke 52200925047 confirmed V10.42 r503 and the closed gate. Keep #3478 Arena ahead of this work. New training requests and the initial implementation are recorded in [Dungeon Carnage](ai-work/dungeon-carnage-runtime.md). No release approval or version bump yet.
+
 ## 28 December 2026 — Showdown fresh-main source integration (BRANCH ONLY)
 
 Reconciliation of existing Showdown head e723dca8f13cdd561f98bbd039dd797c69178299 with production 7c957bc554169001402106f0edbeded323cffb76; 199 intervening main commits, 77 feature-only additions and the one shared continuation document, no other collision or deletion. Both existing continuation histories retained, all original feature sources preserved. Public hub remains default-off, no real media or voting, no production merge or cache allocation. Native full suite, browser, hosted checks, independent review, rights and backend gates remain mandatory. £0.
@@ -3404,3 +3888,12 @@ Keep #2705 draft and unmerged. Main has advanced beyond the earlier checkpoint; 
 - Crossfire starts independently of member-service latency and supports another ranked attempt after the previous receipt settles. The focused Arena Node suite passed. Public activation still depends on the HelioHost release. See [the Arena workstream](ai-work/high-score-arena-crossfire.md).
 
 - Dropzone now has an approved-board and opt-in GAME OVER submission candidate on the same PR. Backend source PR #16 merged with independent per-game release flags. The HelioHost runtime and public release are pending.
+
+## 29 December 2026 · R510 #3494 integration after #3493
+
+Preserve the reviewed R510 source from 1834155e9f, combine the shared records and keep #3493 c9f1ef9d6c including the R508 shop reopening test and v373 cache. The earlier focused Chromium job lost the page during quest training launch. Its isolated retry 162450367953 passed including desktop, portrait and five touch sizes. Check all current results, exact reviews, prior deployment and release slot before merging. R511 #3495 (694f4c3313) is a separate dependent draft with owner approval for protected release only after R510 is verified live. Apply only its delta after the squash. No access or distribution changes. £0.
+
+
+## 29 December 2026 · Community ratings and reviews
+
+Candidate on fix/community-ratings-reviews-20261229, based on 5a2d240191. Three votes required for a chart position. See [community workstream](ai-work/single-game-community-uta-2026-09-22.md). Coordinate service-worker cache and exact test pin with #3489 before release. No deployment or live member writes.

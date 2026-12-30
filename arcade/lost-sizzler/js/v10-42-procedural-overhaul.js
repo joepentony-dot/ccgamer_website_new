@@ -308,7 +308,7 @@
     const baseItemHelp=itemHelp;
     itemHelp=function(kind){
       if(kind==="artefact")return `Banishment Essence is harvested from major threats, corrupted anchors and cleansed events. It is stored in the Vessel and does not consume an inventory slot.`;
-      if(kind==="banishment")return `A distilled Banishment Flask. Use B when a Death Stalker or Count Loadula is within ${CFG.stalker.banishPromptDistance||8} tiles.`;
+      if(kind==="banishment")return `A distilled Banishment Flask. Use B when a Death Stalker or Count Veyr is within ${CFG.stalker.banishPromptDistance||8} tiles.`;
       if(kind==="key")return "One of the three domain Keys: Iron, Bone or Ash. Its guardian must die before it can be claimed, and each Key awakens another Sigil power.";
       if(kind==="exitSigil")return "The awakened Sigil. Claim it after recovering all three Keys and defeating its defenders to begin the final escape phase.";
       return baseItemHelp(kind);

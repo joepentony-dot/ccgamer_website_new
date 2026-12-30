@@ -21,7 +21,7 @@ window.CCG_CONFIG=Object.freeze({
     chaseStep:{spider:720,skeleton:820,knight:980,scout:940,hunter:780,ambusher:765,guard:999999,charger:530,ranger:940,root:1010,cook:1060,firebreather:840,ghost:890,guardian:690,champion:765,treasure:640,stoneGolem:1320,graveMoth:560,caveToad:850,bloodLeech:680,sporecap:1250,cofferMimic:1150,boneHound:620,shellbackBeetle:1050,carrionRat:650,stormIdol:1600,copperScorpion:850,runeSiphon:810,wardingAcolyte:950,ashSalamander:780,frostWeaver:960,lanternRevenant:1080}
   },
   stalker:{
-    enabled:true,name:"Count Loadula",startFloor:2,moveMs:850,nearDistance:18,attackDistance:1.25,drainDistance:6,drainPerSecond:10,
+    enabled:true,name:"Count Veyr",startFloor:2,moveMs:850,nearDistance:18,attackDistance:1.25,drainDistance:6,drainPerSecond:10,
     hitDamage:3,stunOnShotMs:500,spawnDelayMs:90000,musicKey:"count-loadula-default",
     banishVulnerableMs:12000,banishHpBase:8,flaskArtefacts:3,essenceRequired:3,banishedRespawnMs:30000,banishPromptDistance:8
   },

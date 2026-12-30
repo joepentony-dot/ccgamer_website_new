@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -60,8 +61,7 @@ try{
     assert.equal(state.complete,false);
     await page.waitForFunction(()=>host.trainingFixture?.complete||run?.trainingChamber==="rescue-basics",null,{timeout:9000})
       .catch(async err=>{throw Error("Full-health pad stalled "+JSON.stringify(await page.evaluate(()=>[p1.health,p1.maxHealth,p1.sanctuaryHealMs,UI.mission.textContent])),{cause:err})});
-    await page.waitForSelector("#r491-training-dialogue");
-    assert.match(await page.locator("#r491-training-dialogue").innerText(),/Lesson 14 of 21/);
+    await crossDoor(page,"rescue-basics",13);
     assert.deepEqual(errors,[]);console.log("Early touch potion + full-health Sanctuary rest → Lesson 14 PASS",viewport);
   }finally{await context.close()}
  }

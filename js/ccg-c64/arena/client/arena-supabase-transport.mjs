@@ -52,7 +52,7 @@ async function boundedJSON(response,cap){
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>cap){await reader.cancel();return null;}text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch{return null;}finally{reader.releaseLock();}
 }
-export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,aztecAdmission=false,pilotSession=null,startIdentity=null,consentCurrent=null}={}){
+export function createArenaSupabaseTransport({enabled=false,win=globalThis.window,profile,fetchImpl=globalThis.fetch,client=null,paradroidAdmission=false,aztecAdmission=false,pilotSession=null,startIdentity=null,consentCurrent=null,refreshCurrent=()=>true}={}){
  if(enabled!==true||win?.location?.origin!==SITE||win.CCG_SUPABASE_URL?.replace(/\/$/,'')!==SOURCE||!publicKey(win.CCG_SUPABASE_ANON_KEY)||!exactArenaScoreProfile(profile,{paradroidAdmission,aztecAdmission})||typeof fetchImpl!=='function')return null;
  const pilot=pilotSession===null?null:Object.freeze({id:pilotSession?.id,sid:pilotSession?.sid});
  if(pilot&&(!['c64-dropzone','c64-paradroid','c64-aztec-challenge'].includes(profile.gameKey)||!UUID.test(pilot.id||'')||!UUID.test(pilot.sid||'')||
@@ -61,14 +61,46 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
  function hasConsent(){
   try{return consentCurrent===null||consentCurrent()===true;}catch{return false;}
  }
- const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,bestPending=false,lastStatusAt=0;const active=new Set();
- async function rpc(name,body,{auth=true,cap=4096,expectedMemberId=null}={}){
+ const key=win.CCG_SUPABASE_ANON_KEY,p=Object.freeze({...profile});let closed=false,binding=null,receipt=null,phase='idle',finishBusy=false,cancelRecovery=false,requestInFlight=false,bestPending=false,lastStatusAt=-Infinity;const active=new Set();
+ // Match the ranked run's five-second minimum even after clock correction.
+ const statusClock=['c64-dropzone','c64-paradroid'].includes(p.gameKey)&&typeof globalThis.performance?.now==='function'
+  ?()=>globalThis.performance.now():()=>Date.now();
+ const expiredRead=Symbol('settled read timed out');
+ async function rpc(name,body,{auth=true,cap=4096,expectedMemberId=null,settledRead=false,recovering=false,timeoutValue=null}={}){
   if(closed)return null;
   const raw=JSON.stringify(body);if(encoder.encode(raw).length>3072)return null;
-  const controller=new AbortController();active.add(controller);const timer=setTimeout(()=>controller.abort(),10000);
+  const controller=new AbortController();active.add(controller);let dispatched=false,timedOut=false;
+  const timer=setTimeout(()=>{timedOut=dispatched;controller.abort();},10000);
   try{
    const headers={'Content-Type':'application/json','apikey':key};
-   if(auth){const shared=client??await win.ccgSupabase?.getClient?.();const result=await shared?.auth?.getSession?.();const s=!result?.error&&sessionBinding(result?.data?.session);if(!s||closed||controller.signal.aborted){if(!s&&binding)close();return null;}if(pilot&&(s.id!==pilot.id||s.sid!==pilot.sid)){close();return null;}if(expectedMemberId!==null&&s.id!==expectedMemberId)return null;if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}binding??={id:s.id,sid:s.sid};headers.Authorization='Bearer '+s.token;}else if(JWT.test(key)){headers.Authorization='Bearer '+key;}
+   // Recheck the original session for either recovery, while keeping
+   // the public board anonymous even on a signed-in member's retry.
+   if(auth||recovering){
+    // Shared auth calls do not take a signal. Stop waiting on close or
+    // the original RPC deadline without cancelling another cabinet's client.
+    const {signal}=controller;
+    let interrupt,result;
+    const stopped=new Promise(resolve=>{interrupt=()=>resolve(null);});
+    signal.addEventListener('abort',interrupt,{once:true});
+    try{
+     const shared=client??await Promise.race([win.ccgSupabase?.getClient?.(),stopped]);
+     if(signal.aborted)return null;
+     result=await Promise.race([shared?.auth?.getSession?.(),stopped]);
+     if(signal.aborted)return null;
+    }finally{signal.removeEventListener('abort',interrupt);}
+    const s=!result?.error&&sessionBinding(result?.data?.session);
+    if(!s){if(binding)close();return null;}
+    if(pilot&&(s.id!==pilot.id||s.sid!==pilot.sid)){close();return null;}
+    if(expectedMemberId!==null&&s.id!==expectedMemberId)return null;
+    if(binding&&(binding.id!==s.id||binding.sid!==s.sid)){close();return null;}
+    binding??={id:s.id,sid:s.sid};
+    if(auth)headers.Authorization='Bearer '+s.token;
+   }
+   if(!auth&&JWT.test(key))headers.Authorization='Bearer '+key;
+   // Selection can change while the original member session is resolving.
+   // This guard is only for post-receipt reads, never status or cancellation.
+   if(settledRead&&!refreshCurrent())return null;
+   if(recovering&&!hasConsent())return null;
    // Invalidation may occur during getSession or the backoff after busy.
    // Never guard cancellation or status reads. After an ambiguous finish
    // the retry loop has already stopped and only status is permitted.
@@ -78,9 +110,25 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
     if(!owner||owner.id!==binding?.id||owner.sid!==binding?.sid)return null;
    }
    if(closed||controller.signal.aborted)return null;
+   dispatched=true;
    const result=await fetchImpl(SOURCE+'/rest/v1/rpc/'+name,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers,body:raw,signal:controller.signal});
-   const v=await boundedJSON(result,cap);return closed||controller.signal.aborted?null:v;
-  }catch{return null;}finally{clearTimeout(timer);active.delete(controller);}
+   const v=await boundedJSON(result,cap);
+   if(timedOut&&!closed)return timeoutValue;
+   if(settledRead&&(closed||!refreshCurrent()))return null;
+   if(recovering&&!hasConsent())return null;
+   return closed||controller.signal.aborted?null:v;
+  }catch{return timedOut&&!closed?timeoutValue:null;}finally{clearTimeout(timer);active.delete(controller);}
+ }
+ function readResult(name,body,options){
+  // Only a confirmed finish may recover. Keep the same logical read
+  // and publication order. Never retry a write, refusal or invalid JSON.
+  if(!['c64-dropzone','c64-paradroid'].includes(p.gameKey)||
+     !['recorded','not-ranked'].includes(phase))return rpc(name,body,options);
+  return rpc(name,body,{...options,settledRead:true,timeoutValue:expiredRead}).then(value=>{
+   if(value!==expiredRead)return value;
+   if(closed||!binding||!hasConsent()||!refreshCurrent())return null;
+   return rpc(name,body,{...options,settledRead:true,recovering:true});
+  });
  }
  async function attempt(body){
   if(requestInFlight||closed)return null;requestInFlight=true;
@@ -133,8 +181,9 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    phase=outcome(r);receipt=null;return simple(r);
   },
   async status(){
-   if(closed||!receipt||phase!=='unknown'||requestInFlight||Date.now()-lastStatusAt<5000)return null;
-   lastStatusAt=Date.now();const r=await attempt({action:'status',...receipt});
+   const tick=statusClock();
+   if(closed||!receipt||phase!=='unknown'||requestInFlight||!Number.isFinite(tick)||tick-lastStatusAt<5000)return null;
+   lastStatusAt=tick;const r=await attempt({action:'status',...receipt});
    if(closed||!r||r.attemptId!==receipt.attemptId||!trusted(r)||r.publicRankingUpdated!==false||!exact(r,['status','attemptId','verification','publicRankingUpdated']))return null;
    // Only a definitive failed finish permits nonce-bound cancellation.
    // A possibly committed finish stays status-only even if status is started.
@@ -152,7 +201,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
   },
   async board(limit=ARENA_BOARD_CAPACITY){
    if(closed||requestInFlight||!Number.isInteger(limit)||limit<1||limit>ARENA_BOARD_CAPACITY)return null;
-   requestInFlight=true;let r;try{r=await rpc('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:12288});}finally{requestInFlight=false;}
+   requestInFlight=true;let r;try{r=await readResult('ccg_arena_top5_board',{p_game_key:p.gameKey,p_limit:limit},{auth:pilot!==null,cap:12288});}finally{requestInFlight=false;}
    if(closed||!Array.isArray(r)||r.length>limit)return null;const rows=[];let last=Infinity,lastTime=-Infinity;
    for(const v of r){const t=Date.parse(v?.achievedAt);if(!exact(v,['displayName','score','achievedAt'])||!Number.isInteger(v.score)||v.score<p.minScore||v.score>p.maxScore||v.score>last||!Number.isFinite(t)||(v.score===last&&t<lastTime))return null;last=v.score;lastTime=t;if(validName(v.displayName))rows.push(Object.freeze({...v}));}return Object.freeze(rows);
   },
@@ -165,7 +214,7 @@ export function createArenaSupabaseTransport({enabled=false,win=globalThis.windo
    bestPending=true;
    if(!settled)requestInFlight=true;
    let r;
-   try{r=await rpc('ccg_arena_top5_personal_best',{p_game_key:p.gameKey},{cap:1024,expectedMemberId});}
+   try{r=await readResult('ccg_arena_top5_personal_best',{p_game_key:p.gameKey},{cap:1024,expectedMemberId});}
    finally{bestPending=false;if(!settled)requestInFlight=false;}
    if(closed||!exact(r,['score','achievedAt'])||!Number.isSafeInteger(r.score)||r.score<p.minScore||r.score>p.maxScore||!Number.isFinite(Date.parse(r.achievedAt)))return null;
    return Object.freeze({score:r.score,achievedAt:r.achievedAt});
@@ -248,7 +297,7 @@ export async function openArenaHostedPilot({win=globalThis.window,gameKey,aztecP
  const profile=arenaScoreProfile(gameKey);
  function open(){
   if(!current()||!session||!client)return null;
-  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,pilotSession:{id:session.id,sid:session.sid}});
+  const t=makeTransport({enabled:true,win,profile,client,fetchImpl,paradroidAdmission:gameKey==='c64-paradroid',aztecAdmission:gameKey==='c64-aztec-challenge'&&aztecPilotAdmission===true,refreshCurrent:current,pilotSession:{id:session.id,sid:session.sid}});
   if(!t)return null;
   transports.add(t);
   function close(){if(cleanup.has(t))return;if(transports.delete(t))t.close();}

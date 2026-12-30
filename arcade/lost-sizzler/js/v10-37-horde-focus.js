@@ -1,4 +1,4 @@
-/* The Lost Sizzler V10.37 — stable notifications, Horde-only survival UI and community link. */
+/* Dungeon Carnage V10.37 — stable notifications, Horde-only survival UI and community link. */
 (()=>{
   "use strict";
   if(window.__CCG_LOST_SIZZLER_V137_HORDE_FOCUS__)return;
@@ -215,7 +215,7 @@
     link.href=DISCORD_URL;
     link.target="_blank";
     link.rel="noopener noreferrer";
-    link.innerHTML="<b>JOIN THE LOST SIZZLER DISCORD</b><span>Discuss the game, compare runs, report bugs and suggest ideas with other Lost Sizzler players.</span>";
+    link.innerHTML="<b>JOIN DUNGEON CARNAGE DISCORD</b><span>Discuss the game, compare runs, report bugs and suggest ideas with other Dungeon Carnage players.</span>";
     const anchor=panel.querySelector(".desktop-play-recommendation")||panel.querySelector(".beta-stage-disclaimer");
     if(anchor)anchor.insertAdjacentElement("afterend",link);else panel.prepend(link);
     return true
@@ -305,7 +305,7 @@
       resetHordeUiState();
       return true
     }catch(error){
-      console.warn("[Lost Sizzler V10.37] Horde dungeon cleanup failed",error);
+      console.warn("[Dungeon Carnage V10.37] Horde dungeon cleanup failed",error);
       return false
     }
   }
@@ -442,7 +442,7 @@
       }
       return true
     }catch(error){
-      console.warn("[Lost Sizzler V10.37] Horde health rendering failed",error);
+      console.warn("[Dungeon Carnage V10.37] Horde health rendering failed",error);
       return false
     }
   }

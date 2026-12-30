@@ -121,7 +121,7 @@
       (player.inventory||[]).some(item=>item?.kind==="banishment");
     if(owned){
       diagnostics.rollbacks++;
-      try{showToast("WARD-BREAK CHARGE ALREADY CARRIED","You already have one Banishment Flask. Press B near Count Loadula or a Death Stalker before distilling another.","cyan",7000)}catch(_){}
+      try{showToast("WARD-BREAK CHARGE ALREADY CARRIED","You already have one Banishment Flask. Press B near Count Veyr or a Death Stalker before distilling another.","cyan",7000)}catch(_){}
       return false;
     }
     // Legacy physical Artefacts can occupy every unlocked slot; consuming

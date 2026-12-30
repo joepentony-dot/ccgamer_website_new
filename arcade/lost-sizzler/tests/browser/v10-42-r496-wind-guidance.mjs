@@ -1,3 +1,4 @@
+import {crossDoor} from "./helpers/course-door.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -82,12 +83,12 @@ try{
    await walk("wind",true);await page.waitForFunction(()=>host.spiderNest.extinguishedPlayers.includes("P1")&&p1.torchMs===0);
    const midway=await status();assert.equal(midway.active,true);assert.equal(midway.collected,0);
    assert.match(await mission.innerText(),/1\/2.*Collect the fresh torch/i);
-   await walk("goal",true);await page.waitForFunction(()=>mode==="questdialogue"&&run.trainingChamber==="memory-basics"&&r491Course.index===7,null,{timeout:20000});
+   await walk("goal",true);await crossDoor(page,"memory-basics",7);
    // Fresh real campaign must not inherit the demonstration protection.
    await page.evaluate(()=>quitToMenu());await tap(page.locator("#solo-btn"));await page.waitForFunction(()=>mode==="playing"&&!run.tutorialSandbox);
    await page.evaluate(()=>{p1.torchMs=1});await page.waitForFunction(()=>p1.torchMs===0,null,{timeout:3000});
    assert.doesNotMatch(await mission.innerText(),/WIND PRACTICE/);
-   assert.deepEqual(errors,[]);console.log("WIND actual bypass protection, flame expiry isolation, real extinguish and relight, automatic Lesson 8 PASS",viewport);
+   assert.deepEqual(errors,[]);console.log("WIND actual bypass protection, flame expiry isolation, real extinguish and relight, doorway to Lesson 8 PASS",viewport);
   }finally{await context.close()}
  }
 }finally{await browser.close();for(const s of sockets)s.destroy();await new Promise(r=>server.close(r))}

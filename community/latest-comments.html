@@ -5,25 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,follow">
 <script src="/js/analytics.js" defer></script>
-  <title>Latest Comments | CCG Community</title>
+  <title>Latest Reviews | CCG Community</title>
   <link rel="stylesheet" href="../resources/css/auth.css" />
   <link rel="stylesheet" href="../resources/css/community-account.css" />
 </head>
-<body>
+<body class="verdicts">
   <main class="auth-shell">
-    <section class="auth-card">
-      <h1>Latest Comments</h1>
-      <p class="auth-subtitle">Recent comments from the CCG community.</p>
-
-      <div id="latestCommentsMessage" class="auth-message" aria-live="polite"></div>
-
-      <div class="profile-list" id="latestCommentsList"></div>
-
-      <div class="profile-actions">
-        <a class="auth-btn" href="/community/index.html">Community hub</a>
-        <a class="auth-btn" href="/">Home</a>
-      </div>
-    </section>
+    <nav class="verdict-nav" aria-label="Community">
+      <a href="/community/index.html">Community hub</a>
+      <a href="/">Home</a>
+    </nav>
+    <header>
+      <h1>Latest Reviews</h1>
+      <nav class="verdict-tabs" aria-label="Game ratings and reviews">
+        <a href="/community/top-rated.html">Top rated</a>
+        <a href="/community/latest-comments.html" aria-current="page">Latest reviews</a>
+      </nav>
+      <p>What C64 and Amiga players think of the games they’ve played.</p>
+      <a class="verdict-find" href="/games/">Find a game to rate →</a>
+    </header>
+    <div id="latestCommentsMessage" role="status">Loading community reviews…</div>
+    <div id="latestCommentsList" class="verdict-list"></div>
   </main>
 
   <script src="../js/ccg-supabase-config.js" defer></script>

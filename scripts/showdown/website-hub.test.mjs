@@ -55,3 +55,17 @@ test('audience DOM round navigation, final standings and inactive state (minimal
  const select=elements.get('showdown-round');select.value='R1';select.onchange();const grid=elements.get('showdown-rounds').children[0].children[1];assert.equal(grid.children.length,8);
  renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(elements.get('showdown-tournament').hidden,true);assert.equal(elements.get('showdown-status').hidden,false);
 });
+
+test('published result totals must fit the same safe integer range as authoritative settlement',()=>{
+ const f=fixture(),max=Number.MAX_SAFE_INTEGER;
+ const decided=f.snapshot(f.releases.slice(0,2)),slots=get(decided,'R1M1').slots;
+ slots[0].votes=max-1;slots[1].votes=1;
+ assert.deepEqual(validateHubSnapshot(decided),decided);
+ slots[0].votes=max;assert.throws(()=>validateHubSnapshot(decided),/Invalid tournament snapshot/);
+ const tied=f.snapshot([]),card=get(tied,'R1M1');
+ card.status='rematch';card.attempt=1;
+ for(const slot of card.slots)slot.votes=Math.floor(max/2);
+ assert.deepEqual(validateHubSnapshot(tied),tied);
+ for(const slot of card.slots)slot.votes=max;
+ assert.throws(()=>validateHubSnapshot(tied),/Invalid tournament snapshot/);
+});

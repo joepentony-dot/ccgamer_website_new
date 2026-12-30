@@ -61,6 +61,23 @@ test('Paradroid score glyph pairs and terminal confirmation are fail-closed (syn
  const reader=createLocalScoreReader('paradroid'),frame={ram,screenBase,vic,ran:true};
  for(let i=0;i<24;i++)assert.equal(reader.observe(frame).terminalDisplayStable,false);
  assert.equal(reader.observe(frame).terminalDisplayStable,true);
+ // A legible, stable game over cannot stand in for a submission receipt.
+ for(const rankedEnabled of [false,true]){
+  const f=fake(),regs={17:vic.d011,22:vic.d016,24:vic.d018};
+  const c=await mountFutureCabinet({...f,entry:p,bytes,subtle:digest(paradroid),isCurrent:()=>true,
+   rankedEnabled,getMachine:()=>({mem:{ram},cia2:{vicBank:0x4000},vic2:{regs}})});
+  const [label,value,status]=f.panels[0].children;
+  const note=rankedEnabled?'SCORING UNAVAILABLE · LOCAL ONLY':'SCORING CLOSED · LOCAL ONLY';
+  assert.equal(status.textContent,note);
+  for(let i=0;i<25;i++)c.observe(ram,{ran:true});
+  assert.equal(label.textContent,'GAME OVER SCORE');
+  assert.equal(value.textContent,'125');
+  c.observe(ram,{ran:false});
+  assert.equal(value.textContent,'125');
+  assert.equal(status.textContent,note);
+  assert.equal(c.filterNativeFire,null);
+  c.dispose();
+ }
  assert.equal(reader.observe({...frame,ran:false}),null);
  assert.equal(reader.observe(frame).stableFrames,1);
  ram[screenBase+120+37]=0;

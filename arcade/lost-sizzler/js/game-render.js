@@ -180,6 +180,15 @@ function memoryPuzzleOverviewTarget(mem,p,v){
   const points=[...(mem?.tiles||[]),mem?.activator].filter(Boolean);if(!points.length)return{x:p.rx,y:p.ry,followPlayer:true};
   const minX=Math.min(...points.map(q=>q.x)),maxX=Math.max(...points.map(q=>q.x)),minY=Math.min(...points.map(q=>q.y)),maxY=Math.max(...points.map(q=>q.y)),overview={x:(minX+maxX)/2,y:(minY+maxY)/2};
   const framed=cameraClampFor(overview.x,overview.y,v),screenX=Number(p.rx)*C.tile+C.tile/2-framed.x,screenY=Number(p.ry)*C.tile+C.tile/2-framed.y;
+  // The training rune sits ten tiles from pad 1. Following the player
+  // at the rune pans the first two flashes off narrow canvases. Reserve
+  // a full tile around the player while the entire board fits on screen.
+  if(mem.id==="training-memory-puzzle"&&
+     screenX>=C.tile&&screenX<=v.w-C.tile&&screenY>=C.tile&&screenY<=v.h-C.tile&&
+     minX*C.tile>=framed.x&&(maxX+1)*C.tile<=framed.x+v.w&&
+     minY*C.tile>=framed.y&&(maxY+1)*C.tile<=framed.y+v.h){
+    return {...overview,followPlayer:false};
+  }
   const marginX=Math.min(v.w*.22,C.tile*4),marginY=Math.min(v.h*.22,C.tile*3.5),visible=screenX>=marginX&&screenX<=v.w-marginX&&screenY>=marginY&&screenY<=v.h-marginY;
   return visible?{...overview,followPlayer:false}:{x:p.rx,y:p.ry,followPlayer:true}
 }
@@ -1406,7 +1415,7 @@ function drawExit(){
   if(!ready){ctx.fillStyle="#07050a";ctx.fillRect(-7,-2,14,13);ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(-7,-2,14,13);ctx.beginPath();ctx.arc(0,-3,5,Math.PI,Math.PI*2);ctx.stroke();ctx.fillStyle=accent;ctx.fillRect(-1,2,2,5)}
   for(let n=0;n<(ready?12:5);n++){const a=t*(ready?1.15:.45)+n*2.399,r=ready?34+(n%3)*8:30+(n%2)*5,x=Math.cos(a)*r,y=Math.sin(a*1.17)*24-7;ctx.globalAlpha=ready ? .45+.5*((n+Math.floor(t*5))%3)/2 : .25;ctx.fillStyle=n%3?primary:accent;const size=ready?2+(n%2):2;ctx.fillRect(Math.round(x),Math.round(y),size,size)}
   ctx.restore();
-  if(md(world.exit,focus)<5){const text=ready?(run.floor<C.maxFloors?"FLOOR EXIT READY — ENTER PORTAL":"FINAL EXIT READY — ENTER PORTAL"):hasObjective&&!hasSigil?"FLOOR EXIT — NEEDS EXIT SIGIL":!hasObjective?"FLOOR EXIT — OBJECTIVE REQUIRED":"FLOOR EXIT — POWERING UP";label(text,{x:s.x,y:s.y-36},ready?P.cyan:P.gold)}
+  if(md(world.exit,focus)<5){const text=ready&&focus.x===world.exit.x&&focus.y===world.exit.y&&document.body?.classList?.contains("v104-touch-device")&&typeof r514OnOpenPortal==="function"&&r514OnOpenPortal()?"FLOOR EXIT READY — TAP EXIT":ready?(run.floor<C.maxFloors?"FLOOR EXIT READY — ENTER PORTAL":"FINAL EXIT READY — ENTER PORTAL"):hasObjective&&!hasSigil?"FLOOR EXIT — NEEDS EXIT SIGIL":!hasObjective?"FLOOR EXIT — OBJECTIVE REQUIRED":"FLOOR EXIT — POWERING UP";label(text,{x:s.x,y:s.y-36},ready?P.cyan:P.gold)}
 }
 function itemInfo(i){if(i.kind==="loot"&&PGR.portableSupply(i.loot?.kind))return itemInfo({kind:i.loot.kind});if(i.kind==="loot")return["★",i.loot?.rarity==="GOLD MEDAL"?P.gold:i.loot?.rarity==="ZZAP! 97%"?P.pink:P.cyan];return{explorerCompass:["COMPASS",P.gold],smokeBomb:["SMOKE",P.white],berserkerElixir:["ELIXIR",P.orange],greaterPotion:["P+",P.green],guardianCharm:["CHARM",P.gold],repairKit:["KIT",P.blue],ammoPouch:["AM",P.cyan],key:["KEY",P.gold],exitSigil:["SIG",P.gold],health:["+",P.green],mana:["AM",P.cyan],ammo:["AM",P.cyan],game:["C64",P.white],credits:["COIN",P.gold],xpOrb:["XP",P.cyan],torch:["T",P.gold],teleport:["WARP",P.purple],banishment:["B",P.purple],inventorySlot:["SLOT",P.gold],armour:["A",P.blue],potion:["P",P.green],weapon:["W",P.orange],rapid:["RF",P.orange],bronze:["BK",P.gold]}[i.kind]||["?",P.white]}
 function drawPickupGlyph(i,col){
@@ -1677,7 +1686,7 @@ function drawChests(){
 // priority, and keep text clear of existing health/status rectangles.
 let r286MobileLabels=null;
 function r286MobileLabelPriority(text){
-  return /^(FLOOR EXIT|FINAL EXIT|COUNT LOADULA)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
+  return /^(FLOOR EXIT|FINAL EXIT|COUNT VEYR)/i.test(text)?0:/TRAP|VULNERABLE|INDESTRUCTIBLE|SIGIL|OBJECTIVE|GENERATOR|RESCUE|SCOUT|SWITCH|GATE/i.test(text)?1:2;
 }
 function r286MobileLabelRect(row,bounds,occupied){
   const pad=3,left=bounds.x+pad,top=bounds.y+pad,right=bounds.x+bounds.w-pad,bottom=bounds.y+bounds.h-pad;
@@ -3718,8 +3727,8 @@ function drawEnemy(e){
   if((e.hitStunMs||0)>0){ctx.font='bold 9px "Courier New"';ctx.textAlign="center";ctx.fillStyle=P.cyan;ctx.fillText("STUNNED",cx,s.y-25)}else if(e.aiState==="chase"||e.aiState==="search"){ctx.font='bold 14px "Courier New"';ctx.textAlign="center";ctx.fillStyle=e.aiState==="chase"?P.red:P.gold;ctx.fillText(e.aiState==="chase"?"!":"?",cx,s.y-25)}
   if(e.champion||e.guardian){const pct=Math.max(0,e.hp/e.maxHp);ctx.fillStyle="#1a0b12";ctx.fillRect(s.x+3,s.y+C.tile+2,C.tile-6,3);ctx.fillStyle=e.guardian?P.red:P.cyan;ctx.fillRect(s.x+3,s.y+C.tile+2,(C.tile-6)*pct,3)}
 }
-// Original 0x72 necromancer frames beneath Count Loadula's own emblems.
-// R295 Count Loadula: drain animation follows the real score/XP drain event.
+// Original 0x72 necromancer frames beneath Count Veyr's own emblems.
+// R295 Count Veyr: drain animation follows the real score/XP drain event.
 // Keep this state cosmetic and independent of saved encounters.
 const r295CountDrainMotion=new WeakMap();
 function r295RecordCountDrain(count,now){
@@ -3785,7 +3794,7 @@ function drawStalker(){
   ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(0,18,25,8,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.ellipse(0,18,18,4,0,0,Math.PI*2);ctx.fill();ctx.translate(0,21);ctx.scale(1.4*(drain?.scale||1),1.4*(drain?.scale||1));ctx.translate(0,-21);ctx.shadowColor=col;ctx.shadowBlur=0;
   if(drain&&!severe)r295DrawCountDrain(ctx,drain,col,still);
-  // Orbiting clock fragments reinforce Count Loadula's unnatural persistence.
+  // Orbiting clock fragments reinforce Count Veyr's unnatural persistence.
   if(!severe){
     ctx.save();try{
       ctx.globalAlpha=.30+.12*pulse;ctx.strokeStyle=col;ctx.lineWidth=1.1;ctx.shadowBlur=0;ctx.translate(0,15);ctx.scale(1,.36);ctx.rotate(t*.12);
@@ -5135,13 +5144,50 @@ function merchantVisual(t){
 function merchantInteractionLabel(t){
   return Boolean(t.v142Alchemist||String(t.title||"").includes("ALCHEMIST"))?"A":"$";
 }
-function r416NpcMarker(s,col,glyph){
-  const x=s.x+C.tile/2,y=s.y-6,r=Math.max(5,Math.min(8,C.tile*.18));
+// R510: two inlaid brass corners at boot level. Never paint text or a
+// badge over the actor. Collect adjacent actions only for this camera.
+function r416NpcMarker(s,col,glyph,npc,hints,action){
+  const unit=Math.max(1,Math.round(C.tile/21)),left=Math.round(s.x)+unit,right=Math.round(s.x)+C.tile-unit,y=Math.round(s.y)+C.tile-unit;
   ctx.save();try{
-    ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.fillStyle="#19171e";ctx.strokeStyle=col;ctx.lineWidth=1.5;
-    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.fillStyle=col;ctx.font=`bold ${Math.max(8,Math.round(r*1.55))}px monospace`;
-    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(glyph,x,y+.5);
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+    for(const shadow of [1,0]){
+      ctx.fillStyle=shadow?"#1d1313":col;
+      for(const x of [left,right-4*unit]){
+        ctx.fillRect(x,y-unit+shadow,4*unit,unit);
+        ctx.fillRect(x+(x===left?0:3*unit),y-3*unit+shadow,unit,2*unit);
+      }
+      // Keep the centre clear even when the player approaches from below.
+      const accents=glyph==="?"?2:glyph==="!"||glyph==="…"?1:0;
+      for(let i=0;i<accents;i++){
+        for(const x of [left,right-unit])ctx.fillRect(x,y-(5+i*2)*unit+shadow,unit,unit);
+      }
+    }
+  }finally{ctx.restore()}
+  if(!hints||mode!=="playing"||md(npc,focus)!==1||s.x+C.tile<=view.x||s.x>=view.x+view.w||s.y+C.tile<=view.y||s.y>=view.y+view.h)return;
+  const dx=npc.x-focus.x,dy=npc.y-focus.y;
+  const verb=action||({"!":"Quest","?":"Reward","…":"Progress","$":"Trade",A:"Brew"})[glyph]||"Talk";
+  hints.push({arrow:dx<0?"←":dx>0?"→":dy<0?"↑":"↓",verb,col,s});
+}
+function r510DrawDirections(hints,p){
+  if(!hints.length)return;
+  const hero=ws(p.rx??p.x,p.ry??p.y),size=Math.round(Math.max(14,Math.min(23,view.w/20,view.h/9)));
+  const pad=Math.ceil(size*.65),height=size+pad,mid=view.x+view.w/2;
+  ctx.save();try{
+    ctx.font="bold "+size+"px system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowBlur=0;
+    const labels=hints.map(h=>h.arrow+" "+h.verb),widths=labels.map(t=>Math.ceil(ctx.measureText(t).width)+pad*2);
+    const width=widths.reduce((a,b)=>a+b,0);
+    if(width>view.w-2*pad)return;
+    const blocked=s=>s.x+C.tile>mid-width/2&&s.x<mid+width/2&&s.y+C.tile>top&&s.y-C.tile*.55<top+height;
+    let top=view.y+view.h-height-pad;
+    if(blocked(hero)||hints.some(h=>blocked(h.s)))top=view.y+pad;
+    if(blocked(hero)||hints.some(h=>blocked(h.s)))return;
+    const x=Math.round(mid-width/2);
+    ctx.fillStyle="rgba(18,13,20,.92)";ctx.fillRect(x,top,width,height);
+    ctx.fillStyle="#ad8253";ctx.fillRect(x,top,width,1);ctx.fillRect(x,top+height-1,width,1);
+    let cursor=x;
+    for(let i=0;i<labels.length;i++){
+      ctx.fillStyle=hints[i].col;ctx.fillText(labels[i],cursor+widths[i]/2,top+height/2);cursor+=widths[i];
+    }
   }finally{ctx.restore()}
 }
 // R286: original 0x72 DungeonTileset II v1.7 sprite sheet (CC0).
@@ -5254,6 +5300,17 @@ function r381NpcCanvas(role,moving,frame){
  for(let y=0;y<cell.height;y++)for(let x=0;x<cell.width;x++){const i=cell.pixels[y*cell.width+x];if(i){c.fillStyle=cell.colours[i];c.fillRect(x,y,1,1)}}
  r381NpcCells.set(key,image);return image;
 }
+// Each dialogue owns a cropped copy. The cached animation frame stays
+// untouched, and the speaker name is still the accessible text equivalent.
+function r510Portrait(parent,name){
+ const role=R381_QUEST_ART[name]||(name==="Master Garrick"?"garrick":null);
+ if(!role)return;
+ const frame=r381NpcCanvas(role,false,0);if(!frame)return;
+ const face=document.createElement("canvas");face.width=face.height=20;
+ const brush=face.getContext("2d");if(!brush)return;
+ brush.drawImage(frame,2,0,20,20,0,0,20,20);
+ face.className="r510-portrait";face.setAttribute("aria-hidden","true");parent.prepend(face);
+}
 function r381DrawNpc(t,s,col,role,walking=false){
  if(!Object.hasOwn(R381_NPC_DESIGNS,role))return false;
  const still=(typeof dungeonReducedMotion==="function"&&dungeonReducedMotion())||(typeof dungeonRenderQuality==="function"&&dungeonRenderQuality()!=="rich"),pose=r295NpcPose(t,role==="scout"?"scout":role,walking,performance.now(),still,typeof focus!=="undefined"?focus:null);
@@ -5309,25 +5366,25 @@ function r492QuestNpcCue(runState,hostState,npc,kind){
   if(practice)return r492PracticeShrine(hostState,null)?.active===true?"!":"i";
   return "i";
 }
-function drawSpecialObjects(){
+function drawSpecialObjects(hints){
   const instructor=host.r413Instructor;
   if(run?.tutorialSandbox&&world?.r413Training&&instructor?.active&&visibleTo(focus,instructor.x,instructor.y)&&tileInRenderView(instructor.x,instructor.y,2)){
     const s=ws(instructor.x,instructor.y);
     if(!r381DrawNpc(instructor,s,P.gold,"garrick"))drawMerchantNpc(instructor,s,P.gold);
-    if(md(instructor,focus)<=2)r416NpcMarker(s,P.gold,"i");
+    if(md(instructor,focus)<=2)r416NpcMarker(s,P.gold,"i",instructor,hints,"Listen");
   }
   const questNpc=host.r349Questgiver;
   if(questNpc&&questNpc.active!==false&&(run?.floor>=2||run?.tutorialSandbox&&run.trainingChamber==="quest-basics")&&visibleTo(focus,questNpc.x,questNpc.y)&&tileInRenderView(questNpc.x,questNpc.y,2)){
     const spec=r349ContractSpec(run?.tutorialSandbox&&run.trainingChamber==="quest-basics"?5:run.floor),s=ws(questNpc.x,questNpc.y);
     if(!r381DrawNpc(questNpc,s,P.gold,R381_QUEST_ART[spec.name]||spec.role))if(!drawR286NpcArtist(questNpc,s,P.gold,spec.role))drawMerchantNpc(questNpc,s,P.gold);
-    if(md(questNpc,focus)<=2){const cue=r492QuestNpcCue(run,host,questNpc,"quest");if(cue)r416NpcMarker(s,cue==="?"?P.green:P.gold,cue)}
+    if(md(questNpc,focus)<=2){const cue=r492QuestNpcCue(run,host,questNpc,"quest");if(cue)r416NpcMarker(s,cue==="?"?P.green:P.gold,cue,questNpc,hints)}
   }
   for(const resident of host.r414Residents||[host.r383Resident].filter(Boolean))if(resident?.active&&visibleTo(focus,resident.x,resident.y)&&tileInRenderView(resident.x,resident.y,2)){
     const spec=r349ContractSpec(resident.contractFloor),s=ws(resident.x,resident.y);
     if(!r381DrawNpc(resident,s,P.green,R381_QUEST_ART[spec.name]||spec.role))drawMerchantNpc(resident,s,P.green);
-    if(md(resident,focus)<=2){const cue=r492QuestNpcCue(run,host,resident,"resident");if(cue)r416NpcMarker(s,cue==="?"?P.green:P.gold,cue)}
+    if(md(resident,focus)<=2){const cue=r492QuestNpcCue(run,host,resident,"resident");if(cue)r416NpcMarker(s,cue==="?"?P.green:P.gold,cue,resident,hints)}
   }
-  const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=2)r416NpcMarker(s,col,merchantInteractionLabel(t))}
+  const shops=host.shops?.length?host.shops:[host.trader].filter(Boolean);for(const t of shops)if(t?.active&&visibleTo(focus,t.x,t.y)){t.discovered=true;const s=ws(t.x,t.y),entrance=t.shopType==="entrance",col=entrance?P.cyan:P.gold;drawMerchantNpc(t,s,col);if(md(t,focus)<=2)r416NpcMarker(s,col,merchantInteractionLabel(t),t,hints)}
   for(const c of host.deathCaches||[])if(c.active&&visibleTo(focus,c.x,c.y)){const s=ws(c.x,c.y);ctx.save();ctx.fillStyle="#2a1c31";ctx.strokeStyle=P.red;ctx.lineWidth=2;ctx.shadowColor=P.red;ctx.shadowBlur=9;ctx.fillRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.strokeRect(s.x+5,s.y+8,C.tile-10,C.tile-12);ctx.fillStyle=P.white;ctx.fillRect(s.x+10,s.y+12,C.tile-20,3);ctx.fillStyle=P.red;ctx.fillRect(s.x+C.tile/2-2,s.y+18,4,5);ctx.restore();if(md(c,focus)<=3)label("DEATH CACHE — RECOVER SCORE, XP & LOOT",s,P.red)}
   const clue=host.bloodClue;if(clue&&visibleTo(focus,clue.x,clue.y)){const s=ws(clue.x,clue.y);ctx.save();ctx.globalAlpha=.42;ctx.strokeStyle="#7f2637";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(s.x+7,s.y+10);ctx.lineTo(s.x+15,s.y+6);ctx.lineTo(s.x+21,s.y+15);ctx.lineTo(s.x+28,s.y+9);ctx.moveTo(s.x+10,s.y+27);ctx.lineTo(s.x+18,s.y+22);ctx.lineTo(s.x+25,s.y+30);ctx.lineTo(s.x+34,s.y+24);ctx.stroke();ctx.restore();if(md(clue,focus)<=2)label(clue.seen?`BLOOD CLUE — ${(clue.sequence||[]).join(" → ")}`:"FADED BLOOD MARKS",s,P.red)}
   const mem=host.memoryPuzzle;if(mem){
@@ -5353,14 +5410,14 @@ function drawSpecialObjects(){
   if(tp&&W.roomAt(world,focus.x,focus.y)===tp.roomId&&!tp.solved){const room=world.rooms[tp.roomId],s=ws(Math.floor(room.x+room.w/2),room.y+1);label(`TORCH SEQUENCE • ${tp.progress||0}/${tp.sequence?.length||4}`,s,P.gold)}
   const wb=host.weightBridge;if(wb){for(const q of wb.pitTiles||[]){if(!visibleTo(focus,q.x,q.y))continue;const s=ws(q.x,q.y);ctx.fillStyle="#020104";ctx.fillRect(s.x,s.y,C.tile,C.tile);ctx.strokeStyle="rgba(95,73,112,.32)";ctx.strokeRect(s.x+1,s.y+1,C.tile-2,C.tile-2)}if(!wb.collapsed||wb.rebuilt)for(const q of wb.bridgeTiles||[]){if(!visibleTo(focus,q.x,q.y))continue;const s=ws(q.x,q.y);ctx.fillStyle=wb.rebuilt?"#765d42":wb.stabilized?"#725337":"#5c402d";ctx.fillRect(s.x+2,s.y+5,C.tile-4,C.tile-10);ctx.strokeStyle=wb.rebuilt?P.cyan:wb.stabilized?P.green:"#9d7449";ctx.lineWidth=1.5;ctx.strokeRect(s.x+2,s.y+5,C.tile-4,C.tile-10);ctx.strokeStyle="rgba(20,10,7,.7)";for(let n=9;n<C.tile-6;n+=8){ctx.beginPath();ctx.moveTo(s.x+4,s.y+n);ctx.lineTo(s.x+C.tile-4,s.y+n);ctx.stroke()}}if(W.roomAt(world,focus.x,focus.y)===wb.roomId){const q=(wb.bridgeTiles||[])[1]||(wb.bridgeTiles||[])[0];if(wb.collapsed&&!wb.rebuilt&&q)label("BRIDGE COLLAPSED — SHOOT THE SWITCH",ws(q.x,q.y),P.red);else if(!wb.crossed&&q)label("ROTTEN BRIDGE — EMPTY INVENTORY ONLY",ws(q.x,q.y),P.gold);else if(wb.rebuilt&&!wb.thiefDefeated&&q)label("BRIDGE RESTORED — HUNT THE THIEF",ws(q.x,q.y),P.cyan);if(wb.switchPos&&visibleTo(focus,wb.switchPos.x,wb.switchPos.y)&&wb.collapsed&&!wb.rebuilt)label("BRIDGE SWITCH — SHOOT",ws(wb.switchPos.x,wb.switchPos.y),P.cyan)}}
 }
-function drawRescue(){
+function drawRescue(hints){
   const r=host.rescue;if(!r||r.rescued||!visibleTo(focus,r.x,r.y))return;const s=ws(r.x,r.y);
-  if(r381DrawNpc(r,s,P.green,"scout",Boolean(r.following))){if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!");return}
-  if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))){if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!");return}
+  if(r381DrawNpc(r,s,P.green,"scout",Boolean(r.following))){if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!",r,hints,"Rescue");return}
+  if(typeof drawR286NpcArtist==="function"&&drawR286NpcArtist(r,s,P.green,"scout",Boolean(r.following))){if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!",r,hints,"Rescue");return}
   const phase=performance.now()/120+(r.x+r.y),walking=Boolean(r.following),step=walking?Math.sin(phase)*3:0,bob=walking?-Math.abs(Math.sin(phase))*2:Math.sin(phase*.2)*.5,cx=s.x+C.tile/2,cy=s.y+C.tile/2+bob;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle="rgba(0,0,0,.45)";ctx.beginPath();ctx.ellipse(cx,s.y+C.tile-2,12,4,0,0,Math.PI*2);ctx.fill();ctx.shadowColor=P.green;ctx.shadowBlur=walking?11:6;
   px(cx,cy,-7,-14,14,4,"#2a1d2c");px(cx,cy,-6,-10,12,6,"#bd8e6c");px(cx,cy,-8,-4,16,14,"#285b52");px(cx,cy,-7,-3,14,12,"#38a878");px(cx,cy,-11,-3-step*.25,4,12,"#22483f");px(cx,cy,7,-3+step*.25,4,12,"#22483f");px(cx,cy,-7+step,10,5,7,"#28232e");px(cx,cy,2-step,10,5,7,"#28232e");px(cx,cy,-8+step,15,6,3,"#111015");px(cx,cy,2-step,15,6,3,"#111015");
-  ctx.fillStyle="#101719";ctx.fillRect(cx-5,cy-1,10,7);ctx.strokeStyle=P.green;ctx.strokeRect(cx-5,cy-1,10,7);ctx.fillStyle=P.green;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);ctx.restore();if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!")
+  ctx.fillStyle="#101719";ctx.fillRect(cx-5,cy-1,10,7);ctx.strokeStyle=P.green;ctx.strokeRect(cx-5,cy-1,10,7);ctx.fillStyle=P.green;ctx.font='bold 6px "Courier New"';ctx.textAlign="center";ctx.fillText("CCG",cx,cy+4);ctx.restore();if(!r.following&&md(r,focus)<=2)r416NpcMarker(s,P.green,"!",r,hints,"Rescue")
 }
 // Hostile shots retain their elemental trail, but use a solid, outlined
 // diamond rather than the player's round luminous head. Normal composition
@@ -5395,6 +5452,76 @@ function drawAmbientMotes(){
       }finally{ctx.restore()}
     }
   }finally{ctx.restore()}
+}
+// These three lessons teach a route and an interaction. Keep timing,
+// memory and other puzzle solutions out of the guide.
+function r506PracticeTarget(f){
+  if(f.id==="rescue-basics"){
+    const scout=host.rescue;
+    if(!scout||scout.id!==f.scoutId||scout.rescued)return null;
+    if(!scout.following)return scout;
+    // The scout trails by one tile. Aim inside the room, not at its edge.
+    const refuge=world.rooms.find(r=>r.id===f.roomId&&r.sanctuary);
+    return refuge&&{x:refuge.x+2,y:f.target.y};
+  }
+  if(f.id==="alchemy-basics"&&f.earnEssence){
+    return p1.banishmentEssence>=f.essenceCost
+      ?host.shops.find(s=>s.id===f.shopId&&s.active)
+      :host.shrines.find(s=>s.active);
+  }
+  if(f.id==="secret-basics"&&f.bronzeId){
+    const door=host.doors.find(d=>d.id===f.doorId);
+    if(!door||door.opening)return null;
+    if(!door.open)return door;
+    if(!p1.bronzeKeys)return host.items.find(i=>i.id===f.bronzeId&&i.active);
+    return host.chests.find(c=>c.id===f.chestId&&!c.opened);
+  }
+  return null;
+}
+// Cache on the current training fixture or exit, never on campaign objects.
+// A change of objective may happen while the player stands still.
+function r505DrawCourseArrows(p){
+  if(!world?.r413Training||!run?.tutorialSandbox||!p||p!==p1)return;
+  const f=host?.trainingFixture;
+  if(!f||f.id!==run.trainingChamber)return;
+  const practice=!f.complete;
+  const target=practice?r506PracticeTarget(f):host.r504CourseExit;
+  if(!target)return;
+  const out=practice?f:target;
+  const key=(x,y)=>x+","+y,from=key(p.x,p.y),routeKey=from+">"+key(target.x,target.y);
+  if(out.r505From!==routeKey){
+    const blocked=new Set();
+    for(const h of host.hazardRooms||[])for(const q of h.cells||[])blocked.add(key(q.x,q.y));
+    const queue=[{x:p.x,y:p.y}],seen=new Set([from]);
+    out.r505From=routeKey;out.r505Path=[];
+    for(let i=0;i<queue.length;i++){
+      const q=queue[i];
+      if(q.x===target.x&&q.y===target.y){
+        for(let node=q;node;node=node.parent)out.r505Path.push({x:node.x,y:node.y});
+        out.r505Path.reverse();break;
+      }
+      for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){
+        const x=q.x+dx,y=q.y+dy,k=key(x,y);
+        // A solid interaction (e.g. bumping the Alchemist) can only
+        // terminate the route. Never continue through it or through walls.
+        const interaction=practice&&x===target.x&&y===target.y&&
+          (target===host.rescue||(target.id&&(target.id===f.doorId||target.id===f.shopId)));
+        if(seen.has(k)||blocked.has(k)||(!interaction&&!r417PlayerWalkable(world.map,x,y,host)))continue;
+        seen.add(k);queue.push({x,y,parent:q});
+      }
+    }
+  }
+  const path=out.r505Path;
+  if(path.length<2)return;
+  ctx.save();ctx.lineJoin="round";ctx.lineWidth=3;ctx.strokeStyle="#102421";ctx.fillStyle=practice?"#ffd064":"#72ffbd";
+  for(let i=1;i<path.length;i++){
+    const q=path[i],next=path[i+1]||q,prev=path[i+1]?q:path[i-1],s=ws(q.x,q.y);
+    ctx.save();ctx.translate(s.x+C.tile/2,s.y+C.tile/2);ctx.rotate(Math.atan2(next.y-prev.y,next.x-prev.x));
+    // Keep the key, character and shrine visible under the last marker.
+    if(practice&&i===path.length-1){ctx.translate(-C.tile*.45,0);ctx.scale(.72,.72)}
+    ctx.beginPath();ctx.moveTo(-9,-9);ctx.lineTo(3,-9);ctx.lineTo(12,0);ctx.lineTo(3,9);ctx.lineTo(-9,9);ctx.lineTo(0,0);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+  }
+  ctx.restore();
 }
 function drawThreatEdgeIndicators(p){
   if(!p||!enemyBullets.length)return;
@@ -5986,6 +6113,36 @@ function r485DrawGalleryCell(s,hazard,cell,state,reduced){
       rect(state.pulse===0&&warning?"#ffdb80":"#4a403d",.30,.76,.13,.06);
       rect(state.pulse===1&&(warning||active)?"#ffdb80":"#4a403d",.57,.76,.13,.06);
       if(active){circle("#f3a0cf",.5,.5,reduced?.32:.23+.12*progress,false);circle("#fce1ed",.5,.5,.08)}
+    }else if(hazard.type==="ironMaw"){
+      // Paired riveted jaws. One notch on each end, two on the late plate.
+      // Keep the open and closed silhouettes distinct with motion disabled.
+      const vertical=cell.r485Axis==="v",middle=cell.r485Segment===1;
+      const steel=active?"#ffcf9e":warning?"#ffdc85":"#a5b2bf";
+      const gap=active ? .015 : warning&&!reduced ? .23-.11*progress : .23;
+      rect("#191821",.10,.10,.80,.80);
+      if(vertical)rect("#9c643e",.45,0,.10,1);
+      else rect("#9c643e",0,.45,1,.10);
+      rect("#281e22",.19,.19,.62,.62);
+      for(const d of [-1,1]){
+        const point=(x,y)=>vertical?[.5+d*y,x]:[x,.5+d*y];
+        path("#736052",.11,[point(.18,gap+.09),point(.82,gap+.09)]);
+        for(const x of [.30,.50,.70]){
+          path(steel,.03,[point(x-.085,gap+.09),point(x,gap),point(x+.085,gap+.09)],true);
+        }
+        for(const x of [.20,.80])circle("#352f37",...point(x,gap+.09),.035);
+      }
+      for(const x of middle?[.39,.54]:[.465])rect(lamp,x,.79,.07,.07);
+    }else if(hazard.type==="alarmConduit"){
+      // Brass bell inset, clapper silhouette and directional wire; no rapid flash.
+      const horizontal=cell.r485Axis!=="v";
+      if(horizontal){rect("#4f3d2d",0,.46,1,.08);rect("#bb8751",0,.48,1,.025)}
+      else{rect("#4f3d2d",.46,0,.08,1);rect("#bb8751",.48,0,.025,1)}
+      rect("#241d20",.18,.16,.64,.68);rect("#7a5c43",.21,.19,.58,.62);rect("#33272b",.25,.23,.50,.54);
+      const brass=active?"#f5ca84":warning?"#deb070":"#997448";
+      path(brass,.035,[[.30,.60],[.35,.52],[.38,.36],[.50,.29],[.62,.36],[.65,.52],[.70,.60],[.30,.60]],true);
+      path("#4a3026",.045,[[.32,.58],[.68,.58]]);circle(brass,.50,.67,.05);
+      if(active){circle("#ffd798",.5,.47,reduced?.29:.25+.08*progress,false);circle("#f1b46c",.5,.47,.33,false)}
+      rect(lamp,.16,.79,.09,.05);rect(lamp,.75,.79,.09,.05);
     }else if(hazard.type==="aegisLattice"){
       // Recessed copper-and-jade emitter, with a broken-shield charge cue.
       rect("#202d30",.12,.12,.76,.76);rect("#70634d",.16,.16,.68,.68);
@@ -6050,7 +6207,7 @@ function drawDedicatedHazards(){
     if(!tileInRenderView(cell.x,cell.y,2)||!visibleTo(focus,cell.x,cell.y))continue;
     const state=SYS.hazardCellState(hazard,cell.x,cell.y,elapsed),s=ws(cell.x,cell.y);
     if(["counterweight","runeMine","siphonGrate"].includes(hazard.type)){r486DrawGalleryCell(s,hazard,cell,state,reduced);continue}
-    if(["crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
+    if(["ironMaw","crusher","gasVent","arcRune","echoSeal","flameJet","gloomPrism","aegisLattice","alarmConduit"].includes(hazard.type)){r485DrawGalleryCell(s,hazard,cell,state,reduced);continue}
     const active=Boolean(state.active),warning=Boolean(state.warning),col=active?P.red:warning?P.gold:"#5b5661",pulse=.55+.45*Math.sin(now/85+cell.x+cell.y);
     ctx.save();ctx.imageSmoothingEnabled=false;
 
@@ -6362,6 +6519,11 @@ function renderRadarPanel(p){
     if(!room?.sanctuary||!sanctuaryIds.has(Number(room.id))||(!visited.has(Number(room.id))&&!revealAll))continue;
     const q={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};if(inside(q))drawRadarCross(radarCtx,px(q),py(q),"#64ffa2",5)
   }
+  const pit=host.rareVortexPit?.cells?.[0];
+  if(pit&&inside(pit)&&ex.has(`${pit.x},${pit.y}`)){
+    radarCtx.save();radarCtx.beginPath();radarCtx.arc(px(pit)+sc/2,py(pit)+sc/2,Math.max(3,sc*.52),0,Math.PI*2);
+    radarCtx.fillStyle="#140521";radarCtx.fill();radarCtx.strokeStyle="#ff80ff";radarCtx.lineWidth=2;radarCtx.stroke();radarCtx.restore();
+  }
   // Radar knowledge is earned, never globally revealed.
   const key=(host.items||[]).find(i=>i.active&&i.kind==="key");if(key&&ex.has(`${key.x},${key.y}`)&&inside(key)){const x=px(key),y=py(key);radarCtx.save();radarCtx.fillStyle=P.gold;radarCtx.strokeStyle="#fff4bb";radarCtx.lineWidth=1;radarCtx.beginPath();radarCtx.arc(x,y,3.2,0,Math.PI*2);radarCtx.fill();radarCtx.stroke();radarCtx.restore()}
   const sigil=(host.items||[]).find(i=>i.active&&i.kind==="exitSigil");if(sigil&&(ex.has(`${sigil.x},${sigil.y}`)||visibleTo(p,sigil.x,sigil.y)))host.radarSigilSeen={x:sigil.x,y:sigil.y};
@@ -6395,7 +6557,11 @@ function dungeonCameraZoom(v,p){
   try{
     const roomId=p?W.roomAt(world,p.x,p.y):-1,room=world.rooms?.[roomId],mem=host.memoryPuzzle;
     if(mem&&!mem.solved&&p&&roomId===mem.roomId)return 1;
-    const viewportWidth=Number(window.innerWidth||0),coarse=Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
+    // Match the two thumb zones even with a mouse paired to a wide phone.
+    const viewportWidth=Number(window.innerWidth||0),height=window.innerHeight;
+    if(viewportWidth>=540&&viewportWidth>height&&height<=550&&
+       document.body?.classList?.contains("v104-touch-device")&&!document.body.dataset?.specialMode)return 1.44;
+    const coarse=Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
     if(coarse||(viewportWidth>0&&viewportWidth<=900))return 1.6;
     if(document.fullscreenElement){
       const preferred=1.2;
@@ -6409,12 +6575,34 @@ function dungeonCameraZoom(v,p){
   }catch(_){}
   return 1
 }
+// A single gradient in unit coordinates follows the viewport on rotation.
+// Tint only the stone layer, before objects, actors, danger cues and fog.
+let r514StoneLight;
+function r514ShadeTerrain(area){
+  ctx.save();
+  try{
+    ctx.translate(area.x+area.w/2,area.y+area.h/2);
+    ctx.scale(area.w/2,area.h/2);
+    if(!r514StoneLight){
+      const shade=ctx.createRadialGradient(0,0,0,0,0,Math.SQRT2);
+      shade.addColorStop(0,"rgba(255,177,89,0)");
+      shade.addColorStop(.29,"rgba(255,177,89,.055)");
+      shade.addColorStop(.46,"rgba(51,27,82,0)");
+      shade.addColorStop(.73,"rgba(22,12,48,.22)");
+      shade.addColorStop(1,"rgba(6,4,20,.52)");
+      r514StoneLight=shade;
+    }
+    ctx.fillStyle=r514StoneLight;
+    ctx.fillRect(-1,-1,2,2);
+  }finally{ctx.restore()}
+}
 function renderView(p,v){
   retireDungeonStoneReliefWorld(); // Also retire old resources in severe quality.
   const zoom=dungeonCameraZoom(v,p),logical=zoom>1?{x:v.x,y:v.y,w:v.w/zoom,h:v.h/zoom}:v;
   view=logical;focus=p;cam=camFor(p,logical);
   const priorMobileLabels=r286MobileLabels;
-  r286MobileLabels=zoom>=1.6?{bounds:logical,rows:[],occupied:[],centerX:logical.x+logical.w/2,centerY:logical.y+logical.h/2}:null;
+  const npcHints=[];
+  r286MobileLabels=zoom>=1.44?{bounds:logical,rows:[],occupied:[],centerX:logical.x+logical.w/2,centerY:logical.y+logical.h/2}:null;
   window.__ccgDungeonCamera={zoom,viewportWidth:v.w,viewportHeight:v.h,logicalWidth:logical.w,logicalHeight:logical.h,tile:C.tile};
   ctx.save();
   try{
@@ -6431,12 +6619,15 @@ function renderView(p,v){
     try{
       for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)(severe?drawTilePerformance:drawTile)(x,y);
     }finally{objectiveArt?.endFrameOverlay?.()}
+    // Fast terrain rendering skips the normal drawTile hook.
+    if(severe&&host?.rareVortexPit)window.CCGLostSizzlerEnvironmentalV121?.drawVisiblePit?.();
+    if(!severe&&zoom===1.44)r514ShadeTerrain(logical);
     drawR289SceneryShadows();
     // Render tall objective scenery only after every terrain tile has settled.
     // A failing optional presentation owner must not interrupt gameplay frames.
     try{objectiveArt?.drawFrameOverlay?.(x0,y0,x1,y1)}catch(_){}
     if(severe)dungeonRenderPerformance.fastTileFrames++;else if(richFx)dungeonRenderPerformance.richFrames++;else dungeonRenderPerformance.reducedFxFrames++;
-    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects();host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue();drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p)
+    drawSanctuaryPads();drawWindyCorridor();drawDedicatedHazards();drawFurniture();drawDoors();drawExit();drawWallLights();drawHazards();drawBoulderTrap();drawTraps();drawGenerators();drawShrinesSwitches();r321DrawStoneVault();r328DrawFieldStation();drawChests();drawSpecialObjects(npcHints);host.items.forEach(drawItem);r320DrawBombardierWarnings();r327DrawWraithWarnings();r484DrawSpeciesWarnings();r483DrawSpeciesWarnings();r482DrawSpeciesWarnings();r481DrawSpeciesWarnings();r480DrawSpeciesWarnings();host.enemies.forEach(drawEnemy);drawEnemyDefeatVisuals();drawStalker();drawRescue(npcHints);drawShots();for(const r of remote.values())if(performance.now()-r.lastSeen<2600&&visibleTo(p,r.x,r.y))drawPlayer(r,"remote");for(const lp of localPlayers())drawPlayer(lp,lp===p2?"p2":"p1");r286FlushMobileLabels();if(richFx)drawAmbientMotes();if(!severe)drawFog();else drawDynamicLighting();drawEffects();drawThreatEdgeIndicators(p);r505DrawCourseArrows(p);r510DrawDirections(npcHints,p)
   }finally{r286MobileLabels=priorMobileLabels;ctx.restore()}
 }
 function resetFrameContext(){
@@ -6453,6 +6644,7 @@ let pauseReturnMode="playing";
 function openPauseMenu(){
   if(!run||["menu","lobby","ended"].includes(mode))return false;
   if(mode!=="paused"){pauseReturnMode=mode||"playing";mode="paused";input.clear();S.setMusicLevel(.03)}
+  r505UpgradeButton("pause-upgrades",pauseReturnMode==="playing");
   UI.pause.classList.remove("hidden");return true
 }
 function closePauseMenu(){

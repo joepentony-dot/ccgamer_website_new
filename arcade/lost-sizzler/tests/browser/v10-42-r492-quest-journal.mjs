@@ -23,9 +23,214 @@ await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(0
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:["--disable-dev-shm-usage","--disable-background-networking","--autoplay-policy=no-user-gesture-required"]});
 
+async function launchQuestPractice(page){
+ const toggle=page.locator("#training-grounds-toggle");
+ await toggle.waitFor({state:"visible"});
+ if(await toggle.getAttribute("aria-expanded")!=="true")await toggle.click();
+ // Use the real launch gesture for fullscreen and audio. A reload must still fail.
+ const origin=await page.evaluate(()=>performance.timeOrigin);
+ await page.locator("#training-quest-btn").click();
+ await page.waitForSelector("#r491-training-dialogue");
+ const started=await page.evaluate(()=>({
+   origin:performance.timeOrigin,chamber:run?.trainingChamber,sandbox:run?.tutorialSandbox,
+   training:world?.r413Training,active:document.body.dataset.runActive
+ }));
+ assert.deepEqual(started,{origin,chamber:"quest-basics",sandbox:true,training:true,active:"true"});
+}
+
+async function checkTouchPause(screen){
+ // At 320x568 the Pause hit point can also land on Restart Training in the
+ // newly opened panel. Exercise a real tap, including its compatibility click.
+ const fire=screen.locator('#v104-touch-controls [data-action="fire"]');
+ const pause=screen.locator('#v104-touch-controls [data-action="pause"]');
+ const resume=screen.locator("#resume-btn");
+ const ammo=await screen.evaluate(()=>p1.mana);
+ await fire.tap();
+ await screen.waitForFunction(n=>p1.mana===n-1,ammo,{timeout:2500});
+ const lesson=await screen.evaluateHandle(()=>run);
+ try{
+   await pause.tap();
+   await resume.waitFor({state:"visible",timeout:5000});
+   await screen.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.ok(await screen.evaluate(original=>mode==="paused"&&run===original,lesson),
+     "One PAUSE tap must leave the original lesson paused");
+   await screen.setViewportSize({width:568,height:320});
+   await screen.waitForFunction(()=>innerWidth===568&&innerHeight===320);
+   await resume.tap();
+   await screen.waitForFunction(()=>mode==="playing",null,{timeout:5000});
+   assert.ok(await screen.evaluate(original=>run===original,lesson));
+   assert.equal(await screen.evaluate(()=>p1.mana),ammo-1,"Rotation and Continue must not spend ammo");
+   await fire.tap();
+   await screen.waitForFunction(n=>p1.mana===n-2,ammo,{timeout:2500});
+   console.log("Touch PAUSE, rotation, Continue and first FIRE in the same lesson PASS");
+ }finally{await lesson.dispose()}
+}
+
+async function checkLandscapeHud(screen){
+ await screen.waitForFunction(()=>window.__ccgDungeonCamera?.zoom===1.44,null,{timeout:5000});
+ const result=await screen.evaluate(()=>{
+   const before={score,gold:run.gold};
+   try{
+     score=1234567;run.gold=321;sync();
+     const ids=["health","p2","mana","weapon","score","gold"];
+     const cells=ids.map(id=>document.getElementById("hud-"+id).parentElement);
+     const visible=cells.every((cell,i)=>{
+       const r=cell.getBoundingClientRect(),label=cell.querySelector("span"),value=cell.querySelector("b");
+       const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+       return cell.contains(top)&&r.width>0&&r.height>0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+         r.top>=document.getElementById("game").getBoundingClientRect().bottom-1&&
+         (!i||r.left>=cells[i-1].getBoundingClientRect().right-1)&&
+         [label,value].every(n=>n.offsetHeight>0&&n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().bottom<=r.bottom+1);
+     });
+     return {visible,score:UI.score.innerText,gold:document.getElementById("hud-gold").innerText};
+   }finally{score=before.score;run.gold=before.gold;sync()}
+ });
+ assert.deepEqual(result,{visible:true,score:"1234567",gold:"321"});
+ console.log("Landscape camera and six live HUD cells PASS",screen.viewportSize());
+}
+
+// Compare the batched exploration rays to ordinary sight on the same tiles.
+async function checkTorchSight(screen){
+ const result=await screen.evaluate(()=>{
+   const map=Array.from({length:49},()=>Array(49).fill(0)),eye={x:24,y:24};
+   const door={x:26,y:24,open:false,locked:false},crate={x:28,y:24};
+   const h={doors:[door],blockingDecor:[crate]},corridor=[];
+   map[22][24]=1;
+   let checked=0;
+   for(const change of [()=>{},()=>{door.open=true},()=>{h.blockingDecor=[]},()=>{door.locked=true}]){
+     change();
+     const batch=A.explorationBlockers(h);
+     for(let x=0;x<49;x++)for(let y=0;y<49;y++){
+       const expected=A.lineOfSight(map,eye,{x,y},22.5,h);
+       if(A.lineOfSight(map,eye,{x,y},22.5,h,batch)!==expected)throw Error("Torch sight mismatch "+[x,y]);
+       checked++;
+     }
+     corridor.push(A.lineOfSight(map,eye,{x:31,y:24},22.5,h,batch));
+   }
+   return {checked,corridor};
+ });
+ assert.deepEqual(result,{checked:9604,corridor:[false,false,true,false]});
+ console.log("Torch rays, door changes and destroyed crate PASS",result.checked);
+}
+
+// Use an assisted campaign fixture. The real objective, exit, banking, Stay
+// and Descend owners must carry this player from the Threshold to floor two.
+async function checkCampaignPortal(screen,underfoot){
+ const direction=await screen.evaluate(()=>{
+   quitToMenu();
+   localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
+   if(!beginRun({seed:"R514-Threshold-portal"}))throw Error("Campaign did not start");
+   const {x,y}=world.exit,seen=explored.get(p1.id);
+   for(const r of world.rooms)seen.add(Math.floor(r.x+r.w/2)+","+Math.floor(r.y+r.h/2));
+   // Keep the guardian alive for the locked gate test. Remove distractions.
+   for(const e of host.enemies){e.dossierSeen=true;if(e!==host.guardian)e.alive=false}
+   host.guardian.moveCooldown=30000;host.guardian.dossierSeen=true;
+   const [dx,dy,dir]=[[0,1,"down"],[1,0,"right"],[-1,0,"left"],[0,-1,"up"]].find(([a,b])=>r417PlayerWalkable(world.map,x-a,y-b,host));
+   p1.x=p1.rx=x-dx;p1.y=p1.ry=y-dy;p1.invuln=10000;
+   updateFloorObjective();sync();
+   if(host.exitOpen||!host.guardian?.alive)throw Error("Expected a sealed exit");
+   return dir;
+ });
+ // A first encounter queued during generation can pause the campaign.
+ await screen.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+ for(let i=0;i<5&&await screen.evaluate(()=>mode==="dossier");i++){
+   await screen.locator("#named-dossier-close-top").tap({timeout:3000});
+   await screen.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
+ }
+ const step=()=>screen.locator('#v104-touch-controls [data-dir="'+direction+'"]').tap({timeout:5000});
+ if(underfoot){
+   await step();
+   await screen.waitForFunction(()=>p1.x===world.exit.x&&p1.y===world.exit.y);
+   assert.equal(await screen.evaluate(()=>mode==="playing"&&!host.exitOpen&&!run.floorComplete),true);
+ }
+ await screen.evaluate(()=>{host.guardian.hp=0;host.guardian.alive=false});
+ await screen.waitForFunction(()=>host.exitOpen||mode==="dossier",null,{timeout:5000});
+ if(await screen.evaluate(()=>mode==="dossier"))await screen.locator("#named-dossier-close-top").tap();
+ await screen.waitForFunction(()=>host.exitOpen,null,{timeout:5000});
+ if(!underfoot)await step();
+ const choice=screen.locator("#descend-btn");
+ await choice.waitFor({state:"visible",timeout:5000});
+ const reachable=()=>screen.evaluate(()=>[UI.descend,UI.stay].every(button=>{
+   const r=button.getBoundingClientRect();
+   return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44&&
+     button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+ }));
+ await screen.waitForFunction(()=>mode==="floorcomplete"&&run.floorComplete);
+ await screen.evaluate(()=>Promise.all(UI.floorComplete.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+ assert.ok(await reachable(),"Both portal choices must be reachable without scrolling");
+ const bank=await screen.evaluate(()=>[run.stats.floors,run.bankedXP]);
+ assert.equal(bank[0],1);
+ await screen.locator("#stay-floor-btn").tap();
+ const exit=screen.locator('#v104-touch-controls [data-action="door"][data-exit]');
+ await exit.waitFor({state:"visible",timeout:4000});
+ await screen.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+ assert.equal(await screen.evaluate(()=>mode==="playing"&&run.floor===1),true);
+ await exit.tap();
+ await choice.waitFor({state:"visible",timeout:4000});
+ assert.deepEqual(await screen.evaluate(()=>[run.stats.floors,run.bankedXP]),bank,"Reopening must not bank twice");
+ await choice.tap();
+ await screen.waitForFunction(()=>run.floor===2&&!run.floorComplete&&UI.floorComplete.classList.contains("hidden"),null,{timeout:6000});
+ assert.match(await screen.evaluate(()=>PGR.floorInfo(run).name),/ironforge depths/i);
+ console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot});
+}
+
+async function checkTouchWardBreak(screen){
+ await screen.evaluate(()=>quitToMenu());
+ const toggle=screen.locator("#training-grounds-toggle");
+ await toggle.waitFor({state:"visible"});
+ if(await toggle.getAttribute("aria-expanded")!=="true")await toggle.tap();
+ await screen.locator("#training-death-stalker-btn").tap();
+ await screen.getByRole("button",{name:"Begin practice",exact:true}).tap();
+ await screen.waitForFunction(()=>mode==="playing"&&run.trainingChamber==="death-stalker");
+ if(screen.viewportSize().width===320){
+   await screen.waitForFunction(()=>window.__ccgDungeonCamera?.zoom===1.6);
+   await checkTouchPause(screen);
+ }
+ await checkLandscapeHud(screen);
+ // Independent lessons open in the briefing annex. Move to the authored practice
+ // spawn. The real line of sight, charge, Warden and touch input own the result.
+ await screen.evaluate(()=>{
+   const {x,y}=host.trainingFixture.spawn;
+   p1.x=p1.rx=x;p1.y=p1.ry=y;
+   sync();
+ });
+ await screen.waitForFunction(()=>banishmentState(p1).ready);
+ const prompt=screen.locator(".mission .touch-ward-prompt");
+ await prompt.waitFor({state:"visible"});
+ assert.match(await prompt.innerText(),/tap banish/i);
+ assert.equal(await screen.locator("#banish-alert").isVisible(),false);
+ const banish=screen.locator('#v104-touch-controls [data-action="banish"]');
+ const bounds=await banish.evaluate(button=>{
+   const b=button.getBoundingClientRect(),p=document.querySelector(".touch-ward-prompt").getBoundingClientRect();
+   return {clear:p.bottom<=b.top,inside:b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight,
+     reachable:button.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))};
+ });
+ assert.deepEqual(bounds,{clear:true,inside:true,reachable:true});
+ const charges=await screen.evaluate(()=>PGR.inventoryKindCount(p1,"banishment"));
+ await banish.tap();
+ await screen.waitForFunction(()=>host.enemies.some(e=>e.id===host.trainingFixture.wardenId&&e.v142WardBroken));
+ assert.equal(await screen.evaluate(()=>PGR.inventoryKindCount(p1,"banishment")),charges-1);
+ await prompt.waitFor({state:"hidden"});
+ await screen.locator("#mission-text").waitFor({state:"visible"});
+ assert.match(await screen.locator("#mission-text").innerText(),/finish the fight/i);
+}
+
 // Authored narration must remain readable when generic mobile inventory
 // typography is active. Fresh touch contexts exercise short and wide screens;
 // the main quest-journal context is never resized mid-run.
+async function assertSpeaker(page,selector,role){
+ const face=page.locator(selector+" canvas.r510-portrait");
+ await face.waitFor({state:"visible"});
+ assert.equal(await face.evaluate((portrait,role)=>{
+   const frame=r381NpcCanvas(role,false,0);
+   const pixels=portrait.getContext("2d").getImageData(0,0,20,20).data;
+   const source=frame.getContext("2d").getImageData(2,0,20,20).data;
+   const box=portrait.getBoundingClientRect(),panel=portrait.closest(".panel");
+   return !frame.isConnected&&portrait.getAttribute("aria-hidden")==="true"&&pixels.some(Boolean)&&pixels.every((v,i)=>v===source[i])&&
+     box.width>=44&&Math.abs(box.width-box.height)<1&&panel.scrollWidth<=panel.clientWidth+1;
+ },role),true,"visible speaker matches "+role+" without moving the sprite or widening the dialogue");
+}
+
 async function assertBriefingTypography(page,mobile){
  const size=page.viewportSize(),panel=page.locator("#r491-training-dialogue .panel");
  await panel.waitFor({state:"visible"});
@@ -193,10 +398,10 @@ try{
    return {isolated:offer([isolated]),approach:offer([approach]),unavailable:r492ContractUnavailable({stats:{}},accepted,{generators:[isolated]},w)};
  });
  assert.deepEqual(targetCells,{isolated:null,approach:["approach"],unavailable:true},"physical target approach, not nominal room reachability, owns optional quest eligibility");
- assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
- await page.waitForSelector("#r491-training-dialogue");
+ await launchQuestPractice(page);
  // Check real authored dialogue without disturbing the keymap/movement context.
  await assertBriefingTypography(page,mobile);
+ await assertSpeaker(page,"#r491-training-dialogue","garrick");
  await page.click("#r491-training-dialogue button");
  // Real keyboard event uses the canonical gameplay broker; releasing the
  // configured extra key must release its movement rather than leave it held.
@@ -343,8 +548,9 @@ try{
  await page.evaluate(()=>{const s=host.shrines[0];p1.x=p1.rx=s.x;p1.y=p1.ry=s.y;triggerShrine(p1)});
  assert.equal(await page.evaluate(()=>host.shrines[0].active),true);
  await page.evaluate(()=>{const n=host.r349Questgiver;p1.x=p1.rx=n.x-1;p1.y=p1.ry=n.y;r349QuestgiverInteraction(p1)});
+ await assertSpeaker(page,"#r418-quest-dialogue","rowan");
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
- j=await journal();assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.match(await j.innerText(),/1 target remaining/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
+ j=await journal();assert.match(await j.innerText(),/marks at a questgiver’s feet/);assert.match(await j.innerText(),/Forgotten Blessings/i);assert.match(await j.innerText(),/IN PROGRESS/);assert.match(await j.innerText(),/0\/1/);assert.match(await j.innerText(),/1 target remaining/);assert.equal(await j.locator('[data-quest-status="active"]').filter({hasText:"Forgotten Blessings"}).count(),1);
  // Controlled missing-owner incident on the actual accepted contract.
  // The inventory pauses the game. No quest completion or reward is forged.
  const ownerBefore=await page.evaluate(()=>{const n=host.r349Questgiver,gold=run.gold,active=n.active;n.active=false;r492RenderQuestJournal();return {gold,active}});
@@ -415,8 +621,8 @@ try{
  await page.getByRole("button",{name:"CLAIM REWARD",exact:true}).click();
  await page.waitForFunction(()=>mode==="menu",null,{timeout:10000});
  // A new run on the same floor must not inherit the completed journal.
- assert.equal(await page.evaluate(()=>startTrainingChamber("quest-basics")),true);
- await page.waitForSelector("#r491-training-dialogue");await page.click("#r491-training-dialogue button");
+ await launchQuestPractice(page);
+ await page.click("#r491-training-dialogue button");
  await page.evaluate(()=>toggleInventory());await page.waitForSelector("#inventory-panel:not(.hidden)");
  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
  assert.equal(await j.innerHTML(),"");
@@ -463,12 +669,18 @@ try{
      p1.x=p1.rx=cell.x;p1.y=p1.ry=cell.y;
      const plan=r418ContractPlan(p1,{npc,kind:"quest"});
      if(plan?.action!=="accept"||!r349QuestgiverInteraction(p1)){trace.push({floor,reason:"no accepted offer or dialogue",action:plan?.action,npc:npc.id,mode});continue;}
-     return {offer:{floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")},trace};
+     const item=r419RewardItem(plan.quest);
+     const copy=document.querySelector("#r418-quest-dialogue .shop-wallet").textContent;
+     return {tier:item?.gearTier,legacy:item?.rarity,copy,offer:{floor,title:plan.quest.title,stat:plan.quest.stat,gold:run.gold,cue:r492QuestNpcCue(run,host,npc,"quest")},trace};
    }
    return {offer:null,trace};
  });
  const campaignOffer=campaignSearch.offer;
  assert.ok(campaignOffer,"generated campaign must offer an eligible actual quest: "+JSON.stringify(campaignSearch.trace));
+ if(campaignSearch.tier){
+   assert.ok(campaignSearch.copy.includes(" · "+campaignSearch.tier+" · "));
+   if(campaignSearch.tier!==campaignSearch.legacy)assert.ok(!campaignSearch.copy.includes(" · "+campaignSearch.legacy+" · "));
+ }
  assert.equal(campaignOffer.cue,"i","world proximity prompts conversation; the map/journal provide precise offer eligibility");
  await page.getByRole("button",{name:"ACCEPT QUEST",exact:true}).click();
  j=await journal();
@@ -575,6 +787,8 @@ try{
      try{
        await screen.goto(origin+"/arcade/c64-dungeon-carnage/",{waitUntil:"domcontentloaded"});
        await screen.waitForFunction(()=>document.body.dataset.releaseReady==="true"&&Boolean(document.getElementById("training-combat-btn")),null,{timeout:90000});
+       await screen.locator("#touch-landscape-tip").waitFor({state:"attached"});
+       assert.equal(await screen.locator("#touch-landscape-tip").isVisible(),viewport.height>viewport.width);
        await screen.locator("#tutorial-zone-btn").click();
        await screen.waitForSelector("#r491-training-dialogue");
        assert.equal(await screen.locator("#r491-course-skip").isVisible(),true);
@@ -587,6 +801,11 @@ try{
        await assertBriefingTypography(screen,true);
        await screen.getByRole("button",{name:"Begin practice",exact:true}).click();
        await screen.waitForFunction(()=>mode==="playing");
+       if(viewport.width>viewport.height||viewport.width===320){
+         await checkTouchWardBreak(screen);
+         if(viewport.width===844)await checkTorchSight(screen);
+         await checkCampaignPortal(screen,viewport.width===320);
+       }
        assert.deepEqual(deviceErrors,[]);
      }finally{await device.close()}
    }

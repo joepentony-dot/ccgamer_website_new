@@ -26,9 +26,11 @@ for(const t of [{stage7NpcName:"Bex Harrow",shopType:"entrance"},{stage7NpcName:
 }
 for(const glyph of ["$","A","i","!","?","…"]){
   calls.length=0;scope.r416NpcMarker({x:64,y:96},"#fc0",glyph);
-  assert.deepEqual(calls.filter(x=>x[0]==="fillText"),[["fillText",glyph,80,90.5]],"One compact world-space glyph");
-  const arc=calls.find(x=>x[0]==="arc");assert.equal(arc[1],80);assert.equal(arc[2],90);
-  assert.ok(arc[3]>=5&&arc[3]<=8,"Marker radius stays within the authored compact bounds");
+  assert.ok(!calls.some(([op])=>op==="fillText"||op==="arc"),"No badge or text over a character");
+  const inlays=calls.filter(([op])=>op==="fillRect");
+  assert.ok(inlays.some(([,x,y,w,h])=>x===66&&y===124&&w===8&&h===2),"left boot marker");
+  assert.ok(inlays.some(([,x,y,w,h])=>x===86&&y===124&&w===8&&h===2),"right boot marker");
+  assert.ok(inlays.every(([,x,y,w,h])=>x>=64&&x+w<=96&&y>=112&&y+h<=128&&(x+w<=74||x>=86)),"All marks stay low and away from the centre");
   assert.ok(calls.some(x=>x[0]==="shadowBlur"&&x[1]===0));
   assert.ok(calls.some(x=>x[0]==="save")&&calls.some(x=>x[0]==="restore"));
 }
@@ -46,7 +48,7 @@ for(const q of ["rich","reduced","severe"]){
 for(const q of ["reduced","severe"])assert.deepEqual(draw(q,false,0),draw(q,false,750));
 assert.notDeepEqual(draw("rich",false,0),draw("rich",false,750));
 assert.ok(draw("rich",false,0).some(x=>x[0]==="shadowBlur"&&x[1]===10));
-assert.match(source,/if\(md\(t,focus\)<=2\)r416NpcMarker\(s,col,merchantInteractionLabel\(t\)\)/);
+assert.match(source,/if\(md\(t,focus\)<=2\)r416NpcMarker\(s,col,merchantInteractionLabel\(t\),t,hints\)/);
 assert.doesNotMatch(source,/label\(merchantInteractionLabel/,"Old overlapping merchant label must not return");
 assert.doesNotMatch(source,/STEP ON/i,"No world-space STEP ON prompts");
 console.log("PASS R195 armour accents, compact service markers, merchant motion and quality");

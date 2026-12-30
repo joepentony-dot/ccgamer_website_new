@@ -35,6 +35,7 @@ export function validateHubSnapshot(x){
     }else if(!s.system)fail();
    }
    const [a,b]=c.slots,known=c.slots.every(s=>s.system);
+   if(result&&!Number.isSafeInteger(a.votes+b.votes))fail();
    if((c.status==='pending'&&known)||(c.status!=='pending'&&!known))fail();
    if(c.status==='decided'&&(a.votes===b.votes||a.winner!==(a.votes>b.votes)||b.winner!==(b.votes>a.votes)))fail();
    if(c.status==='rematch'&&(a.votes!==b.votes||a.winner||b.winner))fail();

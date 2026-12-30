@@ -1,4 +1,4 @@
-/* The Lost Sizzler V10.20 — gentle opening, welcome, tutorial zone and dossier identity safety. */
+/* Dungeon Carnage V10.20 — gentle opening, welcome, tutorial zone and dossier identity safety. */
 (()=>{
   "use strict";
   if(window.__CCG_LOST_SIZZLER_ONBOARDING_SAFETY_V120__)return;
@@ -78,7 +78,7 @@
     if(!tutorial)writeFlag(SEEN,true);state.tutorialRequested=Boolean(tutorial);state.choice?.classList.add("hidden");const p=state.pendingBegin;state.pendingBegin=null;if(!p)return false;
     state.choiceAccepted=true;try{return beginRun.apply(window,p.args)}finally{state.choiceAccepted=false}
   }
-  function ensureMenuButton(){if(document.getElementById("tutorial-zone-btn"))return;const row=document.querySelector("#menu .secondary-menu")||document.querySelector("#menu .menu-buttons");if(!row)return;const b=document.createElement("button");b.id="tutorial-zone-btn";b.type="button";b.textContent="Tutorial Zone";b.title="Start the safe Lost Sizzler tutorial";b.addEventListener("click",()=>{state.forceTutorial=true;state.tutorialRequested=true;state.choiceAccepted=true;try{startSolo()}finally{state.choiceAccepted=false;setTimeout(()=>state.forceTutorial=false,0)}});row.insertBefore(b,row.firstChild)}
+  function ensureMenuButton(){if(document.getElementById("tutorial-zone-btn"))return;const row=document.querySelector("#menu .secondary-menu")||document.querySelector("#menu .menu-buttons");if(!row)return;const b=document.createElement("button");b.id="tutorial-zone-btn";b.type="button";b.textContent="Tutorial Zone";b.title="Start the safe Dungeon Carnage tutorial";b.addEventListener("click",()=>{state.forceTutorial=true;state.tutorialRequested=true;state.choiceAccepted=true;try{startSolo()}finally{state.choiceAccepted=false;setTimeout(()=>state.forceTutorial=false,0)}});row.insertBefore(b,row.firstChild)}
 
   function showCompletionBanner(skipped=false){
     ensureStyle();state.completionBanner?.remove?.();const panel=document.querySelector("#menu .panel");if(!panel)return;
@@ -87,7 +87,7 @@
   }
 
   function announceWelcome(tutorial=false){
-    if(state.welcomeForRun&&!tutorial)return;state.welcomeForRun=true;const title=tutorial?"WELCOME — TUTORIAL ZONE":"WELCOME TO THE LOST SIZZLER",text=tutorial?"This Training Archive is safe. Learn the essentials here, then return to the options when training is complete.":"Read the mission, use the radar and take the opening rooms steadily. Danger increases deeper into the dungeon.";try{showToast(title,text,tutorial?"green":"cyan",9000)}catch(_){}
+    if(state.welcomeForRun&&!tutorial)return;state.welcomeForRun=true;const title=tutorial?"WELCOME — TUTORIAL ZONE":"WELCOME TO DUNGEON CARNAGE",text=tutorial?"This Training Archive is safe. Learn the essentials here, then return to the options when training is complete.":"Read the mission, use the radar and take the opening rooms steadily. Danger increases deeper into the dungeon.";try{showToast(title,text,tutorial?"green":"cyan",9000)}catch(_){}
   }
 
   const depth=id=>Math.max(0,Number(world?.rooms?.[id]?.depth||0));
@@ -170,7 +170,7 @@
   function finishTutorial(skipped=false){
     if(!state.active)return;state.active=false;state.tutorialRequested=false;clearTimeout(state.autoAdvanceTimer);state.autoAdvanceTimer=0;document.body.dataset.tutorialActive="false";unlockDoors();state.panel?.remove();state.panel=null;state.progressPanel?.remove?.();state.progressPanel=null;window.CCGLostSizzlerVoice?.stop?.("tutorial-end");writeFlag(SEEN,true);if(!skipped)writeFlag(COMPLETE,true);state.welcomeForRun=false;
     setTimeout(async()=>{
-      try{if(typeof quitToMenu==="function")await quitToMenu();else{if(typeof mode!=="undefined")mode="menu";document.getElementById("menu")?.classList.remove("hidden");document.body.dataset.runActive="false"}}catch(error){console.warn("[Lost Sizzler] tutorial return-to-menu failed",error);document.getElementById("menu")?.classList.remove("hidden")}
+      try{if(typeof quitToMenu==="function")await quitToMenu();else{if(typeof mode!=="undefined")mode="menu";document.getElementById("menu")?.classList.remove("hidden");document.body.dataset.runActive="false"}}catch(error){console.warn("[Dungeon Carnage] tutorial return-to-menu failed",error);document.getElementById("menu")?.classList.remove("hidden")}
       showCompletionBanner(skipped);
       try{showToast(skipped?"TUTORIAL ENDED":"TUTORIAL COMPLETE",skipped?"Returned to the game options.":"Training complete. You are back at the game options.",skipped?"cyan":"green",7000)}catch(_){}
       try{S?.stopAll?.()}catch(_){}
@@ -179,7 +179,7 @@
   function afterRunStarted(){state.welcomeForRun=false;if(authoredTraining())return;applyGentleOpening();setTimeout(softenRareOpening,0);if(state.tutorialRequested)setTimeout(activateTutorial,80);else announceWelcome(false)}
 
   function installBegin(){if(state.installed.begin||typeof beginRun!=="function")return;const original=beginRun;beginRun=function(){if(!state.choiceAccepted&&!readFlag(SEEN)){showChoice(Array.from(arguments));return false}const result=original.apply(this,arguments);afterRunStarted();return result};state.installed.begin=true}
-  function installWorld(){if(state.installed.startWorld||typeof startWorld!=="function")return;const original=startWorld;startWorld=function(){const result=original.apply(this,arguments);try{if(!authoredTraining()){applyGentleOpening();setTimeout(softenRareOpening,0)}}catch(e){console.warn("[Lost Sizzler] gentle opening pass failed",e)}return result};state.installed.startWorld=true}
+  function installWorld(){if(state.installed.startWorld||typeof startWorld!=="function")return;const original=startWorld;startWorld=function(){const result=original.apply(this,arguments);try{if(!authoredTraining()){applyGentleOpening();setTimeout(softenRareOpening,0)}}catch(e){console.warn("[Dungeon Carnage] gentle opening pass failed",e)}return result};state.installed.startWorld=true}
   function actionChainHasMarker(fn,marker,limit=64){
     const seen=new Set();let current=fn,depth=0;
     while(typeof current==="function"&&!seen.has(current)&&depth++<limit){

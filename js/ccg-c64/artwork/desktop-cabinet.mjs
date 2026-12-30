@@ -1,4 +1,4 @@
-// Isolated, artwork-only adapter. No scores, input writes or frame hooks.
+// Only verified artwork owners can mount a local score presentation.
 import {TURRICAN_ENTRY,TURRICAN_SHA,TURRICAN_SLUGS,isTurricanEntry,
   isPossibleCompilationMenu,createTurricanSelectionTracker} from "./turrican-selection.mjs";
 export const DESKTOP_CABINET_MEDIA = "(min-width: 960px) and (hover: hover) and (pointer: fine)";
@@ -92,14 +92,14 @@ export async function mountDesktopCabinet(options) {
   unmountDesktopCabinet(options.stage);
   return mountArt(options);
 }
-async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fetcher=globalThis.fetch}, slot=null) {
+async function mountArt({entry,bytes,machine,stage,isCurrent,doc=stage?.ownerDocument,fetcher=globalThis.fetch}, slot=null) {
   const win=doc?.defaultView;
   if (!stage || !win?.matchMedia || !isCurrent?.() || isArenaEntry(entry) || (slot===null && isExcludedDesktopEntry(entry)) ||
       stage.hasAttribute("data-ccg-arena-frame")) return null;
   const media=win.matchMedia(DESKTOP_CABINET_MEDIA);
   if (!media.matches) return null; // Never request manifest, stylesheet or art on touch/mobile.
   unmountArt(stage);
-  let disposed=false, link=null, row=null, applied=false, objectUrl=null;
+  let disposed=false, link=null, row=null, applied=false, objectUrl=null, scores=null;
   const abort=new AbortController();
   const owner={dispose};
   mounts.set(stage,owner);
@@ -111,6 +111,7 @@ async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fe
     if(disposed)return;
     disposed=true;
     abort.abort();
+    scores?.dispose();
     media.removeEventListener("change",onChange);
     if(mounts.get(stage)===owner){
       mounts.delete(stage);
@@ -150,13 +151,16 @@ async function mountArt({entry,bytes,stage,isCurrent,doc=stage?.ownerDocument,fe
     if (!current() || img.naturalWidth!==1600 || img.naturalHeight!==900){dispose();return null;}
     link=doc.createElement("link");
     link.rel="stylesheet";
-    link.href="/resources/css/ccg-c64-desktop-cabinets.css";
+    link.href="/resources/css/ccg-c64-desktop-cabinets.css?ccg_rev=20261229_community_arena_v1";
     link.addEventListener("load",()=>{
       if(!current()){dispose();return;}
       stage.style.setProperty("--ccg-desktop-cabinet-art",'url("'+objectUrl+'")');
       stage.style.setProperty("--cabinet-light",cabinetLight(doc,img));
       stage.setAttribute("data-ccg-desktop-cabinet",row.slug);
       applied=true;
+      if(machine)void import("./cabinet-scores.mjs").then(({mountCabinetScores})=>{
+        if(current())scores=mountCabinetScores({entry,slug:row.slug,machine,panels:[stage],isCurrent:current});
+      }).catch(()=>{});
     },{once:true});
     link.addEventListener("error",dispose,{once:true});
     doc.head.append(link);
@@ -215,7 +219,7 @@ export async function mountTurricanCabinet({entry,bytes,stage,machine,isCurrent,
         const epoch=tracker.epoch;
         const selected=()=>current() && tracker.slot===slot && tracker.epoch===epoch &&
           !isPossibleCompilationMenu(machine);
-        void mountArt({entry,bytes,stage,doc,fetcher,isCurrent:selected},slot);
+        void mountArt({entry,bytes,machine,stage,doc,fetcher,isCurrent:selected},slot);
       }
     }
     timer=win.setTimeout(tick,250);

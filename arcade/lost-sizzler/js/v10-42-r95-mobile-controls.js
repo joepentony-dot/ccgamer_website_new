@@ -148,6 +148,15 @@
     return true
   }
 
+  let exitButton=null;
+  function portalAction(active){
+    if(!state.installed||(!active&&!exitButton))return;
+    const button=exitButton?.isConnected?exitButton:document.querySelector('#v104-touch-controls [data-action="door"]');
+    exitButton=active?button:null;
+    if(!button||button.hasAttribute("data-exit")===Boolean(active))return;
+    button.toggleAttribute("data-exit",Boolean(active));
+    button.querySelector("span").textContent=active?"EXIT":"DOOR";
+  }
   function runAction(button,event){
     const action=String(button?.dataset?.action||"");
     if(!action)return false;
@@ -260,6 +269,17 @@
       </div>`;
     area.appendChild(root);
 
+    // Use the existing quest row, outside both thumb zones. Keep the keyboard
+    // alert and quest text intact so they can resume without a HUD rebuild.
+    const mission=document.querySelector(".ccg-game > .v102-mission");
+    if(mission&&!mission.querySelector(".touch-ward-prompt")){
+      const prompt=document.createElement("span");
+      prompt.className="touch-ward-prompt";
+      prompt.setAttribute("role","status");
+      prompt.innerHTML="<b>Tap BANISH<span class='touch-ward-explanation'> to break the ward</span></b><span class='touch-ward-target'></span>";
+      mission.insertBefore(prompt,mission.querySelector("#timed-chamber-countdown"));
+    }
+
     /* One delegated touch owner lives on the stable control root. Child buttons may
      * be replaced by presentation/runtime repairs without losing gameplay input. */
     root.addEventListener("pointerdown",event=>{
@@ -268,10 +288,21 @@
       const pad=event.target?.closest?.(".v104-touch-pad");
       const button=event.target?.closest?.(".v104-touch-btn");
       if(pad&&root.contains(pad)){beginMovement(pad,event,button?.dataset?.key);return}
-      if(!button||!root.contains(button)||!button.dataset.action)return;
+      if(!button||!root.contains(button)||!button.dataset.action||button.dataset.action==="pause"||button.hasAttribute("data-exit"))return;
       activePointers.set(event.pointerId,{button,holdTimer:0,source:pointerSource(event.pointerId),inputPort:currentPort(),epoch:inputEpoch(),fireStarted:false});
       runAction(button,event);
       if(typeof mode!=="undefined"&&mode!=="playing")releaseAll();
+    });
+    // Wait for the PAUSE click before revealing menu buttons under the finger.
+    // Opening on pointerdown lets that same tap click Restart Training.
+    root.addEventListener("click",event=>{
+      if(event.target?.closest?.('[data-action="door"][data-exit]')&&playing()&&
+         typeof r514OnOpenPortal==="function"&&r514OnOpenPortal()){
+        event.preventDefault();releaseAll();floorComplete(p1.name);return
+      }
+      const button=event.target?.closest?.('.v104-touch-btn[data-action="pause"]');
+      if(!button||!root.contains(button)||!playing())return;
+      if(runAction(button,event))releaseAll();
     });
     root.addEventListener("pointermove",moveThumb,{passive:false});
 
@@ -303,5 +334,5 @@
   else install();
 
   window.addEventListener("ccg:dungeon-inventory-changed",()=>sync());
-  window.CCGLostSizzlerV142R95MobileControls=Object.freeze({state,install,sync,touchCapable,releaseAll});
+  window.CCGLostSizzlerV142R95MobileControls=Object.freeze({state,install,sync,touchCapable,releaseAll,portalAction});
 })();
