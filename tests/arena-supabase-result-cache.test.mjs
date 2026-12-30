@@ -5,9 +5,8 @@ import {posix} from 'node:path';
 import {runInNewContext} from 'node:vm';
 
 const root = new URL('../',import.meta.url);
-const arenaRevision = '?ccg_rev=20261229_community_arena_v1';
+const arenaRevision = '?ccg_rev=20261230_arena_guest_v1';
 const appRevision = '?ccg_rev=20261230_sid_timing_v1';
-// The emulator host and SID worklet advance together. Arena modules keep their own revision.
 const revisionFor = path => /^js\/ccg-c64\/(?:app|coi-bootstrap|core\/sid\/sid-worklet)\.js$/.test(path) ? appRevision : arenaRevision;
 const entry = 'emulator/c64/index.html';
 const source = new Map();
@@ -59,7 +58,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-30-public-code-v379';
+ const previous='2026-12-30-public-code-v380';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -67,7 +66,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const revision=v=>Number(/-public-code-v(\d+)$/.exec(v)?.[1]);
  assert.ok(revision(current)>revision(previous),'Arena must advance past '+previous);
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
- const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),...cacheNames(previous)],
+ const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),...cacheNames('2026-12-30-public-code-v379'),...cacheNames(previous)],
   keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();
@@ -108,7 +107,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  assert(claimed);
  for(const name of old)assert(!stores.has(name),'stale cache survived activation: '+name);
  for(const name of keep)assert(stores.has(name),name);
- // A tab from v373, v374 or v377–379 can still request the old revision after clients.claim().
+ // A tab from v373, v374 or v377–380 can still request the old revision after clients.claim().
  // A new tab must never read those responses under the replay URLs.
  const mixed=new Map();
  for(const url of modules.keys()){
@@ -121,6 +120,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
   if(pin===appRevision)mixed.set(url.replace(pin,arenaRevision),{body:'pre-SID-fix tab'});
   const bootstrap=/\/(?:coi-bootstrap|app)\.js$/.test(new URL(url).pathname);
   const prior=bootstrap?'?ccg_rev=20261228_cabinet_scores_v1':'?ccg_rev=20261228_arena_refresh_v1';
+  mixed.set(url.replace(pin,'?ccg_rev=20261229_community_arena_v1'),{body:'pre-invitation tab'});
   mixed.set(url.replace(pin,prior),{body:'previous tab'});
   mixed.set(url.replace(pin,'?ccg_rev=20261228_arena_replay_v1'),{body:'pre-community tab'});
  }

@@ -1,3 +1,7 @@
+## 30 December 2026 · Sound integration preparation
+
+Prepared #3517 sound fix on accepted #3507 code 4b7f20b79d2a, retaining all guest imports. Separate app and SID pin, paired provisional cache v381, pre-invitation and pre-SID stale responses plus v380 eviction, R56 pre-pause projectile fixture from 7d83f5966c. Static exact-delta and pin checks only; hosted browser, independent review, predecessor acceptance and separate release approval remain required. Previous #3517 detailed evidence remains in the existing workstream and PR. Do not publish this tree directly. £0.
+
 ## 30 December 2026 · Resolve R516 qualification conflict
 
 No Actions workflows were created on c83559dcc6 while GitHub reported a merge conflict. Only docs/AI-CONTINUATION-STATE.md overlapped R516. Preserved both additions and the shared history once. The 9 other branch paths retain their exact contents. No runtime or test changes in the reconciliation. Recheck the branch status, hosted workflows and independent reviews. Keep SID, host and Arena cache expectations aligned on the final release parent. Require physical listening and separate release approval.
@@ -13,6 +17,10 @@ Local node --test tests/{desktop-artwork-production-bootstrap,high-score-arena-a
 On e6e6cd62, a simulated 120 ms producer stall collapsed two PAL-spaced pitch changes into one block in 4/4 combinations of shared/message transport and WASM/JS. The two-frame input cap can leave audio permanently ahead below the old 500 ms recovery threshold. Restore the existing lookahead when the oldest write is over 2,000 cycles late. Preserve small jitter, future buffering, synthesis, Warp and input pacing. Refresh emulator script revisions and public code cache v380.
 
 Local qualification on the focused checkout passed 69/69 with node --test tests/ccg-c64-{sid-*,keyboard-warp,auto-warp-loading,crossfire-input-latency,ios-safari,emulator-stage1}.test.mjs tests/lighthouse-performance-protocol.test.mjs, including catalogue integrity. Local Chromium measured nonzero output before/after a stall, silence on hold and audio on resume at 48 kHz shared and 44.1 kHz message. A separate WASM replay of frames 550–649 (zero-based) from Monty on the Run, Uridium, Commando, Paradroid and Dropzone matched unstalled PCM. Injecting a 100 ms delay after 60 frames reduced writes over 2,000 cycles late from 1,251 to zero across those traces. These are local measurements only. Require fresh qualification, review, release clearance, deployment checks and physical listening.
+
+## 30 December 2026 · Arena guest registration prompts
+
+The guest SCORE key and lower bezel hint use the shared Arena skin. No new requests, gameplay overlays or changes to the touch layout. The phone score sheet owns the existing account controls. Offline Chromium checked both links, rank ten and reopening at the top across all three public Arena games. See the Arena checkpoint for details.
 
 ## 29 December 2026 · Optional Uridium board palette
 

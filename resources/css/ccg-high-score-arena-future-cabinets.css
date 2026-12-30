@@ -1,4 +1,4 @@
-@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261229_community_arena_v1");
+@import url("/js/ccg-c64/arena/view/arena-board.css?ccg_rev=20261230_arena_guest_v1");
 /* Cabinet art is scoped to the approved CRTs. Keep phones and fullscreen on
    the native play layout and fit tablets inside the existing touch deck. */
 @media (pointer: coarse) {
