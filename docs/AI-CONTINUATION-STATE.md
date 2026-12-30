@@ -1,3 +1,7 @@
+## 30 December 2026 · Mobile Adventure mode audio
+
+On the illustrated branch ab4b9acf84 passed run 52783361601. The adventure now uses the mode engine's existing on-demand sound path on phones. Gzip startup mode transfers 122,257 → 0 bytes. Both cues played after switching, desktop warm-up unchanged. See docs/ai-work/choose-your-own-adventure-20261120.md for trade-offs and outstanding release checks. No deployment.
+
 ## 30 December 2026 · Illustrated Adventure reading position and responsiveness
 
 Retained 6c1b7d5470 on the illustrated branch. Run 52781705777 passed including the new cover alignment check. Same production code as efc83af4dc, whose compressed phone medians were 81 performance, 4.383 s LCP and 76 ms TBT. Shared rendering work and performance remain open. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
