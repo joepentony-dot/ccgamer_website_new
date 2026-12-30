@@ -139,8 +139,11 @@ async function check(browser, width, height, scale, failCover = false) {
     assert.ok(!fetched.some(f=>/\/e\d+/.test(f)), 'ending before discovery');
     await click('[data-choice="2"]');
     await expectPage('e03');
+    const coverCount = () => fetched.filter(f=>f===ledger.cover.small || f===ledger.cover.path).length;
+    const beforeReload = coverCount();
     await page.reload();
     await expectPage('e03');
+    assert.equal(coverCount(),beforeReload,'saved story should not request the cover');
     await click('.ending-cta [data-action="journal"]');
     const thumb = page.locator('.ending-art-thumb');
     assert.equal(await thumb.count(),1);

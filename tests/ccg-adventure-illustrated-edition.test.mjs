@@ -42,7 +42,11 @@ test('cover uses responsive local artwork and retains inline fallback and credit
   assert.match(cover,/onload="this.hidden=false;this.parentElement.classList.add\('edition-art-ready'\)"/);
   assert.match(cover,/onerror="this.parentElement.classList.remove\('edition-art-ready'\);this.hidden=true"/);
   assert.match(cover,/<svg class="art-svg"/);
-  assert.match(cover,/data-action="credits"/);
+  assert.match(cover,/<button type="button" data-action="credits"/);
+  for(const [attr,prop] of [['srcset','imageSrcset'],['sizes','imageSizes']]){
+    const value=cover.match(new RegExp(' '+attr+'="([^"]+)"'))[1];
+    assert.ok(html.includes("link."+prop+" = '"+value+"'"),attr+' preload mismatch');
+  }
   assert.match(cover,/data-action="open"/);
   let total=0;
   for(const [path,w,h,max] of [[ledger.cover.path,960,1200,200000],[ledger.cover.small,480,600,90000]]){

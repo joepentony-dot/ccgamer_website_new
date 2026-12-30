@@ -45,6 +45,11 @@ const metrics=Object.fromEntries(['largest-contentful-paint','total-blocking-tim
 const images=a['network-requests'].details.items.filter(i=>i.url.includes('/images/adventure/'));
 console.log('RESULT',variant,mode,JSON.stringify(Object.fromEntries(Object.entries(c).map(([key,v])=>[key,Math.round(v.score*100)]))),
   JSON.stringify(metrics),images.map(i=>[new URL(i.url).pathname,i.statusCode]));
+console.log('LCP element',a['largest-contentful-paint-element']?.details?.items?.[0]?.items?.[0]?.node?.selector,
+  a['lcp-breakdown-insight']?.details?.items?.find(i=>i.type==='node')?.selector);
+console.log('Shift sources',JSON.stringify(a['layout-shifts']?.details?.items?.slice(0,3).map(i=>[i.node?.selector,i.score])));
+console.log('Heavy assets',JSON.stringify(a['network-requests'].details.items.sort((a,b)=>b.transferSize-a.transferSize).slice(0,6)
+  .map(i=>[new URL(i.url).pathname.slice(0,95),i.transferSize])));
 console.log('A11Y',Object.keys(a).filter(k=>c.accessibility.auditRefs.some(r=>r.id===k&&r.weight>0)&&a[k].score===0));
 if(variant==='edition' && (images.length!==1 || images[0].statusCode!==200 || !images[0].url.includes('/cover')))throw Error('cover loading contract');
 NODE
