@@ -43,16 +43,66 @@ const arcade = [
 ];
 
 const thrust = "library:owner-crt-more-thrust";
+const spy = "library:owner-crt-spy-hunter";
+const pinball = "library:owner-crt-more-davids-midnight-magic";
+const drivingKeys = Object.freeze([
+  [1, "KeyI"], [2, "KeyK"], [4, "KeyJ"], [8, "KeyL"], [16, "KeyA"],
+]);
+const pinballKeys = Object.freeze([
+  [1, "F5"], [2, "F7"], [4, "F10"], [8, "ShiftRight"], [16, "ShiftRight"],
+]);
 const flightKeys = Object.freeze([
   [1, "ShiftLeft"], [2, "Space"], [4, "KeyA"], [8, "KeyS"], [16, "Enter"],
 ]);
 
 // Only translate the on-screen pad. A diagonal holds two independent keys.
 export function padKeys(gameKey) {
+  if (gameKey === spy) return drivingKeys;
+  if (gameKey === pinball) return pinballKeys;
   return gameKey === thrust ? flightKeys : null;
 }
 
+export function padLabel(gameKey) {
+  if (gameKey === spy) return "Choose KEY, then steer left or right, up to accelerate, down to slow down";
+  if (gameKey === pinball) return "Left and right flippers, up or down to change launch power";
+  if (gameKey === thrust) return "Rotate left or right, up to thrust, down for Space to start or shield";
+  return "Eight-way touch joystick; slide to change direction";
+}
+
+const choosePlayers = [action("Digit1", "1P", "Start one player"), action("Digit2", "2P", "Start two players")];
 const presets = new Map([
+  [spy, [action("KeyZ", "REAR", "Fire rear weapon in keyboard mode"),
+    action("KeyK", "KEY", "Select keyboard controls, then brake"),
+    action("KeyN", "NOVICE", "Select novice"), action("KeyE", "EXPERT", "Select expert"),
+    action("Space", "SPACE", "Skip the opening animation")]],
+  [pinball, [
+    action("F10", "LEFT", "Left flipper"), action("Space", "NUDGE", "Nudge table", true),
+    action("KeyZ", "MAG L", "Left magnet"), action("KeyM", "MAG R", "Right magnet"),
+    action("F1", "PLAYERS", "Change player count"),
+  ]],
+  ["library:owner-crt-ms-pac-man", [start, players, level]],
+  ["library:owner-crt-jungle-hunt", [start, players, level]],
+  ["library:owner-crt-battlezone", [start]],
+  ["library:owner-crt-popeye", choosePlayers],
+  ["library:owner-crt-q-bert", choosePlayers],
+  ["library:owner-crt-radar-rat-race", [start, action("KeyS", "SCREEN", "Release star screen")]],
+  ["library:owner-crt-jupiter-lander", []],
+  ["library:owner-crt-gateway-to-apshai", [
+    action("F3", "ITEM", "Cycle inventory"), action("F5", "ACTION", "Cycle actions"),
+    action("F7", "FIGHT", "Return to combat mode"),
+  ]],
+  ["library:owner-crt-beamrider", [action("F1", "REPLAY", "Play again after game ends"), stop]],
+  ["library:owner-crt-star-trek", [start, action("F7", "PAUSE", "Pause or resume")]],
+  ["library:owner-crt-star-wars", [action("Space", "START", "Start or fire"), stop]],
+  ["library:owner-crt-tapper", [
+    action("KeyJ", "STICK", "Choose joystick"), action("Digit1", "1P", "Select one player"),
+    action("Digit2", "2P", "Select two players"), action("KeyA", "ARCADE", "Select arcade difficulty"),
+    action("KeyE", "EXPERT", "Select expert difficulty"),
+  ]],
+  ["library:owner-crt-more-uridium-14770873b1ee", [
+    action("F1", "SOLO", "Select one player"), action("F3", "2P", "Two players with two joysticks"),
+    action("F7", "COLOUR", "Change colour mode"),
+  ]],
   ["library:owner-crt-more-head-over-heels", [
     action("F10", "SELECT", "Choose joystick or play, then jump and carry together"),
     action("ArrowDown", "NEXT", "Move menu cursor"),
@@ -165,6 +215,9 @@ const presets = new Map([
 ]);
 
 export function fireCaption(gameKey) {
+  if (gameKey === spy) return "FRONT";
+  if (gameKey === pinball) return "RIGHT";
+  if (gameKey === "library:owner-crt-jupiter-lander") return "THRUST";
   // These cartridges jump on the stick's FIRE switch, not on UP.
   return gameKey === "library:owner-crt-donkey-kong" || gameKey === "library:owner-crt-pitfall" ||
     gameKey === "library:owner-crt-more-jumpman-junior" || gameKey === "library:owner-crt-more-head-over-heels"
@@ -174,6 +227,15 @@ export function fireCaption(gameKey) {
 // On touch devices, remember a manual SWAP for this particular cartridge.
 // Restoring another game or leaving mobile play restores the previous port.
 const cartridgePorts = new Map([
+  ["library:owner-crt-popeye", 1],
+  ["library:owner-crt-q-bert", 1],
+  ["library:owner-crt-star-wars", 1],
+  ["library:owner-crt-gateway-to-apshai", 2],
+  ["library:owner-crt-ms-pac-man", 1],
+  ["library:owner-crt-tapper", 2],
+  ["library:owner-crt-jungle-hunt", 1],
+  ["library:owner-crt-jupiter-lander", 1],
+  ["library:owner-crt-radar-rat-race", 1],
   ["library:owner-crt-more-archon", 1],
   ["library:owner-crt-more-bruce-lee", 1],
   ["library:owner-crt-robotron-2084", 1],

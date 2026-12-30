@@ -122,7 +122,7 @@ context.activePadKeys = [[1, "ShiftLeft"]];
 assert(visual.get(5), "Active diagonal must illuminate");
 event("pointermove", 170, 90);
 expectMask(1);
-assert.equal(context.inputStatus.textContent, "THRUST // KEYBOARD");
+assert.equal(context.inputStatus.textContent, "TOUCH // KEYBOARD");
 context.activePadKeys = null;
 event("pointermove", 270, 290);
 expectMask(10);
