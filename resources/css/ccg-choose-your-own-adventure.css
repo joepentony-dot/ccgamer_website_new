@@ -377,6 +377,9 @@
     background:linear-gradient(165deg,#182438,#273549);
     border-top:1px solid #f7d49459;
   }
+  /* Don't let a smooth scroll or the previous page's anchor survive a turn. */
+  html{scroll-behavior:auto}
+  #app{overflow-anchor:none}
   #gamebook .illustrated-scene{min-height:0;flex:1 0 auto;aspect-ratio:4/3;width:100%}
   #gamebook .illustrated-scene .edition-scene-art{object-fit:contain}
 }
@@ -384,6 +387,9 @@
 /* Leave the whole painting visible on phones. Reserve its space even if
    the WebP fails, with the year and item in a separate row above it. */
 @media(max-width:720px){
+  /* Don't let a smooth scroll or the previous page's anchor survive a turn. */
+  html{scroll-behavior:auto}
+  #app{overflow-anchor:none}
   #gamebook .illustrated-scene{
     display:grid;
     grid-template-columns:auto minmax(0,1fr);

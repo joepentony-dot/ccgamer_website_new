@@ -57,6 +57,7 @@ async function check(browser, width, height, scale, failCover = false) {
     await settled(page);
     const story = await box(page.locator('.story-page'));
     const panel = await box(page.locator('.art-page'));
+    console.log(width,id,'story',story.y,'scrollY',await page.evaluate(()=>window.scrollY));
     if (mobile) {
       assert.ok(story.y >= -1 && story.y < 60, id+' opening position '+story.y);
       assert.ok(story.y + story.height <= panel.y+1, id+' story before picture');
@@ -148,7 +149,10 @@ async function check(browser, width, height, scale, failCover = false) {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH});
   try {
     for(const viewport of [[360,800,1],[390,844,2.625],[820,1180,1],[1440,900,1],[390,844,1,true]]) {
-      await check(browser,...viewport);
+      await check(browser,...viewport).catch(error=>{
+        console.error('Failed viewport',viewport,error);
+        process.exitCode=1;
+      });
     }
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
