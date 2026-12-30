@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure staged layout verified
+
+Run 52766277983 on 14c1febe1a passed the browser and staging checks. Paired desktop CLS 0.508 → 0.025, mobile 0.069 → 0. Mobile LCP 9.956 s needs work. All 130 scenes including 26 endings retained. See docs/ai-work/choose-your-own-adventure-20261120.md for next steps and release holds. No deployment.
+
 ## 30 December 2026 · Adventure phone, tablet and desktop reading
 
 08100e3bf0 passed Chrome on four layouts plus cover failure, job 163310314115. Mobile Back now respects the visible top when browser controls move. See docs/ai-work/choose-your-own-adventure-20261120.md for the paired performance comparison and remaining release gates. Branch only.

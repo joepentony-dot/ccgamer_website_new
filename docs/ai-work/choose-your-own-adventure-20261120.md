@@ -1,3 +1,13 @@
+## 30 December 2026 · Paired staged results for 14c1febe1a
+
+Run 52766277983 passed both jobs. Chrome 163319359610 checked both phone layouts, tablet, desktop, failure recovery and no cover request on saved-page reload. Staged comparison 163319360071 confirmed one breadcrumb and the intact two-column desktop cover with the real shared header. Single paired Lighthouse 13.5 run against 4b7f20b79d2a on the same local server, not field data.
+
+- Desktop performance 64 → 85, CLS 0.508 → 0.025, LCP 2.150 → 2.127 s.
+- Mobile performance 56 → 59, CLS 0.069 → 0, LCP 9.616 → 9.956 s. TBT 161.5 → 2 ms. Loading remains an open issue. No performance sign-off.
+- Both devices scored 100 for accessibility, best practices and SEO. Each requested only cover-720.webp. Candidate estimate 920,897,755 bytes leaves 79,102,245 under the 1 GB cap before final SEO, analytics and packaging. Do not substitute for the formal staged size check.
+
+Continue from the latest branch. Check the two ccg-master.css entries in the Lighthouse transfer list, shared style chain and cover paint timing before another measurement. Preserve the common header and fonts. 130 scenes including 26 endings, 260 scene files, three cover sizes. No new images needed absent visual feedback. Confirm the 11 archive photos and owner art acceptance, coordinate cache with fresh main and other work, complete performance and final capacity checks, independent review and explicit release approval. Nothing deployed.
+
 ## 30 December 2026 · Reserve the public breadcrumb outside both grids
 
 3ff8acb606 passed the isolated browser tests including the new mid-size cover and returning-reader download guard. The three portrait assets total 302,032 bytes. The browser selects one. The paired job 163317174467 used 96,352 bytes for the 720px image versus 161,580 for the earlier 960px selection. Accessibility, best practices and SEO reached 100 on mobile and desktop, but the shared engagement breadcrumb became a third grid item. The cover moved from 858 to 1,509px tall and the title dropped to a second row. Desktop CLS 0.508. Render the existing trail before #app, with the same Home destination, and verify one breadcrumb and both columns in the full staged header. Read the new comparison before any release. The source story JSON still matches 973bdf1ba5 byte for byte. No publication.
