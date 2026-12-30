@@ -6,8 +6,8 @@ import vm from "node:vm";
 const boot=fs.readFileSync(new URL("../js/ccg-c64/coi-bootstrap.js",import.meta.url),"utf8");
 const html=fs.readFileSync(new URL("../emulator/c64/index.html",import.meta.url),"utf8");
 const app=fs.readFileSync(new URL("../js/ccg-c64/app.js",import.meta.url),"utf8");
-const expected="/js/ccg-c64/app.js?ccg_rev=20261229_community_arena_v1";
-assert.ok(html.includes('src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261229_community_arena_v1"'));
+const expected="/js/ccg-c64/app.js?ccg_rev=20261230_arena_guest_v1";
+assert.ok(html.includes('src="/js/ccg-c64/coi-bootstrap.js?ccg_rev=20261230_arena_guest_v1"'));
 assert.equal((boot.match(/await import\(APP_URL\)/g)||[]).length,2);
 const source=boot.replaceAll("await import(APP_URL)","await loadApp(APP_URL)")
   .replace("void start();","globalThis.completion = start();");
