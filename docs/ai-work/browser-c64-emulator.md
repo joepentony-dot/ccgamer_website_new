@@ -1,3 +1,7 @@
+## 30 December 2026 · Arena guest registration prompts
+
+The guest SCORE key and lower bezel hint use the shared Arena skin. No new requests, gameplay overlays or changes to the touch layout. The phone score sheet owns the existing account controls. Offline Chromium checked both links, rank ten and reopening at the top across all three public Arena games. See the Arena checkpoint for details.
+
 ## 29 December 2026 · Optional Uridium board palette
 
 In the detached shared Top 10 side-panel change, Uridium's existing closed desktop panel uses matching amber and cyan styling and inset row separators. The local displays, toggle, short-height fallback, input and scoring remain unchanged. Ten isolated Uridium layouts passed in tests/arena-cabinet-top10-layout.cjs. Integrate only with the shared Arena release and retain full cabinet coverage checks.

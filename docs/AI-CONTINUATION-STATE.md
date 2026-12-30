@@ -1,3 +1,11 @@
+## 30 December 2026 · Guest prompts after R516
+
+Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
+
+## 30 December 2026 · Arena guest registration prompts
+
+The Arena guest invitation now sits inside SCORE on phones. Crossfire, Dropzone and Paradroid share the prompt. Local-only titles and leaderboard switches are unchanged. See the Arena checkpoint for offline evidence. Candidate from 9b49536ea4, pending review, checks and release.
+
 ## 30 December 2026 · R516 and Music Challenge
 
 R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.
