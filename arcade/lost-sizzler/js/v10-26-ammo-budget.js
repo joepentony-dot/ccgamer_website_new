@@ -109,7 +109,9 @@
       cells.sort((a,b)=>hash32(`${key}|RESERVE|${a.x},${a.y}`)-hash32(`${key}|RESERVE|${b.x},${b.y}`));
       if(cells[0])return cells[0];
     }
-    return null;
+    // A reserved objective chamber can be completely occupied. Keep the
+    // reserve in an ordinary campaign room, using the same exclusions.
+    return candidateAmmoCells(key+"|FALLBACK",footprint)[0]||null;
   }
 
   function ensureAmmoPacks(){

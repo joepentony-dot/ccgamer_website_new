@@ -300,4 +300,40 @@ for(const [label,extra,wextra] of [
   if(label==='clear')assert.equal(Boolean(drops[0].v130ReserveAmmo),reserveOnly);
   else if(reserveOnly)assert.equal(budget.meetsAccuracyBudget,false,'unplaced reserve must not count');
 }
+
+// If the objective chamber has no safe cell, use a free ordinary room
+// rather than leave the floor ammunition budget short. Never use an
+// optional chamber or overlap the ordinary pack already placed there.
+for(const kind of ['blocked','preferred','no-safe']){
+  const c=game();
+  Object.assign(c.CCG_CONFIG,{worldWidth:12,worldHeight:12});
+  const map=Array.from({length:12},()=>Array(12).fill(1));
+  map[3][3]=0;map[6][6]=0;map[9][9]=0;
+  if(kind!=='no-safe')map[6][7]=0;
+  const rooms=[{id:0,x:0,y:0,w:1,h:1},
+    {id:1,x:2,y:2,w:2,h:2,sigilRoom:true},
+    {id:2,x:5,y:5,w:3,h:2},
+    {id:3,x:8,y:8,w:2,h:2,optional:true}];
+  Object.assign(c.world,{map,rooms,startRoomId:0,exitRoomId:1,exit:null});
+  Object.assign(c.host,{items:[],enemies:[{alive:true,x:10,y:10,hp:10000}],sigilRoomId:1});
+  if(kind!=='preferred')c.host.memoryPuzzle={activator:{x:3,y:3}};
+  c.run.seed='R517-reserve-fallback';
+  const budget=c.CCGLostSizzlerAmmoBudgetV126.ensureAmmoPacks();
+  const reserve=c.host.items.find(i=>i.v130ReserveAmmo);
+  assert.equal(budget.ordinaryPacks,1,kind);
+  assert.equal(new Set(c.host.items.map(i=>i.x+','+i.y)).size,c.host.items.length,kind);
+  assert.equal(budget.meetsAccuracyBudget,kind!=='no-safe',kind);
+  if(kind==='blocked'){
+    assert.equal(reserve.roomId,2);
+    assert.equal(reserve.y,6);
+    assert.ok([6,7].includes(reserve.x));
+    assert.equal(budget.totalPlannedRounds,budget.roundsNeeded);
+  }else if(kind==='preferred'){
+    assert.deepEqual([reserve.x,reserve.y,reserve.roomId],[3,3,1]);
+  }else{
+    assert.equal(reserve,undefined);
+    assert.equal(budget.reserveRounds,0);
+  }
+}
+
 console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');

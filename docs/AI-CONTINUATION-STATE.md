@@ -1,3 +1,7 @@
+## 30 December 2026 · R517 objective reserve fallback
+
+Preserve f02ee2092b2 placement guards. If the objective rooms are full, use a free ordinary campaign room under the same footprint, never an optional or dedicated hazard room. Three isolated source-executed comparisons covered blocked, preferred and no-safe cases; native fixture and gameplay qualification remain outstanding. See docs/ai-work/dungeon-carnage-runtime.md. No release.
+
 ## 30 December 2026 · R517 generated ammo safety
 
 Guard ordinary and final-objective generated ammunition against puzzle, hazard, NPC and doorway/portal conflicts using the existing placement owners. See docs/ai-work/dungeon-carnage-runtime.md. Source-executed checks only; development, not a release.
