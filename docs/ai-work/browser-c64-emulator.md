@@ -1,3 +1,9 @@
+## 30 December 2026 · #3517 SID startup and upgrade regression checks
+
+Reproduced the obsolete startup URL in desktop job 163153034339 at 08eead1e35. Local disk and Arena checks also reproduced four pin failures. Keep exact expectations for the updated bootstrap, app, service worker v380 and unchanged community modules. Extend the cache tests to the SID worklet, including a stale iOS v4 worklet entry in the new cache, mixed tabs and v378/v379 eviction. No runtime, artwork, deployment or CI workflow changes.
+
+Local node --test tests/{desktop-artwork-production-bootstrap,high-score-arena-auto-mount,arena-supabase-result-cache}.test.mjs passed 53/53. After removing a duplicate legacy cache fixture, the affected Arena upgrade test passed. Isolated negative cases rejected the old worklet URL in app.js and rejected a worker ignoring query strings on SID requests alone. Full hosted artwork and downstream candidate gates remain required. Preserve healthy in-flight CI and other branches. Integrate this follow-up on the existing PR after those jobs finish, reconciling any intervening work. Re-evaluate worker, app, Arena and SID pins at actual integration. Require fresh checks, independent code and security reviews, permission and live verification. No physical listening acceptance. £0.
+
 ## 30 December 2026 · C64 SID timing after short stalls
 
 On e6e6cd62, a simulated 120 ms producer stall collapsed two PAL-spaced pitch changes into one block in 4/4 combinations of shared/message transport and WASM/JS. The two-frame input cap can leave audio permanently ahead below the old 500 ms recovery threshold. Restore the existing lookahead when the oldest write is over 2,000 cycles late. Preserve small jitter, future buffering, synthesis, Warp and input pacing. Refresh emulator script revisions and public code cache v380.

@@ -1,3 +1,7 @@
+## 30 December 2026 · #3517 sound revision checks
+
+Follow-up to 08eead1e35. Correct the desktop, disk and Arena tests for the new SID import chain. Local 53/53 passed. See docs/ai-work/browser-c64-emulator.md. Preserve in-flight qualification, coordinate the worker and script URLs at integration, and obtain fresh checks and independent reviews before considering release. No production change.
+
 ## 30 December 2026 · C64 SID timing after short stalls
 
 Candidate fix/c64-sid-stall-timing-20261230 on e6e6cd62 restores shared C64 sound timing after short stalls. Local checks 69/69 and Chromium audio measurements passed. See docs/ai-work/browser-c64-emulator.md. Coordinate cache v380 and emulator script revisions with concurrent changes. Review, merge, live and physical audio verification pending.
