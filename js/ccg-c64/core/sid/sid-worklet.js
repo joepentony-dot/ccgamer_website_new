@@ -349,6 +349,8 @@ class SIDProcessor extends AudioWorkletProcessor {
 
   _configureSecond(config = {}, power = false) {
     this.mix = config.mix === 'mono' ? 'mono' : 'stereo';
+    // Retain the last configured generation even when the chip is disabled.
+    this._secondGeneration = (config.generation ?? (power ? 0 : this._secondGeneration ?? 0)) & 0xffff;
     if (!config.enabled) { this.second = null; return; }
     if (power || !this.second || this.second.address !== config.address || this.second.generation !== (config.generation ?? 0)) {
       const cachedWasm = this.second?.wasm ?? null;
@@ -829,6 +831,19 @@ class SIDProcessor extends AudioWorkletProcessor {
     }
 
     this._drainRing();
+
+    // Retired second-chip events cannot be a clock anchor for either SID.
+    // A newer generation may be waiting for its configuration message on
+    // the shared-ring path; do not discard that generation in advance.
+    while (this.pendCount > 0) {
+      const packed = this.pendPacked[this.pendHead];
+      if (!(packed & 0x20)) break;
+      const age = ((this._secondGeneration ?? 0) - (packed >>> 16)) & 0xffff;
+      if (!(age > 0 && age < 0x8000) && !(age === 0 && !this.second)) break;
+      this.pendHead = (this.pendHead + 1) & (this.PEND_CAP - 1);
+      this.pendCount--;
+      this.diagApplied++;
+    }
 
     // One-shot cycle-sync after every init/reset: start currentCycle slightly
     // BEFORE the first event's cycle. The main thread produces SID writes in

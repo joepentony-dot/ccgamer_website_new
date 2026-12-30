@@ -1,3 +1,7 @@
+## 30 December 2026 · Retired second-SID timing anchors
+
+On the reviewed #3517 source, four synthetic cases (shared 48k / message 44.1k, WASM/JS) reproduced a stale second-chip generation rewinding the shared cycle clock and delaying a valid primary write after chip replacement. Before clock sync, retire only head events from a definitely obsolete uint16 generation, or the disabled current generation; retain genuinely newer configuration-pending events. Preserve normal chip playback, lookahead, register routing and queue bounds. All ten dual-SID Node tests passed, including the existing four stall tests, the four reproduced failures, wraparound/future-generation retention and disabling. No soundtrack fetched, no physical audio or live deployment verified. Detached on the prior integration rehearsal; refresh exact cache/pins, review and required qualification against the eventual release parent. £0.
+
 ## 30 December 2026 · SID sound and mobile SCORE integration rehearsal
 
 Offline #3517 preparation on deployed #3520 main ae7269fcf6 with 52ad7ba645 (reviewed sound code plus the dual SID test). Both used v381. The upgrade check failed against that predecessor until the worker and exact test pin advanced to provisional v382. Retain v380 eviction too. No version reserved. Preserve subsequent approved controls and releases, then reconcile with the real predecessor and renew reviews and checks. Never deploy this rehearsal. Physical desktop and mobile listening and live acceptance remain outstanding. £0.

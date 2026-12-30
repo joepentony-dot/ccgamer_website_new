@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const PAL = 19656;
+let harnessId=0;
 const worklet = new URL('../js/ccg-c64/core/sid/sid-worklet.js', import.meta.url);
 
 async function renderHarness(t, rate, shared, wasm) {
@@ -15,7 +16,7 @@ async function renderHarness(t, rate, shared, wasm) {
   globalThis.sampleRate = rate;
   globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage() {} }; } };
   globalThis.registerProcessor = (_, ctor) => { Processor = ctor; };
-  await import(worklet.href + '?timing=' + rate + shared + wasm);
+  await import(worklet.href + '?timing=' + rate + shared + wasm + '-' + (++harnessId));
   const p = new Processor();
   const send = data => p.port.onmessage({ data });
   if (!wasm) { p.engineSel='resid'; p._ensureWasm = () => { p.engineSel = 'resid'; }; }
@@ -78,3 +79,58 @@ for(const shared of [true,false]) for(const wasm of [true,false]){
   assert.equal(p.regShadow[1],0x24);
  });
 }
+
+for(const shared of [true,false]) for(const wasm of [true,false]){
+ const rate=shared?48000:44100;
+ test(`old second-SID writes cannot rewind primary clock: ${shared?'shared':'messages'} ${wasm?'WASM':'JS'}`,async t=>{
+  const {p,write,render,send,secondSid}=await renderHarness(t,rate,shared,wasm);
+  const start=100000;
+  write([start,pack(1,0x12),start,pack(24,15),start,pack(1,0x28,7)]);
+  if(wasm){await p.wasmReady;await p.second.ready;}
+  render(Math.ceil(rate*.12/128));
+  const current=p.currentCycle;
+  write([start+PAL,pack(1,0x55,7)]);
+  send({type:'second',secondSid:{...secondSid,generation:8}});
+  write([current+500,pack(1,0x19)]);
+  render();
+  assert.equal(p.second.regShadow[1],0);
+  assert.equal(p.regShadow[1],0x19,'obsolete second-chip write must not postpone a current primary write');
+  assert.ok(((p.currentCycle-current)|0)>0,'primary clock must not move backward');
+ });
+}
+
+test('retired generation wraps correctly, but a future generation remains queued',async t=>{
+ const {p,write,render,send,secondSid}=await renderHarness(t,48000,true,false);
+ send({type:'second',secondSid:{...secondSid,generation:65535}});
+ const start=100000;
+ write([start,pack(1,0x12),start,pack(1,0x28,65535)]);
+ render(15);
+ const current=p.currentCycle;
+ write([start,pack(1,0x55,65535)]);
+ send({type:'second',secondSid:{...secondSid,generation:0}});
+ write([current+500,pack(1,0x19)]);
+ render();
+ assert.equal(p.regShadow[1],0x19);
+ // New generation written before its control message; future stamp must survive.
+ const target=(p.currentCycle+PAL)>>>0;
+ write([target,pack(1,0x42,1)]);
+ render();
+ assert.ok(p.pendCount>0);
+ send({type:'second',secondSid:{...secondSid,generation:1}});
+ render(12);
+ assert.equal(p.second.regShadow[1],0x42);
+});
+test('disabling the second chip retires its pending timing anchors',async t=>{
+ const {p,write,render,send,secondSid}=await renderHarness(t,48000,true,false);
+ const start=100000;
+ write([start,pack(1,0x12),start,pack(1,0x28,7)]);
+ render(40);
+ const current=p.currentCycle;
+ write([start+PAL,pack(1,0x55,7)]);
+ send({type:'second',secondSid:{...secondSid,enabled:false}});
+ write([current+500,pack(1,0x19)]);
+ render();
+ assert.equal(p.second,null);
+ assert.equal(p.regShadow[1],0x19);
+ assert.ok(((p.currentCycle-current)|0)>0);
+});
