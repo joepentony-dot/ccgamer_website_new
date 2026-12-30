@@ -1,3 +1,7 @@
+## 30 December 2026 · R516 and Music Challenge
+
+R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.
+
 ## 30 December 2026 · R516 #3512 release label correction
 
 R515 #3506 merged as 225dce0674. Pages and production smoke passed with 20261230r515 and closed access. On R516 a0342b62e9 both hosted jobs 163104079954 and 163104080519 stopped at tests/dungeon-carnage-public-route.test.mjs:29. Both entry pages still labelled the changelog and active build R515. Reproduced locally with the original files, corrected the two labels and added a portal recovery note on each page. The unchanged node tests/dungeon-carnage-public-route.test.mjs passed after the edit. No gameplay, access, cache or test changes in this correction. Refresh both independent reviews on the corrected head and require clean qualification and R515 post-deploy checks before release. Verify production separately.
