@@ -1,3 +1,7 @@
+## 30 December 2026 · Arena replay after lost session
+
+#3508 ends an otherwise unrecoverable wait in Dropzone and Paradroid without claiming a saved score or retrying the finish. See docs/ai-work/high-score-arena-crossfire.md. Offline only, no release or scoring changes.
+
 ## 30 December 2026 · #3508 score receipt tests
 
 Consecutive ties should be accepted without changing the board. Added offline lost-reply recovery and replay tests for both games. See docs/ai-work/high-score-arena-crossfire.md. No rollout or live writes.

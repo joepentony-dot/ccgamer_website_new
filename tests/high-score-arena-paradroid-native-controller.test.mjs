@@ -223,3 +223,44 @@ for(const game of ['paradroid','dropzone']){
   }finally{host.dispose();}
  });
 }
+
+for(const game of ['paradroid','dropzone']){
+ test(game+' starts a fresh attempt after an irrecoverable private receipt without replaying the old finish',async()=>{
+  const calls=[],pilot=game==='paradroid';
+  let opened=0;
+  function open(){
+   const first=++opened===1;
+   let phase='idle';
+   return {enabled:true,get phase(){return phase;},close(){phase='closed';},
+    async start(){calls.push('start');return receipt('started');},
+    async finish({score}){calls.push(score);if(first){phase='closed';return null;}return receipt('recorded',true);},
+    async status(){calls.push('status');},async cancel(){calls.push('cancel');},async board(){return [];}};
+  }
+  const x=pilot?setup({transportFactory:open}):{results:[]};
+  const host=pilot?x.c:createDropzoneTop5Host({enabled:true,
+   win:{location:{origin:'https://www.cheekycommodoregamer.co.uk'}},makeTransport:open,onResult:r=>x.results.push(r)});
+  const input=joystick(game,pilot?host.filterNativeFire:undefined);
+  const frame=(phase,score,mask,n=0)=>host.observe({phase,score,justCompleted:n===25},{ran:true,mask},n);
+  const scores=pilot?[75,125]:[280,440];
+  try{
+   if(!pilot)frame('inactive',null,0);
+   for(const [i,score] of scores.entries()){
+    if(pilot){
+     x.ready(scores[i-1]??0);assert.equal(host.canArm,true);
+     assert.equal(input(16,0,0),0);await flush();
+     x.observe(0,'game-on',input(0,0,0));
+     for(let k=0;k<10;k++)x.observe(score,'game-on',input(0,0,0));
+     for(let n=1;n<=25;n++)await x.observe(score,'terminal',input(0,0,0),n);
+    }else{
+     assert.equal(host.canArm,true);assert.ok(await host.reserve('Pilot'));
+     frame('active',0,16);frame('active',score,0);
+     for(let n=1;n<=25;n++)await frame(n===25?'completed':'terminal',score,0,n);
+    }
+    assert.equal(host.phase,i?'recorded':'status-window-ended');
+    assert.equal(x.results.at(-1).receiptStatus,i?'recorded':'submission-unknown');
+    await host.checkStatus();
+   }
+   assert.deepEqual(calls,['start',scores[0],'start',scores[1]]);
+  }finally{host.dispose();}
+ });
+}

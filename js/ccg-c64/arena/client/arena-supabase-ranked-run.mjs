@@ -128,13 +128,27 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    onStatus(Object.freeze({phase:state,verification:TRUST,localScore:score,personalBest:best.score}));
   }catch{}
  }
+ // A missing or replaced session permanently destroys this transport's
+ // receipt. Keep the outcome unknown, but do not lock the next game behind
+ // a poll that can never run. An open transport still recovers by status only.
+ function endClosedWait(){
+  if(closed||!['c64-dropzone','c64-paradroid'].includes(gameKey)||transport.phase!=='closed')return false;
+  notify('status-window-ended',{localScore:score});
+  stopTransport();
+  return true;
+ }
+ function unknown(extra={}){
+  receiptStatus='submission-unknown';reportResult();
+  if(!endClosedWait())notify('submission-unknown',{localScore:score,...extra});
+  return null;
+ }
  async function recoverBusy(){
   // Every finish retry was explicitly rejected; cancel once with the same
   // nonce, never submit the score again. Ambiguous cancellation keeps status.
   let cancelled=false;try{cancelled=await (zeroRecovery?transport.cancel({recover:true}):transport.cancel())===true;}catch{}
   if(closed)return null;
   if(cancelled){started=false;receiptStatus=zeroRecovery?'cancelled':'busy-cancelled';reportResult();notify(zeroRecovery?'zero-score':'busy-cancelled',{localScore:score});if(closed)return null;return Object.freeze({status:'cancelled',localScore:score,verification:TRUST});}
-  receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score,busyRecovery:true,zeroRecovery});return null;
+  return unknown({busyRecovery:true,zeroRecovery});
  }
  // A confirmed zero-point loss in any admitted game is a settled cancellation, never a finish.
  async function completeZero({frameIndex,terminalObserved=false,stableFrames}={}){
@@ -166,7 +180,7 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    invalidate('consent-withdrawn');return null;
   }
   if(r?.status==='busy'&&r.verification===TRUST&&r.publicRankingUpdated===false){busyRecovery=true;return await recoverBusy();}
-  if(!applyReceipt(r,false)){if(closed)return null;receiptStatus='submission-unknown';reportResult();notify('submission-unknown',{localScore:score});return null;}
+  if(!applyReceipt(r,false))return closed?null:unknown();
   if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}
   return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
  }
@@ -183,7 +197,10 @@ export function createSupabaseRankedRun({enabled=false,gameKey,dropzoneAdmission
    if(!applyReceipt(r,true))return null;
    if(['recorded','not-ranked'].includes(r.status)){await refreshResults();}
    return closed?null:Object.freeze({status:r.status==='review-required'?'rejected':r.status,localScore:score,verification:TRUST});
-  }catch{return null;}finally{checking=false;queueStatus();}
+  }catch{return null;}finally{
+   checking=false;
+   if(state==='submission-unknown'&&!endClosedWait())queueStatus();
+  }
  }
  return Object.freeze({get phase(){return state;},get pendingRefresh(){return pendingRefresh;},get recordedFrames(){return frames;},get resultDiagnostic(){return diagnostic();},start,recordFrame,afterFrame,complete,completeZero,checkStatus,invalidate,close});
 }

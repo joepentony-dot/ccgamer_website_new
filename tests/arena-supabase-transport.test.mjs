@@ -620,3 +620,47 @@ for(const gameKey of ['c64-dropzone','c64-paradroid','c64-crossfire-sierra-onlin
   });
  }
 }
+
+for(const gameKey of ['c64-dropzone','c64-paradroid']){
+ for(const point of ['finish','status','zero','lost reply']){
+  test(gameKey+' receipt recovery / '+point+' / only a permanently closed transport ends the wait early',async t=>{
+   const {createSupabaseRankedRun}=await import('../js/ccg-c64/arena/client/arena-supabase-ranked-run.mjs');
+   const profile=arenaScoreProfile(gameKey);
+   const x=setup({profile,paradroidAdmission:true});
+   const timers=new Set(),events=[];
+   const run=createSupabaseRankedRun({enabled:true,gameKey,transport:x.t,dropzoneAdmission:true,
+    paradroidAdmission:true,autoRecover:true,prepareStart:()=>true,onStatus:s=>events.push(s),
+    schedule:fn=>{timers.add(fn);return fn;},unschedule:fn=>timers.delete(fn)});
+   t.after(()=>run.close());
+   x.replies.push(started());
+   assert.equal(await run.start(consent),true);
+   assert.equal(run.recordFrame({index:0,mask:0,canonical:true,ready:true}),true);
+   assert.equal(run.afterFrame({index:0,ran:true}),true);
+   const end={frameIndex:0,terminalObserved:true,stableFrames:25};
+   if(point==='zero'||point==='finish')x.set(null);
+   else x.replies.push(()=>{throw Error('reply lost');});
+   if(point==='zero')await run.completeZero(end);
+   else await run.complete(final(profile),end);
+   if(point==='status'||point==='lost reply'){
+    assert.equal(run.phase,'submission-unknown');
+    assert.equal(timers.size,1);
+    if(point==='status')x.set(session(aid));
+    else x.replies.push(result('recorded',false),[],{score:260,achievedAt:'2026-12-30T00:00:00Z'});
+    await run.checkStatus();
+   }
+   if(point==='lost reply'){
+    assert.equal(run.phase,'recorded');
+    assert.deepEqual(x.calls.flatMap(c=>c.body.p_request?[c.body.p_request.action]:[]),['start','finish','status']);
+   }else{
+    assert.equal(x.t.phase,'closed');
+    assert.equal(run.phase,'status-window-ended');
+    assert.equal(events.at(-1).localScore,point==='zero'?0:260);
+    assert.equal(run.resultDiagnostic.receiptStatus,'submission-unknown');
+    x.set(session());
+    assert.equal(await run.checkStatus(),null);
+    assert.deepEqual(x.calls.map(c=>c.body.p_request.action),point==='status'?['start','finish']:['start']);
+   }
+   assert.equal(timers.size,0);
+  });
+ }
+}

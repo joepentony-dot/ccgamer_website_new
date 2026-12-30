@@ -1,3 +1,9 @@
+## 30 December 2026 · Replay after a closed score connection
+
+On #3508 a103925a28, loss of the original session could destroy the private receipt at finish, during status recovery or when settling a zero. All six new closed-session cases failed. Both ordinary lost-reply controls passed. For Dropzone and Paradroid only, end the wait with the existing score-not-confirmed message when the transport is permanently closed. Keep the receipt uncertain. Never cancel or replay an ambiguous finish. A new game needs a fresh admission. Keep the existing recovery window and status-only polling when the connection remains usable.
+
+Node 24, external fetch denied. The affected transport, ranked run, Dropzone host and Paradroid native controller suites passed 296/296. Two additional native host fixtures passed separately. Both rearmed after a closed receipt and confirmed a second finish with a new simulated admission. No live scores, changes to admission, validator, leaderboard switches or proof of the historical 75-point loss. Preserve this change and both tests alongside the earlier tie fix when reconciling after #3507 and #3509. Keep this PR in draft, allocate the public code version on the accepted parent, require current CI, both reviews, release authority and live signed-in acceptance.
+
 ## 30 December 2026 · Accepted ties and lost finish responses
 
 Read-only inspection of the active scoreboard contract showed that equal or lower finishes for a player already on the board return not-ranked when the board does not change. The previous 75 then 75 fixture claimed two public updates. The revised test verifies the actual distinction and one finish per attempt. Added four consecutive simulated games per title with opposing input, a lost reply on a tie, status-only recovery, a lower score and an improved best. Confirm the private best, public board and finish count at each step.
