@@ -1,3 +1,7 @@
+## 30 December 2026 · C64 SID timing after short stalls
+
+Candidate fix/c64-sid-stall-timing-20261230 on e6e6cd62 restores shared C64 sound timing after short stalls. Local checks 69/69 and Chromium audio measurements passed. See docs/ai-work/browser-c64-emulator.md. Coordinate cache v380 and emulator script revisions with concurrent changes. Review, merge, live and physical audio verification pending.
+
 ## 30 December 2026 · R515 gallery-mix compatibility fixture correction
 
 Both hosted qualification workflows on 743ed64c15 failed at v10-42-r505-gallery-mix.mjs:57 (jobs 163039834604 and 163039925001): R505-VARIETY-1 Floor 13 expected runeMine, actual gravewheel. The original fixture was reproduced against the exact fetched config/world/progression/systems source in an isolated JS harness. Extend the existing deterministic schedule contract with the intended R515 Gravewheel rollout, pre-R515 flag removal, saved checkpoint persistence, daily compatibility, complete plate groups and loot exclusion. Preserve all previous assertions. Revised source-executed harness passed 330 assertions; this is not a native Node or Chromium run. No product code changed. Require new hosted qualification and independent review receipts before protected release. R516 remains next; its prepared nine-file delta must be reconciled onto the actual R515 squash including this test and checkpoint correction. Public access closed, £0.

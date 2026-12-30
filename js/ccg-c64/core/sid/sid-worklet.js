@@ -31,6 +31,8 @@ const RING_CAPACITY = 131072;
 // about one PAL frame plus a couple of AudioWorklet blocks behind the producer
 // so high-rate $D418 sample streams arrive before playback reaches them.
 const EVENT_LOOKAHEAD_CYCLES = 24576;
+// Same ~2 ms tolerance used by the late-write diagnostic.
+const LATE_WRITE_CYCLES = 2000;
 // Hard ceiling on how far the producer may run ahead of the audio event clock.
 // The main loop runs its whole frame backlog in one tick rather than dropping it
 // (pitch stays correct), so a stalled tick can legitimately hand us its 100 ms
@@ -649,7 +651,7 @@ class SIDProcessor extends AudioWorkletProcessor {
       }
       this.diagApplied++;
       if (delta > this.diagLateMax) this.diagLateMax = delta;
-      if (delta > 2000) this.diagLate++; // applied > ~2 ms after its cycle stamp
+      if (delta > LATE_WRITE_CYCLES) this.diagLate++; // applied > ~2 ms after its cycle stamp
       this.pendHead = (this.pendHead + 1) & (this.PEND_CAP - 1);
       this.pendCount--;
     }
@@ -837,23 +839,15 @@ class SIDProcessor extends AudioWorkletProcessor {
       this._needCycleSync = false;
     }
 
-    // Desync recovery: if the oldest pending event is more than 0.5 s
-    // away from currentCycle in either direction, the worklet's clock
-    // and the main thread's sidCycleCounter have drifted apart. Snap
-    // currentCycle to the head event's cycle so it applies on the
-    // intended audio frame. Without this, after a power-cycle the
-    // worklet's currentCycle could be tens of millions of cycles ahead
-    // of (or behind) the freshly-zeroed main-thread counter — events
-    // would apply in stale bursts at block boundaries, destroying the
-    // digi timing for as long as it takes the slower clock to catch up
-    // (sometimes a full minute of recovery, per user reports).
+    // The input loop caps catch-up at two PAL frames. During a short stall
+    // audio keeps advancing, so even after normal frame pacing resumes every
+    // new write can be overdue. Restore lookahead before either engine batches
+    // those writes together. Keep the existing half-second guard for future
+    // events. Signed subtraction handles the uint32 cycle counter wrapping.
     if (this.pendCount > 0) {
       const headCycle = this.pendCycle[this.pendHead];
-      const cc = this.currentCycle;
-      const futureDelta = (headCycle - cc) >>> 0;
-      const pastDelta = (cc - headCycle) >>> 0;
-      const dist = Math.min(futureDelta, pastDelta);
-      if (dist > 492624) {  // > 0.5 s
+      const lateness = (this.currentCycle - headCycle) | 0;
+      if (lateness > LATE_WRITE_CYCLES || lateness < -492624) {
         this._syncClockToEvent(headCycle);
       }
     }

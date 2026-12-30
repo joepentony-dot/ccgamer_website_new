@@ -1,3 +1,9 @@
+## 30 December 2026 · C64 SID timing after short stalls
+
+On e6e6cd62, a simulated 120 ms producer stall collapsed two PAL-spaced pitch changes into one block in 4/4 combinations of shared/message transport and WASM/JS. The two-frame input cap can leave audio permanently ahead below the old 500 ms recovery threshold. Restore the existing lookahead when the oldest write is over 2,000 cycles late. Preserve small jitter, future buffering, synthesis, Warp and input pacing. Refresh emulator script revisions and public code cache v380.
+
+Local qualification on the focused checkout passed 69/69 with node --test tests/ccg-c64-{sid-*,keyboard-warp,auto-warp-loading,crossfire-input-latency,ios-safari,emulator-stage1}.test.mjs tests/lighthouse-performance-protocol.test.mjs, including catalogue integrity. Local Chromium measured nonzero output before/after a stall, silence on hold and audio on resume at 48 kHz shared and 44.1 kHz message. A separate WASM replay of frames 550–649 (zero-based) from Monty on the Run, Uridium, Commando, Paradroid and Dropzone matched unstalled PCM. Injecting a 100 ms delay after 60 frames reduced writes over 2,000 cycles late from 1,251 to zero across those traces. These are local measurements only. Require fresh qualification, review, release clearance, deployment checks and physical listening.
+
 ## 29 December 2026 · Optional Uridium board palette
 
 In the detached shared Top 10 side-panel change, Uridium's existing closed desktop panel uses matching amber and cyan styling and inset row separators. The local displays, toggle, short-height fallback, input and scoring remain unchanged. Ten isolated Uridium layouts passed in tests/arena-cabinet-top10-layout.cjs. Integrate only with the shared Arena release and retain full cabinet coverage checks.
