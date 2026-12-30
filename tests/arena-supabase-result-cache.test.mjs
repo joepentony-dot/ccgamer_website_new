@@ -59,7 +59,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-29-public-code-v378';
+ const previous='2026-12-30-public-code-v379';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject

@@ -512,7 +512,7 @@ ${jsonForHtml(hubSchema(routes, pageUrl, canonical, heading, description))}
     <section class="ccg-music-hub__hero">
       <h1 class="ccg-composer-title">${htmlEscape(heading)}</h1>
       <p class="ccg-composer-intro">${htmlEscape(intro)}</p>
-      <p class="ccg-composer-subtitle" id="music-hub-stats">${routes.length} composers • ${linkedCredits} linked game credits</p>
+      <p class="ccg-composer-subtitle" id="music-hub-stats">${routes.length} composers • ${linkedCredits} linked game credits</p>${composersOnly ? '' : '\n      <a href="/music-challenge/" class="ccg-btn ccg-btn--primary">Play Music Challenge</a>'}
     </section>
 
     <section class="composer-section">

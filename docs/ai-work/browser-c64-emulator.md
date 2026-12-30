@@ -1,3 +1,9 @@
+## 30 December 2026 · Button release #3509 integration
+
+Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
+
 ## 30 December 2026 · #3509 Arena reset fixture repair
 
 07:23 GMT. On 8500a94b1a the transport-and-overlay job 163086145086 reported an unbound activeTouchProfile in the isolated reset fixture. The complete node tests/high-score-arena-auto-mount.test.mjs command reproduced exit 1 even though the 11 imported disk tests passed. Running the same command with the updated fixture exited 0. An active Dropzone profile must release inputs before resetting, a stopped machine must do neither, and the original Aztec remount and isolation assertions remain. No production runtime changes in the repair.
