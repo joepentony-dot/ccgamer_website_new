@@ -74,6 +74,14 @@ try{
     host.enemies=[];host.blockingDecor=[];fire1=0;fireBuffer1=0;mode="playing";
   });
   for(let i=0;i<12;i++){
+    // A shot from the previous cycle may still own the last projectile slot.
+    // Let it expire in real play before pausing. Do not wait after Continue,
+    // clear bullets, retry FIRE or change the game's projectile limit.
+    await page.waitForFunction(()=>{
+      const active=bullets.filter(b=>b.owner===p1.id&&b.ttl>0).length;
+      const limit=C.player.maxProjectiles+Math.max(0,(p1.weapon.shots||1)-1);
+      return active<limit;
+    },null,{timeout:3500});
     await page.keyboard.press("KeyP");await page.waitForFunction(()=>mode==="paused",null,{timeout:3000});
     await page.evaluate(()=>{
       fire1=9999;fireBuffer1=500;p1.hitStunMs=9999;p1.controlLocked=true;p1.controlsLocked=true;

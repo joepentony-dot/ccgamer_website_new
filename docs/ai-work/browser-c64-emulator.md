@@ -1,3 +1,33 @@
+## 30 December 2026 · SID sound and mobile SCORE integration rehearsal
+
+Offline #3517 preparation on deployed #3520 main ae7269fcf6 with 52ad7ba645 (reviewed sound code plus the dual SID test). Both used v381. The upgrade check failed against that predecessor until the worker and exact test pin advanced to provisional v382. Retain v380 eviction too. No version reserved. Preserve subsequent approved controls and releases, then reconcile with the real predecessor and renew reviews and checks. Never deploy this rehearsal. Physical desktop and mobile listening and live acceptance remain outstanding. £0.
+
+Node 24.24.0 with filesystem read permission only passed 53/53 in tests/arena-supabase-result-cache.test.mjs, tests/high-score-arena-owner-d64-boot.test.mjs and tests/desktop-artwork-production-bootstrap.test.mjs. CHROME_PATH=/tmp/chromium node tests/browser/c64-update-panel.cjs passed 8/8 with the SID entry page and SCORE styles in local Chromium using intercepted requests. No production, account or score writes. No rerun of unchanged waveform checks.
+
+## 30 December 2026 · Dual SID stall qualification (detached)
+
+Native Node 24.24.0, new focused `tests/ccg-c64-sid-dual-stall.test.mjs`: four synthetic stereo cases passed on #3517 head 2dcb3a6f070550f8a9c5d747363ac4b5d851dd11 (48 kHz shared and 44.1 kHz messages, both WASM and JS). Both chips retained independent register timing and nonzero bounded stereo output after a 120 ms producer stall. Replacing the second chip rejected an obsolete generation at its own timestamp and accepted the new generation later; primary state unchanged. No original game audio, production calls or protected scoring data used. Test and checkpoint only; reviewed PR head unchanged, no hosted checks rerun. Carry this detached test forward at the next necessary integration/requalification; physical listening and production acceptance remain required. £0.
+
+## 30 December 2026 · Sound integration preparation
+
+Prepared #3517 sound fix on accepted #3507 code 4b7f20b79d2a, retaining all guest imports. Separate app and SID pin, paired provisional cache v381, pre-invitation and pre-SID stale responses plus v380 eviction, R56 pre-pause projectile fixture from 7d83f5966c. Static exact-delta and pin checks only; hosted browser, independent review, predecessor acceptance and separate release approval remain required. Previous #3517 detailed evidence remains in the existing workstream and PR. Do not publish this tree directly. £0.
+
+## 30 December 2026 · Resolve R516 qualification conflict
+
+No Actions workflows were created on c83559dcc6 while GitHub reported a merge conflict. Only docs/AI-CONTINUATION-STATE.md overlapped R516. Preserved both additions and the shared history once. The 9 other branch paths retain their exact contents. No runtime or test changes in the reconciliation. Recheck the branch status, hosted workflows and independent reviews. Keep SID, host and Arena cache expectations aligned on the final release parent. Require physical listening and separate release approval.
+
+## 30 December 2026 · #3517 SID startup and upgrade regression checks
+
+Reproduced the obsolete startup URL in desktop job 163153034339 at 08eead1e35. Local disk and Arena checks also reproduced four pin failures. Keep exact expectations for the updated bootstrap, app, service worker v380 and unchanged community modules. Extend the cache tests to the SID worklet, including a stale iOS v4 worklet entry in the new cache, mixed tabs and v378/v379 eviction. No runtime, artwork, deployment or CI workflow changes.
+
+Local node --test tests/{desktop-artwork-production-bootstrap,high-score-arena-auto-mount,arena-supabase-result-cache}.test.mjs passed 53/53. After removing a duplicate legacy cache fixture, the affected Arena upgrade test passed. Isolated negative cases rejected the old worklet URL in app.js and rejected a worker ignoring query strings on SID requests alone. Full hosted artwork and downstream candidate gates remain required. Preserve healthy in-flight CI and other branches. Integrate this follow-up on the existing PR after those jobs finish, reconciling any intervening work. Re-evaluate worker, app, Arena and SID pins at actual integration. Require fresh checks, independent code and security reviews, permission and live verification. No physical listening acceptance. £0.
+
+## 30 December 2026 · C64 SID timing after short stalls
+
+On e6e6cd62, a simulated 120 ms producer stall collapsed two PAL-spaced pitch changes into one block in 4/4 combinations of shared/message transport and WASM/JS. The two-frame input cap can leave audio permanently ahead below the old 500 ms recovery threshold. Restore the existing lookahead when the oldest write is over 2,000 cycles late. Preserve small jitter, future buffering, synthesis, Warp and input pacing. Refresh emulator script revisions and public code cache v380.
+
+Local qualification on the focused checkout passed 69/69 with node --test tests/ccg-c64-{sid-*,keyboard-warp,auto-warp-loading,crossfire-input-latency,ios-safari,emulator-stage1}.test.mjs tests/lighthouse-performance-protocol.test.mjs, including catalogue integrity. Local Chromium measured nonzero output before/after a stall, silence on hold and audio on resume at 48 kHz shared and 44.1 kHz message. A separate WASM replay of frames 550–649 (zero-based) from Monty on the Run, Uridium, Commando, Paradroid and Dropzone matched unstalled PCM. Injecting a 100 ms delay after 60 frames reduced writes over 2,000 cycles late from 1,251 to zero across those traces. These are local measurements only. Require fresh qualification, review, release clearance, deployment checks and physical listening.
+
 ## 30 December 2026 · Mobile SCORE follow-up
 
 Keep the pending update notice off the mobile C64 playbar until exit. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.

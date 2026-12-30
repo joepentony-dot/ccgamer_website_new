@@ -1,3 +1,7 @@
+## 30 December 2026 · Pause and resume test precondition
+
+The R56 test in #3517 job 163230384713 paused with five active shots and tried to fire into the five-shot cap on cycle seven. Both attempts were rejected for projectile-cap. The same script passed in #3507 job 163228982949. Before each pause allow an existing projectile slot to free naturally within 3.5 s. Preserve the immediate Space press after Continue, all 24 cycles, the ammo decrease, hit-stun and stale intent assertions. No runtime edits. Syntax and six local comparisons to the game-play.js guard passed. Full hosted Chromium still required.
+
 ## 30 December 2026 · R516 and Music Challenge
 
 R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.

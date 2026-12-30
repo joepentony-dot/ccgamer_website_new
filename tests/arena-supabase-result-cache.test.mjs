@@ -6,13 +6,15 @@ import {runInNewContext} from 'node:vm';
 
 const root = new URL('../',import.meta.url);
 const arenaRevision = '?ccg_rev=20261230_arena_guest_v1';
+const appRevision = '?ccg_rev=20261230_sid_timing_v1';
+const revisionFor = path => /^js\/ccg-c64\/(?:app|coi-bootstrap|core\/sid\/sid-worklet)\.js$/.test(path) ? appRevision : arenaRevision;
 const entry = 'emulator/c64/index.html';
 const source = new Map();
 const targets = new Set();
 const routes = [
  [entry,'/js/ccg-c64/coi-bootstrap.js'],
  ['coi-bootstrap.js','/js/ccg-c64/app.js'],
- ['app.js','./arena-preview.js','./arena/games/dropzone/preview.mjs','./arena/view/future-cabinet.mjs','./arena/view/future-cabinet.mjs'],
+ ['app.js','/js/ccg-c64/core/sid/sid-worklet.js','./arena-preview.js','./arena/games/dropzone/preview.mjs','./arena/view/future-cabinet.mjs','./arena/view/future-cabinet.mjs'],
  ['arena-preview.js','./arena/client/arena-top5-host.mjs','./arena/view/arena-entry-panel.mjs','./arena/client/arena-participation.mjs'],
  ['arena/games/dropzone/preview.mjs','../../client/arena-top5-dropzone-host.mjs','../../view/arena-entry-panel.mjs','../../client/arena-participation.mjs','../../client/arena-supabase-transport.mjs'],
  ['arena/view/future-cabinet.mjs','../client/arena-supabase-transport.mjs','../games/aztec-challenge/ranked-cabinet.mjs','../games/paradroid/ranked-cabinet.mjs'],
@@ -32,10 +34,10 @@ for(const [file,...paths] of routes){
  for(const path of new Set(paths)){
   const target=path.startsWith('/')?path.slice(1):posix.join(posix.dirname(parent),path);
   targets.add(target);
-  test(parent+' loads '+target+' at '+arenaRevision,()=>{
+  test(parent+' loads '+target+' at '+revisionFor(target),()=>{
    const refs=Array.from(source.get(parent).matchAll(/["']([^"'?\s]+\.m?js)(\?[^"']*)?["']/g))
     .filter(m=>m[1]===path).map(m=>m[2]);
-   assert.deepEqual(refs,paths.filter(p=>p===path).map(()=>arenaRevision));
+   assert.deepEqual(refs,paths.filter(p=>p===path).map(()=>revisionFor(target)));
    assert.ok(readFileSync(new URL(target,root)).length);
   });
  }
@@ -47,7 +49,7 @@ test('alternate paths cannot load a second revision of an Arena result module',(
   for(const [,path,query] of body.matchAll(/["'`]([^"'`?#\s]+\.m?js)([?#][^"'`]*)?["'`]/g)){
    const target=new URL(path,new URL(parent,site));
    if(!target.href.startsWith(site)||!targets.has(target.pathname.slice(1))) continue;
-   assert.equal(query,arenaRevision,parent+' loads '+path);
+   assert.equal(query,revisionFor(target.pathname.slice(1)),parent+' loads '+path);
   }
  }
 });
@@ -56,7 +58,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-29-public-code-v378';
+ const previous='2026-12-30-public-code-v381';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -64,13 +66,13 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const revision=v=>Number(/-public-code-v(\d+)$/.exec(v)?.[1]);
  assert.ok(revision(current)>revision(previous),'Arena must advance past '+previous);
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
- const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames(previous)],
+ const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),...cacheNames('2026-12-30-public-code-v379'),...cacheNames('2026-12-30-public-code-v380'),...cacheNames(previous)],
   keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();
  for(const path of targets){
   if(path.includes('/aztec-challenge/'))continue;
-  modules.set(origin+'/'+path+arenaRevision,readFileSync(new URL(path,root),'utf8'));
+  modules.set(origin+'/'+path+revisionFor(path),readFileSync(new URL(path,root),'utf8'));
  }
  const cabinet='js/ccg-c64/artwork/cabinet-scores.mjs';
  modules.set(origin+'/'+cabinet,readFileSync(new URL(cabinet,root),'utf8'));
@@ -105,16 +107,22 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  assert(claimed);
  for(const name of old)assert(!stores.has(name),'stale cache survived activation: '+name);
  for(const name of keep)assert(stores.has(name),name);
- // A tab from v373, v374, v377 or v378 can still request the old revision after clients.claim().
+ // A tab from v373, v374 or v377–381 can still request the old revision after clients.claim().
  // A new tab must never read those responses under the replay URLs.
  const mixed=new Map();
  for(const url of modules.keys()){
-  if(!url.endsWith(arenaRevision))continue;
+  const pin=revisionFor(new URL(url).pathname.slice(1));
+  if(!url.endsWith(pin))continue;
+  if(url.includes('/core/sid/sid-worklet.js?')){
+   mixed.set(url.replace(pin,'?ccg_rev=20261127_ios_sid_message_candidate_v4'),{body:'old SID worklet'});
+   continue;
+  }
+  if(pin===appRevision)mixed.set(url.replace(pin,arenaRevision),{body:'pre-SID-fix tab'});
   const bootstrap=/\/(?:coi-bootstrap|app)\.js$/.test(new URL(url).pathname);
   const prior=bootstrap?'?ccg_rev=20261228_cabinet_scores_v1':'?ccg_rev=20261228_arena_refresh_v1';
-  mixed.set(url.replace(arenaRevision,'?ccg_rev=20261229_community_arena_v1'),{body:'pre-invitation tab'});
-  mixed.set(url.replace(arenaRevision,prior),{body:'previous tab'});
-  mixed.set(url.replace(arenaRevision,'?ccg_rev=20261228_arena_replay_v1'),{body:'pre-community tab'});
+  mixed.set(url.replace(pin,'?ccg_rev=20261229_community_arena_v1'),{body:'pre-invitation tab'});
+  mixed.set(url.replace(pin,prior),{body:'previous tab'});
+  mixed.set(url.replace(pin,'?ccg_rev=20261228_arena_replay_v1'),{body:'pre-community tab'});
  }
  stores.set('ccg-code-'+current,mixed);
  function get(request){

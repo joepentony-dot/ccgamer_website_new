@@ -1,3 +1,27 @@
+## 30 December 2026 · SID sound and mobile SCORE integration rehearsal
+
+Offline #3517 preparation on deployed #3520 main ae7269fcf6 with 52ad7ba645 (reviewed sound code plus the dual SID test). Both used v381. The upgrade check failed against that predecessor until the worker and exact test pin advanced to provisional v382. Retain v380 eviction too. No version reserved. Preserve subsequent approved controls and releases, then reconcile with the real predecessor and renew reviews and checks. Never deploy this rehearsal. Physical desktop and mobile listening and live acceptance remain outstanding. £0.
+
+## 30 December 2026 · Dual SID stall qualification (detached)
+
+Native Node 24.24.0, new focused `tests/ccg-c64-sid-dual-stall.test.mjs`: four synthetic stereo cases passed on #3517 head 2dcb3a6f070550f8a9c5d747363ac4b5d851dd11 (48 kHz shared and 44.1 kHz messages, both WASM and JS). Both chips retained independent register timing and nonzero bounded stereo output after a 120 ms producer stall. Replacing the second chip rejected an obsolete generation at its own timestamp and accepted the new generation later; primary state unchanged. No original game audio, production calls or protected scoring data used. Test and checkpoint only; reviewed PR head unchanged, no hosted checks rerun. Carry this detached test forward at the next necessary integration/requalification; physical listening and production acceptance remain required. £0.
+
+## 30 December 2026 · Sound integration preparation
+
+Prepared #3517 sound fix on accepted #3507 code 4b7f20b79d2a, retaining all guest imports. Separate app and SID pin, paired provisional cache v381, pre-invitation and pre-SID stale responses plus v380 eviction, R56 pre-pause projectile fixture from 7d83f5966c. Static exact-delta and pin checks only; hosted browser, independent review, predecessor acceptance and separate release approval remain required. Previous #3517 detailed evidence remains in the existing workstream and PR. Do not publish this tree directly. £0.
+
+## 30 December 2026 · SID timing qualification on R516
+
+#3517 combined c83559dcc6 with deployed 3c670dd9c6. The only shared path was this continuation log. Both histories preserved. Worker v380 is provisional on v379. Reconcile against the eventual release parent before shipping. Require current hosted checks, both independent reviews and release approval. No physical playback or production audio acceptance yet.
+
+## 30 December 2026 · #3517 sound revision checks
+
+Follow-up to 08eead1e35. Correct the desktop, disk and Arena tests for the new SID import chain. Local 53/53 passed. See docs/ai-work/browser-c64-emulator.md. Preserve in-flight qualification, coordinate the worker and script URLs at integration, and obtain fresh checks and independent reviews before considering release. No production change.
+
+## 30 December 2026 · C64 SID timing after short stalls
+
+Candidate fix/c64-sid-stall-timing-20261230 on e6e6cd62 restores shared C64 sound timing after short stalls. Local checks 69/69 and Chromium audio measurements passed. See docs/ai-work/browser-c64-emulator.md. Coordinate cache v380 and emulator script revisions with concurrent changes. Review, merge, live and physical audio verification pending.
+
 ## 30 December 2026 · Mobile SCORE follow-up
 
 Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
