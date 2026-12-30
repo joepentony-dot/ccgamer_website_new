@@ -1,5 +1,5 @@
 import {arenaRateLimitMessage} from '../client/arena-rate-limit.mjs';
-import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261230_arena_guest_v1';
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261230_arena_controls_v1';
 import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
 const GUEST_MEMBERSHIP_MESSAGE='Guest scores stay local. Register or sign in to join the leaderboard.';
 const REGISTRATION_LINK_TEXT='REGISTER FREE';

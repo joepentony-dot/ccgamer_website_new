@@ -1,3 +1,7 @@
+## 30 December 2026 · Dropzone and Paradroid simultaneous inputs
+
+Preserve the #3507 desktop and mobile guest invitation. Dropzone and Paradroid use a neutral axis only when physical sources hold opposite directions at the same time. Keep FIRE and the other axis, port 1, unranked cabinet paths and Crossfire unchanged. See the Arena record for the receipt regression. Provisional worker v380 must be coordinated with other releases.
+
 ## 30 December 2026 · Arena guest registration prompts
 
 The guest SCORE key and lower bezel hint use the shared Arena skin. No new requests, gameplay overlays or changes to the touch layout. The phone score sheet owns the existing account controls. Offline Chromium checked both links, rank ten and reopening at the top across all three public Arena games. See the Arena checkpoint for details.
