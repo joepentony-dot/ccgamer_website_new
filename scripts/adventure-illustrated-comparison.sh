@@ -215,6 +215,65 @@ const {chromium}=require('playwright-core');
     await phone.locator('[data-action="open"]').tap();
     await phone.locator('.story-page').waitFor();
     console.log('PASS staged touch menu and return to story');
+    // A separate cold phone context keeps trace overhead out of Lighthouse
+    // and the touch tests. Log only timings and fixed labels, never raw traces.
+    const cold=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:1.75,viewport:{width:412,height:823}});
+    const cdp=await cold.context().newCDPSession(cold);
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    const events=[];
+    cdp.on('Tracing.dataCollected',({value})=>{
+      for(const {name,ts,dur=0,args} of value){
+        const data=args?.data||{};
+        const url=String(data.url||'').split('?')[0];
+        const tag=url.endsWith('/ccg-global.js')?'site':url.endsWith('/ccg-choose-your-own-adventure.js')?'book':
+          /\/adventure\/cover(-\d+)?\.webp$/.test(url)?'cover':url.endsWith('/choose-your-own-adventure/')?'inline':'other';
+        if(name==='book-clock'||name==='firstContentfulPaint'||name==='largestContentfulPaint::Candidate'||
+           (name==='PaintImage'&&tag==='cover')||/Decode Image|ImageDecodeTask|DecodeImage/.test(name)||
+           (['Layout','UpdateLayoutTree','EvaluateScript','ParseHTML','RunTask'].includes(name)&&dur>=8000))
+          events.push({name,ts,dur,tag});
+      }
+    });
+    await cold.addInitScript(()=>{
+      window.bookClock=performance.mark('book-clock').startTime;
+      window.bookEvents=[];
+      new PerformanceObserver(list=>{
+        for(const e of list.getEntries())window.bookEvents.push([
+          e.element?.matches('.edition-cover-art')?'portrait':'other',e.loadTime,e.renderTime,e.size
+        ]);
+      }).observe({type:'largest-contentful-paint',buffered:true});
+      document.addEventListener('load',e=>{
+        if(e.target?.matches?.('.edition-cover-art'))window.portraitLoaded=performance.now();
+      },true);
+    });
+    await cdp.send('Tracing.start',{categories:'devtools.timeline,disabled-by-default-devtools.timeline,blink.user_timing,loading,blink,cc,disabled-by-default-devtools.timeline.frame',transferMode:'ReportEvents'});
+    await cold.goto('http://127.0.0.1:8977/choose-your-own-adventure/',{waitUntil:'domcontentloaded'});
+    await cold.locator('.illustrated-cover.edition-art-ready').waitFor();
+    await cold.waitForFunction(()=>window.bookEvents.some(e=>e[0]==='portrait'),null,{timeout:3500}).catch(()=>{});
+    const clock=await cold.evaluate(()=>{
+      const loaded=performance.getEntriesByType('resource');
+      const cover=loaded.filter(e=>e.name===document.querySelector('.edition-cover-art').currentSrc);
+      const css=loaded.filter(e=>e.renderBlockingStatus==='blocking'&&/\.css$|\/css2$/.test(new URL(e.name).pathname));
+      return {mark:window.bookClock,requests:cover.length,download:cover[0]?.responseEnd,
+        cssEnd:Math.max(0,...css.map(e=>e.responseEnd)),load:window.portraitLoaded,
+        domReady:performance.getEntriesByType('navigation')[0].domContentLoadedEventStart,
+        candidates:window.bookEvents};
+    });
+    const complete=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
+    await cdp.send('Tracing.end');
+    await complete;
+    await cold.close();
+    assert.equal(clock.requests,1,'cold phone should fetch one matching portrait');
+    console.log('COVER cold gzip 4x CPU, local network, ms',JSON.stringify(clock));
+    const origin=events.find(e=>e.name==='book-clock');
+    const paint=clock.candidates.find(e=>e[0]==='portrait')?.[2];
+    if(origin&&paint){
+      const rows=events.map(e=>[Math.round((e.ts-origin.ts)/1000+clock.mark),e.name,Math.round(e.dur/1000),e.tag])
+        .filter(([start,name,duration])=>start<=paint+10&&start+duration>=clock.download-10&&
+          (name!=='RunTask'||duration>=50))
+        .sort((a,b)=>a[0]-b[0]);
+      console.log('COVER before paint [start ms, event, duration ms, source]',JSON.stringify(rows.slice(0,55)));
+      // Decode events without an image URL cannot be attributed to the cover.
+    }else console.log('COVER trace unavailable, no matching mark or portrait candidate');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 NODE
