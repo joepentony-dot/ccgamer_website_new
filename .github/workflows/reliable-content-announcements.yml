@@ -12,6 +12,7 @@ on:
       - "resources/js/auth/unsubscribe-page.js"
       - "admin/announce.html"
       - "admin/js/announce.js"
+      - "admin/js/announcement-recipient-preview.js"
       - "community/profile.html"
       - "resources/js/auth/profile-page.js"
       - "data/retro-specials.json"
@@ -76,6 +77,7 @@ jobs:
         run: |
           python -m py_compile scripts/apply-phase20b-content-preferences.py
           node --check admin/js/announce.js
+          node --check admin/js/announcement-recipient-preview.js
           node --check resources/js/auth/profile-page.js
           deno check supabase/functions/send-new-game-notification/index.ts
 

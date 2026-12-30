@@ -1,3 +1,7 @@
+## 30 December 2026 · Announcement confirmation
+
+#3462 protects the selected content, delivery warning and recipient count. See docs/ai-work/announcement-release-preflight-20261227.md. No production changes or live email.
+
 ## 30 December 2026 · Announcement preflight
 
 #3462 adds a read-only opt-out catalog check and disposable PostgreSQL contract tests. Both production preflights report BEFORE. No migration, provider call or deployment. See docs/ai-work/announcement-release-preflight-20261227.md.

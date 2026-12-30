@@ -350,3 +350,54 @@ test('legacy mailing-list links accept boolean replies without claiming announce
     assert.deepEqual(page.calls,[['unsubscribe_by_token','old']]);assert.equal(page.messages.at(-1),'success');
   }
 });
+
+function previewHarness() {
+  const listeners = {}, status = {dataset:{}};
+  const button = {dataset:{slug:'game-a',type:'game'}, disabled:false, addEventListener(_,fn){listeners.send=fn;},
+    click(){if(!this.disabled) clicks.push(this.dataset.slug);}};
+  const clicks=[], mode={value:'new_content'};
+  const nodes={announceStatus:status,announceSendBtn:button,announceType:mode,
+    announceNotifyMembers:{checked:true,addEventListener(){}},announceTestEmail:{checked:false,addEventListener(){}},
+    announceRecipientPreview:{dataset:{}}};
+  let reply;
+  const client={rpc:()=>new Promise(resolve=>{reply=resolve;})};
+  class Observer {
+    constructor(fn){this.fn=fn;}
+    observe(node){if(node===status)listeners.result=this.fn;}
+  }
+  const context=vm.createContext({console:{error(){}},document:{readyState:'complete',getElementById:id=>nodes[id]},
+    MutationObserver:Observer,window:{ccgSupabase:{getClient:async()=>client}}});
+  vm.runInContext(read('../admin/js/announcement-recipient-preview.js'),context,{timeout:1000});
+  return {status,button,mode,clicks,notice:()=>listeners.result?.(),
+    async verify(change,count=2){
+      const pending=listeners.send({preventDefault(){},stopImmediatePropagation(){}});
+      await new Promise(resolve=>setImmediate(resolve));
+      change?.();
+      reply({data:[{active_members:3,opted_in_members:2,eligible_recipients:count}],error:null});
+      await pending;
+    }};
+}
+test('recipient preview preserves audit warnings even for zero totals',()=>{
+  const x=previewHarness();
+  const warning='Delivery outcome requires reconciliation. Do not resend until the audit record is checked. Attempted: 0, sent: 0, failed: 0.';
+  x.status.dataset.state='error'; x.status.textContent=warning; x.notice();
+  assert.equal(x.status.textContent,warning);
+});
+test('member sends require unchanged content and mode after a delayed recipient check',async()=>{
+  for(const edit of [x=>x.mode.value='spotlight_pick',x=>x.button.dataset.slug='game-b']){
+    const x=previewHarness();
+    await x.verify(()=>edit(x));
+    assert.deepEqual(x.clicks,[]);
+    await x.verify();
+    assert.deepEqual(x.clicks,[x.button.dataset.slug]);
+  }
+});
+test('a disabled send or invalid count cannot authorise a later click',async()=>{
+  const x=previewHarness();
+  await x.verify(()=>{x.button.disabled=true;});
+  x.button.disabled=false;
+  for(const count of [0,'unknown',-1,1.5,3])await x.verify(null,count);
+  assert.deepEqual(x.clicks,[]);
+  await x.verify();
+  assert.deepEqual(x.clicks,['game-a']);
+});
