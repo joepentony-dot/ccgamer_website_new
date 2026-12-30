@@ -1,3 +1,7 @@
+## 30 December 2026 · Update panel qualification
+
+Offline Chrome job 163315989233 on 43a3e243fa passed all eight cases. Used the original playbar and real CSS at 390×844, 844×390, 360×800 and 1440×900. Simulated the notice arriving before and during play. Checked SCORE, Exit and Keyboard hit targets on touch, desktop visibility, original notice and both choices on exit. No game media or account connection in the fixture. Preserve the failed live evidence below. No main, worker, cache or schedule update. Do not replay the same automated membership check. Coordinate the candidate with the active release owner before any integration.
+
 ## 30 December 2026 · Mobile update panel intercepts SCORE
 
 Actual release 4b7f20b79d2a. Published Chrome job 163312990069 opened SCORE on Crossfire. The CCG update ready panel took the touch intended for SCORE on Paradroid and Dropzone at 390×844. All three loaded live and read the board, but automation remained in checking because js/ccg-supabase-client.js excludes automated sessions. Keep that safeguard. Do not repeat the hosted guest test under those conditions. Require ordinary mobile guest verification of the closed cue, both destinations, Top 10 and a natural finish where possible. Aggregate read at 13:57 UTC showed unchanged leads of 1,330 and 6,755 with no receipt or best changes since 11:25 for Dropzone or Paradroid.

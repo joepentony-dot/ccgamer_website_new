@@ -1,3 +1,7 @@
+## 30 December 2026 · Mobile C64 update panel candidate
+
+Published guest checks on 4b7f20b79d2a found the update prompt covering SCORE. 43a3e243fa defers the notice during touch gameplay. Offline Chrome 8/8. See docs/ai-work/high-score-arena-crossfire.md for the pending live mobile and account checks. No deployment.
+
 ## 30 December 2026 · Guest prompts after R516
 
 Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
