@@ -13,11 +13,13 @@ function generate(seed,floor,kind="new"){
   if(kind==="legacy")delete run.r505GalleryMix;
   if(kind==="r510")delete run.r511MawMix;
   if(kind==="r505")delete run.r507AlarmMix;
+  if(kind==="r514")delete run.r517GravewheelMix;
   if(kind==="reload"){
     const saved=JSON.parse(JSON.stringify(P.makeCheckpoint(run,null,null,0)));
     assert.equal(saved.run.r505GalleryMix,1);
     assert.equal(saved.run.r507AlarmMix,1);
     assert.equal(saved.run.r511MawMix,1);
+    assert.equal(saved.run.r517GravewheelMix,1);
     Object.assign(run,saved.run);
   }
   const world=W.generate(P.floorSeed(run));world.floor=floor;
@@ -32,6 +34,20 @@ for(let i=0;i<8;i++)for(let floor=12;floor<=15;floor++){
   const legacy=generate(seed,floor,"legacy"), current=generate(seed,floor);
   const expected=initial[floor].slice();
   expected[3]=alternatives[floor][W.hashString(seed+"-R505-GALLERY-F"+floor)%3];
+  if(floor===13){
+    const previous=generate(seed,floor,"r514");
+    assert.deepEqual(types(previous),expected,label+" R514 save schedule");
+    if((W.hashString(seed+"-R517-GRAVEWHEEL-F13")>>>12)%4===0){
+      expected[3]="gravewheel";
+      const reload=generate(seed,floor,"reload"),daily=generate(seed,floor,"daily");
+      assert.deepEqual(reload.host.hazardRooms,current.host.hazardRooms,label+" Gravewheel checkpoint");
+      assert.deepEqual(daily.host.hazardRooms,legacy.host.hazardRooms,label+" daily floor 13");
+      const wheel=current.host.hazardRooms[3],forbidden=S.lootForbiddenCells(current.host);
+      assert.equal(wheel.title,"GRAVEWHEEL CHAMBER");
+      assert.equal(wheel.cells.length,wheel.groups*4);
+      assert.ok(wheel.cells.every(c=>c.r485Length===4&&forbidden.has(c.x+","+c.y)));
+    }else assert.deepEqual(current.host.hazardRooms,previous.host.hazardRooms,label+" R514 layout retained");
+  }
   if(floor===14){
     const previous=generate(seed,floor,"r505");
     assert.deepEqual(types(previous),expected,label+" R505 save schedule");
@@ -77,5 +93,6 @@ for(let i=0;i<8;i++)for(let floor=12;floor<=15;floor++){
   }
 }
 assert.ok(changes>0);
+assert.ok(seen.get(13).has("gravewheel"),"new Floor 13 rollout exercised");
 for(const kinds of seen.values())assert.ok(kinds.size>=2);
 console.log("R505 deterministic late-gallery mixes, saved and daily compatibility PASS");

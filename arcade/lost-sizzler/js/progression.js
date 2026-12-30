@@ -53,7 +53,7 @@ window.CCGProgression=(()=>{
     const treasureFloor=2+Math.floor(seededRandom(`${seed}-TREASURE-FLOOR`)()*4);
     return{
       floor:1,maxFloors:C.maxFloors,difficulty,seed,daily:Boolean(opts.daily),gold:0,score:0,alert:0,elapsed:0,
-      treasureFloor,r505GalleryMix:opts.daily?0:1,r507AlarmMix:opts.daily?0:1,r511MawMix:opts.daily?0:1,
+      treasureFloor,r505GalleryMix:opts.daily?0:1,r507AlarmMix:opts.daily?0:1,r511MawMix:opts.daily?0:1,r517GravewheelMix:opts.daily?0:1,
       bankedXP:0,floorXP:0,deepest:1,bankedGames:[],floorGames:[],modifier:null,
       enemyDefeats:[],
       stats:{kills:0,champions:0,secrets:0,damageTaken:0,friendlyFire:0,rooms:0,chests:0,shrines:0,generators:0,stalkerEscapes:0,floors:0,namedEncounters:0,namedDefeats:0,deathCachesRecovered:0,deaths:0},

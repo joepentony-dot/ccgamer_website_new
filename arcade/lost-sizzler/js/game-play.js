@@ -1194,8 +1194,22 @@ function triggerSigilRoom(p){
   for(const e of SYS.sigilDefendersAlive(host)){e.aiState="chase";e.lastSeen={x:p.x,y:p.y};e.memoryMs=999999;e.searchMs=0;e.moveCooldown=Math.min(e.moveCooldown||200,220)}host.revision++;S.sfx("alert");showToast("SIGIL CHAMBER LOCKDOWN",`${SYS.sigilDefendersAlive(host).length} defenders are active. The reinforced doors stay sealed until every one of them is defeated.`,"red",10000);
 }
 function puzzleFloorCells(roomId){const room=world.rooms[roomId],out=[];if(!room)return out;for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(world.map[y]?.[x]===0&&W.playerWalkable(world.map,x,y,host)&&!host.enemies.some(e=>e.alive&&e.x===x&&e.y===y)&&!localPlayers().some(p=>p.x===x&&p.y===y))out.push({x,y});return out}
+// Both live reinforcement owners must reserve puzzle controls and even
+// dormant reward chests: opening an encounter must not reveal a chest under a spawn.
+function r516ReserveReinforcementControls(reserved){
+  for(const q of [host.memoryPuzzle?.activator,...(host.memoryPuzzle?.tiles||[]),
+    ...(host.sequenceTorchPuzzle?.torches||[]),...(host.chests||[])])
+    if(q&&Number.isInteger(q.x)&&Number.isInteger(q.y))reserved.add(q.x+","+q.y);
+  return reserved;
+}
 function spawnPuzzleAmbush(roomId,p,count=3,prefix="puzzle"){
-  const cells=puzzleFloorCells(roomId),kinds=["scout","ambusher","hunter","charger"],made=[];
+  // Reinforcements must not materialise on mechanisms, rewards or solid NPCs.
+  // Reuse the live placement owner; keep the existing room and enemy roster.
+  const reserved=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
+  const reserve=q=>{if(q&&Number.isInteger(q.x)&&Number.isInteger(q.y))reserved.add(q.x+","+q.y)};
+  for(const q of [world.start,world.exit,host.rescue])reserve(q);
+  const cells=puzzleFloorCells(roomId).filter(q=>r429LootCellValid(q.x,q.y,reserved)),
+    kinds=["scout","ambusher","hunter","charger"],made=[];
   for(let i=0;i<count&&cells.length;i++){const ix=Math.floor(Math.random()*cells.length),q=cells.splice(ix,1)[0],kind=kinds[i%kinds.length],hp=3+(run.floor||1)+Math.floor(i/2);const e={id:`${prefix}-${Date.now()}-${i}-${Math.random().toString(36).slice(2,5)}`,...q,kind,hp,maxHp:hp,alive:true,aiState:"chase",facing:{x:1,y:0},lastSeen:{x:p.x,y:p.y},memoryMs:999999,searchMs:0,moveCooldown:240+i*40,attackCooldown:620+i*70,chargeCooldown:850,healCooldown:999999,flash:0,hpBarMs:0,puzzleSpawn:true};host.enemies.push(e);made.push(e)}host.revision++;return made.length
 }
 function triggerBloodClue(p){const c=host.bloodClue;if(!c||c.seen||md(c,p)>1)return;c.seen=true;run.torchClueSeen=true;run.torchSequence=[...(c.sequence||[])];host.revision++;S.sfx("secret");showToast("FADED BLOOD CLUE",`Four marks remain legible: ${(c.sequence||[]).join(" → ")}. It looks less like decoration and more like an instruction. TAB will keep the clue in your log.`,"red",11000);}
@@ -1415,14 +1429,14 @@ function r423LocalLootCell(origin){
 }
 // R433: search from the collecting player, not the potentially isolated death tile.
 // Do not cross closed doors, solid NPCs, pits or reserved hazard footprints.
-function r433ReachableLootCell(origin,player){
+function r433ReachableLootCell(origin,player,requiredRoomId=null){
   if(!origin||!player||!Number.isInteger(player.x)||!Number.isInteger(player.y))return null;
   const footprint=SYS.lootForbiddenCells(host),hazards=SYS.lootForbiddenCells(host,undefined,false),key=(x,y)=>x+","+y;
   const queue=[{x:player.x,y:player.y}],seen=new Set([key(player.x,player.y)]);
   let best=null,distance=Infinity;
   for(let i=0;i<queue.length;i++){
     const q=queue[i],d=Math.abs(q.x-origin.x)+Math.abs(q.y-origin.y);
-    if(d<distance&&r429LootCellValid(q.x,q.y,footprint)){best=q;distance=d;if(d===0)return best;}
+    if(d<distance&&(requiredRoomId==null||W.roomAt(world,q.x,q.y)===requiredRoomId)&&r429LootCellValid(q.x,q.y,footprint)){best=q;distance=d;if(d===0)return best;}
     for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
       const x=q.x+dx,y=q.y+dy,k=key(x,y);
       if(seen.has(k)||world.map[y]?.[x]!==0||hazards.has(k)||!r417PlayerWalkable(world.map,x,y,host))continue;
@@ -2048,7 +2062,7 @@ function updateRoomMessage(p,force){
   else if(room?.sequenceTorchRoom&&!host.sequenceTorchPuzzle?.solved){showToast("TORCH SEQUENCE PUZZLE","Walk across the four N/E/S/W torch tiles in the correct order. Only your footsteps count — bullets and enemies cannot activate a torch. The faded blood clue from Floor 2 contains the sequence. A wrong step resets the flames; at most one punishment guardian can be active at a time.","gold",12000)}
   else if(room?.weightBridgeRoom&&host.weightBridge&&!host.weightBridge.crossed){host.weightBridge.discovered=true;updateQuests();showToast("ROTTEN BRIDGE — SOMETHING VALUABLE IS OVER THERE","A rare Trickster Cache is visible on the far side. The bridge will not carry inventory weight: use TAB to DROP your carried items on this side, cross empty-handed, then expect the dungeon to play dirty. A wall switch is mounted beyond the bridge; if the crossing fails, SHOOT that switch to deploy a replacement.","gold",12500)}
   else if(room?.skeletonHorde){host.skeletonHorde.revealed=true;showToast("THE BONE HORDE RISES",`${host.enemies.filter(e=>e.alive&&e.skeletonHordeId===host.skeletonHorde.id).length} low-HP skeletons have animated in this floor's single horde room.`,"red",9000)}
-  else if(room?.dedicatedHazard){const hazard=(host.hazardRooms||[]).find(h=>h.roomId===r);showToast(hazard?.title||"HAZARD CHAMBER",({crusher:"Paired overhead presses lower together. Step off the marked plates before they fall.",gasVent:"Gas erupts at each nozzle then spreads to its four adjacent marked tiles. Use the clear stone paths.",arcRune:"Current travels along short rune conduits, reversing on each bank's next cycle. Follow the amber arrows.",counterweight:"Stepping onto a bronze plate arms its two linked hammers. Amber is your warning; the plate itself is safe.",runeMine:"Entering an engraved rune square arms a one-use mine. Leave the four marked tiles before the countdown finishes.",siphonGrate:"Charged violet grates steal up to 3 ammunition, never health. They leave at least 4 shots if you have them.",echoSeal:"Echo seals strike twice. The quiet interval is brief; a second amber countdown warns of the returning strike.",flameJet:"Flame travels from the nozzle and holds the entire marked conduit hot. Wait for it to extinguish, then cross.",aegisLattice:"Shield-draining emitters fire in turn; their order reverses on each bank’s next turn. Each bank drains up to two armour protection points once per charge, leaving at least one if you have it. Worn gear is unaffected.",ironMaw:"Step on any of the three plates and the outer jaws snap first. The centre bites next. Move sideways onto clear stone when you see amber.",alarmConduit:"Three linked brass resonators ring in sequence. An active contact raises dungeon alert by up to 12 once per bank charge, shared by all players. No health or supplies are lost. Wait for the amber warning to clear or take the safe path.",gloomPrism:"Paired prisms draw up to eight seconds from a lit torch once per charge. They leave at least five seconds of light, never consume spare torches or hurt you. Avoid the violet flash."})[hazard?.type]||"Amber floor signals warn which lane is about to activate; red means move now. Each hit costs 1 HP.","red",9500);try{window.CCGLostSizzlerVoice?.say?.("trapsNearby")}catch(_){}if(p===p1){const activeRun=run,hazardRoom=r;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&W.roomAt(world,p1.x,p1.y)===hazardRoom)window.CCGLostSizzlerVoice?.say?.("watchStep",{cooldown:0})}catch(_){}},2400)}}
+  else if(room?.dedicatedHazard){const hazard=(host.hazardRooms||[]).find(h=>h.roomId===r);showToast(hazard?.title||"HAZARD CHAMBER",({crusher:"Paired overhead presses lower together. Step off the marked plates before they fall.",gasVent:"Gas erupts at each nozzle then spreads to its four adjacent marked tiles. Use the clear stone paths.",arcRune:"Current travels along short rune conduits, reversing on each bank's next cycle. Follow the amber arrows.",counterweight:"Stepping onto a bronze plate arms its two linked hammers. Amber is your warning; the plate itself is safe.",runeMine:"Entering an engraved rune square arms a one-use mine. Leave the four marked tiles before the countdown finishes.",siphonGrate:"Charged violet grates steal up to 3 ammunition, never health. They leave at least 4 shots if you have them.",echoSeal:"Echo seals strike twice. The quiet interval is brief; a second amber countdown warns of the returning strike.",flameJet:"Flame travels from the nozzle and holds the entire marked conduit hot. Wait for it to extinguish, then cross.",aegisLattice:"Shield-draining emitters fire in turn; their order reverses on each bank’s next turn. Each bank drains up to two armour protection points once per charge, leaving at least one if you have it. Worn gear is unaffected.",gravewheel:"One green-marked quadrant is safe. It rotates with each amber warning; the other three plates strike. Follow the green opening or move onto clear stone outside the wheel.",ironMaw:"Step on any of the three plates and the outer jaws snap first. The centre bites next. Move sideways onto clear stone when you see amber.",alarmConduit:"Three linked brass resonators ring in sequence. An active contact raises dungeon alert by up to 12 once per bank charge, shared by all players. No health or supplies are lost. Wait for the amber warning to clear or take the safe path.",gloomPrism:"Paired prisms draw up to eight seconds from a lit torch once per charge. They leave at least five seconds of light, never consume spare torches or hurt you. Avoid the violet flash."})[hazard?.type]||"Amber floor signals warn which lane is about to activate; red means move now. Each hit costs 1 HP.","red",9500);try{window.CCGLostSizzlerVoice?.say?.("trapsNearby")}catch(_){}if(p===p1){const activeRun=run,hazardRoom=r;setTimeout(()=>{try{if(run===activeRun&&mode==="playing"&&W.roomAt(world,p1.x,p1.y)===hazardRoom)window.CCGLostSizzlerVoice?.say?.("watchStep",{cooldown:0})}catch(_){}},2400)}}
   else if(room?.dangerous)showToast(`DANGER — ${th.name}`,"This room contains an active hazard, challenge or major threat. Watch the floor before charging in.","red",8500);
   try{window.CCGLostSizzlerStage8NpcDialogue?.onRoomEntered?.(p,r,room,{force:false})}catch(_){}
 }
@@ -2243,8 +2257,8 @@ function updateGenerators(dt){
     // machine, actors, loot, chests or other interactive occupied cells.
     // Geometry (including doors and blocking furniture) remains owned by W.
     const at=(rows,q,active)=>Array.isArray(rows)&&rows.some(o=>o&&active(o)&&o.x===q.x&&o.y===q.y);
-    // Share the permanent hazard/door footprint with live loot.
-    const forbidden=SYS.lootForbiddenCells(host);
+    // Share the permanent hazard/door footprint and encounter controls.
+    const forbidden=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
     const spawnBlocked=q=>
       forbidden.has(q.x+","+q.y)||
       at(allPlayers(),q,()=>true)||
@@ -2464,15 +2478,56 @@ function r507RestorationCache(living){
   showToast("LOST APOTHECARY'S CACHE","A restoration potion has been uncovered in a previously visited, reachable room. Collect it before using it.","green",6500);
   return true;
 }
-// Both supply events use the same bounded, reachable ordinary-room owner.
+// A late-floor physical light supply. Established ambient and recovery
+// events retain priority; collection remains with the normal pickup owner.
+function r514WayfarerCache(living){
+  if(run.daily||Number(run.floor)<13||Number(run.floor)>15||
+    host.r514WayfarerCacheIssued||!Array.isArray(host.items))return false;
+  const id=`r514-wayfarer-cache-${run.floor}`;
+  if(host.items.some(i=>i?.id===id))return false;
+  const needy=living.filter(p=>Number.isInteger(p.health)&&p.health>0&&
+    p.torchMs===0&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&
+    Array.isArray(p.inventory)&&!p.inventory.some(i=>i?.kind==="torch"));
+  if(!needy.length)return false;
+  const q=r507SupplySpot(needy);
+  if(!q)return false;
+  host.items.push({id,...q,kind:"torch",active:true,title:"Wayfarer's Torch"});
+  host.r514WayfarerCacheIssued=true;
+  showToast("WAYFARER'S CACHE","A torch has been uncovered in a previously visited, reachable room. Collect it to light the way.","gold",6500);
+  return true;
+}
+// Late-floor fallback for a survivor who has exhausted the firearm reserve.
+// The ordinary pickup owner still applies ammunition and difficulty rules.
+function r515QuartermasterReserve(living){
+  if(run.daily||Number(run.floor)<13||Number(run.floor)>15||
+    host.r515QuartermasterReserveIssued||!Array.isArray(host.items))return false;
+  const id=`r515-quartermaster-reserve-${run.floor}`;
+  // Do not pile a second emergency cache onto an uncollected one.
+  if(host.items.some(i=>i?.id===id||
+    (i?.kind==="ammo"&&i.active!==false&&String(i.id).startsWith("supply-"))))return false;
+  const needy=living.filter(p=>Number.isInteger(p.health)&&p.health>0&&
+    p.mana===0&&Number.isFinite(p.maxMana)&&p.maxMana>0&&
+    Number.isInteger(p.x)&&Number.isInteger(p.y));
+  if(!needy.length)return false;
+  const q=r507SupplySpot(needy);
+  if(!q)return false;
+  host.items.push({id,...q,kind:"ammo",active:true,title:"Quartermaster's Reserve"});
+  host.r515QuartermasterReserveIssued=true;
+  showToast("QUARTERMASTER'S RESERVE","Emergency ammunition has been uncovered in a previously visited, reachable room. Collect it to replenish your reserve.","cyan",6500);
+  return true;
+}
+// All supply events use the same bounded, reachable ordinary-room owner.
 function r507SupplySpot(living){
   const rooms=(world.rooms||[]).filter(room=>room&&Array.isArray(host.enteredRoomIds)&&host.enteredRoomIds.includes(room.id)&&!room.optional&&!room.sanctuary&&!room.sigilRoom&&!room.dangerous&&!room.dedicatedHazard&&room.id!==world.exitRoomId);
   if(!rooms.length||!living.length)return null;
   const first=Math.floor(Math.random()*rooms.length);
   for(let i=0;i<Math.min(3,rooms.length);i++){
     const room=rooms[(first+i)%rooms.length],origin={x:Math.floor(room.x+room.w/2),y:Math.floor(room.y+room.h/2)};
-    const q=living.map(p=>r433ReachableLootCell(origin,p)).find(cell=>cell&&W.roomAt(world,cell.x,cell.y)===room.id);
-    if(q)return q;
+    // Do not traverse the dungeon again for a second player after a valid supply tile is found.
+    for(const p of living){
+      const q=r433ReachableLootCell(origin,p,room.id);
+      if(q&&W.roomAt(world,q.x,q.y)===room.id)return q;
+    }
   }
   return null;
 }
@@ -2517,7 +2572,7 @@ function updateRoomEvents(dt){
       showToast("SUPPLY SIGNAL DETECTED","An ammunition cache has appeared in a previously visited, reachable room.","cyan",6500);
     }
   }
-  else if(r492LateRoomEvent(r)||r507RestorationCache(localPlayers().filter(p=>p&&p.health>0))){/* handled by the bounded late-floor event owner */}
+  else if(r492LateRoomEvent(r)||r507RestorationCache(localPlayers().filter(p=>p&&p.health>0))||r514WayfarerCache(localPlayers().filter(p=>p&&p.health>0))||r515QuartermasterReserve(localPlayers().filter(p=>p&&p.health>0))){/* handled by the bounded late-floor event owner */}
   else{showToast("THE DUNGEON SHIFTS","Lights flicker, mechanisms turn and the patrol pattern changes. Nothing here intends to stay static.","gold",6500);run.alert=Math.min(100,run.alert+8)}host.revision++;
 }
 function processAchievements(){if(!run)return;PGR.checkAchievements(run,p1);const a=run.achievementQueue.shift();if(a)showToast("ACHIEVEMENT UNLOCKED",a.title,"gold",7600)}
