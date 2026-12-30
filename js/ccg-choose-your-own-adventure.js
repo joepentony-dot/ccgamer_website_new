@@ -145,7 +145,11 @@ function positionPageForReading(mode){
     const rect=header?header.getBoundingClientRect():null;
     const pinned=style&&(style.position==='fixed'||(style.position==='sticky'&&rect.top<=2));
     const offset=pinned?Math.max(0,rect.height)+12:12;
-    const top=Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset);
+    // Mobile browser controls can put the visible top below the layout
+    // viewport after a tap. Leave pinch-zoom positioning to the reader.
+    const viewport=mobile?window.visualViewport:null;
+    const visibleInset=viewport?.scale===1?Math.max(0,viewport.offsetTop):0;
+    const top=Math.max(0,window.scrollY+target.getBoundingClientRect().top-offset-visibleInset);
     if(Math.abs(window.scrollY-top)>1)window.scrollTo(0,top);
   };
   align();

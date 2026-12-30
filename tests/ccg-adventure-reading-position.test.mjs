@@ -60,6 +60,19 @@ test('mobile choice places the story opening below a pinned header',()=>{
   assert.equal(h.root.style.scrollBehavior,'smooth');
 });
 
+test('Back accounts for phone browser controls changing the visible top without overriding zoom',()=>{
+  const h=harness();
+  h.win.visualViewport={scale:1,offsetTop:20};
+  runInNewContext("positionPageForReading('story')",h.context);
+  assert.equal(h.win.scrollY,868);
+  h.win.visualViewport.offsetTop=0;
+  h.pump();h.pump();
+  assert.equal(h.win.scrollY,888);
+  h.win.visualViewport={scale:2,offsetTop:130};
+  runInNewContext("positionPageForReading('story')",h.context);
+  h.pump();h.pump();
+  assert.equal(h.win.scrollY,888);
+});
 test('rapid page turns restore the original scroll setting once',()=>{
   const h=harness();
   runInNewContext("positionPageForReading('story')",h.context);
