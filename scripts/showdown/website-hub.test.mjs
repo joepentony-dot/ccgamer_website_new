@@ -165,3 +165,25 @@ test('rejected HTTP responses and declared oversized streams are cancelled befor
   assert.equal(cancels,1);assert.equal(reads,0);
  }
 });
+
+test('published result summary distinguishes winners and ties without showing unreleased counts',()=>{
+ const f=fixture();
+ class Element{constructor(){this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=[...x];}}
+ const elements=new Map(['showdown-tournament','showdown-status','showdown-title','showdown-progress','showdown-round','showdown-rounds','showdown-podium'].map(id=>[id,new Element()]));
+ const doc={getElementById:id=>elements.get(id),createElement:()=>new Element()};
+ const collect=node=>[...(node.className==='showdown-result'?[node.textContent]:[]),...node.children.flatMap(collect)];
+ const summaries=()=>collect(elements.get('showdown-rounds'));
+ const held=f.snapshot(f.releases.slice(0,1)),decided=f.snapshot(f.releases.slice(0,2));
+ renderHub(doc,held);assert.deepEqual(summaries(),[]);
+ get(held,'R1M1').status='voting';renderHub(doc,held,{clock:()=>0});assert.deepEqual(summaries(),[]);
+ const unchanged=structuredClone(decided);
+ renderHub(doc,decided);assert.deepEqual(summaries(),['A wins by 1 vote · 3 votes cast']);assert.deepEqual(decided,unchanged);
+ const bWins=f.snapshot(f.releases.slice(0,2)),card=get(bWins,'R1M1'),[a,b]=card.slots;
+ a.winner=false;a.votes=0;b.winner=true;b.votes=2;
+ Object.assign(get(bWins,'R2M1').slots[0],{title:b.title,system:b.system});
+ renderHub(doc,bWins);assert.deepEqual(summaries(),['B wins by 2 votes · 2 votes cast']);
+ const tie=f.snapshot([]),t=get(tie,'R1M1');t.status='rematch';t.attempt=1;t.slots.forEach(s=>s.votes=0);
+ renderHub(doc,tie);assert.deepEqual(summaries(),['Tie · 0 votes cast']);
+ t.slots.forEach(s=>s.votes=5);renderHub(doc,tie);assert.deepEqual(summaries(),['Tie · 10 votes cast']);
+ renderHub(doc,{schemaVersion:1,status:'inactive'});assert.deepEqual(summaries(),[]);
+});

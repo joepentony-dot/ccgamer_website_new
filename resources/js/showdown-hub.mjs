@@ -123,6 +123,13 @@ export function renderHub(doc,data,{clock=Date.now}={}){
     if(s.system)name.append(el(doc,'small','',s.system+(s.winner?' · Winner':'')));
     slot.append(el(doc,'span','',s.choice),name,el(doc,'span','showdown-count',s.votes===null?'—':String(s.votes)));row.append(slot);
    }
+   // Only validated, explicitly published outcomes may display a vote summary.
+   if(c.status==='decided'||c.status==='rematch'){
+    const [a,b]=c.slots,total=a.votes+b.votes,unit=n=>n===1?' vote':' votes';
+    const summary=c.status==='rematch'?'Tie · '+total+unit(total)+' cast':
+     (a.winner?'A':'B')+' wins by '+Math.abs(a.votes-b.votes)+unit(Math.abs(a.votes-b.votes))+' · '+total+unit(total)+' cast';
+    row.append(el(doc,'p','showdown-result',summary));
+   }
    if(c.deadline!==null){
     row.append(el(doc,'p','showdown-deadline','Scheduled deadline (local time): '+new Date(c.deadline).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})));
     if(c.status==='voting'){

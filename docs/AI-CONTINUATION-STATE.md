@@ -3915,3 +3915,8 @@ Preserve the reviewed R510 source from 1834155e9f, combine the shared records an
 ## 29 December 2026 · Community ratings and reviews
 
 Candidate on fix/community-ratings-reviews-20261229, based on 5a2d240191. Three votes required for a chart position. See [community workstream](ai-work/single-game-community-uta-2026-09-22.md). Coordinate service-worker cache and exact test pin with #3489 before release. No deployment or live member writes.
+
+
+## 30 December 2026 · Showdown published result clarity (BRANCH ONLY)
+
+On exact parent d39bc8e0edd725d601c7c389cd8408da16505b0a, add a plain-text match result summary with winning A/B margin and total votes, or tied total, using only validated, explicitly published decided/rematch counts. Pending, ready, voting and awaiting states disclose no additional data. Correct the adjacent-slot A/B colour selector and allow long counts to wrap on narrow cards. No new requests, polling, source activation, cache allocation, real vote, media, backend, production release or expenditure. Actual source and new fixture executed in isolated V8 with assertion/clone adapters: parent reproduced missing result text; revised source passed 8 assertions. Native Node/browser, visual acceptance, hosted CI, independent reviews and data-use/rights/release gates remain outstanding. £0.
