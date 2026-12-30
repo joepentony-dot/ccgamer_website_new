@@ -1,3 +1,7 @@
+## 30 December 2026 · R515 fifteen-floor test repair
+
+The R87 campaign suite also extracts updateGenerators without r516ReserveReinforcementControls. Reproduced the missing helper at line 1381 while testing the queued portal repair. Include the real helper in this second isolated test. All existing assertions retained. node arcade/lost-sizzler/tests/v10-42-r87-fifteen-floor-campaign.mjs passed locally with the R515 gameplay source. Test and notes only. Require fresh checks and both reviews on #3506, then verify deployment. Joe approved the separate R516 portal fix immediately afterwards, subject to its own checks, reviews and release verification. Preserve closed access and £0.
+
 ## 30 December 2026 · R515 generator test correction
 
 On #3506 at c40d14f42b, both qualification workflows failed. Reproduced the missing r516ReserveReinforcementControls reference locally with node arcade/lost-sizzler/tests/v10-42-r492-generator-spawn-reservations.mjs. Include the real helper in the isolated test. The same command now passes all 25 exclusions including inactive chests, memory activator, memory pads and sequence torches, plus blocked retry, cap, released space and R503 supply checks. No runtime change. Refresh both reviews and hosted checks before release. Joe still reports inability to descend on R514. The earlier assisted transition does not establish normal handset progression. Keep this issue open and public access closed.
