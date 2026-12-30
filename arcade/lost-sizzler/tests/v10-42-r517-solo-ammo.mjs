@@ -153,4 +153,151 @@ for(const changed of ['host','run','paused']){
   c.damageEnemy(enemy(),1);
   assert.equal(c.host.items.length,0);
 }
+
+// Both generated ammunition paths use the same footprint as live loot.
+for(const [label,extra,wextra] of [
+  [
+    "memory activator",
+    {
+      "memoryPuzzle": {
+        "activator": {
+          "x": 3,
+          "y": 3
+        }
+      }
+    }
+  ],
+  [
+    "memory pad",
+    {
+      "memoryPuzzle": {
+        "tiles": [
+          {
+            "x": 3,
+            "y": 3
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "sequence torch",
+    {
+      "sequenceTorchPuzzle": {
+        "torches": [
+          {
+            "x": 3,
+            "y": 3
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "inactive chest",
+    {
+      "chests": [
+        {
+          "x": 3,
+          "y": 3,
+          "active": false
+        }
+      ]
+    }
+  ],
+  [
+    "quest NPC",
+    {
+      "r349Questgiver": {
+        "x": 3,
+        "y": 3
+      }
+    }
+  ],
+  [
+    "shrine",
+    {
+      "shrines": [
+        {
+          "x": 3,
+          "y": 3
+        }
+      ]
+    }
+  ],
+  [
+    "switch",
+    {
+      "switches": [
+        {
+          "x": 3,
+          "y": 3
+        }
+      ]
+    }
+  ],
+  [
+    "vortex",
+    {
+      "rareVortexPit": {
+        "cells": [
+          {
+            "x": 3,
+            "y": 3
+          }
+        ]
+      }
+    }
+  ],
+  [
+    "boulder path",
+    {
+      "boulderTrap": {
+        "start": {
+          "x": 2,
+          "y": 3
+        },
+        "end": {
+          "x": 4,
+          "y": 3
+        }
+      }
+    }
+  ],
+  [
+    "exit",
+    {},
+    {
+      "exit": {
+        "x": 3,
+        "y": 3
+      }
+    }
+  ],
+  [
+    "entrance",
+    {},
+    {
+      "start": {
+        "x": 3,
+        "y": 3
+      }
+    }
+  ],
+  [
+    "clear",
+    {}
+  ]
+])for(const reserveOnly of [false,true]){
+  const c=game();
+  const map=Array.from({length:8},()=>Array(8).fill(1));map[3][3]=0;
+  Object.assign(c.host,{items:[],enemies:reserveOnly?[{alive:true,x:7,y:7,hp:10000}]:[],...extra});
+  Object.assign(c.world,{map,rooms:[{id:0,x:0,y:0,w:1,h:1},{id:1,x:2,y:2,w:2,h:2,optional:reserveOnly}],startRoomId:0,exitRoomId:1,exit:null,...wextra});
+  c.run.seed='R517-placement';
+  const budget=c.CCGLostSizzlerAmmoBudgetV126.ensureAmmoPacks();
+  const drops=c.host.items.filter(i=>i.active&&i.kind==='ammo');
+  assert.equal(drops.length,label==='clear'?1:0,label+' / reserve='+reserveOnly);
+  if(label==='clear')assert.equal(Boolean(drops[0].v130ReserveAmmo),reserveOnly);
+  else if(reserveOnly)assert.equal(budget.meetsAccuracyBudget,false,'unplaced reserve must not count');
+}
 console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');

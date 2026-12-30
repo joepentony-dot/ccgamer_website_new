@@ -1,3 +1,7 @@
+## 30 December 2026 · R517 generated ammo safety
+
+Guard ordinary and final-objective generated ammunition against puzzle, hazard, NPC and doorway/portal conflicts using the existing placement owners. See docs/ai-work/dungeon-carnage-runtime.md. Source-executed checks only; development, not a release.
+
 ## 30 December 2026 · R517 level-up drops
 
 Keep the Solo ammo drop when the same kill opens an upgrade. Confirmed the minimum pickup rule in the floor collection fixture. See docs/ai-work/dungeon-carnage-runtime.md. Development only.

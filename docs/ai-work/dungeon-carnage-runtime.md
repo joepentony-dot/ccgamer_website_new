@@ -1,3 +1,7 @@
+## 30 December 2026 · R517 generated ammunition placement
+
+The legacy floor budget's placement filter could add both an ordinary pack and an objective reserve on memory controls, inactive reward chests, quest NPCs, shrines, switches, vortex cells, a boulder path, entrance or exit. Reuse the current loot and puzzle reservation owners for newly generated placements, computing the footprint once per budget. Preserve quantities, room distribution, existing pack selection and compatibility fallback. A source-executed isolated JS harness using the actual world, systems and placement functions reproduced 22 of 24 old cases; all 24 passed with the repair. Added these cases to the R517 Node fixture; native Node/hosted browser qualification of this commit remains outstanding. No deployment or access changes. £0.
+
 ## 30 December 2026 · R517 level-up drops and floor collection
 
 A defeat can open the skill picker before the damage call returns. Reproduced a missing drop with the real upgrade queue in a synthetic Solo encounter. Honour a hit begun during gameplay in the same run and host when it opens that menu. Ignore attacks started in the picker and avoid dropping in a replaced host, run or paused state. Test the real floor collection path with 0, 1, 2, 3, 6 and 10 rounds free. The installed ten-round pack remains on the floor below three free spaces.
