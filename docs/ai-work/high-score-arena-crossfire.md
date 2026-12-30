@@ -1,3 +1,9 @@
+## 30 December 2026 · Accepted ties and lost finish responses
+
+Read-only inspection of the active scoreboard contract showed that equal or lower finishes for a player already on the board return not-ranked when the board does not change. The previous 75 then 75 fixture claimed two public updates. The revised test verifies the actual distinction and one finish per attempt. Added four consecutive simulated games per title with opposing input, a lost reply on a tie, status-only recovery, a lower score and an improved best. Confirm the private best, public board and finish count at each step.
+
+Node 24 passed all 18 cases in tests/high-score-arena-paradroid-native-controller.test.mjs on ad09057dbd and the combined 82d7f265d6 with the revised tests. Only test and checkpoint changes. No public writes, controller changes or live acceptance. Preserve this test when integrating after guest prompts and controls. The existing combined reference predates it. Require current main, qualification, independent reviews and genuine signed-in rounds before declaring the issue resolved.
+
 ## 30 December 2026 · Dropzone and Paradroid simultaneous inputs
 
 Candidate on fix/arena-resolve-opposing-inputs-20261230 against #3507 fa1a74c156. The reported 75-point loss cannot be attributed to a specific cause from the retained receipts. On website main 9b49536ea4 the active-low combination of gamepad, touch and keyboard could produce opposite directions on a single axis. Four new cases failed on that source. Both adapters retired the game before final submission. Resolve a conflicting axis to neutral on the actual port only with a mounted FIRE gate for Dropzone or Paradroid. Never rewrite a recorded mask. The existing rejects for impossible input, failed frames and invalid terminal evidence remain mandatory.

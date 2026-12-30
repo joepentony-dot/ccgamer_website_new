@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {createParadroidNativeController} from '../js/ccg-c64/arena/games/paradroid/native-ranked-controller.mjs';
 const trust='community-unverified',receipt=(status,updated=false)=>({status,verification:trust,publicRankingUpdated:updated});
 const ranked={mode:'ranked',memberId:'test-member',displayName:'Pilot',consent:true};
-function setup(){
+function setup({transportFactory,onStatus}={}){
  let member=ranked,resolveStart,calls=[],results=[],statuses=[],listeners={};
  const win={location:{origin:'https://www.cheekycommodoregamer.co.uk'},addEventListener:(k,f)=>listeners[k]=f,removeEventListener:k=>delete listeners[k]};
  const makeTransport=()=>({enabled:true,start:()=>{calls.push('start');return new Promise(r=>resolveStart=r)},finish:async f=>{calls.push(['finish',f.score]);return receipt('recorded',true)},cancel:async()=>{calls.push('cancel');return true},status:async()=>receipt('recorded'),board:async()=>[{displayName:'Pilot',score:50}],close(){}});
- const options={enabled:true,mediaVerified:true,win,getParticipation:()=>member,makeTransport,onResult:r=>results.push(r),onStartStatus:s=>statuses.push(s)};
+ const options={enabled:true,mediaVerified:true,win,getParticipation:()=>member,makeTransport:transportFactory??makeTransport,onStatus,onResult:r=>results.push(r),onStartStatus:s=>statuses.push(s)};
  const c=createParadroidNativeController(options),ram=new Uint8Array(65536),vic={d011:16,d016:200,d018:45};
  function observe(score,kind='briefing',mask=0,n=25){
   ram.fill(0);
@@ -121,17 +121,19 @@ for(const game of ['paradroid','dropzone']){
 test('other game cabinets keep their original joystick behaviour',()=>{
  for(const key of ['aztec-challenge','crossfire','unrelated'])assert.equal(joystick(key)(1,2,4),7);
 });
-test('Paradroid overlapping controls keep both 75 point games eligible through distinct receipts',async()=>{
- const x=setup(),input=joystick('paradroid',x.c.filterNativeFire);
+test('Paradroid overlapping controls preserve a recorded score and accepted 75 point tie',async()=>{
+ const log=replayLog();
+ const x=setup({transportFactory:log.open,onStatus:log.status}),input=joystick('paradroid',x.c.filterNativeFire);
  try{
   for(const previous of [0,75]){
-   x.ready(previous);assert.equal(input(16,0,0),0);x.ack();await flush();
+   x.ready(previous);assert.equal(input(16,0,0),0);await flush();
    x.observe(0,'game-on',input(0,0,0));
    for(let i=0;i<10;i++)x.observe(75,'game-on',input(1,2,8));
    for(let n=1;n<=25;n++)await x.observe(75,'terminal',input(0,0,0),n);
-   assert.equal(x.c.phase,'recorded');
+   assert.equal(x.c.phase,previous?'not-ranked':'recorded');
+   log.check(x.results.at(-1),75,75,x.c.phase);
   }
-  assert.deepEqual(x.calls,['start',['finish',75],'start',['finish',75]]);
+  assert.deepEqual(log.calls,['start',['finish',75],'start',['finish',75]]);
  }finally{x.c.dispose();}
 });
 test('Dropzone opposing pad and touch directions cannot cancel consecutive finishes',async()=>{
@@ -152,3 +154,72 @@ test('Dropzone opposing pad and touch directions cannot cancel consecutive finis
   assert.deepEqual(calls,['start',280,'start',440]);
  }finally{h.dispose();}
 });
+
+// One server-side best per member. The same or a lower score is accepted
+// without updating the public board. If a reply is lost, only status may be read.
+function replayLog(loseReplyAt=0){
+ const calls=[],updates=[];
+ let best=0,finishes=0;
+ function open(){
+  let outcome;
+  return {enabled:true,close(){},
+   async start(){calls.push('start');return receipt('started');},
+   async finish({score}){
+    calls.push(['finish',score]);
+    outcome=score>best?'recorded':'not-ranked';
+    best=Math.max(best,score);
+    return ++finishes===loseReplyAt?null:receipt(outcome,outcome==='recorded');
+   },
+   async status(){calls.push('status');return receipt(outcome);},
+   async cancel(){calls.push('cancel');return true;},
+   async board(){return [{displayName:'Pilot',score:best}];},
+   async personalBest(){return {score:best,achievedAt:'2026-12-30T00:00:00Z'};}
+  };
+ }
+ return {calls,open,status:s=>updates.push(s),check(result,score,expectedBest,phase){
+  assert.equal(result.observedScore,score);
+  assert.equal(result.submittedScore,score);
+  assert.equal(result.receiptStatus,phase);
+  assert.equal(result.boardChecked,true);
+  assert.equal(result.boardScore,expectedBest);
+  assert.equal(updates.at(-1).personalBest,expectedBest);
+  assert.equal(updates.at(-1).phase,phase);
+ }};
+}
+
+for(const game of ['paradroid','dropzone']){
+ test(game+' settles a lost tie reply by status only, accepts a lower score and rearms for a new best',async()=>{
+  const log=replayLog(2),pilot=game==='paradroid';
+  const x=pilot?setup({transportFactory:log.open,onStatus:log.status}):{results:[]};
+  const host=pilot?x.c:createDropzoneTop5Host({enabled:true,
+   win:{location:{origin:'https://www.cheekycommodoregamer.co.uk'}},
+   makeTransport:log.open,onStatus:log.status,onResult:r=>x.results.push(r)});
+  const input=joystick(game,pilot?host.filterNativeFire:undefined);
+  const frame=(phase,score,mask,n=0)=>host.observe({phase,score,justCompleted:n===25},{ran:true,mask},n);
+  const scores=pilot?[75,75,50,125]:[440,440,280,560];
+  try{
+   if(!pilot)frame('inactive',null,0);
+   for(const [i,score] of scores.entries()){
+    if(pilot){
+     x.ready(scores[i-1]??0);assert.equal(input(16,0,0),0);await flush();
+     x.observe(0,'game-on',input(0,0,0));
+     for(let k=0;k<10;k++)x.observe(score,'game-on',input(1,2,8));
+     for(let n=1;n<=25;n++)await x.observe(score,'terminal',input(0,0,0),n);
+    }else{
+     assert.ok(await host.reserve('Pilot'));
+     frame('active',0,16);frame('active',score,input(4,8,1));
+     for(let n=1;n<=25;n++)await frame(n===25?'completed':'terminal',score,0,n);
+    }
+    if(i===1){
+     assert.equal(host.phase,'submission-unknown');
+     assert.equal(host.canArm,false);
+     await host.checkStatus();
+    }
+    const phase=i===0||i===3?'recorded':'not-ranked';
+    assert.equal(host.phase,phase);
+    log.check(x.results.at(-1),score,Math.max(scores[0],score),phase);
+   }
+   assert.deepEqual(log.calls,scores.flatMap((score,i)=>['start',['finish',score],...(i===1?['status']:[])]));
+  }finally{host.dispose();}
+ });
+}

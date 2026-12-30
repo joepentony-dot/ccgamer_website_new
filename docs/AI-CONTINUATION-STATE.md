@@ -1,3 +1,7 @@
+## 30 December 2026 · #3508 score receipt tests
+
+Consecutive ties should be accepted without changing the board. Added offline lost-reply recovery and replay tests for both games. See docs/ai-work/high-score-arena-crossfire.md. No rollout or live writes.
+
 ## 30 December 2026 · Dropzone and Paradroid simultaneous inputs
 
 Arena input repair on fix/arena-resolve-opposing-inputs-20261230 follows the #3507 guest registration changes at fa1a74c156. Resolve overlapping directions before port 2 is sampled. Preserve the score validator, receipt lifecycle and all membership and access rules. See the Arena record. R515 has release priority. No live action.
