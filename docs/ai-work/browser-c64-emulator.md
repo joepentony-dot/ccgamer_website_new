@@ -1,3 +1,9 @@
+## 30 December 2026 · #3509 Arena reset fixture repair
+
+07:23 GMT. On 8500a94b1a the transport-and-overlay job 163086145086 reported an unbound activeTouchProfile in the isolated reset fixture. The complete node tests/high-score-arena-auto-mount.test.mjs command reproduced exit 1 even though the 11 imported disk tests passed. Running the same command with the updated fixture exited 0. An active Dropzone profile must release inputs before resetting, a stopped machine must do neither, and the original Aztec remount and isolation assertions remain. No production runtime changes in the repair.
+
+Preserve R515 main 225dce067416a610161b1cc9bbf7b4a4c24907f4 and the R516 then #3507 priority. The unmerged reference 2875f472baa9e1a0c70c434f7a286916b50b511b on fa1a74c156e8115f3f69964e079146ac11916dfc rehearses ten runtime and test files against guest prompts. Keep this separate reset fixture fix and both checkpoints when reconciling with actual deployed main. Recheck the worker version. Local integration tests passed 60 Node and 15 Chromium guest layouts. Never deploy the reference tree. Joe authorised standard review refreshes and protected merges for all verified custom-button releases at £0. Follow #3509 with #3510 then #3511, each on the preceding deployed main.
+
 ## 30 December 2026 · C64 game-specific touch buttons
 
 06:41 GMT. Branch feature/c64-mobile-game-buttons-20261230 on 9b49536ea40e6ea0013f5cd5992257d98a06711f. Owner authorised merge and both standard reviews at £0. The emulator app selects a profile only when the library ID matches the running session. The existing joystick retains FIRE. Dropzone uses Space for BOMB and C for CLOAK per the supplied instructions. Commando uses Space for GRENADE (https://www.lemon64.com/doc/commando/148). Both replace JUMP. Add one or two verified direct keys per exact game ID. Avoid title or filename inference.

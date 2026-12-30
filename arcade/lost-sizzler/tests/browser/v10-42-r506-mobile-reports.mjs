@@ -21,7 +21,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,he
 
 
 try{
- for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390},{width:568,height:320}]){
+ for(const viewport of [{width:390,height:844},{width:320,height:568},{width:844,height:390},{width:568,height:320},{width:540,height:320}]){
   const context=await browser.newContext({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
   await context.route("https://*.supabase.co/**",r=>r.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:"{}"}));
   await context.addInitScript(()=>{localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");localStorage.setItem("ccg-lost-sizzler-tutorial-complete-v1","true")});
@@ -57,6 +57,33 @@ try{
       return {buttons:buttons.length,blocked,clear:!overlaps(field,map)&&hub.bottom<=innerHeight+1};
     });
     assert.deepEqual(geometry,{buttons:14,blocked:[],clear:true});
+    await page.waitForFunction(expected=>window.__ccgDungeonCamera?.zoom===expected,viewport.width>viewport.height?1.44:1.6);
+    if(viewport.width>viewport.height){
+      const report=await page.evaluate(()=>{
+        const priorScore=score,priorGold=run.gold,priorWeapon=p1.weapon,priorUnlocked=p1.firearmUnlocked,priorAmmo=p1.mana;
+        try{
+          score=123456789;run.gold=987654;
+          // Exercise the real HUD formatting owner with a long weapon display name.
+          p1.firearmUnlocked=true;p1.mana=1;
+          p1.weapon={...(priorWeapon||baseWeapon()),displayName:"Tier 15 · Rapid Repeater"};sync();
+          const ids=["hud-health","hud-p2","hud-mana","hud-weapon","hud-score","hud-gold"];
+          const hub=document.querySelector(".player-hub").getBoundingClientRect();
+          const values=ids.map(id=>document.getElementById(id));
+          const cards=values.map(el=>el.parentElement.getBoundingClientRect());
+          const visible=values.every((el,i)=>{
+            const box=el.getBoundingClientRect(),card=cards[i];
+            return box.width>0&&box.height>0&&box.left>=card.left-1&&box.right<=card.right+1&&
+              box.top>=hub.top&&box.bottom<=hub.bottom+1&&card.left>=0&&card.right<=innerWidth+1&&
+              el.scrollWidth<=el.clientWidth+1&&(!i||card.left>=cards[i-1].right-1);
+          });
+          return {visible,tallies:values.slice(-2).map(el=>el.innerText),weapon:values[3].innerText,fullName:values[3].title};
+        }finally{score=priorScore;run.gold=priorGold;p1.weapon=priorWeapon;p1.firearmUnlocked=priorUnlocked;p1.mana=priorAmmo;sync()}
+      });
+      assert.equal(report.visible,true,JSON.stringify(report));
+      assert.deepEqual(report.tallies,["123456789","987654"]);
+      assert.equal(report.weapon,"L15 RAPID REPEATER");
+      assert.match(report.fullName,/Rapid Repeater/);
+    }
     async function aboveMap(id){
       const result=await page.locator(id).evaluate(panel=>{
         const map=document.querySelector(".tactical-zone"),r=panel.getBoundingClientRect(),m=map.getBoundingClientRect();
@@ -101,12 +128,15 @@ try{
       await page.waitForSelector(important,{state:"hidden",timeout:3000});
       await page.evaluate(()=>pause());
       await page.waitForSelector(important);
-      await page.waitForTimeout(10300);
-      await aboveMap(important);
-      await page.waitForFunction(()=>{
-        const c=document.querySelector("#r506-important>div");
-        return c&&c.scrollTop>0&&c.scrollTop+c.clientHeight>=c.scrollHeight-1;
-      });
+      // Start observing before page two can expire on a slower runner.
+      // Independently require the report to remain readable after 10.3 s.
+      await Promise.all([
+        page.waitForFunction(()=>{
+          const c=document.querySelector("#r506-important>div");
+          return c&&c.scrollTop>0&&c.scrollTop+c.clientHeight>=c.scrollHeight-1;
+        }),
+        page.waitForTimeout(10300).then(()=>aboveMap(important))
+      ]);
       await page.waitForSelector(quest,{state:"visible"});
       await aboveMap(quest);
       await page.waitForSelector(quest,{state:"detached"});

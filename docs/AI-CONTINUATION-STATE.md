@@ -1,6 +1,46 @@
+## 30 December 2026 · C64 reset fixture
+
+#3509 includes the R515 main checkpoint and repairs the isolated Arena reset fixture. Keep the R516 and #3507 release priority. See docs/ai-work/browser-c64-emulator.md. Joe authorised protected release of verified custom buttons at £0.
+
 ## 30 December 2026 · C64 game-specific touch buttons
 
 Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.
+
+## 30 December 2026 · R515 gallery-mix compatibility fixture correction
+
+Both hosted qualification workflows on 743ed64c15 failed at v10-42-r505-gallery-mix.mjs:57 (jobs 163039834604 and 163039925001): R505-VARIETY-1 Floor 13 expected runeMine, actual gravewheel. The original fixture was reproduced against the exact fetched config/world/progression/systems source in an isolated JS harness. Extend the existing deterministic schedule contract with the intended R515 Gravewheel rollout, pre-R515 flag removal, saved checkpoint persistence, daily compatibility, complete plate groups and loot exclusion. Preserve all previous assertions. Revised source-executed harness passed 330 assertions; this is not a native Node or Chromium run. No product code changed. Require new hosted qualification and independent review receipts before protected release. R516 remains next; its prepared nine-file delta must be reconciled onto the actual R515 squash including this test and checkpoint correction. Public access closed, £0.
+
+## 30 December 2026 · R515 fifteen-floor test repair
+
+The R87 campaign suite also extracts updateGenerators without r516ReserveReinforcementControls. Reproduced the missing helper at line 1381 while testing the queued portal repair. Include the real helper in this second isolated test. All existing assertions retained. node arcade/lost-sizzler/tests/v10-42-r87-fifteen-floor-campaign.mjs passed locally with the R515 gameplay source. Test and notes only. Require fresh checks and both reviews on #3506, then verify deployment. Joe approved the separate R516 portal fix immediately afterwards, subject to its own checks, reviews and release verification. Preserve closed access and £0.
+
+## 30 December 2026 · R515 generator test correction
+
+On #3506 at c40d14f42b, both qualification workflows failed. Reproduced the missing r516ReserveReinforcementControls reference locally with node arcade/lost-sizzler/tests/v10-42-r492-generator-spawn-reservations.mjs. Include the real helper in the isolated test. The same command now passes all 25 exclusions including inactive chests, memory activator, memory pads and sequence torches, plus blocked retry, cap, released space and R503 supply checks. No runtime change. Refresh both reviews and hosted checks before release. Joe still reports inability to descend on R514. The earlier assisted transition does not establish normal handset progression. Keep this issue open and public access closed.
+
+## 30 December 2026 · Dungeon Carnage R515 release candidate
+
+Owner approved review and release after clearance at £0, with public access unchanged. Consolidate detached e9417b11a51e6019c9b17c8aabb4f18992f31a5c over #3504 main 9b49536ea4. Wayfarer’s Cache, Quartermaster’s Reserve, supply and reinforcement placement, and the Floor 13 Gravewheel are one release. Both entry pages, bootstrap and manifest use V10.42 r515 / 20261230r515. Production remains R514 until reviewed, merged and verified.
+
+## 30 December 2026 · Detached Gravewheel campaign gallery
+
+On unchanged main 9b49536ea4 and detached 476cb89928, add a rotating four-quadrant Gravewheel chamber to the fourth gallery on floor 13 in a deterministic subset of new non-daily campaigns only. Three plates warn for 950ms and strike for 500ms while one safe quadrant rotates. Preserve existing connected safe routes, loot reservation, old/daily schedules, gallery counts, damage and reduced-motion. Actual source-executed gallery suite passed 29665 assertions in an isolated JavaScript harness including the golden roster and three new generated worlds, old/daily counterparts, timing and drawing calls. Changed scripts parsed. Native checkout DNS-blocked; actual browser/handset play, rendered visual acceptance, release identity, hosted qualification and approval outstanding. No branch, PR, review, merge, access, distribution or expenditure changes.
+
+## 30 December 2026 · Detached generator reinforcement control reservation
+
+Continue detached 1cc115b2e8 on unchanged main 9b49536ea4. The ordinary generator spawn owner omitted memory activator/pads, torch sequence controls and inactive reward chests from its placement guard. A source-executed fixture with all four adjacent cells reserved reproduced a spawn (1 instead of 0). Share the existing puzzle reinforcement control reservation with the generator owner; preserve canonical hazard and solid actor guards, cooldown, roster, health and spawn cap. The new fixture passed 70 assertions, including each released neighbour, occupied fallback, traps, doors, hazards, loot, NPC, Scout, wall, Sanctuary and cap. The directly affected earlier puzzle reinforcement fixture passed 59 assertions; runtime and test parsed. No unrelated suites rerun. Generated-world and browser qualification, release identity and approval remain outstanding. Detached candidate only: no branch, PR, review, merge, access, distribution or paid expenditure change.
+
+## 30 December 2026 · Detached campaign reinforcement placement
+
+On unchanged main 9b49536ea4 and detached 66e5620c9f, campaign memory/torch penalties and boss reinforcement waves could select occupied puzzle pads, traps, doors, loot or NPC cells: the actual spawn owner failed the new reservation fixture (Error: equal 31 != 8 ). Reuse the existing live loot-cell owner with puzzle controls, chest footprints and start/exit reserved; preserve roster, HP, count up to available cells and normal lesson isolation. The source-executed fixture on the revised code passed 59 assertions including unique cells, real canonical hazard/NPC guards, dead enemy reuse, full-room and missing-room cases. Full runtime and test body parsed. No unchanged tests rerun. Actual generated-world and browser qualification, release identity and approval remain outstanding. Detached candidate only, preserve R514 and all unrelated work, no branch/PR/review/merge/access/distribution or expenditure change.
+
+## 30 December 2026 · Detached late-floor ammunition recovery
+
+Continue 538b83679e on verified main 9b49536ea4, with #3503 merged and no newer R515 branch found. Quartermaster's Reserve supplies one physical emergency ammo pack on floors 13–15 when a living adventurer's actual mana reserve is empty and previous ambient events cannot act. No direct grant, no daily/training/sealed event change, no duplicate pending ordinary emergency cache or second issuance in the active floor. It reuses the existing reachable visited-room placement and ordinary ammo pickup owner. Existing event bands and priorities are preserved. The new source-executed fixture rejects the original source and passes 103 assertions on the revised source, including two-player eligibility, prior event priorities, blocked modes and actual pickup eligibility; game source and test body parsed. No unchanged browser suite rerun. Native checkout remains DNS-blocked; generated-world integration, ordinary pickup end-to-end, hosted qualification, release identity and approval are outstanding. Detached candidate only; no branch, PR, review, merge, gate, distribution or expenditure change.
+
+## 29 December 2026 · Detached campaign reconciliation after R514
+
+R514 #3503 merged as cab4bfeeb1 at 22:16:30 GMT; its five push workflows passed. Fresh main 9b49536ea4 also includes Arena #3504; preserve that exact tree and all unrelated owner changes. Integrate only Wayfarer's Cache, the room-constrained supply placement from 1922077fe3, and the previously developed non-overlapping generated pickup, mobile report and camera tests. Keep the final R514 portal, torch performance, live HUD and quest-journal changes (no older quest test replacement). Additional focused source-executed check reproduced eager redundant reachable searches for subsequent players; stop at first valid player, including fallback when earlier players have no valid tile. Eight assertions passed on the revised implementation; the previous implementation failed the first call-count assertion. Full game source parsed. Previous local combined 30-world census, five report sizes and six actual torch pickup cases retained as historical evidence only; do not repeat unchanged tests. Post-reconciliation browser/CI, cache identity update and approval are outstanding. Detached candidate only; no branch/PR/review/merge/access/distribution change, £0.
 
 ## 29 December 2026 · Coordinate #3504 with Dungeon R514
 
