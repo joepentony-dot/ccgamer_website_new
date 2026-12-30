@@ -61,15 +61,28 @@ verify_text() {
     -D "$reports/encoding" "http://127.0.0.1:8977/$route/" | cmp - "$stage/$route/index.html"
   grep -qi '^content-encoding: gzip' "$reports/encoding"
 }
+# Observe the public document's transport only. Never record response cookies or body.
+if [[ "${MOBILE_SAMPLES:-1}" == 3 ]]; then
+if curl -q -fsS --max-time 15 -H 'Accept-Encoding: gzip' -D "$reports/headers" -o /dev/null \
+  "https://www.cheekycommodoregamer.co.uk/$route/"; then
+  awk 'tolower($1) ~ /^(http\/[0-9.]+|content-encoding:|content-length:|content-type:)$/ {print "TRANSPORT", $1,$2}' "$reports/headers"
+else
+  echo 'Public transport unavailable. Gzip results are simulations only.'
+fi
+fi
 measure() {
-  local variant=$1 mode report port
+  local variant=$1 mode report port sample samples
   verify_text
   for mode in mobile desktop gzip-mobile; do
     port=8976
     if [[ "$mode" == gzip-mobile ]]; then port=8977; fi
     local flags=()
     if [[ "$mode" == desktop ]]; then flags+=(--preset=desktop); fi
-    report="$reports/$variant-$mode.json"
+    # Only the two disputed mobile profiles need a median for this comparison.
+    samples=1
+    if [[ "$mode" != desktop && "${MOBILE_SAMPLES:-1}" == 3 ]]; then samples=3; fi
+    for ((sample=1;sample<=samples;sample++)); do
+    report="$reports/$variant-$mode-$sample.json"
     "$reports/node_modules/.bin/lighthouse" "http://127.0.0.1:$port/$route/" \
       --only-categories=performance,seo,accessibility,best-practices --chrome-flags="--headless --disable-gpu" \
       --output=json --output-path="$report" --quiet "${flags[@]}"
@@ -84,12 +97,13 @@ console.log('RESULT',variant,mode,JSON.stringify(Object.fromEntries(Object.entri
   JSON.stringify(metrics),images.map(i=>[new URL(i.url).pathname,i.statusCode]));
 const assets=a['network-requests'].details.items;
 const styles=assets.filter(i=>i.resourceType==='Stylesheet');
-const blocking=a['render-blocking-insight']?.details?.items?.[0]?.items||[];
+const rows=a['render-blocking-insight']?.details?.items||[];
+const blocking=rows.flatMap(row=>Array.isArray(row.items)?row.items:[row]).filter(row=>row.url);
 const sum=(list,key)=>list.reduce((n,i)=>n+(i[key]||0),0);
 console.log('STYLES',variant,mode,JSON.stringify({
   requests:styles.length,transfer:sum(styles,'transferSize'),decoded:sum(styles,'resourceSize'),
   orbitron:styles.filter(i=>i.url.includes('css2?family=Orbitron')).length,
-  blocking:blocking.length,top:blocking.slice(0,6).map(i=>[String(i.url||'').split('?')[0].slice(-70),i.totalBytes,i.wastedMs])
+  blocking:blocking.length||null,top:blocking.slice(0,6).map(i=>[String(i.url||'').split('?')[0].slice(-70),i.totalBytes,i.wastedMs])
 }));
 console.log('DISCOVERY',variant,mode,JSON.stringify(assets.filter(i=>/ccg-master\.css|cover(-\d+)?\.webp|css2\?family=Orbitron|ccg-choose-your-own-adventure\.js/.test(i.url)).map(i=>{
   const u=new URL(i.url);
@@ -103,6 +117,21 @@ console.log('Heavy assets',JSON.stringify(a['network-requests'].details.items.so
   .map(i=>[new URL(i.url).pathname.slice(0,95),i.transferSize])));
 console.log('A11Y',Object.keys(a).filter(k=>c.accessibility.auditRefs.some(r=>r.id===k&&r.weight>0)&&a[k].score===0));
 if(variant==='edition' && (images.length!==1 || images[0].statusCode!==200 || !images[0].url.includes('/cover')))throw Error('cover loading contract');
+NODE
+    done
+    node - "$variant" "$mode" "$reports" "$samples" <<'NODE'
+const [variant,mode,folder,n]=process.argv.slice(2);
+const reports=Array.from({length:Number(n)},(_,i)=>require([folder,variant+'-'+mode+'-'+(i+1)+'.json'].join('/')));
+function median(read){
+  const values=reports.map(read).sort((a,b)=>a-b);
+  if(!values.every(Number.isFinite))throw Error('Incomplete sample');
+  return values[Math.floor(values.length/2)];
+}
+const summary={n:reports.length,score:median(r=>Math.round(r.categories.performance.score*100))};
+for(const key of ['first-contentful-paint','largest-contentful-paint','cumulative-layout-shift','total-blocking-time']){
+  summary[key]=+median(r=>r.audits[key].numericValue).toFixed(3);
+}
+console.log('PROFILE',variant,mode,JSON.stringify(summary));
 NODE
   done
 }
@@ -166,6 +195,18 @@ const {chromium}=require('playwright-core');
     phone.setDefaultTimeout(12000);
     await phone.goto(page.url(),{waitUntil:'domcontentloaded'});
     await phone.locator('.illustrated-cover.edition-art-ready').waitFor();
+    await phone.waitForFunction(()=>performance.getEntriesByName('first-contentful-paint').length>0);
+    const timing=await phone.evaluate(()=>{
+      const fcp=performance.getEntriesByName('first-contentful-paint')[0]?.startTime;
+      const started=performance.getEntriesByType('resource');
+      const styles=started.filter(e=>/\.css$|\/css2$/.test(new URL(e.name).pathname)&&e.initiatorType!=='fetch');
+      const blocking=styles.filter(e=>e.renderBlockingStatus==='blocking');
+      const late=blocking.sort((a,b)=>b.responseEnd-a.responseEnd).map(e=>[
+        new URL(e.name).pathname.split('/').pop(),Math.round(e.startTime),Math.round(e.responseEnd),e.transferSize
+      ]);
+      return {firstPaint:Math.round(fcp),styles:styles.length,blocking:late.length,latest:late.slice(0,8)};
+    });
+    console.log('PHONE timing ms and bytes',JSON.stringify(timing));
     const toggle=phone.locator('[data-ccg-header] [data-ccg-nav-toggle]').first();
     await toggle.tap();
     await phone.locator('[data-ccg-header].ccg-header--nav-open').waitFor();

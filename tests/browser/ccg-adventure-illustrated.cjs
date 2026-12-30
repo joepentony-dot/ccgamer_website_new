@@ -145,12 +145,14 @@ async function check(browser, width, height, scale, failCover = false) {
         const first=page.locator('#app[inert] .illustrated-cover.edition-art-ready img.edition-cover-art');
         await first.waitFor();
         await first.evaluate(img=>{window.openingImage=img;});
+        await page.getByText('LOADING BOOK…',{exact:true}).waitFor();
       } finally {startEngine();}
     }
     await page.waitForLoadState('load');
     if(width===360){
       assert.ok(await page.evaluate(()=>document.querySelector('.edition-cover-art')===window.openingImage));
       assert.equal(await page.locator('#app').evaluate(el=>el.inert),false);
+      assert.match(await page.locator('[data-action="open"]').textContent(),/OPEN THE BOOK/);
       console.log('PASS first portrait before engine, reused when interactive');
     }
     if (failCover) {
@@ -201,7 +203,17 @@ async function check(browser, width, height, scale, failCover = false) {
     console.log('PASS',width,'view art, fallback, ending, journal position, focus and unchanged saves');
     const coverCount = () => fetched.filter(f=>f===ledger.cover.small || f===ledger.cover.medium || f===ledger.cover.path).length;
     const beforeReload = coverCount();
-    await page.reload();
+    if (width===390) {
+      const snapshot=()=>page.evaluate(()=>['ccg-gamebook-c64-1983-v2','ccg-gamebook-c64-endings-v2'].map(k=>localStorage.getItem(k)));
+      const saved=await snapshot();
+      await page.route('**/js/ccg-choose-your-own-adventure.js*',route=>route.abort(),{times:1});
+      await page.reload();
+      await page.locator('#retry-book').waitFor();
+      assert.deepEqual(await snapshot(),saved);
+      await Promise.all([page.waitForEvent('domcontentloaded'),click('#retry-book')]);
+      assert.deepEqual(await snapshot(),saved);
+      console.log('PASS interrupted phone boot and explicit retry retained both save keys');
+    } else await page.reload();
     await expectPage('e03');
     assert.equal(coverCount(),beforeReload,'saved story should not request the cover');
     await click('.ending-cta [data-action="journal"]');
