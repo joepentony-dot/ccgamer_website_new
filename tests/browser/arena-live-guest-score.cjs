@@ -26,9 +26,26 @@ async function verify(browser,game) {
     await page.goto(site+'/emulator/c64/?game=owner-crt-more-'+game+'&autoplay=1',{waitUntil:'domcontentloaded',timeout:40000});
     await toggle.waitFor({timeout:60000});
     assert.match(await page.locator('#ccg-c64-bootstrap').getAttribute('src'),/20261230_arena_guest_v1/);
-    await page.waitForFunction(()=>document.querySelector('[data-mobile-arena-toggle]')?.getAttribute('aria-label')?.includes('Register'));
-    assert.match(await toggle.evaluate(el=>getComputedStyle(el,'::after').content),/REGISTER/);
+    const state=()=>page.evaluate(()=>{
+      const key=document.querySelector('[data-mobile-arena-toggle]');
+      const entry=document.querySelector('.ccg-arena-entry');
+      return {
+        expanded:key.getAttribute('aria-expanded'),label:key.getAttribute('aria-label'),
+        cue:getComputedStyle(key,'::after').content,
+        mode:entry?.dataset.ccgParticipation, parent:entry?.parentElement.id,
+        isolated:crossOriginIsolated, touch:matchMedia('(pointer: coarse)').matches,
+        entries:document.querySelectorAll('.ccg-arena-entry').length
+      };
+    });
+    await page.locator('.ccg-arena-entry[data-ccg-participation="guest"]').first()
+      .waitFor({state:'attached',timeout:12000}).catch(()=>{});
+    console.log(game,'initial',await state());
+    if((await state()).expanded==='true')await toggle.tap();
+    await toggle.waitFor();
+    const collapsed=await state();
+    console.log(game,'closed',collapsed);
     await toggle.tap();
+    console.log(game,'opened',await state());
     await invite.waitFor();
     assert.match(await invite.innerText(),/enable automatic leaderboards/i);
     console.log(game,'signed-out SCORE opened');
@@ -57,7 +74,7 @@ async function verify(browser,game) {
     await invite.waitFor({state:'hidden'});
     await toggle.tap();
     await invite.waitFor();
-    console.log('PASS',game,'Top 10, rank ten reachable, SCORE closed and reopened');
+    console.log(game,'Top 10, rank ten reachable, SCORE closed and reopened');
     if(game==='dropzone'){
       await toggle.tap();
       await page.locator('button.ccg-c64-touch-fire').tap();
@@ -73,6 +90,8 @@ async function verify(browser,game) {
       console.log(ended?'PASS Dropzone guest end prompt':'Natural game over not observed in 75 seconds');
     }
     assert.equal(rejected.size,0,'unexpected Arena operation blocked');
+    assert.match(collapsed.label||'',/Register/);
+    assert.match(collapsed.cue,/REGISTER/);
   } catch(e) {
     console.error(game,await page.locator('[data-machine-state]').first().textContent({timeout:1500}).catch(()=>null),
       'SCORE visible',await toggle.isVisible(),'board read',board);
