@@ -104,7 +104,7 @@ test('desktop story opens at spread top; cover opens at its own top',()=>{
   assert.equal(h.root.style.scrollBehavior,'smooth');
 });
 
-test('fresh cover measures the settled header on the next frame, then stops',()=>{
+test('without ResizeObserver the cover aligns on the next frame, then stops',()=>{
   const h=harness();
   let reads=0;
   const cover=h.targets['.cover'];
@@ -125,5 +125,49 @@ test('opening the book before the first frame cancels the pending cover scroll',
   const h=harness();
   runInNewContext("positionPageForReading('cover',true);positionPageForReading('story')",h.context);
   h.pump();h.pump();
+  assert.deepEqual(h.scrolls,[888]);
+});
+
+function observeCover(h){
+  let observer;
+  h.context.ResizeObserver=class{
+    constructor(notify){this.notify=notify;observer=this;}
+    observe(target){assert.equal(target,h.targets['.cover']);this.active=true;}
+    disconnect(){this.active=false;}
+  };
+  runInNewContext("positionPageForReading('cover',true)",h.context);
+  return observer;
+}
+
+test('first portrait uses the layout notification, then corrects once for a moved header',()=>{
+  const h=harness();
+  const observer=observeCover(h);
+  h.pump();
+  assert.deepEqual(h.scrolls,[]);
+  assert.ok(observer.active);
+  observer.notify();
+  assert.equal(observer.active,false);
+  assert.deepEqual(h.scrolls,[88]);
+  h.targets['.cover'].absoluteTop=128;
+  h.pump();
+  assert.deepEqual(h.scrolls,[88,116]);
+  assert.equal(h.callbacks.length,0);
+});
+
+test('a missed layout notification cannot leave the observer attached or the cover unaligned',()=>{
+  const h=harness();
+  const observer=observeCover(h);
+  h.pump();h.pump();
+  assert.equal(observer.active,false);
+  assert.deepEqual(h.scrolls,[88]);
+});
+
+test('a late observer delivery cannot pull readers away from the first story page',()=>{
+  const h=harness();
+  const observer=observeCover(h);
+  runInNewContext("positionPageForReading('story')",h.context);
+  observer.notify();
+  h.pump();h.pump();
+  assert.equal(observer.active,false);
   assert.deepEqual(h.scrolls,[888]);
 });

@@ -172,6 +172,13 @@ async function check(browser, width, height, scale, failCover = false) {
     assert.equal(await cover.getAttribute('alt'),ledger.cover.alt);
     assert.equal(fetched[0],scale > 1 ? ledger.cover.path : mobile ? ledger.cover.small : ledger.cover.medium);
     const frame = await box(cover), title = await box(page.locator('.book-cover-title'));
+    const gap=await page.locator('main.cover').evaluate(el=>{
+      const top=el.getBoundingClientRect().top-(window.visualViewport?.offsetTop||0);
+      const remaining=document.scrollingElement.scrollHeight-document.documentElement.clientHeight-scrollY;
+      // A tall desktop may show the entire spread with no scroll space left.
+      return Math.min(top-12,remaining);
+    });
+    assert.ok(Math.abs(gap)<=2,'cover alignment error '+gap);
     // The upper face starts 40% down the portrait. Allow for object-fit cropping.
     const paintedHeight = Math.max(frame.height,frame.width*1.25);
     const crop = (paintedHeight-frame.height)*(mobile ? .48 : .55);
