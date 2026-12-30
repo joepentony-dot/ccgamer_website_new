@@ -1,3 +1,16 @@
+## 30 December 2026 · Recover an interrupted start and compare phone medians
+
+On feature/adventure-illustrated-edition-20261228, dac7070cfa8569dbc837b4e5ecaa2c66fa394d66 adds a pending label for first-time readers after 1.8 seconds and an explicit retry if the deferred engine never mounts. No automatic reload, changes to narrative, saves, art or choices. Local story-data comparison, inline and browser JS checks, workflow YAML, bash -n, four Node blocks and focused cover test passed.
+
+Run 52772691931 job 163341241655 passed. The 390px Chrome exercise blocked the game script on reload of e03, reloaded through Try again and confirmed both saved values and the correct ending without a cover download. The held 360px startup displayed the pending message and reactivated the existing cover. Viewer, fallback, gallery, shared drawer and four widths passed.
+
+Job 163341242107 compared the same staged main f1fd814fa4bc (only sitemap-pages.xml changed after 4b7f20b79d2a). A read of the accepted public URL returned HTTP/2 200 gzip text/html with 35,546 bytes. Browser and Lighthouse comparisons are local simulations. Only request a fresh median for a material change or disputed result. The comparison defaults to one sample. Append [mobile median] to a relevant change's message for three per phone profile.
+
+- Compressed phone medians on accepted → edition. Performance 75 → 76, FCP 3.384 → 2.478 seconds, LCP 4.699 → 5.345 seconds, CLS 0.069 → 0, TBT 30 → 115 ms.
+- Uncompressed phone medians. Performance 59 → 63, LCP 9.470 → 10.908 seconds, CLS 0.069 → 0. Desktop single pair 66 → 88, LCP 1.842 → 2.137 seconds, CLS 0.523 → 0.025.
+- Each candidate had 100 accessibility, best practices and SEO. Estimated staged bytes 920,909,478 before final packaging. One cover and one Orbitron sheet. Both editions had 24 blocking stylesheets. Unthrottled edition phone saw Orbitron finish last at 114 ms and first paint at 200 ms. Do not infer causality from that alone.
+- Next isolate the interval from cover decode to display and shared shell work before changing media quality. Keep the release fingerprint, shared styling and user controls. No performance, visual, integration, cache, capacity, device, review, PR or release clearance.
+
 ## 30 December 2026 · In-place scene viewer and delivery comparison
 
 The book remains on feature/adventure-illustrated-edition-20261228. Commit 211dfad131 paints the decoded cover without waiting for an opacity change, preloads the existing Orbitron import and adds a local gzip comparison alongside the raw controls. Run 52768983668 passed. The archive allow-list is still checked each time. Only set CHECK_ARCHIVE=1 for a relevant source change or a release check.

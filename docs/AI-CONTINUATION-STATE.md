@@ -1,3 +1,7 @@
+## 30 December 2026 · Adventure interrupted-start recovery
+
+dac7070cfa on the illustrated branch passed 52772691931 including blocked startup, explicit retry and restored e03. The accepted public document uses gzip. Three-sample staged mobile medians showed earlier first content but slower LCP (4.699 → 5.345 seconds). Performance remains open. See docs/ai-work/choose-your-own-adventure-20261120.md. No release.
+
 ## 30 December 2026 · Adventure picture viewer and compressed mobile comparison
 
 On the illustrated branch e3c560ae72, run 52769962872 passed the expanded Chrome and staged checks. View art reuses the current painting on all 130 pages. Journal opens at the top. Desktop 90 and gzip mobile 81 in one staged run. Raw mobile LCP regressed and mobile performance remains open. See docs/ai-work/choose-your-own-adventure-20261120.md. No release or shared cache change.
