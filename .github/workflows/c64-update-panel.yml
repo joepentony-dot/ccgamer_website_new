@@ -1,0 +1,31 @@
+name: Check C64 update panel overlap offline
+on:
+  pull_request:
+    paths:
+      - 'tests/browser/c64-update-panel.cjs'
+      - '.github/workflows/c64-update-panel.yml'
+      - 'resources/css/ccg-pwa.css'
+      - 'resources/css/ccg-c64-emulator.css'
+      - 'emulator/c64/index.html'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tests/browser/c64-update-panel.cjs
+            /resources/css/ccg-pwa.css
+            /emulator/c64/index.html
+            /resources/css/ccg-c64-emulator.css
+      - name: Check touch targets and restoration of the pending update
+        run: |
+          npm install --prefix "$RUNNER_TEMP/guest" --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+          export CHROME_PATH="$(command -v google-chrome)"
+          test -x "$CHROME_PATH"
+          NODE_PATH="$RUNNER_TEMP/guest/node_modules" node tests/browser/c64-update-panel.cjs

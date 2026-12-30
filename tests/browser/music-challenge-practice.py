@@ -278,6 +278,13 @@ def check_quiz_navigation(browser):
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     page.route("**/*", local)
     page.goto("https://" + host + "/quiz/quiz.html")
+    direct = page.locator('a[data-music-challenge-link]')
+    expect(direct).to_be_visible()
+    direct.tap()
+    expect(page).to_have_url("https://" + host + PREFIX)
+    expect(page.locator("#quiz")).to_be_visible()
+    page.locator('main a[href="/quiz/quiz.html"]').tap()
+    expect(page).to_have_url("https://" + host + "/quiz/quiz.html")
     page.locator('[data-pack-external="music-challenge"]').tap()
     page.locator("#quiz-start-btn").tap()
     expect(page).to_have_url("https://" + host + PREFIX)
@@ -293,7 +300,7 @@ def check_quiz_navigation(browser):
         expect(toggle).to_have_attribute("aria-expanded", "false")
         expect(drawer).to_have_attribute("aria-hidden", "true")
     page.close()
-    print("Quiz pack to Music Challenge and generated mobile navigation PASS")
+    print("Direct link, return to quizzes, Music Challenge pack and generated mobile navigation PASS")
 
 
 def main():

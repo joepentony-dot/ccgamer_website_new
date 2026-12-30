@@ -22,7 +22,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261229_community_arena_v1';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261230_arena_guest_v1';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -32,9 +32,9 @@ function loadStyle(doc){
   });
 }
 export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261229_community_arena_v1'),
-  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261229_community_arena_v1')}) {
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261230_arena_guest_v1'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261230_arena_guest_v1'),
+  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261230_arena_guest_v1')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   // A local upload has no catalogue/ranked identity. Re-verify the exact disk
   // even when the normal loader has already qualified its boot sequence.

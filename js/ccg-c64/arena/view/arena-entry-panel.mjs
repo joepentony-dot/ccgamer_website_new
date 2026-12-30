@@ -1,10 +1,12 @@
 import {arenaRateLimitMessage} from '../client/arena-rate-limit.mjs';
-import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261230_arena_guest_v1';
 import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
-const GUEST_MEMBERSHIP_MESSAGE='To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.';
-const REGISTRATION_LINK_TEXT='REGISTER / CHECK AVAILABILITY';
+const GUEST_MEMBERSHIP_MESSAGE='Guest scores stay local. Register or sign in to join the leaderboard.';
+const REGISTRATION_LINK_TEXT='REGISTER FREE';
+const GUEST_BEFORE_PLAY='Guest scores stay local. Register or sign in, then enable automatic leaderboards before you play.';
+const GUEST_GAME_OVER='Guest scores cannot be added later. Register or sign in, then enable automatic leaderboards before your next game.';
 /** Presentation only. All ranked admission remains in the existing host.
- * Registration is paused on the current site; link to the real status page.
+ * The registration page owns account availability.
  * Do not adopt a previous local score or start a receipt on auth change.
  */
 export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canStart,casualHint,rankedHint,checkStatus,cancelRanked,onReceiptStatus=()=>{}}){
@@ -70,15 +72,15 @@ export function createArenaEntryPanel({doc,stage,game,win,sourceName,start,canSt
 }
 
 /** Compact, persistent participation switch; no per-game name or compete input. */
-export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,participation,checkStatus,isCurrent=()=>true,onRankedWait=()=>{},onPreviousReceipt=()=>{},startHint='Press F1 to play.',fetchImpl,makeBestTransport=createArenaSupabaseTransport}){
+export function createArenaAutomaticEntryPanel({doc,stage,phoneContainer=null,game,gameKey,win,participation,checkStatus,isCurrent=()=>true,onRankedWait=()=>{},onPreviousReceipt=()=>{},startHint='Press F1 to play.',fetchImpl,makeBestTransport=createArenaSupabaseTransport}){
  const panel=doc.createElement('section');panel.className='ccg-arena-entry';
  panel.setAttribute('data-ccg-arena-entry',game);
  const title=doc.createElement('h2'),message=doc.createElement('p'),status=doc.createElement('p'),toggle=doc.createElement('button'),login=doc.createElement('a'),register=doc.createElement('a'),guestControls=doc.createElement('div'),check=doc.createElement('button'),disclosure=doc.createElement('p');
  title.className='ccg-arena-entry__title';message.className='ccg-arena-entry__message';status.className='ccg-arena-entry__status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  toggle.type=check.type='button';toggle.className=check.className='ccg-arena-entry__secondary';
- login.href='/auth/login.html';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__primary';
- register.href='/auth/register.html';register.target='_blank';register.rel='noopener';register.textContent=REGISTRATION_LINK_TEXT;register.className='ccg-arena-entry__secondary';
- guestControls.className='ccg-arena-entry__controls';guestControls.append(login,register);
+ login.href='/auth/login.html';login.target='_blank';login.rel='noopener';login.textContent='SIGN IN';login.className='ccg-arena-entry__secondary';
+ register.href='/auth/register.html';register.target='_blank';register.rel='noopener';register.textContent=REGISTRATION_LINK_TEXT;register.className='ccg-arena-entry__primary';
+ guestControls.className='ccg-arena-entry__controls';guestControls.append(register,login);
  disclosure.className='ccg-arena-entry__consent';disclosure.textContent='Enable automatic leaderboards once on this browser. Your CCG display name and qualifying score may be published. Community scores are not independently verified.';
  const bestLabel=doc.createElement('p');bestLabel.className='ccg-arena-entry__status';bestLabel.hidden=true;
  check.textContent='CHECK SCORE STATUS';panel.append(title,message,toggle,guestControls,disclosure,check,status,bestLabel);
@@ -118,7 +120,29 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
  // The cabinet owns SCORE state. Observe it rather than maintaining a second toggle.
  let inTouchPanel=false;
  const phoneExpanded=()=>mobileToggle?.getAttribute?.('aria-expanded')==='true';
- function paintVisibility(){const phone=inTouchPanel||Boolean(phoneMedia?.matches);panel.hidden=phone&&!phoneExpanded();close.hidden=!phone;if(panel.hidden)panel.style?.setProperty?.('display','none','important');else panel.style?.removeProperty?.('display');}
+ function paintVisibility(){
+  // Keep one set of controls inside the scrolling SCORE sheet. As a
+  // sibling the sheet covered the links, even when they were unhidden.
+  const compact=Boolean(phoneMedia?.matches);
+  if(phoneContainer&&compact!==inTouchPanel){
+   inTouchPanel=compact;
+   if(compact)phoneContainer.prepend(panel);
+   else stage.insertAdjacentElement('beforebegin',panel);
+  }
+  const phone=inTouchPanel||compact;
+  // A previous visit may have scrolled all the way down to rank ten.
+  if(phone&&phoneExpanded()&&panel.hidden&&!login.hidden&&panel.parentElement){
+   panel.parentElement.scrollTop=0;
+  }
+  panel.hidden=phone&&!phoneExpanded();
+  close.hidden=!phone;
+  if(panel.hidden)panel.style?.setProperty?.('display','none','important');
+  else panel.style?.removeProperty?.('display');
+  if(mobileToggle){
+   if(login.hidden||phoneExpanded())mobileToggle.removeAttribute?.('aria-label');
+   else mobileToggle.setAttribute('aria-label','Score · Register or sign in to join the leaderboard');
+  }
+ }
  function closePhone(){if((inTouchPanel||phoneMedia?.matches)&&phoneExpanded())mobileToggle?.click?.();paintVisibility();}
  const visibilityObserver=mobileToggle&&typeof win?.MutationObserver==='function'?new win.MutationObserver(paintVisibility):null;
  visibilityObserver?.observe(mobileToggle,{attributes:true,attributeFilter:['aria-expanded']});
@@ -168,10 +192,10 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
   if(disposed)return;
   const p=participation.getState();const signed=Boolean(p.memberId);
   // The collapsed SCORE key shows the membership choice, never a receipt.
-  panel.setAttribute('data-ccg-participation',p.mode==='ranked'&&signed?'enabled':p.mode==='checking'?'checking':'local');
+  panel.setAttribute('data-ccg-participation',p.mode==='ranked'&&signed?'enabled':p.mode==='checking'?'checking':p.mode==='guest'?'guest':'local');
   const member=p.memberId||null;if(member!==bestMember){clearBest();bestMember=member;void refreshBest();}
   title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
-  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?GUEST_MEMBERSHIP_MESSAGE:p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Local play only. Enable automatic leaderboards before starting your next game.';
+  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?(final===null?GUEST_BEFORE_PLAY:GUEST_GAME_OVER):p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Local play only. Enable automatic leaderboards before starting your next game.';
   // FIRE cannot reserve another game while this result is unsettled.
   // Never give restart instructions for an older receipt during local play.
   if(retainsReplay&&p.mode==='ranked'&&receiptSequence===runSequence){
@@ -252,5 +276,5 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
    }else paint();
    return words;
   },
-  reset(){clearRankedWait();phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;receiptScore=null;receiptMember=null;receiptBestBefore=null;setBest(best);paint();},dispose(){if(disposed)return;disposed=true;clearRankedWait();close.removeEventListener('click',closePhone);visibilityObserver?.disconnect();phoneMedia?.removeEventListener?.('change',paintVisibility);clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
+  reset(){clearRankedWait();phase='idle';playing=false;final=null;words='';runSequence=0;receiptSequence=null;receiptScore=null;receiptMember=null;receiptBestBefore=null;setBest(best);paint();},dispose(){if(disposed)return;disposed=true;clearRankedWait();close.removeEventListener('click',closePhone);visibilityObserver?.disconnect();mobileToggle?.removeAttribute?.('aria-label');phoneMedia?.removeEventListener?.('change',paintVisibility);clearBest();bestMember=null;win?.removeEventListener?.('focus',focus);toggle.removeEventListener('click',toggleClick);panel.remove();}});
 }
