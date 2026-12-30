@@ -22,7 +22,7 @@ export async function verifyFutureCabinetMedia(entry, bytes, subtle=globalThis.c
     return hex===profile.sha256 ? profile : null;
   } catch { return null; }
 }
-const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261220_aztec_bezel_v1';
+const STYLE='/resources/css/ccg-high-score-arena-future-cabinets.css?ccg_rev=20261229_community_arena_v1';
 function loadStyle(doc){
   const link=doc.createElement('link'); link.rel='stylesheet'; link.href=STYLE;
   return new Promise(resolve=>{
@@ -32,9 +32,9 @@ function loadStyle(doc){
   });
 }
 export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCurrent,subtle=globalThis.crypto?.subtle,doc=stage?.ownerDocument,load=loadStyle,getMachine=()=>null,rankedEnabled=false,aztecRankedEnabled=false,aztecFreshMachine=false,aztecPilotEnabled=false,
-  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1'),
-  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261228_arena_replay_v1'),
-  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261228_arena_replay_v1')}) {
+  loadPilot=()=>import('../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1'),
+  loadRanked=()=>import('../games/paradroid/ranked-cabinet.mjs?ccg_rev=20261229_community_arena_v1'),
+  loadAztecRanked=()=>import('../games/aztec-challenge/ranked-cabinet.mjs?ccg_rev=20261229_community_arena_v1')}) {
   if (!stage || !doc || typeof isCurrent!=='function' || !isCurrent()) return null;
   // A local upload has no catalogue/ranked identity. Re-verify the exact disk
   // even when the normal loader has already qualified its boot sequence.
@@ -81,7 +81,7 @@ export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCu
   if(mobileToggle&&touchMedia){
     phonePanel=doc.createElement('section');
     phonePanel.id='ccg-mobile-arena-panel';phonePanel.className='ccg-future-phone-score';phonePanel.hidden=true;
-    phonePanel.setAttribute('aria-label',profile.title+' local score and leaderboard status');
+    phonePanel.setAttribute('aria-label',profile.title+' score and leaderboard status');
     const title=doc.createElement('h2');title.textContent=profile.title;
     phoneLabel=doc.createElement('span');phoneLabel.textContent=label.textContent;
     phoneValue=doc.createElement('strong');phoneValue.textContent=value.textContent;
@@ -196,6 +196,10 @@ export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCu
         name='GAME OVER SCORE';note=ranked.scoreNote(last)??note;
       }
     }
+    // Keep closed play explicit before the first FIRE and after the HUD fades.
+    if(profile.key==='paradroid'&&!ranked&&!pilotRequested){
+      note=rankedEnabled?'SCORING UNAVAILABLE · LOCAL ONLY':'SCORING CLOSED · LOCAL ONLY';
+    }
     if(firstFailure){
       // The cartridge permits continuation after five losses. Its later
       // scorecard is not the settled competition result. Freeze the main
@@ -206,6 +210,7 @@ export async function mountFutureCabinet({entry,bytes,localDisk=false,stage,isCu
     const text=[name,score,note].join('|');
     if(text!==lastText){label.textContent=name;value.textContent=score;status.textContent=note;if(phonePanel){phoneLabel.textContent=name;phoneValue.textContent=score;phoneStatus.textContent=note;}lastText=text;}
   }
+  show(null);
   return Object.freeze({filterNativeFire:ranked?byte=>ranked?.filterNativeFire(byte)??byte:null,syncMobileVisibility(){if(!disposed)setPhoneOpen(phoneOpen);},observe(ram,frameMeta){
     if(disposed||!isCurrent())return;
     const machine=getMachine();

@@ -1,5 +1,5 @@
 import {arenaRateLimitMessage} from '../client/arena-rate-limit.mjs';
-import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaSupabaseTransport} from '../client/arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
 import {arenaScoreProfile} from '../client/arena-score-profiles.mjs';
 const GUEST_MEMBERSHIP_MESSAGE='To join the leaderboard, register for a CCG website account and sign in. Guest scores stay local. Check registration availability below.';
 const REGISTRATION_LINK_TEXT='REGISTER / CHECK AVAILABILITY';
@@ -167,9 +167,11 @@ export function createArenaAutomaticEntryPanel({doc,stage,game,gameKey,win,parti
  function paint(){
   if(disposed)return;
   const p=participation.getState();const signed=Boolean(p.memberId);
+  // The collapsed SCORE key shows the membership choice, never a receipt.
+  panel.setAttribute('data-ccg-participation',p.mode==='ranked'&&signed?'enabled':p.mode==='checking'?'checking':'local');
   const member=p.memberId||null;if(member!==bestMember){clearBest();bestMember=member;void refreshBest();}
   title.textContent=final===null?game.toUpperCase()+' · HIGH SCORE ARENA':'GAME OVER · '+final.toLocaleString('en-GB')+' POINTS';
-  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?GUEST_MEMBERSHIP_MESSAGE:p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Enable automatic leaderboards to compete.';
+  message.textContent=p.mode==='checking'?'Checking CCG membership…':p.mode==='guest'?GUEST_MEMBERSHIP_MESSAGE:p.mode==='ranked'?'Signed in as '+p.displayName+' · '+startHint+' Scores submit automatically.':'Signed in as '+p.displayName+' · Local play only. Enable automatic leaderboards before starting your next game.';
   // FIRE cannot reserve another game while this result is unsettled.
   // Never give restart instructions for an older receipt during local play.
   if(retainsReplay&&p.mode==='ranked'&&receiptSequence===runSequence){

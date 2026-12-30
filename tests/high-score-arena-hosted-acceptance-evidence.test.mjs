@@ -415,3 +415,17 @@ test(key+' rejects a rewritten retained best timestamp after score '+score,()=>{
  assert.equal(corrected.confirmedRuns,2);
  assert.equal(corrected.lowerScoreRetained,score<930);
 });
+
+import {publicAcceptanceUrl} from '../scripts/high-score-arena/hosted-acceptance-evidence.mjs';
+test('public observation uses the exact manual cartridges without private admission or invented results',()=>{
+ for(const key of ['dropzone','paradroid']){
+  assert.equal(publicAcceptanceUrl(key),origin+'/emulator/c64/?game=owner-crt-more-'+key);
+  const e=createHostedAcceptanceEvidence(key,{publicAccess:true});
+  const r=e.observe({origin,url:root+'pilot_admitted',method:'POST',body:{p_game_key:GAMES[key]},response:true,httpStatus:200,requestOrder:1,responseOrder:2});
+  assert.equal(r.pilotCheck,'not-required');
+  assert.equal(r.receiptAndRefreshConfirmed,false);
+  assert.equal(r.confirmedRuns,0);
+ }
+ assert.equal(publicAcceptanceUrl('crossfire'),hostedAcceptanceUrl('crossfire'));
+ for(const key of ['aztec','uridium','constructor'])assert.throws(()=>publicAcceptanceUrl(key));
+});

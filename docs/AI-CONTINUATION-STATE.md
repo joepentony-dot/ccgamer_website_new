@@ -1,3 +1,7 @@
+## 30 December 2026 · Music Challenge integration on accepted Arena main
+
+Reconciled detached 3f61ef5a5497902e6fb0d9fbfd8bed851c91833c with actual 9b49536ea40e6ea0013f5cd5992257d98a06711f (#3504, all ten push workflows successful). Owner handoff reports Paradroid and Dropzone opened 29 Dec 23:55 GMT; do not repeat any activation. Preserve main's complete continuation log and Arena boot test, increment paired code cache v378 to provisional v379 for this draft only. Music Challenge remains default-off, fictional fixtures only; no audio rights or ranking activation, no real scores/accounts, no new schedule or production release. Prior local test results preserved; native hosted qualification and review still required. £0.
+
 ## 29 December 2026 · Music Challenge delayed WebAudio correction (detached)
 
 New exact-controller regression reproduced audio starting after deadline with a stalled timer; fixed with fresh clock validation on resume. Node 22.16.0 focused fail-before/pass-after and syntax passed. Native Chromium 144 blocked by environment navigation policy, hosted browser still required. No real audio, public flag, score, cache or branch change. #3504 merged 9b49536e with 10/10 push workflows green; interactive activation owner retained. See docs/ai-work/music-challenge.md.
@@ -65,6 +69,34 @@ Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflow
 ## 26 December 2026 — Music Challenge fixture rehearsal (draft only)
 
 - First isolated five-round Guess the Game fixture candidate based on `1dea45b702a99837c30379a5a1744283df3d1932`; see [Music Challenge workstream](ai-work/music-challenge.md). Fictional titles and original test signals only, 8/8 local Node tests; native Chromium unavailable. No public route, audio rights approval, score writes, deployment, schedule or paid expenditure. Master Control release coordination and independent exact-head qualification required.
+
+## 29 December 2026 · Coordinate #3504 with Dungeon R514
+
+R514 #3503 merged at cab4bfeeb1 on top of Ko-fi. Preserve both workstreams below. Integration changes only this shared checkpoint relative to the independent feature deltas. Await fresh release checks, reviews and deployment verification. Database access is unchanged.
+
+## 29 December 2026 · Unified Arena result imports
+
+Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.
+
+## 29 December 2026 · #3504 desktop fixture correction
+
+Workflow 52617380061 found a stale desktop cabinet import in the runtime test. Match the new pinned URL and check stylesheet removal with or without a version query. All six lifecycle tests passed locally. No product change. Ko-fi served release d07f8f7a98 verified. Backend #57 merged after four checks and independent reviews. Its release operation has not opened scoring.
+
+## 29 December 2026 · Community boards and public qualification
+
+The owner requested public Dropzone and Paradroid for eligible signed-in players without a new private window. Crossfire stays enabled. Uridium has no qualified terminal detector or server profile and stays local. Aztec remains off. Ordinary local scores cannot be adopted as receipts. Reuse the shared Arena compact board and automatic participation panel for future leaderboard titles.
+
+The standalone emulator omits the community profile modal. Reproduced stalled membership with a simulated signed-in session. If the helper is absent on the production origin, the existing client reads only the signed-in member ID and display name, rechecking the session before showing a choice. The standalone browser fixture now shows local play, opt-in and personal best with no attempt on opening. All 19 participation tests passed.
+
+Integrated the side-panel palette and two-axis sizing from cdd58b26f5, keeping expanded and mobile rules distinct. All 54 isolated desktop layouts passed on the combined CSS, including ten for the closed Uridium board. No new arcade media, network client or charge.
+
+This candidate follows Ko-fi #3422. It enables the two exact website switches, updates the release allow-list test, separates closed and unavailable play, and keeps member consent ahead of the scrolling phone Top 10. The public observer now uses the pinned manual LOAD URLs without a pilot. The original pilot diagnostics remain separately tested. No database change is made by this website release.
+
+See docs/ai-work/high-score-arena-crossfire.md for qualification and release boundaries. No public database activation or authenticated acceptance is implied.
+
+## 29 December 2026 · R514 landscape candidate
+
+R513 #3501 merged at 6a59f3fbf9 with nine green PR workflows and independent code and security reviews. Pages and production smoke verified V10.42 r513 and closed access at 19:55 GMT. All five push workflows passed. R514 #3503 on dungeon/r514-landscape-hud widens the phone view, restores both totals, shades terrain, fixes portal access and reduces torch map work. Joe authorised release after tests and both reviews pass. Requalify the revised commit. See docs/ai-work/dungeon-carnage-runtime.md for local evidence and remaining checks.
 
 ## 29 December 2026 · Uridium optional desktop Community Top 10
 

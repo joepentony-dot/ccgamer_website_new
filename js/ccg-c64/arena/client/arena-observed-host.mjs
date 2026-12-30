@@ -1,8 +1,8 @@
 /** Shared observed-game host. Adapters require explicit, game-specific admission. Aztec candidate is not mounted. */
 import {admittedArenaRunProfile} from './arena-score-profiles.mjs?ccg_rev=20261216_registry_v1';
-import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261228_arena_replay_v1';
-import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261228_arena_replay_v1';
-import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261228_arena_replay_v1';
+import {createArenaSupabaseTransport} from './arena-supabase-transport.mjs?ccg_rev=20261229_community_arena_v1';
+import {createSupabaseRankedRun} from './arena-supabase-ranked-run.mjs?ccg_rev=20261229_community_arena_v1';
+import {createArenaBoardReader} from './arena-board-reader.mjs?ccg_rev=20261229_community_arena_v1';
 export function createObservedArenaHost({enabled=false,paradroidAdmission=false,aztecAdmission=false,gameKey,win,observer,isCurrent=()=>true,fetchImpl,onStatus=()=>{},onBoard=()=>{},onResult=()=>{},captureBest,makeTransport=createArenaSupabaseTransport,makeRun=createSupabaseRankedRun}={}){
  const profile=admittedArenaRunProfile(gameKey,{paradroidAdmission,aztecAdmission});
  if(enabled!==true||!['c64-paradroid','c64-aztec-challenge'].includes(gameKey)||!profile||win?.location?.origin!=='https://www.cheekycommodoregamer.co.uk'||!observer)return null;

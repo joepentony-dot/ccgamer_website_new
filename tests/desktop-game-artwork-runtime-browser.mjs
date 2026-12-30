@@ -62,7 +62,7 @@ try{
       await page.setViewportSize({width:800,height:800});
       await page.waitForFunction(()=>!document.querySelector(".ccg-c64-screen-stage").hasAttribute("data-ccg-desktop-cabinet"));
       assert.equal(await page.locator(".ccg-c64-screen-stage").evaluate(el=>el.style.getPropertyValue("--ccg-desktop-cabinet-art")),"");
-      assert.equal(await page.locator('link[href="/resources/css/ccg-c64-desktop-cabinets.css"]').count(),0);
+      assert.equal(await page.locator('link[href^="/resources/css/ccg-c64-desktop-cabinets.css"]').count(),0);
       await requireNoCspViolations(page);
       console.log("Desktop Chromium verified actual pilot WebP decode, one image request and resize teardown");
     }finally{await page.close();}

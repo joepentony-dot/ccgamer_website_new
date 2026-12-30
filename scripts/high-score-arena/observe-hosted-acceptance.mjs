@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Opt-in local read-only browser observation. No credential reading, request
 // interception, storage export, score injection or direct RPC calls.
-import {createHostedAcceptanceEvidence,hostedAcceptanceUrl,freshLoadUrl,GAMES} from './hosted-acceptance-evidence.mjs';
+import {createHostedAcceptanceEvidence,publicAcceptanceUrl,GAMES} from './hosted-acceptance-evidence.mjs';
 import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 const [game,out]=process.argv.slice(2);
 if(!Object.hasOwn(GAMES,game)||!out){console.error('Usage: node scripts/high-score-arena/observe-hosted-acceptance.mjs crossfire|dropzone|paradroid NEW_REPORT.json');process.exit(2);}
 const {chromium}=await import('playwright');
-const evidence=createHostedAcceptanceEvidence(game),site='https://www.cheekycommodoregamer.co.uk',root='https://lcslgxpgmttaexsorxik.supabase.co/rest/v1/rpc/ccg_arena_top5_';
+const evidence=createHostedAcceptanceEvidence(game,{publicAccess:true}),site='https://www.cheekycommodoregamer.co.uk',root='https://lcslgxpgmttaexsorxik.supabase.co/rest/v1/rpc/ccg_arena_top5_';
 const browser=await chromium.launch({headless:false});
 let report;
 try{
@@ -62,9 +62,9 @@ try{
   });
  }
  page.on('request',onRequest);page.on('response',onResponse);page.on('requestfailed',onFailed);
- const qualificationUrl=game==='crossfire'?hostedAcceptanceUrl(game):freshLoadUrl(game);
+ const qualificationUrl=publicAcceptanceUrl(game);
  console.log('Exact qualification URL: '+qualificationUrl);
- console.log('Sign in normally. After sign-in, return to the exact game URL printed above. For Dropzone or Paradroid, the server must already have granted private access. For Dropzone or Paradroid, check the selected CRT and press LOAD. Crossfire loads automatically. Use the normal F1/FIRE controls to start. Play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
+ console.log('Sign in normally. After sign-in, return to the exact game URL printed above. Use the public release only. Closed or unavailable scoring cannot qualify. For Dropzone or Paradroid, check the selected CRT and press LOAD. Crossfire loads automatically. Check automatic leaderboards are enabled before playing. Use the normal F1/FIRE controls to start. Play consecutive positive-score games on one account. Include a new personal best and a lower score. Close the emulator tab after the accepted receipts, board and personal best are visible. No account details are exported.');
  try{
   await page.goto(qualificationUrl,{waitUntil:'domcontentloaded'});
   await stopped;
