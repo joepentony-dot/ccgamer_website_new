@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "docs/ai-work/announcement-optout-proposal.sql"
+      - "docs/ai-work/announcement-optout-preflight.sql"
       - "community/unsubscribe.html"
       - "tests/announcement-optout-browser.mjs"
       - "resources/js/auth/unsubscribe-page.js"

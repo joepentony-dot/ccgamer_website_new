@@ -116,6 +116,38 @@ try{
         assert.deepEqual(combat,{marked:true,dead:true,kills:1,champions:1,safe:true},label+" "+type+" "+JSON.stringify(combat));
         console.log(sample==null?"R500 optional chamber, attack and reward PASS":"R502 optional chamber, attack and reward PASS",label,floor,type);
       }
+      // Exercise real pickup and movement with a full bag on generated late floors.
+      assert.equal(await page.evaluate(seed=>Boolean(beginRun({seed})),"R490-native-all-floors-"+label),true);
+      for(const floor of [13,14,15]){
+        const result=await page.evaluate(floor=>{
+          run.floor=floor;run.deepest=floor;run.floorComplete=false;run.modifier=PGR.chooseFloorModifier(run);
+          startWorld(PGR.floorSeed(run),false,true,false);mode="playing";setRunPresentation(true);
+          const room=W.roomAt(world,p1.x,p1.y);
+          host.enteredRoomIds=[room];
+          const id="r514-wayfarer-cache-"+floor;
+          p1.torchMs=0;
+          p1.inventory=Array.from({length:PGR.inventoryCapacity?.(p1)||8},()=>({kind:"potion",qty:10}));
+          const bag=JSON.stringify(p1.inventory);
+          const expected=C.player.torchMs+(p1.torchBonusMs||0)+PGR.wearableTorchBonus(p1);
+          const spawned=r514WayfarerCache([p1]);
+          const item=host.items.find(i=>i.id===id);
+          if(!item)return {floor,room,spawned};
+          const safe=W.roomAt(world,item.x,item.y)===room&&!SYS.lootForbiddenCells(host).has(item.x+","+item.y);
+          const approach=[[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dy])=>r417PlayerWalkable(world.map,item.x-dx,item.y-dy,host));
+          if(!approach||p1.torchMs!==0)return {floor,approach};
+          const [dx,dy]=approach;
+          p1.x=item.x-dx;p1.y=item.y-dy;
+          movePlayer(p1,dx,dy);
+          const automatic=p1.x===item.x&&p1.y===item.y&&p1.torchMs===expected;
+          const unchanged=bag===JSON.stringify(p1.inventory);
+          const once=!item.active&&!requestCollect(item,p1)&&p1.torchMs===expected;
+          p1.torchMs=0;
+          const exhausted=!r514WayfarerCache([p1])&&host.items.filter(i=>i.id===id).length===1;
+          return {floor,spawned,safe,automatic,unchanged,once,exhausted};
+        },floor);
+        console.log("Wayfarer torch",label,result);
+        assert.deepEqual(result,{floor,spawned:true,safe:true,automatic:true,unchanged:true,once:true,exhausted:true});
+      }
       assert.deepEqual(errors,[]);
     }finally{await context.close()}
   }

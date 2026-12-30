@@ -149,7 +149,33 @@ try {
     create table public.email_subscriptions(profile_id uuid, status text);
     update auth.users set email=id::text || '@fixture.invalid',email_confirmed_at=now();
     update public.profiles set notify_newsletter=true;`);
+  const optoutCheck=readFileSync(new URL('../docs/ai-work/announcement-optout-preflight.sql',import.meta.url),'utf8');
+  const verifyOptout=state=>assert.equal(sql(optoutCheck),state);
+  verifyOptout('BEFORE');
+  sql('create schema ccg_announcement_private;');
+  verifyOptout('MISMATCH_STOP');
+  sql('drop schema ccg_announcement_private;');
+  pass('opt-out preflight distinguishes missing and incomplete installation');
   sql(readFileSync(new URL('../docs/ai-work/announcement-optout-proposal.sql', import.meta.url), 'utf8'));
+  verifyOptout('AFTER');
+  const issued='public.ccg_issue_announcement_link(uuid,text,text)';
+  const stopped='public.ccg_stop_announcements(text)';
+  const restoreStop=sql("select pg_get_functiondef('"+stopped+"'::regprocedure);");
+  for(const [label,change,repair] of [
+    ['issuer grant','grant execute on function '+issued+' to anon','revoke execute on function '+issued+' from anon'],
+    ['disabled protection','alter table ccg_announcement_private.links disable row level security','alter table ccg_announcement_private.links enable row level security'],
+    ['column access','grant select(email_hash) on ccg_announcement_private.links to authenticated','revoke select(email_hash) on ccg_announcement_private.links from authenticated'],
+    ['schema access','grant usage on schema ccg_announcement_private to public','revoke usage on schema ccg_announcement_private from public'],
+    ['unsafe search path','alter function '+stopped+' set search_path=public',restoreStop],
+    ['changed body','create or replace function public.ccg_stop_announcements(p_token text) returns boolean language plpgsql security definer set search_path=\'\' as $$begin return false; end $$',restoreStop],
+    ['unexpected overload','create function public.ccg_stop_announcements(uuid) returns boolean language sql as $$select false$$','drop function public.ccg_stop_announcements(uuid)']
+  ]){
+    sql(change+';');
+    verifyOptout('MISMATCH_STOP');
+    sql(repair+';');
+    verifyOptout('AFTER');
+    pass('opt-out preflight rejects '+label+' and accepts the restored state');
+  }
   const issue = (address=member+'@fixture.invalid',channel='notify_new_games') =>
     "select public.ccg_issue_announcement_link("+literal(member)+","+literal(address)+","+literal(channel)+");";
   const stop = key => "select public.ccg_stop_announcements("+literal(key)+");";
@@ -189,6 +215,7 @@ try {
   pass('retired links cannot override a later opt-in, fresh links work signed in');
   sql('begin; drop function public.ccg_stop_announcements(text); drop function public.ccg_issue_announcement_link(uuid,text,text); drop table ccg_announcement_private.links; drop schema ccg_announcement_private; commit;');
   assert.equal(preferences(member),'f|f|t');
+  verifyOptout('BEFORE');
   pass('isolated removal preserves opt-outs');
   await race('rpc-rpc',claim('rpc-rpc'),claim('rpc-rpc'),false);
   await race('legacy-rpc',legacy('legacy-rpc'),claim('legacy-rpc'),false);
