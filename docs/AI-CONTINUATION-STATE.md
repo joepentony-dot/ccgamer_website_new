@@ -1,3 +1,7 @@
+## 31 December 2026 · Dungeon Carnage torch visibility development
+
+R517 draft #3522 on 268a0af81c awaits hosted checks, review and release authority. Keep qualification undisturbed. Continue separately on feature/dungeon-carnage-r518-torch-visibility from that commit. Torch visibility work and isolated measurements in docs/ai-work/dungeon-carnage-runtime.md. No deployment, access change or spend.
+
 ## 31 December 2026 · Dungeon Carnage R517 ammunition
 
 R516 #3512 merged as 3c670dd9c6. All five push checks passed and production smoke confirmed the closed build. On feature/dungeon-carnage-r517-solo-ammo combine the six ammunition commits with main 26726f1845. Fix oversized objective reserves and exercise real Solo drops during the existing portal check. Local Node and assisted mobile Chromium evidence in docs/ai-work/dungeon-carnage-runtime.md. R517 is a candidate only. Preserve the closed gate, require separate release authority, both reviews, hosted checks and shared release coordination at £0.

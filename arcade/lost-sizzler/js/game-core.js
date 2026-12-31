@@ -138,30 +138,47 @@ function nearbyOpen(x,y,avoid=[]){for(let r=1;r<7;r++)for(let dy=-r;dy<=r;dy++)f
 function clearCampHazards(playerId){for(let i=hazards.length-1;i>=0;i--)if(hazards[i].campOwner===playerId)hazards.splice(i,1)}
 function resetCamp(p,clearPending=true){if(clearPending)clearCampHazards(p.id);campStates.set(p.id,{lastX:p.x,lastY:p.y,originX:p.x,originY:p.y,elapsed:0,active:false,nextBlast:0,blastCount:0})}
 function effectiveSight(p){return PGR.effectiveSight(p,run)}
-function permanentLightVisibleTo(p,x,y){
-  const lights=world?.wallLights||[],pr=effectiveSight(p);
+// A fog pass tests hundreds of tiles synchronously. Share only its blocker
+// index and player data. Never carry visibility across frames or players.
+function fogSight(p){
+  return {range:effectiveSight(p),room:W.roomAt(world,p.x,p.y),
+    followers:(host?.enemies||[]).filter(e=>e.alive&&e.follower),
+    blockers:p.torchMs>0?A.explorationBlockers?.(host):null};
+}
+function permanentLightVisibleTo(p,x,y,roomId=W.roomAt(world,x,y),playerRoom=W.roomAt(world,p.x,p.y),pr=effectiveSight(p),blockers=null){
+  const lights=world?.wallLights||[];
   for(const l of lights){
-    if(W.roomAt(world,x,y)!==l.roomId||Math.hypot(x-l.x,y-l.y)>l.radius+.2)continue;
-    if(W.roomAt(world,p.x,p.y)===l.roomId)return true;
-    if(Math.hypot(p.x-l.x,p.y-l.y)<=pr+l.radius+1&&A.lineOfSight(world.map,p,l,pr+l.radius+1,host))return true;
+    if(roomId!==l.roomId||Math.hypot(x-l.x,y-l.y)>l.radius+.2)continue;
+    if(playerRoom===l.roomId)return true;
+    if(Math.hypot(p.x-l.x,p.y-l.y)<=pr+l.radius+1&&A.lineOfSight(world.map,p,l,pr+l.radius+1,host,blockers))return true;
   }
   return false;
 }
-function followerLightVisibleTo(p,x,y){
+function followerLightVisibleTo(p,x,y,roomId,playerRoom,pr,batch){
   if(!p||!world||!host)return false;
-  const radius=C.enemy.followerLightRadius||5,roomId=W.roomAt(world,x,y),playerRoom=W.roomAt(world,p.x,p.y),pr=effectiveSight(p);if(roomId<0)return false;
-  for(const e of host?.enemies||[]){
+  roomId??=W.roomAt(world,x,y);
+  playerRoom??=W.roomAt(world,p.x,p.y);
+  pr??=effectiveSight(p);
+  if(roomId<0)return false;
+  const radius=C.enemy.followerLightRadius||5;
+  for(const e of batch?.followers||host?.enemies||[]){
     if(!e.alive||!e.follower||W.roomAt(world,e.x,e.y)!==roomId)continue;
-    if(Math.hypot(x-e.x,y-e.y)>radius+.2||!A.lineOfSight(world.map,e,{x,y},radius,host))continue;
+    if(Math.hypot(x-e.x,y-e.y)>radius+.2||!A.lineOfSight(world.map,e,{x,y},radius,host,batch?.blockers))continue;
     /* Named enemies illuminate their immediate room, but that light is not
      * global knowledge. The player must share the room or be close enough to
      * see the lit area through an unobstructed route. */
     if(playerRoom===roomId)return true;
-    if(Math.hypot(p.x-e.x,p.y-e.y)<=pr+radius+1&&A.lineOfSight(world.map,p,e,pr+radius+1,host))return true;
+    if(Math.hypot(p.x-e.x,p.y-e.y)<=pr+radius+1&&A.lineOfSight(world.map,p,e,pr+radius+1,host,batch?.blockers))return true;
   }
   return false;
 }
-function visibleTo(p,x,y){const r=effectiveSight(p);return permanentLightVisibleTo(p,x,y)||followerLightVisibleTo(p,x,y)||(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host))}
+function visibleTo(p,x,y,batch=null){
+  const r=batch?.range??effectiveSight(p),roomId=W.roomAt(world,x,y);
+  const playerRoom=batch?.room??W.roomAt(world,p.x,p.y);
+  return permanentLightVisibleTo(p,x,y,roomId,playerRoom,r,batch?.blockers)||
+    followerLightVisibleTo(p,x,y,roomId,playerRoom,r,batch)||
+    (Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host,batch?.blockers));
+}
 function reveal(p){
   let ex=explored.get(p.id);if(!ex){ex=new Set();explored.set(p.id,ex)}
   const r=effectiveSight(p),y0=Math.max(0,Math.floor(p.y-r)),y1=Math.min(C.worldHeight-1,Math.ceil(p.y+r)),x0=Math.max(0,Math.floor(p.x-r)),x1=Math.min(C.worldWidth-1,Math.ceil(p.x+r));

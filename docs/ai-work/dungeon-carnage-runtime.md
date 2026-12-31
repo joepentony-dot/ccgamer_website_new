@@ -1,3 +1,11 @@
+## 31 December 2026 · R518 torch visibility candidate
+
+Continue R517 draft #3522 at 268a0af81c without altering that PR. R514 indexed exploration rays, but fog rendering still scanned every door and prop per ray and looked up a tile's room for every wall light. Reuse the existing blocker index for a single torch-lit fog pass. Share player sight, room and living follower list only within that view. Resolve each tile room once. Preserve the established torch radius, shadows, lights, enemy behaviour, effects and next-frame updates.
+
+Node --check passed for game-core.js and game-render.js. From arcade/lost-sizzler, node tests/v10-42-r518-torch-visibility.mjs passed 9,900 comparisons plus corridor and follower assertions. Separate local Node comparison of the R517 and revised functions at seed R518-PERF across generated floors 1, 8 and 15 matched on 36,450 tile probes, each checked with and without batching. The probes cover the centre of a large room, entrance and first door with and without a torch.
+
+Chromium 143, partial checkout, 844×390 touch context, external calls blocked, media and games.json absent. In the active R518-PERF first floor, centre of a 25×15 room with a lit torch, compared the R517 visibility functions against this candidate on the same 33×19 grid. Median of 15 alternating samples of four passes each, including index construction, was 31.23 ms previously and 7.95 ms here per pass. Render also executed drawFog once. This only times visibility decisions, not a full frame or physical phone. Simulation drift diagnostics remain on this runner. Reconcile onto the accepted R517 release, then align release metadata, qualify the integrated version and get separate review and release approval. Retain closed access, £0.
+
 ## 31 December 2026 · R517 Solo ammunition and usable objective reserves
 
 After #3512 at 3c670dd9c6, all five push workflows passed. Production smoke job 163180005359 confirmed V10.42 r516 / 20261230r516 with the development and Round 2 gates closed. Continue 767b790847 on main 26726f1845. The sole overlap was the shared continuation record. Preserve every entry and align both pages, bootstrap and version.json on V10.42 r517 / 20261231r517.
