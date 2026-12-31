@@ -16,10 +16,45 @@ assert.ok(loader.indexOf("v10-30-polish.js")>loader.indexOf("v10-29-achievements
 assert.match(index,/data-release-ready="false"/,"the HTML must begin in a release-gated state");
 
 const follower=core.slice(core.indexOf("function followerLightVisibleTo"),core.indexOf("function visibleTo"));
-assert.match(follower,/if\(!p\|\|!world\|\|!host\)return false/,"named-enemy light must require a real player observer");
-assert.match(follower,/playerRoom===roomId/,"named-enemy light may be visible to a player sharing its room");
-assert.match(follower,/A\.lineOfSight\(world\.map,p,e,pr\+radius\+1,host\)/,"distant named-enemy light must require player line of sight");
-assert.doesNotMatch(follower,/continue;\s*return true;\s*}/,"named-enemy light must never reveal an entire remote room globally");
+// Execute the real visibility code with both door lookup paths. The same-room
+// case blocks only the observer's ray, so removing the room exception fails.
+{
+  const win={};
+  for(const file of ["config","world","ai"])new Function("window",read("js/"+file+".js"))(win);
+  const world={
+    map:Array.from({length:5},()=>Array(26).fill(0)),
+    rooms:[{id:0,x:1,y:1,w:8,h:2},{id:1,x:11,y:1,w:13,h:2}]
+  };
+  const enemy={x:14,y:2,alive:true,follower:true};
+  const host={enemies:[enemy],doors:[],blockingDecor:[]};
+  const visible=new Function("C","W","A","world","host","effectiveSight",
+    '"use strict";\n'+follower+'\nreturn followerLightVisibleTo;')(
+      win.CCG_CONFIG,win.CCGWorld,win.CCGAI,world,host,()=>4);
+  const here={x:12,y:2},near={x:7,y:2},far={x:1,y:2};
+  for(const indexed of [false,true]){
+    const lit=(p,x=16)=>visible(p,x,2,indexed?win.CCGAI.explorationBlockers(host):null);
+    host.doors=[{x:13,y:2,open:false,locked:false}];
+    assert.equal(lit(null),false,"light requires an observer");
+    assert.equal(lit(here),true,"the observer shares the illuminated room");
+    assert.equal(lit(near),false,"a closed door hides remote light");
+    host.doors[0].open=true;
+    assert.equal(lit(near),true,"an unobstructed nearby observer can see the light");
+    host.doors[0].locked=true;
+    assert.equal(lit(near),false,"a locked door blocks remote light");
+    host.doors=[];
+    world.map[2][10]=1;
+    assert.equal(lit(near),false,"a wall hides remote light");
+    world.map[2][10]=0;
+    host.blockingDecor=[{x:15,y:2}];
+    assert.equal(lit(here),false,"the enemy cannot light a tile through furniture");
+    host.blockingDecor=[];
+    assert.equal(lit(here,9),false,"light stays in the enemy's room");
+    assert.equal(lit(far),true,"the second room is still within the combined range");
+    enemy.x=17;
+    assert.equal(lit(far),false,"clear sight cannot reveal a distant room beyond range");
+    enemy.x=14;
+  }
+}
 
 assert.match(rpg,/firearmUsable=Boolean\(player\.firearmUnlocked&&player\.weapon&&Number\(player\.mana\|\|0\)>0\)/,"adaptive combat power must ignore an empty firearm");
 assert.match(rpg,/player\.meleeWeapon\|\|\{power:1,cooldown:390\}/,"adaptive combat power must use melee when the firearm cannot fire");

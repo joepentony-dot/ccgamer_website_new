@@ -1,3 +1,7 @@
+## 31 December 2026 · R517 named-enemy lighting regression
+
+Both #3522 jobs 163838828012 and 163838870377 stopped at v10-30-polish.mjs on 1521878887. The test required the old room comparison and five-argument sight call. Reproduced locally with Node 24. Replaced the four source checks with ten scenarios in both direct and indexed modes using the production visibility, room, and sight functions. From arcade/lost-sizzler, node tests/v10-30-polish.mjs passed. Four isolated mutations removing the shared-room exception, observer checks, illuminated tile obstruction or room boundary each failed as expected. No mutations retained. No gameplay change. Refresh checks and independent reviews on the new commit. Coordinate with #3509 before release. Access remains closed. £0.
+
 ## 31 December 2026 · R517 Quartermaster regression repair
 
 On #3522 at 268a0af81c job 163831518598 stopped at v10-42-r492-late-room-events.mjs:402. Reproduced the same SyntaxError on d4e4c8405b with Node 24. The extractor took only the first line of the expanded resourcePickupBlock. End at reserveAmmoCollection instead. Keep every existing assertion and check the 29/30-round boundary of a 481-round reserve with 120 capacity. Node tests/v10-42-r492-late-room-events.mjs passed after repair. Requalify the combined revision and review before protected release. Closed gate, £0.
