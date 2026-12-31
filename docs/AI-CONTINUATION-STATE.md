@@ -1,3 +1,7 @@
+## 31 December 2026 · About Me photo viewer
+
+On bb35a11f72 the 22 photos and four earlier originals opened a separate tab without a Close control or usable Back history. Use one in-page modal with a Close button, browser Back, Escape and backdrop dismissal. See [About profile](ai-work/about-profile-20261221.md). Owner approved both reviews and guarded release through Master Control at £0. Keep the existing release order and reconcile the provisional worker version with deployed main.
+
 ## 31 December 2026 · Dropzone and Commando touch controls #3509
 
 The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
