@@ -2208,7 +2208,9 @@ function bankClearedFloorProgress(){
   const floorNo=Number(run?.floor||1),firstBank=Number(run?.v142BankedFloor||0)!==floorNo;
   if(firstBank){const collection=PGR.bankFloor(run);run.v142BankedFloor=floorNo;return collection}
   const hasNewProgress=Number(run?.floorXP||0)>0||(Array.isArray(run?.floorGames)&&run.floorGames.length>0);
-  if(!hasNewProgress)return PGR.persistentCollection();
+  // A failed device collection write may recover while the player stays on
+  // this floor. Retry even when no new loot or XP was earned.
+  if(!hasNewProgress&&!run.collectionSavePending)return PGR.persistentCollection();
   const countedFloors=Number(run?.stats?.floors||0),collection=PGR.bankFloor(run);
   if(run?.stats)run.stats.floors=countedFloors;
   return collection
