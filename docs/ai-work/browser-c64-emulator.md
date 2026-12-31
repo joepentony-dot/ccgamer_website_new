@@ -1,3 +1,11 @@
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
+In a local fixture with the repository dependencies verified against main, node --check js/ccg-c64/app.js passed. node --test tests/arena-supabase-result-cache.test.mjs tests/desktop-artwork-production-bootstrap.test.mjs passed 41 cases including stale guest tabs and cache eviction through v382. The local disk release pins case in tests/high-score-arena-owner-d64-boot.test.mjs passed. The earlier gameplay evidence applies to local runs only.
+
 ## 30 December 2026 · Button release #3509 integration
 
 Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
@@ -17,6 +25,14 @@ Preserve R515 main 225dce067416a610161b1cc9bbf7b4a4c24907f4 and the R516 then #3
 Local Chromium 158 ran both original library CRTs with the hosted firmware from the same revision, using local file responses. With the frame loop stepped locally, Dropzone spent one bomb (3 to 2), toggled the player dim and back, and Commando threw one grenade (5 to 4). The separate touch check with the Dropzone Arena mounted passed steering plus FIRE plus either key, key release, cancellation, physical key overlap, keyboard and SCORE open/close and exit in simulated phone use. No live backend. Fixed wide landscape header and help interference and a 568px GRENADE label overflow. All 18 title/size combinations from 320×568 to 915×412 passed bounds, hit, overlap and minimum 44px action checks.
 
 Passed node --check on app.js, coi-bootstrap.js and the changed rendered test, node --test on ccg-c64-mobile-layout, ccg-c64-eight-way-dpad and ccg-c64-keyboard-warp, the local disk release pins case of high-score-arena-owner-d64-boot, and git diff --check. The full hosted ChromeDriver suite, physical handset and production were not exercised. The expanded Node checks passed 65/65 for input, vault, bootstrap and cache handling plus all 11 owner disk cases. Before release reconcile the app, bootstrap, HTML, provisional v379 and version assertions with #3507, #3508 and fresh main. Preserve existing reviews, approval and release checks.
+
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+
+## 30 December 2026 · Arena guest registration prompts
+
+The guest SCORE key and lower bezel hint use the shared Arena skin. No new requests, gameplay overlays or changes to the touch layout. The phone score sheet owns the existing account controls. Offline Chromium checked both links, rank ten and reopening at the top across all three public Arena games. See the Arena checkpoint for details.
 
 ## 29 December 2026 · Optional Uridium board palette
 

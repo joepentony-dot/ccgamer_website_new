@@ -398,7 +398,15 @@ window.CCGProgression=(()=>{
   function bankFloor(run){
     if(isTrainingSandbox(run))return persistentCollection();
     run.bankedXP+=run.floorXP;run.floorXP=0;run.bankedGames.push(...run.floorGames);run.floorGames=[];run.stats.floors++;run.deepest=Math.max(run.deepest,run.floor);
-    const key="ccg-quest-collection";let saved=[];try{saved=JSON.parse(localStorage.getItem(key)||"[]")}catch(_){}for(const g of run.bankedGames)if(!saved.includes(g))saved.push(g);try{localStorage.setItem(key,JSON.stringify(saved))}catch(_){}
+    // Collection storage is optional. Never replace an unreadable library or
+    // lose the choice to descend after the run has already banked this floor.
+    const saved=readTitleCollection();
+    if(!saved){run.collectionSavePending=true;return []}
+    for(const g of run.bankedGames)if(!saved.includes(g))saved.push(g);
+    try{
+      localStorage.setItem("ccg-quest-collection",JSON.stringify(saved));
+      delete run.collectionSavePending;
+    }catch(_){run.collectionSavePending=true;return persistentCollection()}
     return saved;
   }
   function cloneItem(x){return x&&typeof x==="object"?{...x}:x}
@@ -456,7 +464,15 @@ window.CCGProgression=(()=>{
     return{recovered,games:games.length,remaining:remaining.reduce((n,it)=>n+itemQty(it),0),armourRecovered,armourRemaining:Math.max(0,Number(cache.armour)||0),score:recoveredScore,xp:Number(xpResult.amount||0),xpDiscarded:Number(xpResult.discarded||0),levels:xpResult.levels||[],progressionRecovered:restoredProgression.length>0,restoredSkill,pendingLevelRestored,restoredLevel:(xpResult.levels||[]).length>0};
   }
   function loseFloorProgress(player,run){const cache=createDeathCache(player,run,player?.x||0,player?.y||0);return{lostXP:0,lostItem:cache.inventory?.[0]||null,cache}}
-  function persistentCollection(){try{return JSON.parse(localStorage.getItem("ccg-quest-collection")||"[]")}catch(_){return[]}}
+  function readTitleCollection(){
+    try{
+      const raw=localStorage.getItem("ccg-quest-collection");
+      if(raw===null)return [];
+      const saved=JSON.parse(raw);
+      return Array.isArray(saved)?saved:null;
+    }catch(_){return null}
+  }
+  function persistentCollection(){return readTitleCollection()||[]}
   function dailyResultKey(run){return `ccg-daily-result-${run?.dailyKey||localDailyKey()}`}
   function recordDailyResult(run,score,player){
     if(!run?.daily||isTrainingSandbox(run))return null;

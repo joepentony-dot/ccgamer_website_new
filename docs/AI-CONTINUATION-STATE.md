@@ -1,3 +1,9 @@
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
 ## 30 December 2026 · Button release #3509 integration
 
 Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
@@ -9,6 +15,42 @@ Reconciled the Dropzone and Commando change with the Music Challenge main bac4a4
 ## 30 December 2026 · C64 game-specific touch buttons
 
 Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.
+
+## 30 December 2026 · Music Challenge #3516 first in release order
+
+Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
+
+## 30 December 2026 · Music Challenge early media termination
+
+On #3516 c01ae28fca41cdab7640d9ed5b678758e03525a9, reproduced two loading dead ends using a synthetic Audio mock: ended or clip-boundary notification before the play promise settles left the turn stopped without a failure callback. Treat premature completion as unavailable (existing bounded replacement/retry path), reject an already-ended media element even if the event is queued, and keep normal clip completion and stale Quit events silent. Two new regressions failed before the correction; the final five new cases plus the two existing affected player/Creatures cases passed in native Node 24.24.0 (7/7). Existing stream regression file extended; no protected audio fetched or played, no media/catalogue/rights changes. Detached only; preserve #3516's current branch/reviews/healthy checks, integrate at the next necessary fresh-main qualification and use fresh paired cache, hosted browser, reviews and authorised release order. £0.
+
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+
+## 30 December 2026 · Guest prompts after R516
+
+Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
+
+## 30 December 2026 · Arena guest registration prompts
+
+The Arena guest invitation now sits inside SCORE on phones. Crossfire, Dropzone and Paradroid share the prompt. Local-only titles and leaderboard switches are unchanged. See the Arena checkpoint for offline evidence. Candidate from 9b49536ea4, pending review, checks and release.
+
+## 30 December 2026 · R516 and Music Challenge
+
+R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.
+
+## 30 December 2026 · R516 #3512 release label correction
+
+R515 #3506 merged as 225dce0674. Pages and production smoke passed with 20261230r515 and closed access. On R516 a0342b62e9 both hosted jobs 163104079954 and 163104080519 stopped at tests/dungeon-carnage-public-route.test.mjs:29. Both entry pages still labelled the changelog and active build R515. Reproduced locally with the original files, corrected the two labels and added a portal recovery note on each page. The unchanged node tests/dungeon-carnage-public-route.test.mjs passed after the edit. No gameplay, access, cache or test changes in this correction. Refresh both independent reviews on the corrected head and require clean qualification and R515 post-deploy checks before release. Verify production separately.
+
+## 30 December 2026 · R516 reconciliation after gallery fixture correction
+
+Preserve R515 corrected gallery test and notes from 4c984125ef. R516 source and existing portal regression are unchanged from 3b413b0211; the updated late-gallery test passed 330 assertions against the actual R516 source in an isolated JS harness (not native Node or Chromium). Prepared tree only until actual R515 squash and Pages verification; verify tree identity and use actual merged main as parent. Require R515 post-deploy checks and all R516 release gates. No handset claim or public unlock, £0.
+
+## 30 December 2026 · R516 portal recovery candidate, separate from #3506
+
+Joe reports that an open portal still prevents descent. Reproduced one matching failure locally, not confirmed on Joe’s phone. On both R514 and the #3506 runtime, an unreadable non-array ccg-quest-collection after acquiring a title left mode=floorcomplete with the panel hidden. The touch movement wrapper suppressed the storage exception. Preserve unreadable bytes, retain titles in the run for later retry and report a failed device save. Show the choices before optional achievement and quest reports. Keep objective, movement, training, Stay, final-floor and bank-once rules. Joe approved review and release of V10.42 r516 / 20261230r516 at £0 after R515 is verified. Preserve closed access. Require both independent reviews and clean GitHub checks for R516, then confirm the deployed revision, both entry pages, bootstrap, version.json and production smoke.
 
 ## 30 December 2026 · R515 gallery-mix compatibility fixture correction
 
@@ -3925,3 +3967,7 @@ Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflow
 ## 30 December 2026 · Music Challenge #3460 on R515
 
 Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.
+
+## 30 December 2026 · Music Challenge follow-up
+
+On e6e6cd6268 after #3460, prepare mobile drawer repair, external Quiz pack, ten questions and Quit, Creatures 15–23s and the reviewed existing website catalogue. 669 game candidates, 510 with composers. Audio availability is separate. Local 95 Node tests, generator check and Chromium navigation and gameplay passed. Owner authorised review and release once cleared at £0. Coordinate paired code cache, hosted audio check and both reviews before merge. See [Music Challenge](ai-work/music-challenge.md).
