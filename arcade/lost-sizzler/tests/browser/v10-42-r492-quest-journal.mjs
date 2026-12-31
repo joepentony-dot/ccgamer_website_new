@@ -121,6 +121,22 @@ async function checkCampaignPortal(screen,underfoot){
    quitToMenu();
    localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
    if(!beginRun({seed:"R514-Threshold-portal"}))throw Error("Campaign did not start");
+   // Check the installed Solo combat and pickup handlers on this same
+   // campaign before setting up the locked portal. No second run required.
+   if(innerWidth>innerHeight){
+     const foe=host.enemies.find(e=>e.alive&&!e.follower&&!e.guardian&&!e.passiveNpc&&!e.lostAdventurer&&!e.gildedElf&&!e.champion&&!e.r302ShieldCharges&&!isDeathStalkerEnemy(e));
+     if(!foe)throw Error("Missing ordinary enemy on portal seed");
+     const count=host.items.length;
+     damageEnemy(foe,10000,"energy",p1);
+     const drops=host.items.slice(count).filter(i=>i.active&&i.v141SoloEnemyAmmo);
+     if(foe.alive||drops.length!==1||drops[0].ammoRounds!==10)throw Error("Expected one ten-round Solo drop");
+     const pack=drops[0];
+     p1.x=p1.rx=pack.x;p1.y=p1.ry=pack.y;
+     p1.mana=p1.maxMana-2;
+     if(requestCollect(pack,p1)||!pack.active)throw Error("A nearly full player should leave the pack");
+     p1.mana=p1.maxMana-10;
+     if(!requestCollect(pack,p1)||pack.active||p1.mana!==p1.maxMana)throw Error("Solo drop did not refill ten rounds");
+   }
    const {x,y}=world.exit,seen=explored.get(p1.id);
    for(const r of world.rooms)seen.add(Math.floor(r.x+r.w/2)+","+Math.floor(r.y+r.h/2));
    // Keep the guardian alive for the locked gate test. Remove distractions.

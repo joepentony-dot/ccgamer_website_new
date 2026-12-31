@@ -1,3 +1,15 @@
+## 31 December 2026 · R517 Solo ammunition and usable objective reserves
+
+After #3512 at 3c670dd9c6, all five push workflows passed. Production smoke job 163180005359 confirmed V10.42 r516 / 20261230r516 with the development and Round 2 gates closed. Continue 767b790847 on main 26726f1845. The sole overlap was the shared continuation record. Preserve every entry and align both pages, bootstrap and version.json on V10.42 r517 / 20261231r517.
+
+The floor test set the seed after makeRun chose the treasure floor and omitted the floor suffix for world topology. Use makeRun({seed}) and PGR.floorSeed across three seeded campaigns. A 481-round reserve previously required 121 spaces even in an empty 120-round inventory. Reproduced in the real collection handler. Only for larger-than-capacity reserves, use one refill for the quarter threshold. Unclaimed rounds stay on the floor. Retain ordinary packs, Scavenger, ten-round drops, Solo restrictions and save behaviour.
+
+Node 24.24.0 passed tests/v10-42-r517-solo-ammo.mjs (45 maps, 756 packs, 17 reserves, five withdrawals at both 120 and 180 capacity, partial and full cases), tests/v10-41-sanctuary-progression.mjs and tests/v10-26-ammo-budget.mjs from arcade/lost-sizzler. From root, node tests/dungeon-carnage-public-route.test.mjs passed. Syntax checked the local runtime and edited browser contract. Map connectivity allows doors and is not a live walkthrough.
+
+Local Chromium 143 on a partial checkout with external calls blocked and media/catalogue absent. Assisted Solo kill and pickup, Stay, EXIT and descent to Ironforge Depths at 320×568 and 844×390 passed before the oversized reserve correction. On the corrected build the 844×390 probe took 120 and left 361 on the ground. Ran the amended checkCampaignPortal from tests/browser/v10-42-r492-quest-journal.mjs in that viewport with boosted damage and repositioning. It verified the real ten-round drop, two-space refusal, pickup, unreadable collection, single bank and descent. Simulation drift diagnostics appeared on this runner. No physical phone, performance or complete campaign claim.
+
+Keep public access closed, no distribution or spending. Obtain specific authority for review and release, both independent reviews, successful hosted checks and the shared release slot before merging. Verify deployment, both entries, revision and access afterwards.
+
 ## 30 December 2026 · R517 generated ammunition census
 
 On a59bdb7b38, added the missing generated-world qualification to the existing R517 fixture. Actual config, world, progression, systems, loot-owner and ammunition source executed in an isolated V8 harness across 45 generated worlds (three seeds on each of 15 floors): 763 packs including 18 objective reserves, zero duplicate cells, unsafe cells, disconnected topological placements or accuracy-budget deficits. The reachability check permits doors to open; it is not a proof of live hazard traversal, the complete decorated runtime, physical-device play or unassisted descent. The native Node fixture and hosted gameplay checks remain outstanding. No product, release, cache, public access or expenditure change.

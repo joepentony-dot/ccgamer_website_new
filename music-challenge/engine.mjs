@@ -24,7 +24,9 @@ export function createFixtureChallenge({ random = Math.random, clock = () => per
   return createRoundEngine({deck, mode, clock, label: item => fixtureLabel(item,mode)});
 }
 
-// A five-track set includes both machines. Avoid recent games whenever the
+export const MUSIC_QUESTIONS = 10;
+
+// A ten-track set includes both machines. Avoid recent games whenever the
 // approved pool is large enough. Repeated composer/year choices collapse to one.
 export function createMusicChallenge({tracks, mode='game', recent=[], random=Math.random, clock=()=>performance.now()}) {
   if(!['game','composer','year','system'].includes(mode))throw new RangeError('Invalid music mode');
@@ -33,13 +35,13 @@ export function createMusicChallenge({tracks, mode='game', recent=[], random=Mat
   if(new Set(usable.map(item=>item.id)).size!==usable.length)throw new Error('Duplicate track');
   const required=mode==='system'?2:4;
   const unique=new Map(usable.map(item=>[label(item).trim().toLowerCase(),item]));
-  if(unique.size<required || usable.length<5)throw new RangeError('Insufficient music choices');
+  if(unique.size<required || usable.length<MUSIC_QUESTIONS)throw new RangeError('Insufficient music choices');
   const byPlatform=['C64','AMIGA'].map(system=>shuffle(usable.filter(t=>t.system===system),random)
     .sort((a,b)=>recent.lastIndexOf(a.id)-recent.lastIndexOf(b.id)));
   if(byPlatform.some(pool=>!pool.length))throw new RangeError('Both platforms required');
-  const chosen=byPlatform.flatMap(pool=>pool.splice(0,2));
+  const chosen=byPlatform.flatMap(pool=>pool.splice(0,1));
   chosen.push(...shuffle(byPlatform.flat(),random)
-    .sort((a,b)=>recent.lastIndexOf(a.id)-recent.lastIndexOf(b.id)).slice(0,5-chosen.length));
+    .sort((a,b)=>recent.lastIndexOf(a.id)-recent.lastIndexOf(b.id)).slice(0,MUSIC_QUESTIONS-chosen.length));
   const question=correct=>{
     const others=[...unique.values()].filter(t=>label(t).trim().toLowerCase()!==label(correct).trim().toLowerCase());
     const choices=[correct,...shuffle(others,random).slice(0,required-1)];

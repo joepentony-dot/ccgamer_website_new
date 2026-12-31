@@ -114,15 +114,52 @@ for(const before of [118,119,120]){
   assert.equal(c.notices.at(-1)[1],before===120?'P1 ammo is full.':before===119?'P1 gains 1 round.':'P1 gains 2 rounds.');
 }
 // Use the actual floor collection path, including its minimum usable amount.
-for(const free of [0,1,2,3,6,10]){
-  const c=game(),noop=()=>{};
-  c.p1.id='p1';c.p1.mana=120-free;
-  c.damageEnemy(enemy(),1);
-  const drop=c.host.items[0];
+function installCollection(c){
+  const noop=()=>{};
+  c.p1.id='p1';
   Object.assign(c,{pendingItems:new Set(),explored:new Map(),findLocal:()=>c.p1,
     P:{},ring:noop,burst:noop,floatPickupText:noop,setTimeout:noop,
     SYS:{...c.SYS,updateObjective:noop},PGR:{...c.PGR,portableSupply:()=>null,roomCompletion:()=>0}});
   vm.runInContext(take('r297AutoTorchPickup','storeConsumable',local)+take('pickupXP','applyItem',local),c);
+}
+// A reserve dispenses several loads. A quarter of the entire stock can
+// exceed a player's capacity, which used to make even an empty gun fail.
+for(const capacity of [120,180]){
+  const c=game();
+  installCollection(c);
+  const stock=capacity*4+1;
+  const reserve={id:'reserve',active:true,kind:'ammo',v130ReserveAmmo:true,ammoRounds:stock};
+  c.host.items.push(reserve);
+  c.p1.maxMana=capacity;
+  c.p1.mana=0;
+  let taken=0;
+  for(let load=0;load<5;load++){
+    c.pendingItems.clear();
+    assert.equal(c.requestCollect(reserve,c.p1),true,'reserve must be usable at '+capacity+' capacity');
+    assert.equal(c.p1.mana,Math.min(capacity,stock-taken));
+    taken+=c.p1.mana;
+    assert.equal(reserve.ammoRounds,stock-taken);
+    assert.equal(reserve.active,taken<stock);
+    c.p1.mana=0;
+  }
+  assert.equal(taken,stock);
+}
+for(const free of [0,1,29,30]){
+  const c=game();
+  installCollection(c);
+  c.p1.mana=120-free;
+  const reserve={id:'partial',active:true,kind:'ammo',v130ReserveAmmo:true,ammoRounds:600};
+  c.host.items.push(reserve);
+  assert.equal(c.requestCollect(reserve,c.p1),free===30);
+  assert.equal(reserve.ammoRounds,free===30?570:600);
+  assert.equal(c.p1.mana,free===30?120:120-free);
+}
+for(const free of [0,1,2,3,6,10]){
+  const c=game();
+  installCollection(c);
+  c.p1.mana=120-free;
+  c.damageEnemy(enemy(),1);
+  const drop=c.host.items[0];
   assert.equal(c.requestCollect(drop,c.p1),free>=3);
   assert.equal(drop.active,free<3);
   assert.equal(c.p1.mana,free<3?120-free:120);
@@ -352,8 +389,8 @@ for(const kind of ['blocked','preferred','no-safe']){
     take('r422ForbiddenLootCell','r423LocalLootCell',source),
     read('v10-26-ammo-budget.js'),
     `return {generate(seed,floor){
-      run=PGR.makeRun();run.floor=floor;run.seed=seed;
-      world=W.generate(seed);world.floor=floor;
+      run=PGR.makeRun({seed});run.floor=floor;
+      world=W.generate(PGR.floorSeed(run));world.floor=floor;
       host=W.createHostState(world);SYS.decorate(world,host,run);
       const budget=window.CCGLostSizzlerAmmoBudgetV126.ensureAmmoPacks();
       const footprint=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
@@ -368,8 +405,9 @@ for(const kind of ['blocked','preferred','no-safe']){
   let worlds=0,packs=0,reserves=0;
   const key=q=>q.x+','+q.y;
   for(let floor=1;floor<=15;floor++)for(let sample=0;sample<3;sample++){
-    const seed='R517-SAFETY-'+floor+'-'+sample;
+    const seed='R517-SAFETY-'+sample;
     const {world,host,budget,valid}=generated.generate(seed,floor);
+    const label=seed+'-F'+floor;
     const doors=new Set(host.doors.map(key)),seen=new Set([key(world.start)]),queue=[world.start];
     for(let j=0;j<queue.length;j++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const x=queue[j].x+dx,y=queue[j].y+dy,k=x+','+y;
@@ -377,12 +415,12 @@ for(const kind of ['blocked','preferred','no-safe']){
       seen.add(k);queue.push({x,y});
     }
     const supplies=host.items.filter(q=>q.active&&(q.kind==='ammo'||q.kind==='mana'));
-    assert.equal(new Set(supplies.map(key)).size,supplies.length,seed+' duplicate cells');
-    assert.ok(budget.meetsAccuracyBudget,seed+' budget deficit');
-    assert.equal(budget.actualPacks,supplies.length,seed+' pack count');
+    assert.equal(new Set(supplies.map(key)).size,supplies.length,label+' duplicate cells');
+    assert.ok(budget.meetsAccuracyBudget,label+' budget deficit');
+    assert.equal(budget.actualPacks,supplies.length,label+' pack count');
     for(const item of supplies){
-      assert.ok(seen.has(key(item)),seed+' disconnected '+item.id);
-      assert.ok(valid(item),seed+' unsafe '+item.id);
+      assert.ok(seen.has(key(item)),label+' disconnected '+item.id);
+      assert.ok(valid(item),label+' unsafe '+item.id);
     }
     worlds++;packs+=supplies.length;reserves+=supplies.filter(q=>q.v130ReserveAmmo).length;
   }

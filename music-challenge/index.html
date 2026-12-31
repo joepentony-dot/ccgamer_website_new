@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="Play five rounds of the CCG Music Challenge. Recognise a C64 or Amiga tune, name its game or guess who wrote it.">
+<meta name="description" content="Play the ten-question CCG Music Challenge. Recognise a C64 or Amiga tune, name its game or guess who wrote it.">
 <title>Music Challenge | Cheeky Commodore Gamer</title>
 <link rel="stylesheet" href="./practice.css">
 <script defer src="/js/ccg-game-music-player.js"></script>
@@ -13,11 +13,11 @@
 </head>
 <body class="soundtrack">
 <main>
-<nav aria-label="Music"><a class="hub-link" href="/music/">← Music Hub</a><span>FREE PLAY</span></nav>
+<nav class="challenge-links" aria-label="Music"><a class="hub-link" href="/music/">← Music Hub</a><a class="hub-link" href="/quiz/quiz.html">More quizzes →</a></nav>
 <header class="masthead">
 <div class="brand"><span class="spectrum" aria-hidden="true"></span> CHEEKY COMMODORE GAMER</div>
 <h1>Music Challenge</h1>
-<p>Five tunes. Fifteen seconds each. How many do you know?</p>
+<p>Ten tunes. Fifteen seconds each. How many do you know?</p>
 </header>
 <p id="availability" role="status">Music Challenge is currently closed.</p>
 <section id="quiz" hidden aria-label="Music Challenge">
@@ -29,14 +29,14 @@
 <label><input type="radio" name="mode" value="composer">Name the Composer</label>
 <label><input type="radio" name="mode" value="year">Name That Year</label>
 </fieldset>
-<div class="stats"><span id="round">Round – / 5</span><span id="score">Score 0</span><span id="time">15s</span></div>
+<div class="stats"><span id="round">Question – / 10</span><span id="score">Score 0</span><span id="time">15s</span></div>
 <progress id="timer" max="15000" value="15000" aria-label="Time remaining"></progress>
 <div class="signal-panel"><div class="signal-bars" aria-hidden="true"></div><p id="status" role="status">Turn up your sound and press start.</p></div>
 <div id="answers" class="grid" aria-label="Answer choices"></div>
 <div class="controls">
 <button id="start">Start challenge</button><button id="replay" hidden>Replay clip</button>
-<button id="hint" hidden>Show clue</button><button id="next" hidden>Next round</button>
-<button id="retry" hidden>Try again</button><button id="swap" hidden>Different tune</button><button id="reset" hidden>New game</button>
+<button id="hint" hidden>Show clue</button><button id="next" hidden>Next question</button>
+<button id="retry" hidden>Try again</button><button id="swap" hidden>Different tune</button><button id="quit" hidden>Quit</button>
 </div>
 </section>
 <aside class="samples-panel" aria-label="Results"><h2>Track list</h2>
@@ -47,5 +47,7 @@
 </section>
 <noscript>Enable JavaScript to play.</noscript>
 </main>
+<!-- The Pages build supplies the shared header. Its mobile drawer is bound here. -->
+<script defer src="/js/ccg-global.js"></script>
 </body>
 </html>
