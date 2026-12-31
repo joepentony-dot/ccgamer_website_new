@@ -1,3 +1,57 @@
+## 31 December 2026 · R517 combined Solo ammunition and torch checkpoint
+
+Reconciled the six-commit Solo ammunition line 767b79084718ea6a5a71086586fcaeec0413f4f5 with the detached fog line 1e4ea5deabfd2fdf81e04e2aa32d01ccdd89c5cc on accepted main 26726f1845769198498ebaa1c1bbe84a6a6cc587. Main has no Dungeon source changes since the R516 common ancestor 3c670dd9c6. Preserve the complete newer ammunition budget and sanctuary owner, all three fog runtime owners, both fog and merged ammunition fixtures. Source-executed isolated V8 compatibility harness with adapted Node assert/vm/fs interfaces: combined ammo 2,149 assertions, 45 generated worlds, 763 packs, 18 reserves; torch fixture 36 assertions, six lit frames with zero repeated door lookups, unlit reference unchanged, all geometry/alpha comparisons passed. Exact 13 source blob identities fetched. This is not native Node VM, browser frame-time, physical play or production qualification. Detached integration only; no branch movement, review, cache reservation, release or access change. Native fixture execution, real floor descent and torch frame-time remain outstanding. R517 release requires separate authority. £0.
+
+## 31 December 2026 · R517 large-room light lookup reduction
+
+On detached 1016bd9c1d, actual world/AI/core/fog and crypt-wrapper source was compared in isolated V8 across seven changed frames. Defer room scans until a light or live follower is within its radius; defer the player-room lookup until a follower ray reaches the tile. Identical fog rectangles/alpha and door-index counts in all seven cases. Room lookups (old → new): mixed lights 3890→860; ordinary enemies, distant lights 3627→0; follower enters range 3840→604; follower dies, torch off 3627→0; crypt unlit 4278→1209; crypt lit 3720→1767; light moves into range 3711→666. Added a native Node fixture for distant lights, 64 ordinary enemies, follower entry/death/return and torch expiry. Native Node/browser/physical frame-time and gameplay not run here. The separate R517 ammo branch 767b79084718ea6a5a71086586fcaeec0413f4f5 has a 45-world census and diverges from this torch checkpoint: preserve both the branch's ammo budget and generated tests and the detached actual damage tests when reconciling. No branch movement, review, cache reservation, release or access change. £0.
+
+## 30 December 2026 · R517 crypt light integration
+
+The existing crypt-brazier permanent-light wrapper discarded the optional blocker index, even outside a crypt trial. The actual wrapper fixture reproduced 178 residual door lookups on the prior torch candidate. Forward the index to the original permanent-light owner while retaining the crypt lit/unlit override. The expanded native Node fixture passed seven matching fog frames, including crypt unlit and lit states, with zero repeated door lookups in all lit-torch cases and unchanged unlit behavior. Existing R297 crypt darkness/brazier fixture passed 92 assertions; changed script parsed. Source-only performance evidence, no physical frame-time or live claim. Public access closed and R517 authority/qualification holds unchanged. £0.
+
+## 30 December 2026 · R517 lit fog ray indexing
+
+The large-room torch fixture exposed thousands of repeated door-array lookups in drawFog even after the R514 exploration optimization. Pass the existing explorationBlockers index through visibleTo and the permanent/follower light rays, snapshot only one synchronous lit fog pass, and reuse the target room lookup within each permanent-light test. No persistent state or changes to gameplay visibility, fog shading, lighting art, unlit ray behavior or collision. Native Node compared actual original core/render functions with the revised source across five frames: changed door open/locked state, broken/replaced blocking decor, follower and player movement, torch on/off. Exact fog rectangles/alpha matched, enabled frames had 6,474/6,998/4,136/3,155 door lookups reduced to zero; unlit retained 568. The new canonical indexed-vs-direct fixture passed; both scripts parsed. These are instrumented source results, not device frame-time or live visual acceptance. Keep R517 closed and release/authority holds. £0.
+
+## 30 December 2026 · R517 actual damage integration qualification
+
+Extended the isolated Node fixture to execute the genuine game-local-runtime.js damageEnemy owner before installing the ammo wrappers. Two new cases cover armour-only and nonlethal hits, ordinary lethal damage and a recursive lethal trap hit during knockback, then repeated damage to the dead enemy. Both paths bank exactly one kill and 120 legacy score, produce exactly one ten-round ammo drop and emit no warnings. Native Node tests/v10-42-r517-solo-ammo.mjs passed on the extended fixture. Combat dependencies are isolated; this is not rendered or device gameplay. Test and checkpoints only, no runtime or main changes. Retain R517 release and physical acceptance holds; £0.
+
+## 30 December 2026 · R517 integration after mobile SCORE deployment
+
+Detached reconciliation of the five-path R517 ammo development delta from 3e486ad815bfc2f365e1e0ce70ab570c2dfc3815 onto actual merged and deployed SCORE main ae7269fcf60a30063612006a413840eaea47a956. No Dungeon runtime changed on main since R516; preserve all three R517 source/test blobs and both continuation histories. Prior isolated fixture results are retained, not rerun; rendered gameplay, mobile, release metadata/cache, hosted qualification, both reviews and specific guarded release authority remain outstanding. Public access stays closed; no branch or production change. £0.
+
+## 30 December 2026 · R517 level-up drops and floor collection
+
+A defeat can open the skill picker before the damage call returns. Reproduced a missing drop with the real upgrade queue in a synthetic Solo encounter. Honour a hit begun during gameplay in the same run and host when it opens that menu. Ignore attacks started in the picker and avoid dropping in a replaced host, run or paused state. Test the real floor collection path with 0, 1, 2, 3, 6 and 10 rounds free. The installed ten-round pack remains on the floor below three free spaces.
+
+From arcade/lost-sizzler, node tests/v10-42-r517-solo-ammo.mjs and node tests/v10-41-sanctuary-progression.mjs passed. These are isolated fixtures. All existing R517 release holds remain in place.
+
+## 30 December 2026 · R517 solo pickup follow-up
+
+Reproduced a drop on the memory activator and a second case on the entrance. Use the shared puzzle and chest reservation helper for the five-cell drop search. Keep the entrance, exit and scout clear. The direct item handler reported ten rounds even when only two fit. The floor pickup guard allows partial collection from three free spaces, so 117 of 120 is a gameplay example. Show the actual increase, including one round or full capacity. Preserve pickup rewards and ordinary Scavenger arithmetic.
+
+On 39daff8711 with this change, node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs passed from arcade/lost-sizzler. These are local fixtures and contracts. Rendered gameplay, mobile, release metadata, cache, reviews and separate authorisation remain outstanding. Public access stays closed.
+
+## 30 December 2026 · R517 development · Solo enemy ammunition
+
+Start from deployed R516 #3512 (3c670dd9c6). The active local runtime has playMode and no net binding. A simulated lethal hit raised a caught ReferenceError and lost the drop. Check the current solo mode, exclude special modes, remote play and passive characters, and use the existing loot rules for the enemy tile and its four neighbours within the room. Skip a blocked drop. Honour the installed R24 ten rounds immediately and preserve the five-round legacy fallback. Keep enemy and objective amounts fixed in either budget wrapper order while retaining normal Scavenger bonuses.
+
+Passed node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs from arcade/lost-sizzler. Simulated transitions and pickups only. Still require rendered gameplay, portal descent and mobile checks, release metadata and cache coordination, hosted checks, reviews and specific release authority. Keep access closed and #3360 frozen. No distribution or deployment.
+
+## 30 December 2026 · R517 generated ammunition census
+
+On a59bdb7b38, added the missing generated-world qualification to the existing R517 fixture. Actual config, world, progression, systems, loot-owner and ammunition source executed in an isolated V8 harness across 45 generated worlds (three seeds on each of 15 floors): 763 packs including 18 objective reserves, zero duplicate cells, unsafe cells, disconnected topological placements or accuracy-budget deficits. The reachability check permits doors to open; it is not a proof of live hazard traversal, the complete decorated runtime, physical-device play or unassisted descent. The native Node fixture and hosted gameplay checks remain outstanding. No product, release, cache, public access or expenditure change.
+
+## 30 December 2026 · R517 safe objective reserve fallback
+
+On f02ee2092b2 the final ammunition reserve could be omitted when both preferred objective room references had no valid cell, even if a normal room still had free ground. Preserve the preferred search, then reuse the ordinary campaign-room placement owner and existing hazard/occupancy footprint only if it fails. An isolated V8 harness executed the actual budget, world, systems and loot-owner source: the prior blocked case had meetsAccuracyBudget=false; revised case placed a distinct reserve in the normal room and met its budget. The available objective cell and no-safe-cell/optional-only cases remained identical. Added three corresponding scenarios to the native R517 fixture; new block and runtime parsed. Native Node, generated-floor reachability, gameplay and hosted qualification not run in this pass. No release, cache or access change. £0.
+
+## 30 December 2026 · R517 generated ammunition placement
+
+The legacy floor budget's placement filter could add both an ordinary pack and an objective reserve on memory controls, inactive reward chests, quest NPCs, shrines, switches, vortex cells, a boulder path, entrance or exit. Reuse the current loot and puzzle reservation owners for newly generated placements, computing the footprint once per budget. Preserve quantities, room distribution, existing pack selection and compatibility fallback. A source-executed isolated JS harness using the actual world, systems and placement functions reproduced 22 of 24 old cases; all 24 passed with the repair. Added these cases to the R517 Node fixture; native Node/hosted browser qualification of this commit remains outstanding. No deployment or access changes. £0.
+
 ## 30 December 2026 · R516 and Music Challenge
 
 R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.

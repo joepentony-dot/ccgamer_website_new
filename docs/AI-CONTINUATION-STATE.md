@@ -1,3 +1,53 @@
+## 31 December 2026 · R517 combined Solo ammunition and torch checkpoint
+
+Reconciled the six-commit Solo ammunition line 767b79084718ea6a5a71086586fcaeec0413f4f5 with the detached fog line 1e4ea5deabfd2fdf81e04e2aa32d01ccdd89c5cc on accepted main 26726f1845769198498ebaa1c1bbe84a6a6cc587. Main has no Dungeon source changes since the R516 common ancestor 3c670dd9c6. Preserve the complete newer ammunition budget and sanctuary owner, all three fog runtime owners, both fog and merged ammunition fixtures. Source-executed isolated V8 compatibility harness with adapted Node assert/vm/fs interfaces: combined ammo 2,149 assertions, 45 generated worlds, 763 packs, 18 reserves; torch fixture 36 assertions, six lit frames with zero repeated door lookups, unlit reference unchanged, all geometry/alpha comparisons passed. Exact 13 source blob identities fetched. This is not native Node VM, browser frame-time, physical play or production qualification. Detached integration only; no branch movement, review, cache reservation, release or access change. Native fixture execution, real floor descent and torch frame-time remain outstanding. R517 release requires separate authority. £0.
+
+## 31 December 2026 · R517 large-room light lookup reduction
+
+On detached 1016bd9c1d, actual world/AI/core/fog and crypt-wrapper source was compared in isolated V8 across seven changed frames. Defer room scans until a light or live follower is within its radius; defer the player-room lookup until a follower ray reaches the tile. Identical fog rectangles/alpha and door-index counts in all seven cases. Room lookups (old → new): mixed lights 3890→860; ordinary enemies, distant lights 3627→0; follower enters range 3840→604; follower dies, torch off 3627→0; crypt unlit 4278→1209; crypt lit 3720→1767; light moves into range 3711→666. Added a native Node fixture for distant lights, 64 ordinary enemies, follower entry/death/return and torch expiry. Native Node/browser/physical frame-time and gameplay not run here. The separate R517 ammo branch 767b79084718ea6a5a71086586fcaeec0413f4f5 has a 45-world census and diverges from this torch checkpoint: preserve both the branch's ammo budget and generated tests and the detached actual damage tests when reconciling. No branch movement, review, cache reservation, release or access change. £0.
+
+## 30 December 2026 · R517 crypt light integration
+
+The existing crypt-brazier permanent-light wrapper discarded the optional blocker index, even outside a crypt trial. The actual wrapper fixture reproduced 178 residual door lookups on the prior torch candidate. Forward the index to the original permanent-light owner while retaining the crypt lit/unlit override. The expanded native Node fixture passed seven matching fog frames, including crypt unlit and lit states, with zero repeated door lookups in all lit-torch cases and unchanged unlit behavior. Existing R297 crypt darkness/brazier fixture passed 92 assertions; changed script parsed. Source-only performance evidence, no physical frame-time or live claim. Public access closed and R517 authority/qualification holds unchanged. £0.
+
+## 30 December 2026 · R517 lit fog ray indexing
+
+The large-room torch fixture exposed thousands of repeated door-array lookups in drawFog even after the R514 exploration optimization. Pass the existing explorationBlockers index through visibleTo and the permanent/follower light rays, snapshot only one synchronous lit fog pass, and reuse the target room lookup within each permanent-light test. No persistent state or changes to gameplay visibility, fog shading, lighting art, unlit ray behavior or collision. Native Node compared actual original core/render functions with the revised source across five frames: changed door open/locked state, broken/replaced blocking decor, follower and player movement, torch on/off. Exact fog rectangles/alpha matched, enabled frames had 6,474/6,998/4,136/3,155 door lookups reduced to zero; unlit retained 568. The new canonical indexed-vs-direct fixture passed; both scripts parsed. These are instrumented source results, not device frame-time or live visual acceptance. Keep R517 closed and release/authority holds. £0.
+
+## 30 December 2026 · R517 actual damage integration qualification
+
+Extended the isolated Node fixture to execute the genuine game-local-runtime.js damageEnemy owner before installing the ammo wrappers. Two new cases cover armour-only and nonlethal hits, ordinary lethal damage and a recursive lethal trap hit during knockback, then repeated damage to the dead enemy. Both paths bank exactly one kill and 120 legacy score, produce exactly one ten-round ammo drop and emit no warnings. Native Node tests/v10-42-r517-solo-ammo.mjs passed on the extended fixture. Combat dependencies are isolated; this is not rendered or device gameplay. Test and checkpoints only, no runtime or main changes. Retain R517 release and physical acceptance holds; £0.
+
+## 30 December 2026 · R517 integration after mobile SCORE deployment
+
+Detached reconciliation of the five-path R517 ammo development delta from 3e486ad815bfc2f365e1e0ce70ab570c2dfc3815 onto actual merged and deployed SCORE main ae7269fcf60a30063612006a413840eaea47a956. No Dungeon runtime changed on main since R516; preserve all three R517 source/test blobs and both continuation histories. Prior isolated fixture results are retained, not rerun; rendered gameplay, mobile, release metadata/cache, hosted qualification, both reviews and specific guarded release authority remain outstanding. Public access stays closed; no branch or production change. £0.
+
+## 30 December 2026 · R517 level-up drops
+
+Keep the Solo ammo drop when the same kill opens an upgrade. Confirmed the minimum pickup rule in the floor collection fixture. See docs/ai-work/dungeon-carnage-runtime.md. Development only.
+
+## 30 December 2026 · R517 solo pickup follow-up
+
+Keep enemy ammunition clear of puzzle controls, reward chests and the entrance. Report only rounds that fit. See docs/ai-work/dungeon-carnage-runtime.md. Development only.
+
+## 30 December 2026 · R517 development · Solo enemy ammunition
+
+Start from deployed R516 #3512 (3c670dd9c6). The active local runtime has playMode and no net binding. A simulated lethal hit raised a caught ReferenceError and lost the drop. Check the current solo mode, exclude special modes, remote play and passive characters, and use the existing loot rules for the enemy tile and its four neighbours within the room. Skip a blocked drop. Honour the installed R24 ten rounds immediately and preserve the five-round legacy fallback. Keep enemy and objective amounts fixed in either budget wrapper order while retaining normal Scavenger bonuses.
+
+Passed node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs from arcade/lost-sizzler. Simulated transitions and pickups only. Still require rendered gameplay, portal descent and mobile checks, release metadata and cache coordination, hosted checks, reviews and specific release authority. Keep access closed and #3360 frozen. No distribution or deployment.
+
+## 30 December 2026 · R517 generated ammunition census
+
+Added 45-world actual-source placement and budget coverage to the existing Solo ammo fixture: 763 packs including 18 reserves, zero unsafe/duplicate/disconnected topological placements or budget deficits. Isolated V8, not native Node or hosted gameplay. See docs/ai-work/dungeon-carnage-runtime.md. No release.
+
+## 30 December 2026 · R517 objective reserve fallback
+
+Preserve f02ee2092b2 placement guards. If the objective rooms are full, use a free ordinary campaign room under the same footprint, never an optional or dedicated hazard room. Three isolated source-executed comparisons covered blocked, preferred and no-safe cases; native fixture and gameplay qualification remain outstanding. See docs/ai-work/dungeon-carnage-runtime.md. No release.
+
+## 30 December 2026 · R517 generated ammo safety
+
+Guard ordinary and final-objective generated ammunition against puzzle, hazard, NPC and doorway/portal conflicts using the existing placement owners. See docs/ai-work/dungeon-carnage-runtime.md. Source-executed checks only; development, not a release.
+
 ## 30 December 2026 · Music Challenge #3516 first in release order
 
 Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
