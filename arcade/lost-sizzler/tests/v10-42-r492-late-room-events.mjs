@@ -397,12 +397,15 @@ function verifyQuartermasterReserve(src,pickupSrc,assert){
  s=fixture(13,()=>{},.88);assert.deepEqual(s.messages,["EMBER RESURGENCE"]);
  s=fixture(13,s=>s.players[0].armor=8,.97);assert.deepEqual(s.messages,["ARMOURER'S ECHO"]);
  s=fixture(13,()=>{},.6);assert.deepEqual(s.messages,["SUPPLY SIGNAL DETECTED"]);
- const pickStart=pickupSrc.indexOf("function resourcePickupBlock("),pickEnd=pickupSrc.indexOf("\n",pickStart);
+ const pickStart=pickupSrc.indexOf("function resourcePickupBlock("),pickEnd=pickupSrc.indexOf("\nfunction reserveAmmoCollection(",pickStart);
  assert.ok(pickStart>=0&&pickEnd>pickStart);
  const pickupBlock=new Function("C","host",pickupSrc.slice(pickStart,pickEnd)+";return resourcePickupBlock;")({player:{maxMana:100}},{});
  s=fixture();
  assert.equal(pickupBlock(s.host.items[0],s.players[0]),null);
  assert.equal(pickupBlock(s.host.items[0],{mana:100,maxMana:100}).title,"AMMO FULL");
+ const reserve={kind:"ammo",v130ReserveAmmo:true,ammoRounds:481};
+ assert.equal(pickupBlock(reserve,{mana:91,maxMana:120}).title,"SAVE THE AMMO");
+ assert.equal(pickupBlock(reserve,{mana:90,maxMana:120}),null);
 }
 verifyQuartermasterReserve(source,pickupSource,assert);
 console.log("Quartermaster's Reserve: late-floor ammo fallback, one issuance, existing event priority and pickup eligibility PASS");

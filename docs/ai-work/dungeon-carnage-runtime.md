@@ -1,3 +1,7 @@
+## 31 December 2026 · R517 Quartermaster regression repair
+
+On #3522 at 268a0af81c job 163831518598 stopped at v10-42-r492-late-room-events.mjs:402. Reproduced the same SyntaxError on d4e4c8405b with Node 24. The extractor took only the first line of the expanded resourcePickupBlock. End at reserveAmmoCollection instead. Keep every existing assertion and check the 29/30-round boundary of a 481-round reserve with 120 capacity. Node tests/v10-42-r492-late-room-events.mjs passed after repair. Requalify the combined revision and review before protected release. Closed gate, £0.
+
 ## 31 December 2026 · Dungeon Carnage R517 combined candidate #3522
 
 Joe authorised both reviews and protected merge once cleared at £0, followed by the content audit and gameplay variety work. Preserve the closed gate, no itch build. Built on #3522 at 268a0af81c, retaining the oversized reserve fix, floor-seeded census, mobile Solo check and 20261231r517 identity. Integrated 3cd3add6da's lit fog index, deferred room scans, pending collection retry and actual-damage/recursive defeat cases. Added portrait storage recovery to the existing Stay → EXIT → Descend check. Landscape retains unreadable storage through descent.
