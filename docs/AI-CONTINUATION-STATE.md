@@ -1,3 +1,7 @@
+## 31 December 2026 · Announcement unsubscribe confirmation on draft #3462
+
+Integrated the duplicate-token repair in f38faa9ad2 with 26726f1845, preserving the Music Challenge release and both histories. Reject and remove misplaced tokens, including a query stop alongside a valid mailing-list token or a fragment t alongside an announcement token. Keep ordinary tracking parameters and anchors usable. Confirm before changing either list. Cache v383 is provisional for draft qualification only. Keep #3509 first and reallocate the worker and matching disk assertion against accepted main before any release. Retain independent review of compatibility thread 5097390882, dispatch pause and all private recovery and approval requirements. No installation, activation or mail.
+
 ## 31 December 2026 · Ambiguous unsubscribe links on #3462
 
 Isolated follow-up to bf9de1111b. With two stop parameters the opt-out screen enabled the button for the first token. Require exactly one stop, token or t value across the supported channels, clear the address even for empty or conflicting parameters and preserve explicit confirmation. The page requests the revised module. No provider, preference, schema, account or dispatch operations. Keep the draft, outstanding compatibility thread 5097390882 and independent review gates. Reconcile the code cache and disk assertion against actual accepted main before final qualification.
@@ -29,6 +33,14 @@ On #3462 edb6ae7c37, announcement qualification 52736521071 passed. Member signu
 ## 30 December 2026 · Announcement preflight
 
 #3462 adds a read-only opt-out catalog check and disposable PostgreSQL contract tests. Both production preflights report BEFORE. No migration, provider call or deployment. See docs/ai-work/announcement-release-preflight-20261227.md.
+
+## 30 December 2026 · Music Challenge #3516 first in release order
+
+Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
+
+## 30 December 2026 · Music Challenge early media termination
+
+On #3516 c01ae28fca41cdab7640d9ed5b678758e03525a9, reproduced two loading dead ends using a synthetic Audio mock: ended or clip-boundary notification before the play promise settles left the turn stopped without a failure callback. Treat premature completion as unavailable (existing bounded replacement/retry path), reject an already-ended media element even if the event is queued, and keep normal clip completion and stale Quit events silent. Two new regressions failed before the correction; the final five new cases plus the two existing affected player/Creatures cases passed in native Node 24.24.0 (7/7). Existing stream regression file extended; no protected audio fetched or played, no media/catalogue/rights changes. Detached only; preserve #3516's current branch/reviews/healthy checks, integrate at the next necessary fresh-main qualification and use fresh paired cache, hosted browser, reviews and authorised release order. £0.
 
 ## 30 December 2026 · Mobile SCORE follow-up
 
@@ -3973,3 +3985,7 @@ Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflow
 ## 30 December 2026 · Music Challenge #3460 on R515
 
 Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.
+
+## 30 December 2026 · Music Challenge follow-up
+
+On e6e6cd6268 after #3460, prepare mobile drawer repair, external Quiz pack, ten questions and Quit, Creatures 15–23s and the reviewed existing website catalogue. 669 game candidates, 510 with composers. Audio availability is separate. Local 95 Node tests, generator check and Chromium navigation and gameplay passed. Owner authorised review and release once cleared at £0. Coordinate paired code cache, hosted audio check and both reviews before merge. See [Music Challenge](ai-work/music-challenge.md).

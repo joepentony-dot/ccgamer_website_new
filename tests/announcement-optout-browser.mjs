@@ -22,6 +22,13 @@ const cases = [
   ['?token=legacy#stop='+token, null, null, false],
   ['?token=old&t=other', null, null, false],
   ['?token=legacy#stop=', null, null, false],
+  ['?stop='+token+'&token=legacy', null, null, false],
+  ['#stop='+token+'&t=old', null, null, false],
+  ['?stop='+token, null, null, false],
+  ['#token=old', null, null, false],
+  ['?t=old#token=other', null, null, false],
+  ['?source=quiz#stop='+token, 'ccg_stop_announcements', token, true],
+  ['?t=old#footer', 'unsubscribe_by_token', 'old', true],
   ['', null, null, false],
   ['#stop='+token, 'ccg_stop_announcements', token, false],
 ];
@@ -54,7 +61,7 @@ const server = createServer((req,res)=>{
         }
         frame.remove();
       }
-      document.title='Passed nine opt-out cases';
+      document.title='Passed sixteen opt-out cases';
     })().catch(e=>{document.title='Failed '+e.message;});`);
   }else if(path==='/js/ccg-supabase-client.js'){
     res.setHeader('Content-Type','text/javascript');
@@ -75,8 +82,8 @@ try{
         '--user-data-dir='+profile,'--window-size='+width+',800','--virtual-time-budget=10000','--dump-dom',
         'http://127.0.0.1:'+server.address().port+'/test.html'
       ],{timeout:30000});
-      assert.match(stdout,/<title>Passed nine opt-out cases<\/title>/);
-      console.log('PASS nine announcement opt-out cases at width '+width);
+      assert.match(stdout,/<title>Passed sixteen opt-out cases<\/title>/);
+      console.log('PASS sixteen announcement opt-out cases at width '+width);
     }finally{await rm(profile,{recursive:true,force:true,maxRetries:3});}
   }
 }finally{server.close();}

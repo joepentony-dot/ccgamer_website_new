@@ -7,9 +7,10 @@ const query = new URLSearchParams(location.search);
 const announcement = fragment.has('stop');
 // Never let parameter order decide which recipient or list to change.
 const tokens = [...fragment.getAll('stop'), ...query.getAll('token'), ...query.getAll('t')];
-const token = tokens.length === 1 ? tokens[0] : null;
+const misplaced = query.has('stop') || fragment.has('token') || fragment.has('t');
+const token = !misplaced && tokens.length === 1 ? tokens[0] : null;
 const invalid = 'This link is invalid or has already been used. You can also change notifications in Account Settings.';
-if (tokens.length) history.replaceState(null, '', location.pathname);
+if (tokens.length || misplaced) history.replaceState(null, '', location.pathname);
 
 if (!token || (announcement && !/^[0-9a-f]{64}$/.test(token))) {
   setMessage(message, invalid, 'error');
