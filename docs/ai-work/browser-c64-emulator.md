@@ -1,3 +1,31 @@
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
+In a local fixture with the repository dependencies verified against main, node --check js/ccg-c64/app.js passed. node --test tests/arena-supabase-result-cache.test.mjs tests/desktop-artwork-production-bootstrap.test.mjs passed 41 cases including stale guest tabs and cache eviction through v382. The local disk release pins case in tests/high-score-arena-owner-d64-boot.test.mjs passed. The earlier gameplay evidence applies to local runs only.
+
+## 30 December 2026 · Button release #3509 integration
+
+Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
+
+## 30 December 2026 · #3509 Arena reset fixture repair
+
+07:23 GMT. On 8500a94b1a the transport-and-overlay job 163086145086 reported an unbound activeTouchProfile in the isolated reset fixture. The complete node tests/high-score-arena-auto-mount.test.mjs command reproduced exit 1 even though the 11 imported disk tests passed. Running the same command with the updated fixture exited 0. An active Dropzone profile must release inputs before resetting, a stopped machine must do neither, and the original Aztec remount and isolation assertions remain. No production runtime changes in the repair.
+
+Preserve R515 main 225dce067416a610161b1cc9bbf7b4a4c24907f4 and the R516 then #3507 priority. The unmerged reference 2875f472baa9e1a0c70c434f7a286916b50b511b on fa1a74c156e8115f3f69964e079146ac11916dfc rehearses ten runtime and test files against guest prompts. Keep this separate reset fixture fix and both checkpoints when reconciling with actual deployed main. Recheck the worker version. Local integration tests passed 60 Node and 15 Chromium guest layouts. Never deploy the reference tree. Joe authorised standard review refreshes and protected merges for all verified custom-button releases at £0. Follow #3509 with #3510 then #3511, each on the preceding deployed main.
+
+## 30 December 2026 · C64 game-specific touch buttons
+
+06:41 GMT. Branch feature/c64-mobile-game-buttons-20261230 on 9b49536ea40e6ea0013f5cd5992257d98a06711f. Owner authorised merge and both standard reviews at £0. The emulator app selects a profile only when the library ID matches the running session. The existing joystick retains FIRE. Dropzone uses Space for BOMB and C for CLOAK per the supplied instructions. Commando uses Space for GRENADE (https://www.lemon64.com/doc/commando/148). Both replace JUMP. Add one or two verified direct keys per exact game ID. Avoid title or filename inference.
+
+Local Chromium 158 ran both original library CRTs with the hosted firmware from the same revision, using local file responses. With the frame loop stepped locally, Dropzone spent one bomb (3 to 2), toggled the player dim and back, and Commando threw one grenade (5 to 4). The separate touch check with the Dropzone Arena mounted passed steering plus FIRE plus either key, key release, cancellation, physical key overlap, keyboard and SCORE open/close and exit in simulated phone use. No live backend. Fixed wide landscape header and help interference and a 568px GRENADE label overflow. All 18 title/size combinations from 320×568 to 915×412 passed bounds, hit, overlap and minimum 44px action checks.
+
+Passed node --check on app.js, coi-bootstrap.js and the changed rendered test, node --test on ccg-c64-mobile-layout, ccg-c64-eight-way-dpad and ccg-c64-keyboard-warp, the local disk release pins case of high-score-arena-owner-d64-boot, and git diff --check. The full hosted ChromeDriver suite, physical handset and production were not exercised. The expanded Node checks passed 65/65 for input, vault, bootstrap and cache handling plus all 11 owner disk cases. Before release reconcile the app, bootstrap, HTML, provisional v379 and version assertions with #3507, #3508 and fresh main. Preserve existing reviews, approval and release checks.
+
 ## 30 December 2026 · Mobile SCORE follow-up
 
 Keep the pending update notice off the mobile C64 playbar until exit. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.

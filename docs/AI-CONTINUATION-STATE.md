@@ -1,3 +1,21 @@
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
+## 30 December 2026 · Button release #3509 integration
+
+Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+## 30 December 2026 · C64 reset fixture
+
+#3509 includes the R515 main checkpoint and repairs the isolated Arena reset fixture. Keep the R516 and #3507 release priority. See docs/ai-work/browser-c64-emulator.md. Joe authorised protected release of verified custom buttons at £0.
+
+## 30 December 2026 · C64 game-specific touch buttons
+
+Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.
+
 ## 30 December 2026 · Music Challenge #3516 first in release order
 
 Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
