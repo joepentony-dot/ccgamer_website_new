@@ -144,9 +144,23 @@ export function renderHub(doc,data,{clock=Date.now}={}){
  renderSessions.set(doc,()=>{stop();doc.removeEventListener?.('visibilitychange',refresh);select.onchange=null;visibleDeadlines=[];});
  select.onchange=draw;draw();
  podium.replaceChildren();podium.hidden=x.podium===null;
- if(x.podium){const grid=el(doc,'div','showdown-podium-grid');for(const [key,title] of [['champion','Champion'],['runnerUp','Runner-up'],['third','Third place'],['fourth','Fourth place']]){
-  const box=el(doc,'div','showdown-place');box.append(el(doc,'strong','',title),el(doc,'span','',x.podium[key]));grid.append(box);
- }podium.append(el(doc,'h3','','Final standings'),grid);}
+ if(x.podium){
+  // The same title can compete on both systems. Use the validated deciding
+  // match and winner flag, never a lookup by title or a tournament-wide sum.
+  const grid=el(doc,'div','showdown-podium-grid');
+  const final=x.groups.at(-2).cards[0],playoff=x.groups.at(-1).cards[0];
+  for(const [title,match,won] of [
+   ['Champion',final,true],['Runner-up',final,false],
+   ['Third place',playoff,true],['Fourth place',playoff,false]
+  ]){
+   const slot=match.slots.find(s=>s.winner===won);
+   const detail=[slot.system,match===final?'Final':'Playoff',slot.votes+(slot.votes===1?' vote':' votes')].join(' · ');
+   const box=el(doc,'div','showdown-place');
+   box.append(el(doc,'strong','',title),el(doc,'span','',slot.title),el(doc,'small','showdown-place-detail',detail));
+   grid.append(box);
+  }
+  podium.append(el(doc,'h3','','Final standings'),grid);
+ }
  status.hidden=true;section.hidden=false;
 }
 if(typeof document!=='undefined'){

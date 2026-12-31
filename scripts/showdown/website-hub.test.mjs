@@ -187,3 +187,31 @@ test('published result summary distinguishes winners and ties without showing un
  t.slots.forEach(s=>s.votes=5);renderHub(doc,tie);assert.deepEqual(summaries(),['Tie · 10 votes cast']);
  renderHub(doc,{schemaVersion:1,status:'inactive'});assert.deepEqual(summaries(),[]);
 });
+
+test('standings identify same-title platforms and the votes in each medal match',()=>{
+ const f=fixture(),dto=f.snapshot(f.releases);
+ // Both finals feature the same game on two systems. B wins the final but
+ // A wins the playoff, so neither title matching nor a fixed slot order works.
+ for(const g of dto.groups)for(const card of g.cards)for(const slot of card.slots){
+  slot.system=Number(slot.title.slice(5))<8?'C64':'AMIGA';
+  slot.title='Twin Stars';
+ }
+ for(const key of Object.keys(dto.podium))dto.podium[key]='Twin Stars';
+ const [a,b]=get(dto,'R4M1').slots;
+ Object.assign(a,{winner:false,votes:1});Object.assign(b,{winner:true,votes:7});
+ const [c,d]=get(dto,'THIRD').slots;c.votes=5;d.votes=0;
+ class Node{constructor(){this.children=[];}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}}
+ const nodes=new Map(),doc={createElement:()=>new Node(),getElementById(id){if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);}};
+ const podium=doc.getElementById('showdown-podium');
+ const original=structuredClone(dto);
+ renderHub(doc,dto);
+ assert.deepEqual(podium.children[1].children.map(box=>box.children.map(n=>n.textContent)),[
+  ['Champion','Twin Stars','AMIGA · Final · 7 votes'],
+  ['Runner-up','Twin Stars','C64 · Final · 1 vote'],
+  ['Third place','Twin Stars','C64 · Playoff · 5 votes'],
+  ['Fourth place','Twin Stars','AMIGA · Playoff · 0 votes']
+ ]);
+ assert.deepEqual(dto,original);
+ renderHub(doc,f.snapshot(f.releases.slice(0,-1)));
+ assert.equal(podium.hidden,true);assert.deepEqual(podium.children,[]);
+});
