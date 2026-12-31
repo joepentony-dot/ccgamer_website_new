@@ -138,11 +138,12 @@ def check_soundtrack(browser):
     host = "www.cheekycommodoregamer.co.uk"
     r2 = "pub-2f6ac7261f6347f59524930d84e71a92.r2.dev"
     by_path = {"/" + t["slug"] + ".mp3": t for t in tracks}
-    live = os.getenv("GITHUB_REF") == "refs/pull/3460/merge"
+    live = (os.getenv("GITHUB_HEAD_REF") == "fix/music-challenge-catalogue-20261230" and
+            os.getenv("GITHUB_EVENT_NAME") == "pull_request")
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setparams((1, 2, 16000, 0, "NONE", ""))
-        w.writeframes(bytes(32000))
+        w.writeframes(bytes(32000 * 26))
     for width in [390, 1280]:
         page = browser.new_page(viewport={"width": width, "height": 850})
         errors, unexpected, media, machines = [], [], [], set()
@@ -152,6 +153,10 @@ def check_soundtrack(browser):
             path = url.path
             if url.scheme == "https" and route.request.method == "GET":
                 if url.netloc == host:
+                    if path == "/js/ccg-global.js":
+                        # Exercise this separately with the actual generated header.
+                        route.abort()
+                        return
                     if path == "/js/ccg-game-music-player.js":
                         file = ROOT.parent / "js" / "ccg-game-music-player.js"
                     elif path.startswith(PREFIX) and (path[len(PREFIX):] or "index.html") in {
@@ -168,10 +173,14 @@ def check_soundtrack(browser):
                     media.append(by_path[path])
                     if width == 390 and live:
                         route.continue_()
-                    elif width == 1280 and len(media) == 1:
+                    elif width == 1280 and len(media) <= 4:
                         route.abort()
                     else:
-                        route.fulfill(status=200, body=buf.getvalue(), content_type="audio/wav")
+                        data = buf.getvalue()
+                        start = int(route.request.headers.get("range", "bytes=0-").split("=")[1].split("-")[0])
+                        route.fulfill(status=206, body=data[start:], content_type="audio/wav",
+                                      headers={"Accept-Ranges": "bytes",
+                                               "Content-Range": f"bytes {start}-{len(data)-1}/{len(data)}"})
                     return
             unexpected.append(route.request.url)
             route.abort()
@@ -181,15 +190,35 @@ def check_soundtrack(browser):
         assert not media
         if width == 1280:
             page.get_by_role("radio", name="C64 or Amiga?").check()
+        else:
+            # Reproduce a Creatures opening on the reviewed set. Record real
+            # playback positions without mocking HTMLMediaElement.play().
+            page.evaluate("""() => {
+                let n = 142;
+                Math.random = () => (n = Math.imul(1664525,n)+1013904223 >>> 0) / 4294967296;
+                const AudioClass = window.Audio;
+                window.Audio = class extends AudioClass {
+                    constructor() { super(); window.testAudio = this; }
+                };
+            }""")
         page.locator("#start").click()
         if width == 1280:
             expect(page.locator("#swap")).to_be_visible(timeout=10000)
             expect(page.locator("#time")).to_have_text("15s")
             page.locator("#swap").click()
         seen = set()
-        for n in range(5):
+        for n in range(10):
             expect(page.locator("#answers button")).to_have_count(4 if width == 390 else 2, timeout=10000)
             t = media[-1]
+            if width == 390 and n == 0:
+                assert t["slug"] == "creatures", t["slug"]
+                for attempt in range(2):
+                    if attempt:
+                        page.evaluate("window.lastAudio = testAudio")
+                        page.locator("#replay").click()
+                        page.wait_for_function("lastAudio !== testAudio")
+                    page.wait_for_function("!testAudio.paused && testAudio.currentTime >= 15 && testAudio.currentTime < 23")
+                    print("Creatures playback position", page.evaluate("testAudio.currentTime"), flush=True)
             assert t["slug"] not in seen
             seen.add(t["slug"])
             machines.add(t["system"])
@@ -201,11 +230,77 @@ def check_soundtrack(browser):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.locator("#next").click()
         assert machines == {"C64", "AMIGA"}
-        expect(page.locator("#status")).to_contain_text("5 out of 5")
+        expect(page.locator("#status")).to_contain_text("10 out of 10")
+        page.locator("#start").click()
+        expect(page.locator("#replay")).to_be_visible(timeout=10000)
+        page.locator("#quit").click()
+        expect(page.locator("#start")).to_be_visible()
+        expect(page.locator("#score")).to_have_text("Score 0")
+        expect(page.locator("#round")).to_have_text("Question – / 10")
+        expect(page.locator("#history li")).to_have_count(0)
+        expect(page.locator("#answers button")).to_have_count(0)
+        expect(page.locator(".signal-bars.on")).to_have_count(0)
         assert not errors and not unexpected, (errors, unexpected)
         assert not page.context.cookies()
         page.close()
-        print(f"{width}px soundtrack quiz, both platforms, five unique rounds PASS")
+        print(f"{width}px soundtrack quiz, both platforms, ten unique questions PASS")
+
+
+def check_quiz_navigation(browser):
+    """Use the actual Pages header, with only local navigation and quiz assets."""
+    import subprocess
+    staged = subprocess.check_output(["node", "-e", """
+      const shell=require('./scripts/normalize-public-header-shell.js');
+      const relativePath='music-challenge/index.html',root=process.cwd();
+      const html=require('node:fs').readFileSync(relativePath,'utf8');
+      process.stdout.write(shell.normaliseHtml(html,{root,relativePath,
+        masterHeaderMarkup:shell.extractMasterHeaderMarkup(root)}).html);
+    """])
+    host = "www.cheekycommodoregamer.co.uk"
+    allowed = {"/js/ccg-global.js", "/js/ccg-nav-core.js", "/js/ccg-nav-fit.js",
+               "/js/ccg-nav.js", "/js/ccg-game-music-player.js", "/js/quiz-engine.js",
+               "/quiz/js/quiz-packs-loader.js", "/quiz/quiz.html", "/quiz/quiz-data.json"}
+
+    def local(route):
+        url = urlsplit(route.request.url)
+        path = url.path
+        if url.netloc == host and route.request.method == "GET":
+            if path == PREFIX:
+                route.fulfill(body=staged, content_type="text/html")
+                return
+            if path in allowed or path.startswith(("/resources/css/", PREFIX)):
+                file = ROOT.parent / path.lstrip("/")
+                if file.is_file() and ROOT.parent in file.resolve().parents:
+                    route.fulfill(path=file, content_type=TYPES.get(file.suffix, "application/json"))
+                    return
+        route.abort()
+
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    page.route("**/*", local)
+    page.goto("https://" + host + "/quiz/quiz.html")
+    direct = page.locator('a[data-music-challenge-link]')
+    expect(direct).to_be_visible()
+    direct.tap()
+    expect(page).to_have_url("https://" + host + PREFIX)
+    expect(page.locator("#quiz")).to_be_visible()
+    page.locator('main a[href="/quiz/quiz.html"]').tap()
+    expect(page).to_have_url("https://" + host + "/quiz/quiz.html")
+    page.locator('[data-pack-external="music-challenge"]').tap()
+    page.locator("#quiz-start-btn").tap()
+    expect(page).to_have_url("https://" + host + PREFIX)
+    expect(page.locator("#quiz")).to_be_visible()
+    toggle = page.locator("[data-ccg-nav-toggle]")
+    drawer = page.locator("[data-ccg-nav-drawer]")
+    for w, h in [(390, 844), (844, 390), (320, 650)]:
+        page.set_viewport_size({"width": w, "height": h})
+        toggle.tap()
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(drawer.locator("a").first).to_be_visible()
+        drawer.locator("button[data-ccg-drawer-close]").tap()
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(drawer).to_have_attribute("aria-hidden", "true")
+    page.close()
+    print("Direct link, return to quizzes, Music Challenge pack and generated mobile navigation PASS")
 
 
 def main():
@@ -226,6 +321,7 @@ def main():
                     finally:
                         page.close()
                 check_locked_origin(browser)
+                check_quiz_navigation(browser)
                 check_soundtrack(browser)
             finally:
                 browser.close()

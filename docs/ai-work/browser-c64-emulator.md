@@ -1,3 +1,94 @@
+## 31 December 2026 · Single mobile controls release #3510
+
+The owner approved one combined release after R517 #3522. The 15, 18, 17 and 15 new defaults from #3510, #3511, #3514 and #3515 add 65 to the two deployed in #3509. Only #3510 should ship. The individual batch instructions below are historical. Keep the original drafts for reference. No changes to game media, accounts, score eligibility or desktop controls.
+
+Draft built on deployed bb35a11f72. The proposed public cache moves directly from v383 to v384. The app, bootstrap, stylesheet and preset module share the game actions v5 revision. Retain the Arena guest imports. Before release reconcile with the actual accepted R517 main and adjust the cache if needed. Require current checks and independent code and security reviews, then a protected squash, Pages, post-push and live verification. Reuse unchanged evidence. Only two presets are live at this checkpoint.
+
+The combined draft includes the per-game editor, 32 joystick port defaults, the Thrust keyboard and joystick regression, Spy Hunter SKIP and the published mode strip visibility and EXIT fixes. The 67 preset keys match the library or active replacement catalogue and every port override has a preset. All 67 default layouts passed editor validation. The game actions, eight-way pad and keyboard/warp Node suites passed 11 cases. The three targeted preset import, cache upgrade and local disk pin cases passed. The rendered mobile library test passed node --check. Prior layout evidence covers the same game controls in four phone viewports. This draft does not establish live gameplay for the 65 additional games.
+
+After release resume individual edition checks for the remaining manual candidates. Preserve any player-defined overrides.
+
+## 31 December 2026 · #3515 integration preparation
+
+This batch brings the total to 67 presets. Keep the Arena guest imports. The game-actions module shares v5 with its host. The local Node import and cache upgrade cases passed on the provisional v387 worker. A stale v4 game-actions.js import in a temporary copy correctly failed the v5 assertion. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+The 67 defaults include 57 without JUMP. Five use joystick UP for JUMP, four relabel the primary button and Skool Daze uses J. Twenty presets map Space and 39 use F1, F3, F5 or F7. Counts overlap. Spy Hunter now shows SKIP for Space. The focused mobile button label test in tests/ccg-c64-game-actions.test.mjs caught the old label and passed after the change. Keep saved custom layouts intact. Continue verifying individual editions outside these defaults.
+
+## 30 December 2026 · Spy Hunter, pinball and arcade controls
+
+Based on #3514 at 7800288e455359c1261fe618b8ba61fe7d9cac53. Joe authorised both GitHub reviews and refreshes plus protected release after verification at £0. Master Control coordinates R516, #3507 then #3509, #3510, #3511, #3514 and this batch in order. Do not merge into a parent feature branch. Reconcile this delta against deployed main, preserve shared docs, guest imports, reset fixes and concurrent work. Retarget, update app and worker pins beyond the actual last release, mark ready and verify again. v384 here is provisional. Preserve scoring and media. Require independent reviews, passing checks and production verification.
+
+- [Spy Hunter](https://www.lemon64.com/doc/spy-hunter/554) needs two weapons. Press SPACE to skip the opening, wait for KEY OR JOY, select KEY and then NOVICE or EXPERT. On this cartridge the pad uses I/K/J/L, FRONT sends A and REAR sends Z. In the CCG emulator both difficulty choices reached the road. The rear weapon depends on pickups. The tests verify the Z key reaching the machine and do not establish every pickup effect.
+- [David's Midnight Magic](https://www.c64-wiki.com/wiki/David%27s_Midnight_Magic) uses the Commodore key and right Shift. The pad controls flippers horizontally and power vertically with F5 and F7. Separate LEFT and RIGHT buttons support simultaneous flippers. NUDGE sends Space, MAG L and MAG R use Z and M. Both flipper movements were checked in the exact cartridge.
+- [Gateway to Apshai](https://retrogames.biz/games/c64/gateway-to-apshai/) uses F3 for items, F5 for actions and F7 to return to fighting. Uridium's exact cartridge menu confirmed F1, F3 and F7. Ms. Pac-Man, Jungle Hunt, Battlezone, Popeye, Q-Bert, Tapper, Radar Rat Race and Jupiter Lander use their own menu or joystick layouts. Additional references include [Beamrider](https://www.c64-wiki.com/wiki/Beamrider), [Star Wars](https://www.c64-wiki.com/wiki/Star_Wars_(Parker_Brothers)), [Star Trek](https://uorealms.com/games/star-trek/), [Radar Rat Race](https://www.c64-wiki.com/wiki/Radar_Rat_Race) and [Jupiter Lander](https://www.c64-wiki.com/wiki/Jupiter_Lander).
+- Compared identical machine states with each port in turn. Port 1 responded for Ms. Pac-Man, Jupiter Lander, Jungle Hunt, Q-Bert, Popeye and Star Wars. Port 2 responded for Tapper and Gateway to Apshai. Radar Rat Race uses documented port 1. SWAP remains available.
+- All 10,848 IDs passed profile validation. 87 focused Node cases, the standalone auto-mount command with 11 disk tests, syntax and whitespace checks passed. Local Chromium loaded all 15 exact cartridges at 320×568, 568×320, 390×844 and 844×390. All 60 checks passed for control size, text fit and hit testing. Rechecked changed defaults. Verified steering with front fire, releasing overlapping right flipper sources and each individual custom key. No automatic input sequences or changes to physical pad mappings.
+
+Continue by exact edition. Pitstop, Impossible Mission and Wizball were sampled without assigning unconfirmed layouts. Retain the prior backlog. Use the manual keyboard and per-game editor where an edition needs more evidence.
+
+## 31 December 2026 · #3514 integration preparation
+
+This batch brings the total to 52 presets. Keep the Arena guest imports. The game-actions module shares v4 with its host. The local Node import and cache upgrade cases passed on the provisional v386 worker. Includes the Stage 1 simultaneous-input correction from 432dc01ab2. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Thrust touch qualification correction
+
+Source-contract jobs 163139307069 (#3514) and 163143815134 (#3515) failed at the same literal joystick assignment. Reproduced on 7800288e45. The Thrust keyboard routing intentionally neutralises the joystick. Exercise the actual merger for each direction with Fire and separate releases in both modes. The Stage 1 test passed locally against 7800288e45 and c5c2457a30. Four negative controls caught lost simultaneous input, joystick leakage, missing keyboard updates and a stuck neutral joystick. No runtime changes. Carry the corrected stage test into #3514 against its accepted predecessor and retain for #3515. Stacked drafts and release gates unchanged. Hosted qualification still pending.
+
+## 30 December 2026 · Flight, puzzle and cartridge controls
+
+Stacked on #3511 at c4be2eff7b703df3f7b651ae0222c8fd6ff46459. Joe authorises standard code and security reviews, refreshes and protected merges of verified custom-button releases at £0. Master Control coordinates R516, the #3507 registration prompts and then #3509, #3510, #3511 and this batch. Never merge into a feature branch. Retarget and reconcile the isolated delta on verified deployed main, keeping current Arena imports, fixture fixes, both checkpoint files and intervening changes. Advance all revision pins and the worker beyond the last deployed version. v383 is provisional. Require independent reviews, clear checks and deployment verification. No changes to media or scoring.
+
+- [Thrust](https://www.c64-wiki.com/wiki/Thrust) uses A and S to turn, Shift for thrust, Space for start, shield and tow, and Return for shooting. Only that exact mobile cartridge maps left, right, up, down and Fire to these keys. The SHIELD button also sends Space. Movement and shooting were compared with identical no-input frames. Chromium verified steering and firing together, pointer cancellation, two sources holding Space, and changing cartridges while holding a diagonal. Commando regained joystick Fire with no residual keys.
+- [Head over Heels](https://gamesexplained.com/c64/head-over-heels/controls.html) keeps joystick mode. SELECT sends the Commodore key, also used for simultaneous jump and carry. SWAP, CARRY and SHOOT provide F5, F3 and left Shift. [Jumpman Junior](https://gamesexplained.com/c64/jumpman-junior/controls.html) has number buttons 1–5 for player count and speed. Speeds 6–8 remain available on the keyboard. Both label the fire switch JUMP.
+- In-app cartridge menus confirmed the options for Robotron 2084, Xevious, [Fort Apocalypse](https://www.c64-wiki.com/wiki/Fort_Apocalypse), [Bruce Lee](https://www.c64-wiki.com/wiki/Bruce_Lee), [Archon](https://www.c64-wiki.com/wiki/Archon), [Arkanoid](https://www.c64-wiki.com/wiki/Arkanoid) and Exolon. Exolon's numeric port options select the game's input, independently of the emulator port. Port 1 responded in paired trials on Robotron, Bruce Lee, Head over Heels and Archon. Jumpman Junior and Cauldron use documented port 2.
+- Additional control references include [Spindizzy](https://www.c64-wiki.com/wiki/Spindizzy), [Sanxion](https://www.c64-wiki.com/wiki/Sanxion), [Airwolf](https://www.c64-wiki.com/wiki/Airwolf), [Cauldron](https://www.c64-wiki.com/wiki/Cauldron), [Starquake](https://www.c64-wiki.com/wiki/Starquake), [Raid on Bungeling Bay](https://www.c64-wiki.com/wiki/Raid_on_Bungeling_Bay) and [Spy vs Spy](https://www.c64-wiki.com/wiki/Spy_vs_Spy). Avoid abort shortcuts. Keep the general keyboard and editor available.
+- Local checks passed for all 10,848 catalogue IDs, 86 focused Node cases and the separate Arena reset command with 11 disk cases. Chromium loaded 17 real library cartridges at 320×568, 568×320, 390×844 and 844×390. All 68 layout checks passed with visible, unclipped controls at least 44px wide and high. Rechecked changed port defaults. These checks cover input, menu and layout behaviour, with no claim of complete playthroughs or live verification.
+
+Continue with unresolved editions including Jumpman, Ace of Aces, Paperboy and Yie Ar Kung-Fu. Jumpman's initial prompt differs from Junior. Do not automate trainers or select cheats.
+
+## 31 December 2026 · #3511 integration preparation
+
+This batch brings the total to 35 presets. Keep the Arena guest imports. The game-actions module shares v3 with its host. The local Node import and cache upgrade cases passed on the provisional v385 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Button release #3511 integration
+
+Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.
+
+Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
+
+## 30 December 2026 · Cartridge controls and joystick ports
+
+07:19 GMT. Branch feature/c64-cartridge-controls-20261230 follows draft #3510 at 96236ac2267384a8910de07daf2e2e76d5c24167, which follows #3509. Joe authorised independent code and security reviews, refreshes and protected merges of both PRs and all further verified custom-button releases at £0. Master Control coordinates the release order, checks, current reviews, deployment verification and continued catalogue work. Do not merge stacked branches into their parents. Reconcile each delta on accepted main and retarget. Preserve the Arena guest imports, shared checkpoint history and any intervening changes. Recheck all app pins and advance the worker cache beyond the last live value. v381 here is provisional.
+
+This batch adds 18 exact cartridge profiles for 35 presets in total. The mobile editor continues to use the real input codes. Donkey Kong and Pitfall label joystick FIRE as JUMP. Gorf and Frogger remove the redundant joystick-UP button. The mobile joystick now selects a default on 17 known cartridges including two earlier profiles. SWAP on those cartridges remembers only that game. The previous port returns on exit or selection of a game without a port profile.
+
+Evidence and limits
+
+- In the CCG emulator, start/options screens from the exact cartridges confirmed the menu keys on Donkey Kong, Dig Dug, Galaxian, Centipede, Pac-Man, Moon Patrol, Pole Position and River Raid. F3 and F5 vary by title. Moon Patrol leaves F5 in the full keyboard as that key aborts live play. Forbidden Forest shows F1, F3, F5 and F7 for four difficulties.
+- Separate runs with the same initial machine state and one port at a time identified port-sensitive inputs including Defender, Gyruss, Choplifter, Gorf, Pitfall, Frogger, Pac-Man, Centipede and Forbidden Forest. Some games accept both ports, or do not respond during title sequences. These samples do not establish complete playability.
+- Consult [Defender](https://www.c64-wiki.de/wiki/Defender), [Moon Patrol](https://www.c64-wiki.com/wiki/Moon_Patrol), [Galaxian](https://c64-spielefuehrer.c64-wiki.de/wiki/Galaxian), [Dig Dug](https://www.c64-wiki.com/wiki/Dig_Dug), [Donkey Kong](https://www.c64-wiki.com/wiki/Donkey_Kong), [Gyruss](https://www.c64-wiki.com/wiki/Gyruss), [Pitfall](https://www.c64-wiki.com/wiki/Pitfall), [International Soccer](https://www.c64-wiki.com/wiki/International_Soccer), [H.E.R.O.](https://www.c64-wiki.com/wiki/H.E.R.O.), [River Raid](https://www.lemon64.com/doc/river-raid/493), [Wizard of Wor](https://www.c64-wiki.com/wiki/Wizard_of_Wor) and [Choplifter](https://www.c64-wiki.com/wiki/Choplifter) for additional controls and port references.
+- All 84 focused Node checks passed for input, profiles, ports, vault, layouts, boot, cache and local disk. Syntax checks and git diff --check passed. All 10,848 IDs passed profile validation. Chromium loaded the 18 cartridges from local repository responses at 320×568, 568×320, 390×844 and 844×390. All 72 checks passed for in-bounds hit targets of at least 44px and label fit. The Defender to Pitfall to Defender check retained the manual swap only in Defender and restored the previous port on exit. No live account, score submission or physical phone test.
+
+Continue from the remaining catalogue using exact edition checks. For keyboard-only titles such as Thrust, verify movement, firing and simultaneous keys before exposing a preset. For any competing revision, including a shared app or worker change, preserve the latest main and qualify only the current candidate.
+
+Earlier release preparation
+
+The isolated #3509 integration reference 2875f472baa9e1a0c70c434f7a286916b50b511b applies ten runtime and test files on #3507 at fa1a74c156e8115f3f69964e079146ac11916dfc. It is not a deployable tree. Combine only those deltas with both updated checkpoints and check intervening changes on actual main. Local checks against the combined code passed 60 release, bootstrap, artwork, disk and cache tests and 15 Chromium guest-registration layouts for Dropzone, Crossfire and Paradroid. The three games were checked in two runs after fetching missing local cabinet dependencies. Production verification remains separate.
+
+## 31 December 2026 · #3510 mode strip exit guard
+
+The #3509 release slot remains held for the remaining post-push checks and Dropzone physical gameplay acceptance; R517 remains next. In local Chromium, a focused CSS-only fixture using the exact before/after coarse-pointer selector from 67cd4709f0 tested seven viewport sizes with fine and coarse pointer (140 assertions). Baseline left the direct identity strip visible during touch play. Candidate hides it only while playing, restores 32px on class removal, and leaves nested strips and fine-pointer layouts unchanged. Initial fixture lacked the mobile viewport declaration; corrected the fixture before measurement. Extended the existing hosted Dropzone test to check restoration using actual EXIT rather than a synthetic class change. The new full-game fixture has not been run. Detached test and checkpoint only; no runtime, cache, branch or deployment change. Preserve with 67cd4709f0 at actual #3510 integration. £0.
+
+## 31 December 2026 · Mobile controls after #3509
+
+Pages 52925353197 deployed bb35a11f72 with code cache v383. Production Chromium touch emulation confirmed FIRE and GRENADE on Commando. One tap per orientation reduced five grenades to four and then three. Dropzone displayed FIRE, BOMB and CLOAK, plus SCORE and Top 10. Automated membership stayed pending, so BOMB and CLOAK effects are unconfirmed on production. No account or scoring writes.
+
+The injected 32px mode identity strip covered landscape controls on both titles at 844×390 despite passing pointer hit tests. Hide this sibling of the site header during coarse-pointer play. The candidate rule applied locally over the deployed Commando page restored the visible toolbar, with the 32px strip returning on EXIT. Added a non-interactive strip fixture to the mobile library rendered test. Node syntax passed. Full hosted verification pending. A separate Chromium fixture using the staged 67 presets, simulated running identities and stubbed input bindings passed 268 label, visibility, target and switch cases across 390×844, 844×390, 360×800 and 800×360. Live confirmation is separate.
+
+## 31 December 2026 · #3510 integration preparation
+
+This batch brings the total to 17 presets. Keep the Arena guest imports. The game-actions module shares v2 with its host. The local Node import and cache upgrade cases passed on the provisional v384 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
 ## 30 December 2026 · Button release #3510 integration
 
 The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.
@@ -29,9 +120,19 @@ Local checks at £0
 - Chromium 158 with locally fulfilled repository files. Saved and reloaded a five-button layout, rejected duplicate keys, restored Dropzone, removed all extra buttons and restored again. Verified 50 combinations of button counts, Jump and viewport sizes for touch hit testing, label bounds and minimum 44px targets. Sampled Green Beret, Cybernoid and Hawkeye in portrait and landscape.
 - An in-memory storage sweep of the 10,848 distinct library IDs saved, reloaded and restored all 10,847 editable profiles independently. This measures settings coverage only. The seventeen named presets do not exhaust the games that use extra keys. Continue checking edition-specific manuals and gameplay. No physical phone, live backend, production verification or exhaustive gameplay run.
 
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
+In a local fixture with the repository dependencies verified against main, node --check js/ccg-c64/app.js passed. node --test tests/arena-supabase-result-cache.test.mjs tests/desktop-artwork-production-bootstrap.test.mjs passed 41 cases including stale guest tabs and cache eviction through v382. The local disk release pins case in tests/high-score-arena-owner-d64-boot.test.mjs passed. The earlier gameplay evidence applies to local runs only.
+
 ## 30 December 2026 · Button release #3509 integration
 
 Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+Local integration check. The exact node tests/high-score-arena-auto-mount.test.mjs command exited 0, including the reset and 11 disk assertions. All 41 cache and bootstrap cases passed on this draft. Reconcile again only when the preceding release is accepted, including changes to cache pins.
 
 ## 30 December 2026 · #3509 Arena reset fixture repair
 
@@ -46,6 +147,14 @@ Preserve R515 main 225dce067416a610161b1cc9bbf7b4a4c24907f4 and the R516 then #3
 Local Chromium 158 ran both original library CRTs with the hosted firmware from the same revision, using local file responses. With the frame loop stepped locally, Dropzone spent one bomb (3 to 2), toggled the player dim and back, and Commando threw one grenade (5 to 4). The separate touch check with the Dropzone Arena mounted passed steering plus FIRE plus either key, key release, cancellation, physical key overlap, keyboard and SCORE open/close and exit in simulated phone use. No live backend. Fixed wide landscape header and help interference and a 568px GRENADE label overflow. All 18 title/size combinations from 320×568 to 915×412 passed bounds, hit, overlap and minimum 44px action checks.
 
 Passed node --check on app.js, coi-bootstrap.js and the changed rendered test, node --test on ccg-c64-mobile-layout, ccg-c64-eight-way-dpad and ccg-c64-keyboard-warp, the local disk release pins case of high-score-arena-owner-d64-boot, and git diff --check. The full hosted ChromeDriver suite, physical handset and production were not exercised. The expanded Node checks passed 65/65 for input, vault, bootstrap and cache handling plus all 11 owner disk cases. Before release reconcile the app, bootstrap, HTML, provisional v379 and version assertions with #3507, #3508 and fresh main. Preserve existing reviews, approval and release checks.
+
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+
+## 30 December 2026 · Arena guest registration prompts
+
+The guest SCORE key and lower bezel hint use the shared Arena skin. No new requests, gameplay overlays or changes to the touch layout. The phone score sheet owns the existing account controls. Offline Chromium checked both links, rank ten and reopening at the top across all three public Arena games. See the Arena checkpoint for details.
 
 ## 29 December 2026 · Optional Uridium board palette
 

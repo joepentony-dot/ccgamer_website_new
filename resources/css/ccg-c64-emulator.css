@@ -2146,6 +2146,9 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
   body.ccg-c64-lab-body.is-mobile-playing { overflow: hidden; }
   /* Pages injects the site header above the fixed console in landscape.
      Give touches back to the game until the player exits mobile play. */
+  body.ccg-c64-lab-body.is-mobile-playing > aside.ccg-mode-identity {
+    display: none !important;
+  }
   body.ccg-c64-lab-body.is-mobile-playing > header.ccg-header[data-ccg-header] {
     display: none !important;
   }

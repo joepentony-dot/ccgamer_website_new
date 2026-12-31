@@ -1,3 +1,25 @@
+## 30 December 2026 · Keep SCORE accessible during touch play
+
+The update prompt intercepted SCORE on Dropzone and Paradroid in published mobile check 163312990069. Isolate the CSS fix from 43a3e243fa on fresh main f1fd814fa4bc. Only hide the pending update during coarse-pointer C64 play. Leaving play restores both actions without a reload. Public code v381. The playbar, emulator CSS and original PWA CSS matched the tested inputs. Offline job 163315989233 passed eight cases. Keep the overlap test in pull requests. Node syntax and workflow parsing passed. The original v380 disk release pin caught the cache change. Updated the exact pin to v381 and ran all 11 owner disk tests successfully. PR #3520 passed the eight browser cases on 5e389e22bc. Refresh both reviews on the corrected commit.
+
+Joe approved review and guarded release on 30 December. Require current checks, independent reviews, deployment and post-push verification. Keep #3509 held for live guest acceptance. Never bypass the automated membership guard or infer signed-in scoring from a hit test.
+
+## 30 December 2026 · Guest prompts after R516
+
+Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
+
+## 30 December 2026 · Arena guest registration prompts
+
+On 9b49536ea4 the Crossfire and Dropzone phone sheets covered the account controls. Move the existing controls into SCORE and restore them above desktop play. Place guest controls before the Paradroid readout on short screens. Show REGISTER on the collapsed guest key and a prompt in available lower bezel space. Both account links leave the game open. Require a fresh game after sign-in and opt-in. No changes to consent, eligibility, scores, server or release flags. Public code v379 and the Arena import chain move together.
+
+Local checks passed at £0 using Node 24 and Chromium 158 with simulated sessions, media and board responses.
+
+- node --test for arena-public-release, arena-supabase-result-cache, high-score-arena-participation, high-score-arena-paradroid-ranked-cabinet, desktop-artwork-production-bootstrap and desktop-game-artwork-runtime passed 178 tests.
+- Seven focused guest, member and mobile cases in high-score-arena-sierra-heliohost-ui plus the local disk release pins case passed. Focused guest cases also passed after the scroll reset.
+- tests/arena-guest-links.cjs exercised 15 layouts across Crossfire, Dropzone and Paradroid at 320×568, 390×844, 568×320, 844×390 and 1280×800. Checked hit targets, Dropzone GAME OVER at 2,030, the closed SCORE cue, portrait bezel, rank ten and a fresh opening after scrolling. Each mount issued one fixture board read and no submission.
+
+Await hosted checks, review, owner release clearance and live verification. This change does not confirm production score acceptance or recover earlier guest games.
+
 ## 29 December 2026 · Unified Arena result imports
 
 Job 162833757949 identified a mixed-version import graph. Keep the full result graph on one revision, including all dormant Aztec imports without activating that game. Verify stale cache rejection with the v377 predecessor and replay URLs alongside earlier fixtures. All 40 focused import, worker and release-scope checks passed locally. No scoring logic or permissions changed in this correction.

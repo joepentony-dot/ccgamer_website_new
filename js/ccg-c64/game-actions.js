@@ -14,7 +14,153 @@ const action = (code, label, description, warning = false) => ({ code, label, de
 const jump = action("Jump", "JUMP", "Jump");
 const grenade = action("Space", "GRENADE", "Throw grenade", true);
 const weapon = action("Space", "WEAPON", "Change weapon");
+// The same publisher used different keys, ports and even start menus across
+// cartridges. Match the exact library entry, never a title or a sequel.
+const start = action("F1", "START", "Open options or start play");
+const players = action("F3", "PLAYERS", "Choose one or two players");
+const level = action("F5", "LEVEL", "Select difficulty");
+const stop = action("F9", "PAUSE", "Pause with RUN/STOP");
+const arcade = [
+  ["defender", [action("Space", "BOMB", "Detonate smart bomb", true), start,
+    action("F3", "LEVEL", "Select difficulty"), action("F5", "PLAYERS", "Choose player count")]],
+  ["donkey-kong", [start, players, level]],
+  ["dig-dug", [start, players, level, action("Space", "PAUSE", "Pause or resume")]],
+  ["pac-man", [start, players, level]],
+  ["centipede", [start, players]],
+  ["galaxian", [start, players, level, action("Space", "PAUSE", "Pause or resume")]],
+  ["pole-position", [start, action("F3", "LAPS", "Set lap count"), action("F5", "TRACK", "Choose track")]],
+  ["moon-patrol", [jump, start, players, action("Space", "PAUSE", "Pause and use fire to resume")]],
+  ["gyruss", [start, action("F5", "PLAYERS", "Choose player count")]],
+  ["pitfall", [start]],
+  ["h-e-r-o", [start, action("F3", "LEVEL", "Choose starting level")]],
+  ["river-raid", [action("F1", "OPTIONS", "Open options"), action("F3", "SELECT", "Select option")]],
+  ["international-soccer", [action("F5", "CPU", "Select computer opponent and strength"),
+    action("F1", "LEFT", "Change left kit colour"), action("F3", "RIGHT", "Change right kit colour")]],
+  ["gorf", []],
+  ["frogger", []],
+  ["wizard-of-wor", [stop]],
+  ["choplifter", [stop]],
+];
+
+const thrust = "library:owner-crt-more-thrust";
+const spy = "library:owner-crt-spy-hunter";
+const pinball = "library:owner-crt-more-davids-midnight-magic";
+const drivingKeys = Object.freeze([
+  [1, "KeyI"], [2, "KeyK"], [4, "KeyJ"], [8, "KeyL"], [16, "KeyA"],
+]);
+const pinballKeys = Object.freeze([
+  [1, "F5"], [2, "F7"], [4, "F10"], [8, "ShiftRight"], [16, "ShiftRight"],
+]);
+const flightKeys = Object.freeze([
+  [1, "ShiftLeft"], [2, "Space"], [4, "KeyA"], [8, "KeyS"], [16, "Enter"],
+]);
+
+// Only translate the on-screen pad. A diagonal holds two independent keys.
+export function padKeys(gameKey) {
+  if (gameKey === spy) return drivingKeys;
+  if (gameKey === pinball) return pinballKeys;
+  return gameKey === thrust ? flightKeys : null;
+}
+
+export function padLabel(gameKey) {
+  if (gameKey === spy) return "Choose KEY, then steer left or right, up to accelerate, down to slow down";
+  if (gameKey === pinball) return "Left and right flippers, up or down to change launch power";
+  if (gameKey === thrust) return "Rotate left or right, up to thrust, down for Space to start or shield";
+  return "Eight-way touch joystick; slide to change direction";
+}
+
+const choosePlayers = [action("Digit1", "1P", "Start one player"), action("Digit2", "2P", "Start two players")];
 const presets = new Map([
+  [spy, [action("KeyZ", "REAR", "Fire rear weapon in keyboard mode"),
+    action("KeyK", "KEY", "Select keyboard controls, then brake"),
+    action("KeyN", "NOVICE", "Select novice"), action("KeyE", "EXPERT", "Select expert"),
+    action("Space", "SKIP", "Skip the opening animation")]],
+  [pinball, [
+    action("F10", "LEFT", "Left flipper"), action("Space", "NUDGE", "Nudge table", true),
+    action("KeyZ", "MAG L", "Left magnet"), action("KeyM", "MAG R", "Right magnet"),
+    action("F1", "PLAYERS", "Change player count"),
+  ]],
+  ["library:owner-crt-ms-pac-man", [start, players, level]],
+  ["library:owner-crt-jungle-hunt", [start, players, level]],
+  ["library:owner-crt-battlezone", [start]],
+  ["library:owner-crt-popeye", choosePlayers],
+  ["library:owner-crt-q-bert", choosePlayers],
+  ["library:owner-crt-radar-rat-race", [start, action("KeyS", "SCREEN", "Release star screen")]],
+  ["library:owner-crt-jupiter-lander", []],
+  ["library:owner-crt-gateway-to-apshai", [
+    action("F3", "ITEM", "Cycle inventory"), action("F5", "ACTION", "Cycle actions"),
+    action("F7", "FIGHT", "Return to combat mode"),
+  ]],
+  ["library:owner-crt-beamrider", [action("F1", "REPLAY", "Play again after game ends"), stop]],
+  ["library:owner-crt-star-trek", [start, action("F7", "PAUSE", "Pause or resume")]],
+  ["library:owner-crt-star-wars", [action("Space", "START", "Start or fire"), stop]],
+  ["library:owner-crt-tapper", [
+    action("KeyJ", "STICK", "Choose joystick"), action("Digit1", "1P", "Select one player"),
+    action("Digit2", "2P", "Select two players"), action("KeyA", "ARCADE", "Select arcade difficulty"),
+    action("KeyE", "EXPERT", "Select expert difficulty"),
+  ]],
+  ["library:owner-crt-more-uridium-14770873b1ee", [
+    action("F1", "SOLO", "Select one player"), action("F3", "2P", "Two players with two joysticks"),
+    action("F7", "COLOUR", "Change colour mode"),
+  ]],
+  ["library:owner-crt-more-head-over-heels", [
+    action("F10", "SELECT", "Choose joystick or play, then jump and carry together"),
+    action("ArrowDown", "NEXT", "Move menu cursor"),
+    action("F5", "SWAP", "Switch Head and Heels"), action("F3", "CARRY", "Pick up or drop"),
+    action("ShiftLeft", "SHOOT", "Fire doughnut"),
+  ]],
+  ["library:owner-crt-more-arkanoid", [
+    action("KeyJ", "STICK", "Choose joystick"), action("Digit1", "1P", "One player"),
+    action("Digit2", "2P", "Two players"),
+  ]],
+  ["library:owner-crt-more-jumpman-junior", [
+    ...[1, 2, 3, 4, 5].map(n => action("Digit" + n, String(n), n < 5 ? "Players or speed " + n : "Speed 5")),
+  ]],
+  ["library:owner-crt-more-xevious", [start, players, level]],
+  ["library:owner-crt-more-cauldron", []],
+  [thrust, [
+    action("Space", "SHIELD", "Start, shield, refuel or tow"),
+    action("ShiftLeft", "THRUST", "Fire thruster"),
+    action("F5", "PAUSE", "Pause game"), action("F7", "RESUME", "Resume game"),
+  ]],
+  ["library:owner-crt-robotron-2084", [
+    start, players, level, action("F7", "STICKS", "Set joystick count"),
+  ]],
+  ["library:owner-crt-more-bruce-lee", [
+    jump, action("F7", "START", "Start game"), players,
+    action("F5", "FOE", "Choose computer or human opponent"), action("Space", "PAUSE", "Pause play"),
+  ]],
+  ["library:owner-crt-more-fort-apocalypse", [
+    action("F3", "SELECT", "Select option"), action("F5", "CHANGE", "Change option"),
+    action("F7", "START", "Start or restart", true),
+  ]],
+  ["library:owner-crt-more-archon", [
+    action("F7", "START", "Start when ready"), action("F3", "CPU", "Choose computer side"),
+    action("F5", "FIRST", "Choose starting side"), stop,
+  ]],
+  ["library:owner-crt-more-spindizzy", [
+    action("Space", "GRIP", "Increase grip"),
+    ...["F1", "F3", "F5", "F7"].map((code, i) => action(code, "VIEW " + (i + 1), "Camera view " + (i + 1))),
+  ]],
+  ["library:owner-crt-more-exolon", [
+    action("Digit1", "START", "Start game"), action("Digit4", "PORT 1", "Select joystick one in game"),
+    action("Digit5", "PORT 2", "Select joystick two in game"),
+  ]],
+  ["library:owner-crt-more-sanxion", [
+    action("F1", "PLAYERS", "Select players"), action("F3", "INPUT", "Switch keyboard and joystick"),
+    action("F5", "SOUND", "Toggle sound"), stop,
+  ]],
+  ["library:owner-crt-more-raid-on-bungeling-bay", [stop]],
+  ["library:owner-crt-more-airwolf", [
+    action("Space", "MUSIC", "Toggle music"), action("F10", "PAUSE", "Pause or resume with the Commodore key"),
+  ]],
+  ["library:owner-crt-more-starquake", [action("F3", "PAUSE", "Pause until movement resumes")]],
+  ["library:owner-crt-more-spy-vs-spy", [stop]],
+  ...arcade.map(([id, actions]) => ["library:owner-crt-" + id, actions]),
+  ["library:owner-crt-more-forbidden-forest", [
+    action("F1", "EASY", "Innocent"), action("F3", "MED", "Trooper"),
+    action("F5", "HARD", "Daredevil"), action("F7", "CRAZY", "Crazy"),
+  ]],
   ["library:owner-crt-more-commando", [grenade]],
   ["library:owner-crt-more-dropzone", [
     action("Space", "BOMB", "Release a strata bomb", true),
@@ -67,6 +213,81 @@ const presets = new Map([
     action("Digit5", "SEEK", "Select seekers"),
   ]],
 ]);
+
+export function fireCaption(gameKey) {
+  if (gameKey === spy) return "FRONT";
+  if (gameKey === pinball) return "RIGHT";
+  if (gameKey === "library:owner-crt-jupiter-lander") return "THRUST";
+  // These cartridges jump on the stick's FIRE switch, not on UP.
+  return gameKey === "library:owner-crt-donkey-kong" || gameKey === "library:owner-crt-pitfall" ||
+    gameKey === "library:owner-crt-more-jumpman-junior" || gameKey === "library:owner-crt-more-head-over-heels"
+    ? "JUMP" : "FIRE";
+}
+
+// On touch devices, remember a manual SWAP for this particular cartridge.
+// Restoring another game or leaving mobile play restores the previous port.
+const cartridgePorts = new Map([
+  ["library:owner-crt-popeye", 1],
+  ["library:owner-crt-q-bert", 1],
+  ["library:owner-crt-star-wars", 1],
+  ["library:owner-crt-gateway-to-apshai", 2],
+  ["library:owner-crt-ms-pac-man", 1],
+  ["library:owner-crt-tapper", 2],
+  ["library:owner-crt-jungle-hunt", 1],
+  ["library:owner-crt-jupiter-lander", 1],
+  ["library:owner-crt-radar-rat-race", 1],
+  ["library:owner-crt-more-archon", 1],
+  ["library:owner-crt-more-bruce-lee", 1],
+  ["library:owner-crt-robotron-2084", 1],
+  ["library:owner-crt-more-jumpman-junior", 2],
+  ["library:owner-crt-more-head-over-heels", 1],
+  ["library:owner-crt-more-cauldron", 2],
+  ["library:owner-crt-defender", 1],
+  ["library:owner-crt-moon-patrol", 1],
+  ["library:owner-crt-gorf", 1],
+  ["library:owner-crt-frogger", 1],
+  ["library:owner-crt-gyruss", 1],
+  ["library:owner-crt-pac-man", 2],
+  ["library:owner-crt-more-forbidden-forest", 2],
+  ["library:owner-crt-pitfall", 1],
+  ["library:owner-crt-wizard-of-wor", 1],
+  ["library:owner-crt-choplifter", 1],
+  ["library:owner-crt-ghostbusters", 1],
+  ["library:owner-crt-donkey-kong", 1],
+  ["library:owner-crt-dig-dug", 1],
+  ["library:owner-crt-river-raid", 1],
+  ["library:owner-crt-centipede", 2],
+  ["library:owner-crt-galaxian", 2],
+  ["library:owner-crt-more-operation-wolf", 2],
+]);
+
+export function gamePorts(storage) {
+  const globalKey = "ccg.emulator.c64.joystickPort";
+  const session = new Map();
+  let scopedKey = null;
+  let previous;
+  return {
+    select(gameKey, current) {
+      const next = cartridgePorts.has(gameKey) ? gameKey : null;
+      if (next === scopedKey) return current;
+      if (!scopedKey) previous = current;
+      scopedKey = next;
+      if (!next) return previous;
+      if (session.has(next)) return session.get(next);
+      try {
+        const saved = storage().getItem(globalKey + "." + next);
+        if (saved === "1" || saved === "2") return Number(saved);
+      } catch { /* Use the cartridge default when storage is unavailable. */ }
+      return cartridgePorts.get(next);
+    },
+    save(port) {
+      if (scopedKey) session.set(scopedKey, port);
+      try {
+        storage().setItem(scopedKey ? globalKey + "." + scopedKey : globalKey, String(port));
+      } catch { /* The current switch still works without persistent storage. */ }
+    },
+  };
+}
 
 export function defaultActions(gameKey) {
   return presets.get(gameKey) || [jump];

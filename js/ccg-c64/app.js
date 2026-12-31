@@ -1,4 +1,4 @@
-import { gameActions, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v2";
+import { fireCaption, padKeys, padLabel, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v5";
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
 import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
@@ -190,7 +190,7 @@ async function mountSelectedDesktopArtwork(entry, bytes) {
     activeLibraryEntryId === entry.id && currentSessionGame.gameKey === "library:" + entry.id;
   if (!isCurrent()) return;
   try {
-    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261229_community_arena_v1");
+    const module = await import("./artwork/desktop-cabinet.mjs?ccg_rev=20261230_arena_guest_v1");
     if (!isCurrent()) return;
     desktopArtworkModule = module;
     const controller = entry.id === "turrican-trilogy"
@@ -250,7 +250,7 @@ const isFutureArenaCabinetEntry = entry => entry?.format === "crt" &&
   (entry.id === "owner-crt-more-aztec-challenge" || entry.id === "owner-crt-more-paradroid");
 // The verified local disk uses the existing cabinet and first-final reader.
 // This path never carries a catalogue identity or ranked/pilot admission.
-async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261229_community_arena_v1")) {
+async function mountVerifiedLocalDiskPreview(load = () => import("./arena/view/future-cabinet.mjs?ccg_rev=20261230_arena_guest_v1")) {
   if (!screenStage || !running || !machine || mountedDisk?.kind !== "d64" ||
       mountedCartridge || mountedTape || !localDiskBoot.canRestart(machine, currentSessionGame.gameKey)) return;
   const generation = arenaPreviewGeneration, target = machine, revision = localDiskBoot.revision;
@@ -276,7 +276,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const generation = arenaPreviewGeneration;
     const verifiedMachine = machine;
     try {
-      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261229_community_arena_v1");
+      const module = await import("./arena/games/dropzone/preview.mjs?ccg_rev=20261230_arena_guest_v1");
       if (generation !== arenaPreviewGeneration || machine !== verifiedMachine) return;
       const controller = await module.mountDropzoneArenaPreview({
         entry, bytes, stage: screenStage,
@@ -302,7 +302,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
     const verifiedMachine = machine;
     const isCurrent = () => generation === arenaPreviewGeneration && machine === verifiedMachine;
     try {
-      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261229_community_arena_v1");
+      const module = await import("./arena/view/future-cabinet.mjs?ccg_rev=20261230_arena_guest_v1");
       if (!isCurrent()) return;
       const controller = await module.mountFutureCabinet({
         entry, bytes, stage: screenStage, isCurrent, getMachine: () => machine,
@@ -327,7 +327,7 @@ async function mountSelectedArenaPreview(entry, bytes, { freshArenaBoot = false 
   const generation = arenaPreviewGeneration;
   const verifiedMachine=machine;
   try {
-    const module = await import("./arena-preview.js?ccg_rev=20261229_community_arena_v1");
+    const module = await import("./arena-preview.js?ccg_rev=20261230_arena_guest_v1");
     if (generation !== arenaPreviewGeneration) return;
     const f1=KEY_MAP.F1;
     const controller = await module.mountCrossfirePreview({
@@ -751,15 +751,31 @@ function readJumpPreferences() {
     return result && typeof result === "object" && !Array.isArray(result) ? result : {};
   } catch { return {}; }
 }
+let activePadKeys = null;
+function syncPadKeys(mask) {
+  for (const [bit, code] of activePadKeys) {
+    const button = bit === 16 ? fireButton : touchDpadDirections.get(bit);
+    if (!button || Boolean(mask & bit) === touchFunctionKeyHolds.has(button)) continue;
+    const [col, row] = KEY_MAP[code];
+    // Share ownership with the action buttons, keyboard and releaseAllInput.
+    if (mask & bit) touchFunctionKeyHolds.set(button, { col, row });
+    else touchFunctionKeyHolds.delete(button);
+    syncMobileMatrixBit(col, row);
+  }
+}
+
 function syncTouchJoystick() {
   touchHeldMask = 0;
   for (const value of touchHeldButtons.values()) touchHeldMask |= value.mask;
-  touchJoyByte = 0xFF & ~touchHeldMask;
+  if (activePadKeys) syncPadKeys(touchHeldMask);
+  touchJoyByte = activePadKeys ? 0xFF : 0xFF & ~touchHeldMask;
   // Re-sample physical gamepad alongside each touch edge, not one RAF later.
   pollGamepad();
   applyJoystickInput();
 }
 const touchProfiles = gameActions(() => localStorage);
+const touchPorts = gamePorts(() => localStorage);
+const fireButton = actionDeck?.querySelector(".ccg-c64-touch-fire");
 const editActions = mountActionEditor(mobilePlayConsole, touchProfiles, releaseAllInput, close => {
   configureJump(currentJumpGameId);
   if (close) setMobileKeyboardOpen(false);
@@ -771,6 +787,19 @@ function syncGameActions() {
     activeLibraryEntryId && activeLibraryEntryId !== SIERRA_CROSSFIRE_CRT.id &&
     currentSessionGame.gameKey === "library:" + activeLibraryEntryId
     ? currentSessionGame.gameKey : null;
+  const nextPadKeys = padKeys(key);
+  if (nextPadKeys !== activePadKeys) {
+    releaseAllInput();
+    activePadKeys = nextPadKeys;
+    touchDpad?.setAttribute("aria-label", padLabel(key));
+  }
+  const port = touchPorts.select(key, joystickPort);
+  if (port !== joystickPort) {
+    joystickPort = port;
+    applyJoystickInput();
+    updateJoystickUi();
+  }
+  if (fireButton) fireButton.textContent = fireCaption(key);
   editActions(key);
   const profile = key ? touchProfiles.read(key) : null;
   if (!actionDeck || profile === activeTouchProfile) return;
@@ -1066,7 +1095,7 @@ function applyJoystickInput() {
 
 function swapJoystickPort() {
   joystickPort = joystickPort === 2 ? 1 : 2;
-  localStorage.setItem("ccg.emulator.c64.joystickPort", String(joystickPort));
+  touchPorts.save(joystickPort);
   applyJoystickInput();
   updateJoystickUi();
   if (inputStatus) inputStatus.textContent = `JOYSTICK PORT ${joystickPort} SELECTED`;
@@ -1539,14 +1568,16 @@ function handleC64Key(event, pressed) {
   if (event.code === "ShiftLeft") {
     event.preventDefault();
     shiftLeftPhysical = pressed;
-    machine.cia1.setKey(1, 7, pressed);
+    if (touchFunctionKeyHolds.size) syncMobileMatrixBit(1, 7);
+    else machine.cia1.setKey(1, 7, pressed);
     return;
   }
 
   if (event.code === "ShiftRight") {
     event.preventDefault();
     shiftRightPhysical = pressed;
-    machine.cia1.setKey(6, 4, pressed);
+    if (touchFunctionKeyHolds.size) syncMobileMatrixBit(6, 4);
+    else machine.cia1.setKey(6, 4, pressed);
     return;
   }
 
@@ -3989,7 +4020,7 @@ function setTouchDpadMask(mask) {
   }
   syncTouchJoystick();
   if (inputStatus) {
-    if (mask) inputStatus.textContent = `TOUCH // PORT ${joystickPort}`;
+    if (mask) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     else if (!touchHeldMask && !gamepadConnected) inputStatus.textContent = "KEYBOARD READY";
   }
 }
@@ -4030,7 +4061,7 @@ for (const button of document.querySelectorAll("[data-joy-mask]")) {
     if (button.hidden) return;
     touchHeldButtons.set(button, { mask, pointerId: event.pointerId });
     syncTouchJoystick();
-    if (inputStatus) inputStatus.textContent = `TOUCH // PORT ${joystickPort}`;
+    if (inputStatus) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     try { button.setPointerCapture?.(event.pointerId); } catch {}
   };
   const release = event => {

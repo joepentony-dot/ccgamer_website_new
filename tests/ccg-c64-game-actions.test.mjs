@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { KEY_MAP } from "../js/ccg-c64/core/cia.js";
-import { actionKeys, defaultActions, gameActions, validateActions } from "../js/ccg-c64/game-actions.js";
+import { actionKeys, defaultActions, fireCaption, padKeys, padLabel, gameActions, gamePorts, validateActions } from "../js/ccg-c64/game-actions.js";
 
 const id = name => "library:owner-crt-more-" + name;
 const codes = actions => actions.map(item => item.code);
@@ -60,5 +60,200 @@ test("reject duplicate, unknown, oversized or malformed mappings without losing 
     assert.deepEqual(codes(profiles.read(game)), ["KeyS"]);
     const corrupted = gameActions(() => ({getItem: () => JSON.stringify(bad)}));
     assert.deepEqual(codes(corrupted.read(game)), ["Space"]);
+  }
+});
+
+const cartridge = name => "library:owner-crt-" + name;
+
+test("cartridge menu keys are edition-specific and validated through the editor", () => {
+  const keys = {
+    defender: ["Space", "F1", "F3", "F5"],
+    "donkey-kong": ["F1", "F3", "F5"],
+    "dig-dug": ["F1", "F3", "F5", "Space"],
+    "pac-man": ["F1", "F3", "F5"],
+    centipede: ["F1", "F3"],
+    galaxian: ["F1", "F3", "F5", "Space"],
+    "pole-position": ["F1", "F3", "F5"],
+    "moon-patrol": ["Jump", "F1", "F3", "Space"],
+    gyruss: ["F1", "F5"], pitfall: ["F1"], "h-e-r-o": ["F1", "F3"],
+    "river-raid": ["F1", "F3"], "international-soccer": ["F5", "F1", "F3"],
+    "wizard-of-wor": ["F9"], choplifter: ["F9"], gorf: [], frogger: [],
+    "more-forbidden-forest": ["F1", "F3", "F5", "F7"],
+  };
+  for (const [name, expected] of Object.entries(keys)) {
+    const game = cartridge(name);
+    const controls = defaultActions(game);
+    assert.deepEqual(codes(controls), expected, name);
+    assert.deepEqual(validateActions(game, controls), controls);
+    assert.equal(fireCaption(game), ["donkey-kong", "pitfall"].includes(name) ? "JUMP" : "FIRE");
+  }
+  assert.deepEqual(codes(defaultActions(id("frogger-64"))), ["Jump"]);
+  assert.equal(fireCaption(id("donkeykongocean-cb1f1ec24afc")), "FIRE");
+  assert.equal(fireCaption(null), "FIRE");
+});
+
+test("switches are remembered per cartridge while other game and desktop ports stay independent", () => {
+  const data = new Map();
+  const storage = () => ({
+    getItem: key => data.get(key), setItem: (key, value) => data.set(key, value),
+  });
+  const ports = gamePorts(storage);
+  const defender = cartridge("defender");
+  assert.equal(ports.select(defender, 2), 1);
+  assert.equal(data.size, 0);
+  ports.save(2);
+  assert.equal(data.has("ccg.emulator.c64.joystickPort"), false);
+  assert.equal(ports.select(defender, 2), 2);
+  assert.equal(ports.select(cartridge("pitfall"), 2), 1);
+  assert.equal(ports.select(null, 1), 2);
+  assert.equal(gamePorts(storage).select(defender, 1), 2);
+  assert.equal(ports.select(id("operation-wolf"), 1), 2);
+  assert.equal(ports.select(cartridge("centipede"), 2), 2);
+  assert.equal(ports.select(id("other"), 2), 1);
+  assert.equal(ports.select(id("crossfiresierraonline-0c60e852f438"), 1), 1);
+  const denied = gamePorts(() => { throw Error("blocked"); });
+  assert.equal(denied.select(defender, 2), 1);
+  denied.save(2);
+  assert.equal(denied.select(null, 2), 2);
+  assert.equal(denied.select(defender, 1), 2);
+});
+
+test("flight, puzzle and menu layouts match only the mounted editions", () => {
+  const keys = {
+    "more-thrust": ["Space", "ShiftLeft", "F5", "F7"],
+    "more-head-over-heels": ["F10", "ArrowDown", "F5", "F3", "ShiftLeft"],
+    "more-arkanoid": ["KeyJ", "Digit1", "Digit2"],
+    "more-jumpman-junior": ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"],
+    "more-xevious": ["F1", "F3", "F5"], "more-cauldron": [],
+    "robotron-2084": ["F1", "F3", "F5", "F7"],
+    "more-bruce-lee": ["Jump", "F7", "F3", "F5", "Space"],
+    "more-fort-apocalypse": ["F3", "F5", "F7"],
+    "more-archon": ["F7", "F3", "F5", "F9"],
+    "more-spindizzy": ["Space", "F1", "F3", "F5", "F7"],
+    "more-exolon": ["Digit1", "Digit4", "Digit5"],
+    "more-sanxion": ["F1", "F3", "F5", "F9"],
+    "more-raid-on-bungeling-bay": ["F9"], "more-airwolf": ["Space", "F10"],
+    "more-starquake": ["F3"], "more-spy-vs-spy": ["F9"],
+  };
+  for (const [name, expected] of Object.entries(keys)) {
+    const key = cartridge(name);
+    const buttons = defaultActions(key);
+    assert.deepEqual(codes(buttons), expected, name);
+    assert.deepEqual(validateActions(key, buttons), buttons);
+    assert.equal(fireCaption(key), ["more-jumpman-junior", "more-head-over-heels"].includes(name) ? "JUMP" : "FIRE");
+    assert.deepEqual(codes(defaultActions(key + "-demo")), ["Jump"]);
+  }
+  const ports = gamePorts(() => null);
+  assert.equal(ports.select(id("bruce-lee"), 2), 1);
+  assert.equal(ports.select(id("archon"), 1), 1);
+  assert.equal(ports.select(cartridge("robotron-2084"), 1), 1);
+  assert.equal(ports.select(id("jumpman-junior"), 1), 2);
+  assert.equal(ports.select(id("head-over-heels"), 2), 1);
+  assert.equal(ports.select(id("cauldron"), 1), 2);
+  assert.equal(ports.select(null, 2), 2);
+});
+
+test("Thrust translates the touch pad and respects other keyboard holders", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { runInNewContext } = await import("node:vm");
+  const app = readFileSync(new URL("../js/ccg-c64/app.js", import.meta.url), "utf8");
+  const keys = padKeys(id("thrust"));
+  assert.deepEqual(keys, [[1, "ShiftLeft"], [2, "Space"], [4, "KeyA"], [8, "KeyS"], [16, "Enter"]]);
+  for (const name of [null, id("thrust-ii"), cartridge("thrust"), id("dropzone")]) assert.equal(padKeys(name), null);
+  const down = new Set();
+  const heldMatrixKeys = new Map();
+  const touchHeldButtons = new Map();
+  const ctx = {
+    KEY_MAP, keys, fireButton: {}, touchDpadDirections: new Map([1,2,4,8].map(bit => [bit, {}])),
+    touchHeldButtons, touchFunctionKeyHolds: new Map(), mobileVirtualHeld: new Map(),
+    touchHeldMask: 0, touchJoyByte: 255, heldMatrixKeys, shiftLeftPhysical: false, shiftRightPhysical: false,
+    pollGamepad() {}, applyJoystickInput() {},
+    machine: { cia1: { setKey(col, row, pressed) {
+      const bit = col + "," + row;
+      if (pressed) down.add(bit);
+      else down.delete(bit);
+    } } },
+  };
+  runInNewContext(app.slice(app.indexOf("function syncMobileMatrixBit("), app.indexOf("function releaseMobileVirtualKeys(")) +
+    app.slice(app.indexOf("let activePadKeys ="), app.indexOf("const touchProfiles =")) +
+    "\nactivePadKeys = keys;", ctx);
+  const step = (mask, ...codes) => {
+    touchHeldButtons.set("pad", {mask});
+    ctx.syncTouchJoystick();
+    assert.deepEqual(down, new Set(codes.map(code => KEY_MAP[code].join(","))));
+    assert.equal(ctx.touchJoyByte, 255);
+  };
+  step(5, "KeyA", "ShiftLeft");
+  step(25, "KeyS", "ShiftLeft", "Enter");
+  step(2, "Space");
+  heldMatrixKeys.set("Space", {col: 7, row: 4});
+  step(0, "Space");
+  heldMatrixKeys.clear();
+  ctx.syncMobileMatrixBit(7, 4);
+  assert.equal(down.size, 0);
+  assert.equal(ctx.touchFunctionKeyHolds.size, 0);
+  runInNewContext("activePadKeys = null; syncTouchJoystick();", ctx);
+  touchHeldButtons.set("pad", {mask: 9});
+  ctx.syncTouchJoystick();
+  assert.equal(ctx.touchJoyByte, 246);
+  assert.equal(down.size, 0);
+});
+
+test("arcade presets and extra controls are limited to exact cartridge identities", () => {
+  const keys = {
+    "spy-hunter": ["KeyZ", "KeyK", "KeyN", "KeyE", "Space"],
+    "more-davids-midnight-magic": ["F10", "Space", "KeyZ", "KeyM", "F1"],
+    "ms-pac-man": ["F1", "F3", "F5"], "jungle-hunt": ["F1", "F3", "F5"],
+    battlezone: ["F1"], popeye: ["Digit1", "Digit2"], "q-bert": ["Digit1", "Digit2"],
+    "radar-rat-race": ["F1", "KeyS"], "jupiter-lander": [],
+    "gateway-to-apshai": ["F3", "F5", "F7"], beamrider: ["F1", "F9"],
+    "star-trek": ["F1", "F7"], "star-wars": ["Space", "F9"],
+    tapper: ["KeyJ", "Digit1", "Digit2", "KeyA", "KeyE"],
+    "more-uridium-14770873b1ee": ["F1", "F3", "F7"],
+  };
+  for (const [name, expected] of Object.entries(keys)) {
+    const key = cartridge(name);
+    const controls = defaultActions(key);
+    assert.deepEqual(codes(controls), expected, name);
+    assert.deepEqual(validateActions(key, controls), controls);
+    assert.deepEqual(codes(defaultActions(key + "-alt")), ["Jump"]);
+  }
+  const spy = cartridge("spy-hunter");
+  const pinball = id("davids-midnight-magic");
+  assert.equal(fireCaption(spy), "FRONT");
+  assert.equal(fireCaption(pinball), "RIGHT");
+  assert.equal(fireCaption(cartridge("jupiter-lander")), "THRUST");
+  assert.deepEqual(padKeys(spy), [[1,"KeyI"],[2,"KeyK"],[4,"KeyJ"],[8,"KeyL"],[16,"KeyA"]]);
+  assert.deepEqual(padKeys(pinball), [[1,"F5"],[2,"F7"],[4,"F10"],[8,"ShiftRight"],[16,"ShiftRight"]]);
+  assert.match(padLabel(pinball), /flippers/);
+  assert.match(padLabel(spy), /steer/);
+  assert.match(padLabel(null), /joystick/);
+  assert.equal(padKeys(id("spy-hunter")), null);
+  assert.deepEqual(codes(defaultActions(id("uridium"))), ["Jump"]);
+  const ports = gamePorts(() => null);
+  for (const name of ["ms-pac-man", "jungle-hunt", "jupiter-lander", "radar-rat-race", "popeye", "q-bert", "star-wars"]) {
+    assert.equal(ports.select(cartridge(name), 2), 1);
+    assert.equal(ports.select(null, 1), 2);
+  }
+  for (const name of ["gateway-to-apshai", "tapper"]) {
+    assert.equal(ports.select(cartridge(name), 1), 2);
+    assert.equal(ports.select(null, 2), 1);
+  }
+});
+
+test("mobile game buttons name the action and omit unused JUMP controls", () => {
+  const layouts = [
+    [id("dropzone"), "FIRE", [["Space", "BOMB"], ["KeyC", "CLOAK"]]],
+    [id("commando"), "FIRE", [["Space", "GRENADE"]]],
+    [id("operation-wolf"), "FIRE", [["F3", "STICK"], ["Space", "GRENADE"]]],
+    ["library:owner-crt-pole-position", "FIRE", [["F1", "START"], ["F3", "LAPS"], ["F5", "TRACK"]]],
+    ["library:owner-crt-spy-hunter", "FRONT", [
+      ["KeyZ", "REAR"], ["KeyK", "KEY"], ["KeyN", "NOVICE"], ["KeyE", "EXPERT"], ["Space", "SKIP"],
+    ]],
+  ];
+  const actions = gameActions(() => null);
+  for (const [key, primary, extras] of layouts) {
+    assert.equal(fireCaption(key), primary, key);
+    assert.deepEqual(actions.read(key).map(({code, label}) => [code, label]), extras, key);
   }
 });

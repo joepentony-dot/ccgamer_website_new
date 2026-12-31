@@ -151,7 +151,7 @@ async function mountArt({entry,bytes,machine,stage,isCurrent,doc=stage?.ownerDoc
     if (!current() || img.naturalWidth!==1600 || img.naturalHeight!==900){dispose();return null;}
     link=doc.createElement("link");
     link.rel="stylesheet";
-    link.href="/resources/css/ccg-c64-desktop-cabinets.css?ccg_rev=20261229_community_arena_v1";
+    link.href="/resources/css/ccg-c64-desktop-cabinets.css?ccg_rev=20261230_arena_guest_v1";
     link.addEventListener("load",()=>{
       if(!current()){dispose();return;}
       stage.style.setProperty("--ccg-desktop-cabinet-art",'url("'+objectUrl+'")');

@@ -1,4 +1,4 @@
-import {createMusicChallenge,ROUND_MS} from './engine.mjs';
+import {createMusicChallenge,ROUND_MS,MUSIC_QUESTIONS} from './engine.mjs';
 import {tracks,grants} from './tracks.mjs';
 import {approved} from './stream-access.mjs';
 import {createPlayer} from './player.mjs';
@@ -14,7 +14,7 @@ function mount(){
   const bars=document.querySelector('.signal-bars');
   const {buildTrackUrl}=window.ccgGameMusic??{};
   const pool=tracks.filter(cleared);
-  if(!buildTrackUrl || ['C64','AMIGA'].some(s=>!pool.some(t=>t.system===s)) || pool.length<5)return;
+  if(!buildTrackUrl || ['C64','AMIGA'].some(s=>!pool.some(t=>t.system===s)) || pool.length<MUSIC_QUESTIONS)return;
   const player=createPlayer({buildTrackUrl,meter:on=>bars.classList.toggle('on',on)});
   let game,mode,state,interval,correct,recent=[],failed=new Set();
   for(let n=0;n<34;n++){
@@ -23,7 +23,8 @@ function mount(){
     bars.append(bar);
   }
   function show(...names){
-    for(const key of ['start','next','replay','hint','retry','swap','reset'])id(key).hidden=!names.includes(key);
+    for(const key of ['start','next','replay','hint','retry','swap'])id(key).hidden=!names.includes(key);
+    id('quit').hidden=!state || state.phase==='finished';
   }
   function cleanup(){
     clearInterval(interval);
@@ -36,7 +37,8 @@ function mount(){
     modes.hidden=false;
     id('guide').hidden=false;
     history.replaceChildren();answers.replaceChildren();
-    id('round').textContent='Round – / 5';
+    id('round').textContent='Question – / '+MUSIC_QUESTIONS;
+    id('start').textContent='Start challenge';
     id('score').textContent='Score 0';
     id('time').textContent='15s';
     id('timer').value=ROUND_MS;
@@ -47,7 +49,7 @@ function mount(){
     const previous=state?.phase;
     state=value;
     const loading=state.phase==='loading';
-    id('round').textContent='Round '+state.round+' / 5';
+    id('round').textContent='Question '+state.round+' / '+state.total;
     id('score').textContent='Score '+state.score;
     const ms=loading?ROUND_MS:state.remainingMs;
     id('timer').value=ms;
@@ -55,11 +57,11 @@ function mount(){
     if(previous===state.phase)return;
     if(loading){
       answers.replaceChildren();
-      show('reset');
+      show();
       status.textContent='Loading tune… Your clock hasn’t started.';
     }else if(state.phase==='playing'){
       const turn=game,round=state.round;
-      recent=[...recent,turn.cue().id].slice(-10);
+      recent=[...recent,turn.cue().id].slice(-MUSIC_QUESTIONS * 3);
       status.textContent=prompts[mode];
       show('replay','hint');
       answers.replaceChildren(...state.options.map(option=>{
@@ -85,35 +87,41 @@ function mount(){
       const row=document.createElement('li'),link=document.createElement('a'),detail=document.createElement('small');
       link.href='/games/'+track.slug+'/';
       link.textContent=track.title;
-      detail.textContent=[track.system,track.year,track.composer].join(' · ');
+      detail.textContent=[track.system,track.year,track.composer].filter(Boolean).join(' · ');
       row.append(link,detail);
       history.append(row);
       id('guide').hidden=true;
-      id('next').textContent=state.round===5?'See result':'Next round';
+      id('next').textContent=state.round===state.total?'See result':'Next question';
       show('next');
     }else if(state.phase==='finished'){
       cleanup();
       answers.replaceChildren();
-      status.textContent=correct+' out of 5 · '+state.score+' points. '+(correct===5?'Perfect round!':'Fancy another go?');
+      status.textContent=correct+' out of '+state.total+' · '+state.score+' points. '+(correct===state.total?'Perfect round!':'Fancy another go?');
       modes.hidden=false;
       id('start').textContent='Play again';
       show('start');
     }
   }
-  function play(){
+  function play(skips=0){
     if(!['playing','loading'].includes(state?.phase))return;
     render(game.tick());
     if(state.phase==='revealed')return;
     const turn=game,track=game.cue();
     if(!track){render(game.tick());return;}
     const valid=()=>game===turn && ['loading','playing'].includes(state?.phase) && cleared(track) && !document.hidden;
-    function failedPlay(){
+    function failedPlay(unavailable=false){
       if(game!==turn)return;
       render(game.tick());
       if(state.phase==='loading'){
         failed.add(track.id);
-        status.textContent='Couldn’t play this tune. Check your sound, retry or start a new set.';
-        show('retry','swap','reset');
+        // Only replace broken media, never a blocked play gesture or a timeout.
+        if(unavailable && skips<3 && !document.hidden && game.replaceUnavailable()){
+          status.textContent='Trying a different tune…';
+          play(skips+1);
+          return;
+        }
+        status.textContent='Couldn’t play this tune. Retry or choose a different tune.';
+        show('retry','swap');
       }else if(state.phase==='playing'){
         status.textContent='Replay unavailable. You can still use a clue.';
       }
@@ -152,17 +160,17 @@ function mount(){
     modes.hidden=true;
     advance();
   };
-  id('retry').onclick=()=>{show('reset');play();};
+  id('retry').onclick=()=>{show();play();};
   id('swap').onclick=()=>{
     if(state?.phase!=='loading')return;
     if(!game.replaceUnavailable()){
       status.textContent='No spare tune left for this machine. Retry or start a new set.';
-      show('retry','reset');return;
+      show('retry');return;
     }
-    show('reset');status.textContent='Loading a different tune…';play();
+    show();status.textContent='Loading a different tune…';play();
   };
-  id('reset').onclick=reset;
-  id('replay').onclick=play;
+  id('quit').onclick=()=>{reset();id('start').focus();};
+  id('replay').onclick=()=>play();
   id('next').onclick=()=>{if(state?.phase==='revealed')advance();};
   id('hint').onclick=()=>{
     if(state?.phase!=='playing')return;
@@ -174,7 +182,7 @@ function mount(){
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){if(state?.phase==='playing')render(game.tick());return;}
     player.stop();
-    if(state?.phase==='loading'){status.textContent='Press Try again to hear the tune.';show('retry','swap','reset');}
+    if(state?.phase==='loading'){status.textContent='Press Try again to hear the tune.';show('retry','swap');}
   });
   window.addEventListener('pagehide',reset);
   reset();

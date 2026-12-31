@@ -1,3 +1,57 @@
+## 31 December 2026 · Single mobile controls release #3510
+
+The owner approved one combined release after R517 #3522. The 15, 18, 17 and 15 new defaults from #3510, #3511, #3514 and #3515 add 65 to the two deployed in #3509. Only #3510 should ship. The individual batch instructions below are historical. Keep the original drafts for reference. No changes to game media, accounts, score eligibility or desktop controls.
+
+Draft built on deployed bb35a11f72. The proposed public cache moves directly from v383 to v384. The app, bootstrap, stylesheet and preset module share the game actions v5 revision. Retain the Arena guest imports. Before release reconcile with the actual accepted R517 main and adjust the cache if needed. Require current checks and independent code and security reviews, then a protected squash, Pages, post-push and live verification. Reuse unchanged evidence. Only two presets are live at this checkpoint.
+
+## 31 December 2026 · #3515 integration preparation
+
+This batch brings the total to 67 presets. Keep the Arena guest imports. The game-actions module shares v5 with its host. The local Node import and cache upgrade cases passed on the provisional v387 worker. A stale v4 game-actions.js import in a temporary copy correctly failed the v5 assertion. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+The 67 defaults include 57 without JUMP. Five use joystick UP for JUMP, four relabel the primary button and Skool Daze uses J. Twenty presets map Space and 39 use F1, F3, F5 or F7. Counts overlap. Spy Hunter now shows SKIP for Space. The focused mobile button label test in tests/ccg-c64-game-actions.test.mjs caught the old label and passed after the change. Keep saved custom layouts intact. Continue verifying individual editions outside these defaults.
+
+## 30 December 2026 · Spy Hunter, pinball and arcade controls
+
+Stacked after #3514. This adds 15 exact C64 layouts, including Spy Hunter, David's Midnight Magic, Uridium and Gateway to Apshai. Totals on this branch are 67 profiles, 32 port defaults and three touch pads that send C64 keys. See docs/ai-work/browser-c64-emulator.md for validation, remaining work and release requirements. No deployment claimed.
+
+## 31 December 2026 · #3514 integration preparation
+
+This batch brings the total to 52 presets. Keep the Arena guest imports. The game-actions module shares v4 with its host. The local Node import and cache upgrade cases passed on the provisional v386 worker. Includes the Stage 1 simultaneous-input correction from 432dc01ab2. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Thrust touch qualification correction
+
+Source-contract jobs 163139307069 (#3514) and 163143815134 (#3515) failed at the same literal joystick assignment. Reproduced on 7800288e45. The Thrust keyboard routing intentionally neutralises the joystick. Exercise the actual merger for each direction with Fire and separate releases in both modes. The Stage 1 test passed locally against 7800288e45 and c5c2457a30. Four negative controls caught lost simultaneous input, joystick leakage, missing keyboard updates and a stuck neutral joystick. No runtime changes. Carry the corrected stage test into #3514 against its accepted predecessor and retain for #3515. Stacked drafts and release gates unchanged. Hosted qualification still pending.
+
+## 30 December 2026 · Flight, puzzle and cartridge controls
+
+Stage 17 more exact C64 layouts after #3509, #3510 and #3511. Thrust uses manual touch directions and Fire as C64 keys, including simultaneous controls. The catalogue now has 52 presets and 23 per-game joystick port defaults on this branch. See docs/ai-work/browser-c64-emulator.md for evidence, test limits, dependencies and release order. The new layouts are awaiting release.
+
+## 31 December 2026 · #3511 integration preparation
+
+This batch brings the total to 35 presets. Keep the Arena guest imports. The game-actions module shares v3 with its host. The local Node import and cache upgrade cases passed on the provisional v385 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Button release #3511 integration
+
+Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.
+
+## 30 December 2026 · C64 cartridge controls
+
+Stage 18 more game layouts after #3509 and #3510. See docs/ai-work/browser-c64-emulator.md for exact revision dependencies, guest integration preparation and local checks. The owner authorised protected release of verified custom-button updates at £0 through Master Control. No leaderboard or media changes.
+
+## 31 December 2026 · #3510 mode strip exit guard
+
+The #3509 release slot remains held for the remaining post-push checks and Dropzone physical gameplay acceptance; R517 remains next. In local Chromium, a focused CSS-only fixture using the exact before/after coarse-pointer selector from 67cd4709f0 tested seven viewport sizes with fine and coarse pointer (140 assertions). Baseline left the direct identity strip visible during touch play. Candidate hides it only while playing, restores 32px on class removal, and leaves nested strips and fine-pointer layouts unchanged. Initial fixture lacked the mobile viewport declaration; corrected the fixture before measurement. Extended the existing hosted Dropzone test to check restoration using actual EXIT rather than a synthetic class change. The new full-game fixture has not been run. Detached test and checkpoint only; no runtime, cache, branch or deployment change. Preserve with 67cd4709f0 at actual #3510 integration. £0.
+
+## 31 December 2026 · Mobile controls after #3509
+
+Pages 52925353197 deployed bb35a11f72 with code cache v383. Production Chromium touch emulation confirmed FIRE and GRENADE on Commando. One tap per orientation reduced five grenades to four and then three. Dropzone displayed FIRE, BOMB and CLOAK, plus SCORE and Top 10. Automated membership stayed pending, so BOMB and CLOAK effects are unconfirmed on production. No account or scoring writes.
+
+The injected 32px mode identity strip covered landscape controls on both titles at 844×390 despite passing pointer hit tests. Hide this sibling of the site header during coarse-pointer play. The candidate rule applied locally over the deployed Commando page restored the visible toolbar, with the 32px strip returning on EXIT. Added a non-interactive strip fixture to the mobile library rendered test. Node syntax passed. Full hosted verification pending. A separate Chromium fixture using the staged 67 presets, simulated running identities and stubbed input bindings passed 268 label, visibility, target and switch cases across 390×844, 844×390, 360×800 and 800×360. Live confirmation is separate.
+
+## 31 December 2026 · #3510 integration preparation
+
+This batch brings the total to 17 presets. Keep the Arena guest imports. The game-actions module shares v2 with its host. The local Node import and cache upgrade cases passed on the provisional v384 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
 ## 30 December 2026 · Button release #3510 integration
 
 The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.
@@ -5,6 +59,12 @@ The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 16
 ## 30 December 2026 · C64 button editor and fifteen more presets
 
 Staged separately on #3509 at 8500a94b1a. See docs/ai-work/browser-c64-emulator.md. Release #3509 through Master Control after its predecessors. Keep this follow-up separate, reconcile with the deployed main and recheck the cache version, workflows, reviews and release authority before any further merge. No score or media changes.
+
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
 
 ## 30 December 2026 · Button release #3509 integration
 
@@ -17,6 +77,42 @@ Reconciled the Dropzone and Commando change with the Music Challenge main bac4a4
 ## 30 December 2026 · C64 game-specific touch buttons
 
 Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.
+
+## 30 December 2026 · Music Challenge #3516 first in release order
+
+Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
+
+## 30 December 2026 · Music Challenge early media termination
+
+On #3516 c01ae28fca41cdab7640d9ed5b678758e03525a9, reproduced two loading dead ends using a synthetic Audio mock: ended or clip-boundary notification before the play promise settles left the turn stopped without a failure callback. Treat premature completion as unavailable (existing bounded replacement/retry path), reject an already-ended media element even if the event is queued, and keep normal clip completion and stale Quit events silent. Two new regressions failed before the correction; the final five new cases plus the two existing affected player/Creatures cases passed in native Node 24.24.0 (7/7). Existing stream regression file extended; no protected audio fetched or played, no media/catalogue/rights changes. Detached only; preserve #3516's current branch/reviews/healthy checks, integrate at the next necessary fresh-main qualification and use fresh paired cache, hosted browser, reviews and authorised release order. £0.
+
+## 30 December 2026 · Mobile SCORE follow-up
+
+Keep the pending update notice off the mobile C64 playbar until exit. PR #3520 also keeps the exact cache assertion in sync. All 11 local disk tests passed. CSS from 43a3e243fa, code cache v381 on main f1fd814fa4bc. See docs/ai-work/high-score-arena-crossfire.md for scope and outstanding checks. No change to scoring, accounts or emulator inputs.
+
+## 30 December 2026 · Guest prompts after R516
+
+Integration rehearsal only on f5c41c8256. Keep the two sitemap updates, Music Challenge, R515 and the reviewed R516 portal changes. All 11 local disk tests passed. Read-only aggregate evidence since 04:01 UTC included one recorded Dropzone result and a new board score of 1,330. No new Paradroid finish in that window. This does not certify consecutive live scores. Use the actual deployed parent, current worker version, fresh qualification and both reviews before release.
+
+## 30 December 2026 · Arena guest registration prompts
+
+The Arena guest invitation now sits inside SCORE on phones. Crossfire, Dropzone and Paradroid share the prompt. Local-only titles and leaderboard switches are unchanged. See the Arena checkpoint for offline evidence. Candidate from 9b49536ea4, pending review, checks and release.
+
+## 30 December 2026 · R516 and Music Challenge
+
+R515 push passed all five workflows including production smoke. Compared #3512 at 8938cdec51 to main bac4a440da. Only the continuation log overlaps. Keep both entries and the nine-path release scope. Preserve closed access and require checks and both independent reviews on the integrated revision before release.
+
+## 30 December 2026 · R516 #3512 release label correction
+
+R515 #3506 merged as 225dce0674. Pages and production smoke passed with 20261230r515 and closed access. On R516 a0342b62e9 both hosted jobs 163104079954 and 163104080519 stopped at tests/dungeon-carnage-public-route.test.mjs:29. Both entry pages still labelled the changelog and active build R515. Reproduced locally with the original files, corrected the two labels and added a portal recovery note on each page. The unchanged node tests/dungeon-carnage-public-route.test.mjs passed after the edit. No gameplay, access, cache or test changes in this correction. Refresh both independent reviews on the corrected head and require clean qualification and R515 post-deploy checks before release. Verify production separately.
+
+## 30 December 2026 · R516 reconciliation after gallery fixture correction
+
+Preserve R515 corrected gallery test and notes from 4c984125ef. R516 source and existing portal regression are unchanged from 3b413b0211; the updated late-gallery test passed 330 assertions against the actual R516 source in an isolated JS harness (not native Node or Chromium). Prepared tree only until actual R515 squash and Pages verification; verify tree identity and use actual merged main as parent. Require R515 post-deploy checks and all R516 release gates. No handset claim or public unlock, £0.
+
+## 30 December 2026 · R516 portal recovery candidate, separate from #3506
+
+Joe reports that an open portal still prevents descent. Reproduced one matching failure locally, not confirmed on Joe’s phone. On both R514 and the #3506 runtime, an unreadable non-array ccg-quest-collection after acquiring a title left mode=floorcomplete with the panel hidden. The touch movement wrapper suppressed the storage exception. Preserve unreadable bytes, retain titles in the run for later retry and report a failed device save. Show the choices before optional achievement and quest reports. Keep objective, movement, training, Stay, final-floor and bank-once rules. Joe approved review and release of V10.42 r516 / 20261230r516 at £0 after R515 is verified. Preserve closed access. Require both independent reviews and clean GitHub checks for R516, then confirm the deployed revision, both entry pages, bootstrap, version.json and production smoke.
 
 ## 30 December 2026 · R515 gallery-mix compatibility fixture correction
 
@@ -3933,3 +4029,7 @@ Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflow
 ## 30 December 2026 · Music Challenge #3460 on R515
 
 Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.
+
+## 30 December 2026 · Music Challenge follow-up
+
+On e6e6cd6268 after #3460, prepare mobile drawer repair, external Quiz pack, ten questions and Quit, Creatures 15–23s and the reviewed existing website catalogue. 669 game candidates, 510 with composers. Audio availability is separate. Local 95 Node tests, generator check and Chromium navigation and gameplay passed. Owner authorised review and release once cleared at £0. Coordinate paired code cache, hosted audio check and both reviews before merge. See [Music Challenge](ai-work/music-challenge.md).

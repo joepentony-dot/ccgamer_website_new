@@ -5,17 +5,17 @@ import {posix} from 'node:path';
 import {runInNewContext} from 'node:vm';
 
 const root = new URL('../',import.meta.url);
-const arenaRevision = '?ccg_rev=20261229_community_arena_v1';
-const appRevision = '?ccg_rev=20261230_game_actions_v2';
-// Only the host changed. The leaderboard modules still use one shared revision.
-const revisionFor = path => /^js\/ccg-c64\/(?:app|coi-bootstrap)\.js$/.test(path) ? appRevision : arenaRevision;
+const arenaRevision = '?ccg_rev=20261230_arena_guest_v1';
+const appRevision = '?ccg_rev=20261230_game_actions_v5';
+// The emulator and button presets move together. Arena imports stay on the guest revision.
+const revisionFor = path => /^js\/ccg-c64\/(?:app|coi-bootstrap|game-actions)\.js$/.test(path) ? appRevision : arenaRevision;
 const entry = 'emulator/c64/index.html';
 const source = new Map();
 const targets = new Set();
 const routes = [
  [entry,'/js/ccg-c64/coi-bootstrap.js'],
  ['coi-bootstrap.js','/js/ccg-c64/app.js'],
- ['app.js','./arena-preview.js','./arena/games/dropzone/preview.mjs','./arena/view/future-cabinet.mjs','./arena/view/future-cabinet.mjs'],
+ ['app.js','./game-actions.js','./arena-preview.js','./arena/games/dropzone/preview.mjs','./arena/view/future-cabinet.mjs','./arena/view/future-cabinet.mjs'],
  ['arena-preview.js','./arena/client/arena-top5-host.mjs','./arena/view/arena-entry-panel.mjs','./arena/client/arena-participation.mjs'],
  ['arena/games/dropzone/preview.mjs','../../client/arena-top5-dropzone-host.mjs','../../view/arena-entry-panel.mjs','../../client/arena-participation.mjs','../../client/arena-supabase-transport.mjs'],
  ['arena/view/future-cabinet.mjs','../client/arena-supabase-transport.mjs','../games/aztec-challenge/ranked-cabinet.mjs','../games/paradroid/ranked-cabinet.mjs'],
@@ -59,7 +59,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-30-public-code-v380';
+ const previous='2026-12-31-public-code-v383';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -67,7 +67,9 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const revision=v=>Number(/-public-code-v(\d+)$/.exec(v)?.[1]);
  assert.ok(revision(current)>revision(previous),'Arena must advance past '+previous);
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
- const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames(previous)],
+ const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),
+  ...[379,380,381,382].flatMap(n=>cacheNames('2026-12-30-public-code-v'+n)),
+  ...cacheNames(previous)],
   keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();
@@ -108,15 +110,23 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  assert(claimed);
  for(const name of old)assert(!stores.has(name),'stale cache survived activation: '+name);
  for(const name of keep)assert(stores.has(name),name);
- // A tab from v373, v374 or v377 can still request the old revision after clients.claim().
+ // A tab from any previous release can still request the old revision after clients.claim().
  // A new tab must never read those responses under the replay URLs.
  const mixed=new Map();
  for(const url of modules.keys()){
   const pin=revisionFor(new URL(url).pathname.slice(1));
   if(!url.endsWith(pin))continue;
-  if(pin===appRevision)mixed.set(url.replace(pin,arenaRevision),{body:'pre-controls tab'});
+  if(pin===appRevision){
+   mixed.set(url.replace(pin,arenaRevision),{body:'pre-controls tab'});
+   // The public upgrade goes directly from the two-game layout to all 67.
+   // Earlier draft URLs must not shadow a current module either.
+   for(const revision of [1,2,3,4]){
+    mixed.set(url.replace(pin,'?ccg_rev=20261230_game_actions_v'+revision),{body:'previous controls'});
+   }
+  }
   const bootstrap=/\/(?:coi-bootstrap|app)\.js$/.test(new URL(url).pathname);
   const prior=bootstrap?'?ccg_rev=20261228_cabinet_scores_v1':'?ccg_rev=20261228_arena_refresh_v1';
+  mixed.set(url.replace(pin,'?ccg_rev=20261229_community_arena_v1'),{body:'pre-invitation tab'});
   mixed.set(url.replace(pin,prior),{body:'previous tab'});
   mixed.set(url.replace(pin,'?ccg_rev=20261228_arena_replay_v1'),{body:'pre-community tab'});
  }
