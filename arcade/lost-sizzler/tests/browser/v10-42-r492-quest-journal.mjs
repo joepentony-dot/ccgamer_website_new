@@ -117,6 +117,7 @@ async function checkTorchSight(screen){
 // and Descend owners must carry this player from the Threshold to floor two.
 async function checkCampaignPortal(screen,underfoot){
  const unavailable=screen.viewportSize().width===844;
+ const recover=screen.viewportSize().width===320;
  const direction=await screen.evaluate(()=>{
    quitToMenu();
    localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
@@ -162,7 +163,7 @@ async function checkCampaignPortal(screen,underfoot){
  }
  // Model a library that became unreadable mid-run. Banking still owes the
  // player a title, and must leave the original bytes available for recovery.
- if(unavailable)await screen.evaluate(()=>{
+ if(unavailable||recover)await screen.evaluate(()=>{
    localStorage.setItem("ccg-quest-collection",'{"legacy":true}');
    run.floorGames.push("Portal regression");
  });
@@ -183,15 +184,26 @@ async function checkCampaignPortal(screen,underfoot){
  assert.ok(await reachable(),"Both portal choices must be reachable without scrolling");
  const bank=await screen.evaluate(()=>[run.stats.floors,run.bankedXP]);
  assert.equal(bank[0],1);
- if(unavailable)assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
+ if(unavailable||recover)assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
  await screen.locator("#stay-floor-btn").tap();
  const exit=screen.locator('#v104-touch-controls [data-action="door"][data-exit]');
  await exit.waitFor({state:"visible",timeout:4000});
  await screen.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
  assert.equal(await screen.evaluate(()=>mode==="playing"&&run.floor===1),true);
+ if(recover){
+   assert.deepEqual(await screen.evaluate(()=>[run.collectionSavePending,localStorage.getItem("ccg-quest-collection")]),[true,'{"legacy":true}']);
+   // Simulate storage becoming readable while the player stays on this floor.
+   await screen.evaluate(()=>localStorage.setItem("ccg-quest-collection",JSON.stringify(["Existing title"])));
+ }
  await exit.tap();
  await choice.waitFor({state:"visible",timeout:4000});
  assert.deepEqual(await screen.evaluate(()=>[run.stats.floors,run.bankedXP]),bank,"Reopening must not bank twice");
+ if(recover){
+   const saved=await screen.evaluate(()=>({pending:!!run.collectionSavePending,titles:JSON.parse(localStorage.getItem("ccg-quest-collection"))}));
+   assert.equal(saved.pending,false);
+   assert.ok(saved.titles.includes("Existing title"));
+   assert.equal(saved.titles.filter(t=>t==="Portal regression").length,1);
+ }
  await choice.tap();
  await screen.waitForFunction(()=>run.floor===2&&!run.floorComplete&&UI.floorComplete.classList.contains("hidden"),null,{timeout:6000});
  assert.match(await screen.evaluate(()=>PGR.floorInfo(run).name),/ironforge depths/i);

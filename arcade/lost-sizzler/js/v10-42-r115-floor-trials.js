@@ -1151,13 +1151,13 @@
   }
   if(typeof permanentLightVisibleTo==="function"){
     const basePermanentLightVisibleTo=permanentLightVisibleTo;
-    permanentLightVisibleTo=function r297PermanentLightVisibleTo(p,x,y){
+    permanentLightVisibleTo=function r297PermanentLightVisibleTo(p,x,y,blockers=null){
       const trial=host?.floorTrial;
       if(trial?.kind==="crypt-braziers"){
         const id=roomAt(world,x,y),status=r297BrazierRoomState(trial,id);
         if(status)return status.lit&&roomAt(world,p.x,p.y)===id;
       }
-      return basePermanentLightVisibleTo(p,x,y);
+      return basePermanentLightVisibleTo(p,x,y,blockers);
     }
   }
   if(typeof drawDynamicLighting==="function"){

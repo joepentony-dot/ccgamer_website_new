@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const read=name=>fs.readFileSync(new URL('../js/'+name,import.meta.url),'utf8');
 const gameplay=read('game-play.js'),local=read('game-local-runtime.js'),core=read('game-core.js');
 const take=(start,end,source=gameplay)=>{const a=source.indexOf('function '+start+'('),b=source.indexOf('function '+end+'(',a);assert(a>=0&&b>a);return source.slice(a,b)};
-function game(r24=true,lateBudget=false){
+function game(r24=true,lateBudget=false,actualDamage=false){
   const noop=()=>{},warnings=[];
   const host={items:[],enemies:[],revision:0},map=Array.from({length:7},()=>Array(7).fill(0));
   const ctx=vm.createContext({
@@ -25,6 +25,15 @@ function game(r24=true,lateBudget=false){
   execute('world.js');ctx.W=ctx.CCGWorld;
   execute('systems.js');ctx.SYS=ctx.CCGSystems;
   vm.runInContext(take('r516ReserveReinforcementControls','spawnPuzzleAmbush')+take('r417NpcAt','r417BumpNpc')+take('r422ForbiddenLootCell','r423LocalLootCell'),ctx);
+  if(actualDamage){
+    Object.assign(ctx,{r302ImpactOrigins:new Map(),r302ShieldBlock:()=>false,isDeathStalkerEnemy:()=>false,
+      r482ShellPower:(_,power)=>power,elementalDamage:(_,power)=>power,
+      burst:noop,ring:noop,floatText:noop,knockEnemyAway:noop,recordEnemyDefeat:noop,onFX:noop,
+      score:0,explored:new Map(),P:{},stats:{elites:0}});
+    ctx.C.enemy={hitStunMs:1000};ctx.run.stats={kills:0};
+    ctx.SYS={...ctx.SYS,updateObjective:noop};ctx.PGR.roomCompletion=()=>0;
+    vm.runInContext(take('damageEnemy','r290FurnitureBurst',local),ctx);
+  }
   if(!lateBudget)execute('v10-26-ammo-budget.js');
   execute('v10-41-sanctuary-hardening.js');
   if(r24)execute('v10-41-r24-live-regressions.js');
@@ -191,6 +200,25 @@ for(const changed of ['host','run','paused']){
   assert.equal(c.host.items.length,0);
 }
 
+// Actual damage owner, including a recursive hazard kill during knockback.
+for(const recursive of [false,true]){
+  const c=game(true,false,true),e={...enemy(),hp:4,maxHp:4,armor:1};
+  c.host.enemies=[e];
+  c.damageEnemy(e,1);
+  assert.equal(e.hp,4);assert.equal(e.armor,0);assert.equal(c.host.items.length,0);
+  c.damageEnemy(e,1);assert.equal(e.hp,3);assert.equal(c.host.items.length,0);
+  if(recursive){
+    let nested=false;
+    c.knockEnemyAway=()=>{if(!nested){nested=true;c.damageEnemy(e,10,'trap',c.p1)}};
+    c.damageEnemy(e,1);
+  }else c.damageEnemy(e,3);
+  assert.equal(e.alive,false);assert.equal(c.run.stats.kills,1);assert.equal(c.score,120);
+  assert.equal(c.host.items.filter(i=>i.v141SoloEnemyAmmo).length,1);
+  assert.equal(c.host.items[0].ammoRounds,10);
+  c.damageEnemy(e,10);
+  assert.equal(c.host.items.length,1);assert.equal(c.run.stats.kills,1);
+  assert.deepEqual(c.warnings,[]);
+}
 // Both generated ammunition paths use the same footprint as live loot.
 for(const [label,extra,wextra] of [
   [
@@ -428,4 +456,4 @@ for(const kind of ['blocked','preferred','no-safe']){
   console.log('Generated ammo safety:',worlds,'worlds,',packs,'packs,',reserves,'reserves');
 }
 
-console.log('Solo ammo transition, pickup amounts, exclusions and placement passed');
+console.log('Solo ammo transition, actual damage and recursive defeat, pickup amounts, exclusions and placement passed');
