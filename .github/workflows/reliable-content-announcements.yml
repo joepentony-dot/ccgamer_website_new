@@ -5,8 +5,17 @@ on:
     branches:
       - main
     paths:
+      - "docs/ai-work/announcement-optout-proposal.sql"
+      - "docs/ai-work/announcement-optout-preflight.sql"
+      - "community/unsubscribe.html"
+      - "tests/announcement-optout-browser.mjs"
+      - "resources/js/auth/unsubscribe-page.js"
       - "admin/announce.html"
       - "admin/js/announce.js"
+      - "admin/js/announcement-recipient-preview.js"
+      - "auth/register.html"
+      - "resources/css/auth.css"
+      - "tests/explicit-announcement-preferences.test.mjs"
       - "community/profile.html"
       - "resources/js/auth/profile-page.js"
       - "data/retro-specials.json"
@@ -14,6 +23,11 @@ on:
       - "supabase/migrations/20260806150000_reliable_content_announcements.sql"
       - "scripts/apply-phase20b-content-preferences.py"
       - "tests/reliable-content-announcements.test.mjs"
+      - "tests/announcement-email-offline.test.mjs"
+      - "tests/announcement-reservation-pg17-isolated.mjs"
+      - "docs/ai-work/announcement-atomic-reservation-proposal.sql"
+      - "docs/ai-work/announcement-release-preflight-20261227.sql"
+      - "supabase/functions/send-auth-email/index.ts"
       - ".github/workflows/reliable-content-announcements.yml"
   workflow_dispatch:
 
@@ -66,11 +80,22 @@ jobs:
         run: |
           python -m py_compile scripts/apply-phase20b-content-preferences.py
           node --check admin/js/announce.js
+          node --check admin/js/announcement-recipient-preview.js
           node --check resources/js/auth/profile-page.js
           deno check supabase/functions/send-new-game-notification/index.ts
 
       - name: Run announcement regressions
-        run: node --test tests/reliable-content-announcements.test.mjs
+        run: node --test tests/reliable-content-announcements.test.mjs tests/announcement-email-offline.test.mjs tests/explicit-announcement-preferences.test.mjs
+
+      - name: Qualify atomic reservation in disposable PostgreSQL 17
+        timeout-minutes: 10
+        run: |
+          node --check tests/announcement-reservation-pg17-isolated.mjs
+          docker pull postgres:17
+          node tests/announcement-reservation-pg17-isolated.mjs --run-isolated
+
+      - name: Verify opt-out page with synthetic local replies in Chrome
+        run: node tests/announcement-optout-browser.mjs
 
       - name: Check whitespace
         run: git diff --check

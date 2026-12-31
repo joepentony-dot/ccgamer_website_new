@@ -18,6 +18,12 @@ async function getSupabaseClient() {
   return window.ccgSupabase.getClient();
 }
 
+function countValue(value) {
+  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid recipient count');
+  return value;
+}
+
 function ensurePreviewNode() {
   let node = document.getElementById('announceRecipientPreview');
   if (node) return node;
@@ -77,15 +83,19 @@ async function loadRecipientCounts({ quiet = false } = {}) {
     if (requestId !== requestSequence) return null;
     if (error) throw error;
 
+    if (Array.isArray(data) && data.length !== 1) throw new Error('Unexpected recipient response');
     const row = Array.isArray(data) ? data[0] : data;
     const counts = {
-      active: Number(row?.active_members || 0),
-      optedIn: Number(row?.opted_in_members || 0),
-      eligible: Number(row?.eligible_recipients || 0),
+      active: countValue(row?.active_members),
+      optedIn: countValue(row?.opted_in_members),
+      eligible: countValue(row?.eligible_recipients),
       test: false,
       type
     };
 
+    if (counts.eligible > counts.optedIn || counts.optedIn > counts.active) {
+      throw new Error('Inconsistent recipient counts');
+    }
     latestCounts = counts;
     previewNode.textContent = counts.eligible > 0
       ? `Eligible recipients: ${counts.eligible} of ${counts.active} active members (${counts.optedIn} have ${preferenceDescription(type)} enabled).`
@@ -96,7 +106,7 @@ async function loadRecipientCounts({ quiet = false } = {}) {
     if (requestId !== requestSequence) return null;
     latestCounts = null;
     console.error('[announce-preview] recipient count failed', error);
-    previewNode.textContent = 'Recipient preview unavailable. Apply the Phase 20E SQL migration, then reload this page.';
+    previewNode.textContent = 'Recipient preview unavailable. Check your session and try again.';
     previewNode.dataset.state = 'error';
     return null;
   }
@@ -120,6 +130,7 @@ function observeResultMessage() {
   if (!status) return;
 
   const observer = new MutationObserver(() => {
+    if (status.dataset.state !== 'ok') return;
     if (/Attempted:\s*0,\s*sent:\s*0,\s*failed:\s*0/i.test(status.textContent || '')) {
       const type = selectedContentType();
       status.textContent = `No email was sent. No eligible members currently have ${preferenceDescription(type)} enabled.`;
@@ -154,6 +165,9 @@ function bindRecipientChecks() {
     event.preventDefault();
     event.stopImmediatePropagation();
     checkingBeforeSend = true;
+    const slug = text(sendButton.dataset.slug);
+    const mode = document.getElementById('announceType')?.value;
+    const type = selectedContentType();
 
     try {
       const counts = await loadRecipientCounts({ quiet: true });
@@ -162,6 +176,12 @@ function bindRecipientChecks() {
         return;
       }
 
+      if (sendButton.disabled || !notifyMembers.checked || testEmail.checked ||
+          counts.test || counts.type !== type || selectedContentType() !== type ||
+          text(sendButton.dataset.slug) !== slug || document.getElementById('announceType')?.value !== mode) {
+        setStatus('The announcement changed during the check. Review the selection and click Send again.', true);
+        return;
+      }
       if (counts.eligible < 1) {
         setStatus(
           `No email was sent. No eligible members currently have ${preferenceDescription(counts.type)} enabled.`,
@@ -173,6 +193,8 @@ function bindRecipientChecks() {
       allowNextSend = true;
       sendButton.click();
     } finally {
+      // A disabled button or a cancelled event may never reach the nested handler.
+      allowNextSend = false;
       checkingBeforeSend = false;
     }
   }, true);

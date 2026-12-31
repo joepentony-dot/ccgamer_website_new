@@ -103,6 +103,29 @@ function setStatus(message = '', isError = false) {
   node.dataset.state = isError ? 'error' : 'ok';
 }
 
+let announcementInFlight = false;
+
+function announcementResponseStatus(httpOk, status, data) {
+  const counts = ['attempted', 'sent', 'failed'].map(key => data?.[key]);
+  const valid = counts.every(value => Number.isSafeInteger(value) && value >= 0)
+    && counts[1] + counts[2] === counts[0];
+  const summary = valid ? ` Attempted: ${counts[0]}, sent: ${counts[1]}, failed: ${counts[2]}.` : '';
+  if (data?.delivery_reconciliation_required === true || status >= 500 || (httpOk && (!data?.success || !valid))) {
+    return { message: 'Delivery outcome requires reconciliation. Do not resend until the audit record is checked.' + summary, error: true };
+  }
+  if (status === 409) {
+    return { message: 'Announcement already reserved or recently sent. Check the audit record before resending.', error: true };
+  }
+  if (!httpOk || data?.success !== true) {
+    return { message: data?.error || `Edge function failed (${status}).`, error: true };
+  }
+  const auditWarning = data.activity_log_recorded === false ? ' Secondary activity log unavailable; primary outcome recorded.' : '';
+  if (counts[2] > 0) {
+    return { message: 'Partial delivery. Do not resend to all members; reconcile failed recipients.' + summary + auditWarning, error: true };
+  }
+  return { message: 'Announcement completed.' + summary + auditWarning, error: false };
+}
+
 function updateSendState() {
   const btn = $('announceSendBtn');
   if (!btn) return;
@@ -110,7 +133,7 @@ function updateSendState() {
   const slug = text(btn.dataset.slug);
   const wantsTest = Boolean($('announceTestEmail')?.checked);
   const wantsMembers = Boolean($('announceNotifyMembers')?.checked);
-  btn.disabled = !slug || (!wantsTest && !wantsMembers);
+  btn.disabled = announcementInFlight || !slug || (wantsTest === wantsMembers);
 }
 
 function updatePreviewSubject(item) {
@@ -149,7 +172,7 @@ function renderSelection(item) {
   }
 
   updatePreviewSubject(item);
-  setStatus('');
+  if (!announcementInFlight) setStatus('');
   updateSendState();
 }
 
@@ -348,6 +371,7 @@ async function bootstrap() {
   });
 
   sendBtn.addEventListener('click', async () => {
+    if (announcementInFlight) return;
     const previousLabel = sendBtn.dataset.defaultLabel || 'Send Announcement';
     const selectedSlug = text(sendBtn.dataset.slug);
     const selectedType = text(sendBtn.dataset.type) || 'game';
@@ -360,22 +384,18 @@ async function bootstrap() {
 
     const wantsTest = Boolean($('announceTestEmail').checked);
     const wantsMembers = Boolean($('announceNotifyMembers').checked);
-    if (!wantsTest && !wantsMembers) {
+    if (wantsTest === wantsMembers) {
       setStatus('Select either test email or notify members.', true);
       return;
     }
 
+    announcementInFlight = true;
+    let requestStarted = false;
     sendBtn.disabled = true;
     sendBtn.textContent = 'Sending…';
     setStatus('Sending announcement…');
 
     try {
-      const { data: { session } = {}, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw new Error(sessionError.message || 'Unable to read admin session.');
-
-      const token = text(session?.access_token);
-      if (!token) throw new Error('No active admin session. Please sign in again.');
-
       const contentUrl = text(sendBtn.dataset.route || item.route);
       const contentThumbnail = normalizeThumbnailPath(sendBtn.dataset.thumbnail || item.thumbnail);
       const payload = {
@@ -395,6 +415,13 @@ async function bootstrap() {
         game_url: contentUrl
       };
 
+      const { data: { session } = {}, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw new Error(sessionError.message || 'Unable to read admin session.');
+
+      const token = text(session?.access_token);
+      if (!token) throw new Error('No active admin session. Please sign in again.');
+
+      requestStarted = true;
       const result = await fetch(getSupabaseEndpoint(), {
         method: 'POST',
         headers: {
@@ -406,19 +433,16 @@ async function bootstrap() {
         body: JSON.stringify(payload)
       });
 
-      const data = await result.json().catch(() => ({}));
-      if (!result.ok || !data?.success) {
-        throw new Error(data?.error || `Edge function failed (${result.status}).`);
-      }
-
-      const attempted = Number(data.attempted || 0);
-      const sent = Number(data.sent || 0);
-      const failed = Number(data.failed || 0);
-      setStatus(`Announcement completed. Attempted: ${attempted}, sent: ${sent}, failed: ${failed}.`);
+      const data = await result.json().catch(() => null);
+      const outcome = announcementResponseStatus(result.ok, result.status, data);
+      setStatus(outcome.message, outcome.error);
     } catch (error) {
       console.error('[announce] send failed', error);
-      setStatus(`Failed: ${error instanceof Error ? error.message : String(error)}`, true);
+      setStatus(requestStarted
+        ? 'Delivery outcome unknown. Do not resend until the audit record is checked.'
+        : `Failed before sending: ${error instanceof Error ? error.message : String(error)}`, true);
     } finally {
+      announcementInFlight = false;
       sendBtn.textContent = previousLabel;
       updateSendState();
     }

@@ -64,7 +64,9 @@ test('edge function sends real emails and rejects unsafe announcements', () => {
   assert.match(edgeFunction, /Content URL must remain on the CCG website/);
   assert.match(edgeFunction, /notify_new_games/);
   assert.match(edgeFunction, /notify_newsletter/);
-  assert.match(edgeFunction, /This announcement was already sent recently/);
+  assert.match(edgeHandler, /ccg_reserve_member_announcement/);
+  assert.match(edgeHandler, /claim\.error\.code === "PCC01"/);
+  assert.match(edgeHandler, /This announcement is recent or requires delivery reconciliation/);
   assert.match(edgeFunction, /users\.forEach\(\(user:\s*\{/);
   assert.doesNotMatch(edgeFunction, /wire your Resend logic here/i);
   assert.doesNotMatch(edgeFunction, /return json\(\{ success: true, sent: 1, failed: 0 \}\)/);
@@ -103,4 +105,26 @@ test('database migration provides privacy-safe logging and preference support', 
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /content_announcements_admin_select/i);
   assert.match(migration, /Recipient email addresses are not stored here/i);
+});
+
+
+test('administrator response distinguishes committed, partial and uncertain delivery without inviting resend', () => {
+  const source = announceJs.match(/function announcementResponseStatus\([\s\S]*?\n}\n/);
+  assert.ok(source);
+  const classify = Function(source[0] + '\nreturn announcementResponseStatus;')();
+  const cases = [[true,200,{"success":true,"attempted":2,"sent":2,"failed":0},false,"Announcement completed"],[true,200,{"success":true,"attempted":2,"sent":2,"failed":0,"activity_log_recorded":false},false,"Secondary activity log unavailable"],[true,200,{"success":true,"attempted":2,"sent":1,"failed":1},true,"Do not resend"],[false,503,{"delivery_reconciliation_required":true,"attempted":2,"sent":2,"failed":0},true,"sent: 2"],[false,409,{},true,"already reserved"],[false,502,{"attempted":2,"sent":0,"failed":2},true,"Do not resend"],[true,200,{},true,"Do not resend"],[true,200,{"success":true,"attempted":3,"sent":2,"failed":0},true,"Do not resend"],[false,403,{"error":"Forbidden"},true,"Forbidden"],[true,200,{"success":true,"attempted":0,"sent":0,"failed":0},false,"Announcement completed"],[false,503,null,true,"Do not resend"]];
+  for (const [ok, status, body, error, message] of cases) {
+    const outcome = classify(ok, status, body);
+    assert.equal(outcome.error, error);
+    assert.ok(outcome.message.includes(message), outcome.message);
+  }
+});
+
+test('administrator request is single-flight and captures selection before asynchronous session lookup', () => {
+  assert.match(announceJs, /btn.disabled = announcementInFlight/);
+  assert.match(announceJs, /if \(announcementInFlight\) return;/);
+  assert.ok(announceJs.indexOf('announcementInFlight = true;') < announceJs.indexOf('await supabase.auth.getSession()', announceJs.indexOf('announcementInFlight = true;')));
+  assert.ok(announceJs.indexOf('const payload = {', announceJs.indexOf('announcementInFlight = true;')) < announceJs.indexOf('await supabase.auth.getSession()', announceJs.indexOf('announcementInFlight = true;')));
+  assert.match(announceJs, /requestStarted = true;\s*const result = await fetch/);
+  assert.match(announceJs, /finally \{\s*announcementInFlight = false;/);
 });

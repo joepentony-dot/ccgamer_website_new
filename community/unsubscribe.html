@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,follow">
-<script src="/js/analytics.js" defer></script>
+  <meta name="referrer" content="no-referrer" />
   <title>Unsubscribe | CCG Community</title>
   <link rel="stylesheet" href="../resources/css/auth.css" />
   <link rel="stylesheet" href="../resources/css/community-account.css" />
@@ -13,10 +13,11 @@
   <main class="auth-shell">
     <section class="auth-card unsub-wrap">
       <h1>Email Preferences</h1>
-      <p class="auth-subtitle">Use this page to unsubscribe from all CCG emails.</p>
+      <p class="auth-subtitle" id="unsubScope">Turn off new game and newsletter emails. Your account and sign-in emails will stay active.</p>
       <div id="unsubMessage" class="auth-message" aria-live="polite"></div>
-      <button id="unsubBtn" class="auth-btn" type="button">Unsubscribe me</button>
+      <button id="unsubBtn" disabled class="auth-btn" type="button">Unsubscribe me</button>
       <nav class="auth-links">
+        <a href="/community/profile.html#memberSettings">Account Settings</a>
         <a href="/">Back to homepage</a>
       </nav>
     </section>
@@ -24,7 +25,6 @@
 
   <script src="../js/ccg-supabase-config.js" defer></script>
   <script src="../js/ccg-supabase-client.js" defer></script>
-  <script src="../js/ccg-auth-ui.js" defer></script>
-  <script type="module" src="../resources/js/auth/unsubscribe-page.js"></script>
+  <script type="module" src="../resources/js/auth/unsubscribe-page.js?v=20261231-2"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@ const memberHub = read('resources/js/auth/member-hub.js');
 const announceHtml = read('admin/announce.html');
 const previewJs = read('admin/js/announcement-recipient-preview.js');
 const preferenceCss = read('resources/css/notification-preferences.css');
+const registrationCss = read('resources/css/auth.css');
 
 test('existing members are not silently opted into video announcements', () => {
   assert.match(migration, /notify_newsletter_choice_recorded boolean default false/i);
@@ -27,9 +28,19 @@ test('registration presents separate unticked game and video choices', () => {
   assert.match(registerHtml, /Both choices are optional and start unticked/);
   assert.doesNotMatch(registerHtml, /id="notifyNewsletter"[^>]*checked/i);
   assert.doesNotMatch(registerHtml, /style=/i);
-  assert.match(registerHtml, /notification-preferences\.css/);
+  assert.doesNotMatch(registerHtml, /id="notifyNewGames"[^>]*checked/i);
+  assert.match(registerHtml, /<link rel="stylesheet" href="\.\.\/resources\/css\/auth\.css"/);
+  assert.match(registerHtml, /<fieldset class="auth-notifications">/);
+  assert.match(registrationCss, /\.auth-notifications label\s*\{[^}]*display:\s*flex/);
+  assert.match(registrationCss, /\.auth-notifications input\s*\{[^}]*flex:\s*0 0 auto/);
+  assert.match(registerHtml, /id="notifyNewGames" type="checkbox" \/> Email me about new games<\/label>/);
+  assert.match(registerHtml, /id="notifyNewsletter" type="checkbox" \/> Email me about videos, Retro Specials and newsletters<\/label>/);
+  assert.match(memberHub, /notification-preferences\.css/);
   assert.match(preferenceCss, /auth-notification-preferences/);
-  assert.match(registerHtml, /registerUser\(email, password, notificationPreferences\)/);
+  assert.match(registerHtml, /notifyNewGames: byId\('notifyNewGames'\)\.checked === true/);
+  assert.match(registerHtml, /notifyNewsletter: byId\('notifyNewsletter'\)\.checked === true/);
+  assert.match(registerHtml, /choiceRecorded: true/);
+  assert.match(registerHtml, /registerUser\(email, password, preferences, username, displayName\)/);
   assert.match(authCore, /notification_preferences_presented/);
   assert.match(authCore, /notify_new_games_choice_recorded/);
   assert.match(authCore, /notify_newsletter_choice_recorded/);

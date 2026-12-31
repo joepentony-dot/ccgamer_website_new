@@ -1,3 +1,13 @@
+## 30 December 2026 · Separate signup consent regression
+
+On #3462 edb6ae7c37, announcement qualification 52736521071 passed. Member signup 52736521083 used the old combined label on the standalone page. Keep the separate community-form check. Bind the standalone test to both current labels, verify both start unticked and cover all four combinations using the intercepted provider. Keep retry, single-flight and post-confirmation guards. Python compilation, exact label matching and an offline simulation of the real handler with stubbed auth transport passed. Hosted browser rerun required on the corrected head. No production, signup, email or preference changes. Retain draft and release holds.
+
+## 30 December 2026 · Explain separate notification choices
+
+The optional second box referred only to newsletters even though the service uses it for videos and Retro Specials. Give each box a specific description. Restore the explicit unticked note. No changes to the registration script, defaults, identity fields, authentication or assets. The older preference test still expected a three-argument call and historical stylesheet. Pin the active five-argument identity-preserving call, both explicit checkbox reads, both empty defaults and the current registration CSS. Keep the member preferences stylesheet checks.
+
+Node 24 passed 57 tests across explicit-announcement-preferences, auth-registration-contract, announcement-email-offline and reliable-content-announcements. Chromium with local stubs verified unchecked defaults, all four combinations and no horizontal overflow at 320, 360, 390, 768 and 1280. No account, credential or real send used. Require current qualification, independent code and security review and a protected release.
+
 # Member registration and notification restoration — 26 December 2026
 - Single integration vehicle: PR #3406, branch fix/community-signup-identity-20261220. Main at inspection 1dea45b702a99837c30379a5a1744283df3d1932; recovered cumulative detached checkpoint 6176fcb1d1b1b165941028652217084df12ab952, zero behind and descendant of active head b7ff7624378d63b79f046a52c6810cb1a5e44ac2. No competing PR.
 - Direct public browser inspection confirmed /auth/register.html still displays Registration Temporarily Unavailable; main contains only the maintenance document. Read-only aggregate SQL: 38 auth accounts (35 confirmed), last created 6 October 2026, no accounts in last seven days.

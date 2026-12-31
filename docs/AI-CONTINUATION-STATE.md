@@ -1,3 +1,39 @@
+## 31 December 2026 · Announcement unsubscribe confirmation on draft #3462
+
+Integrated the duplicate-token repair in f38faa9ad2 with 26726f1845, preserving the Music Challenge release and both histories. Reject and remove misplaced tokens, including a query stop alongside a valid mailing-list token or a fragment t alongside an announcement token. Keep ordinary tracking parameters and anchors usable. Confirm before changing either list. Cache v383 is provisional for draft qualification only. Keep #3509 first and reallocate the worker and matching disk assertion against accepted main before any release. Retain independent review of compatibility thread 5097390882, dispatch pause and all private recovery and approval requirements. No installation, activation or mail.
+
+## 31 December 2026 · Ambiguous unsubscribe links on #3462
+
+Isolated follow-up to bf9de1111b. With two stop parameters the opt-out screen enabled the button for the first token. Require exactly one stop, token or t value across the supported channels, clear the address even for empty or conflicting parameters and preserve explicit confirmation. The page requests the revised module. No provider, preference, schema, account or dispatch operations. Keep the draft, outstanding compatibility thread 5097390882 and independent review gates. Reconcile the code cache and disk assertion against actual accepted main before final qualification.
+
+## 30 December 2026 · Draft #3462 unsubscribe verification
+
+Preserve the profile trigger protections and confirm that both notification choices persisted before returning success. Correct the two PostgreSQL fixture function delimiters from 5ab041e815. Keep the draft, dispatch pause, private recovery, independent review and separate release requirements. No live data or delivery changes. See docs/ai-work/announcement-release-preflight-20261227.md.
+
+## 30 December 2026 · Draft announcement trigger compatibility
+
+#3462 blocks installation and promotion with incompatible profile update triggers. The live name-only trigger passes the read-only baseline check. See docs/ai-work/announcement-release-preflight-20261227.md. Preserve the signup test correction, draft, review, recovery and delivery holds.
+
+## 30 December 2026 · Separate signup consent regression
+
+On #3462 edb6ae7c37, announcement qualification 52736521071 passed. Member signup 52736521083 used the old combined label on the standalone page. Keep the separate community-form check. Bind the standalone test to both current labels, verify both start unticked and cover all four combinations using the intercepted provider. Keep retry, single-flight and post-confirmation guards. Python compilation, exact label matching and an offline simulation of the real handler with stubbed auth transport passed. Hosted browser rerun required on the corrected head. No production, signup, email or preference changes. Retain draft and release holds.
+
+## 30 December 2026 · Announcement draft qualification on R516
+
+#3462 combined 8f0ef70665 with deployed 3c670dd9c6. The only shared path was this continuation log. Both histories preserved. Worker v380 is provisional on v379. Reconcile against the eventual release parent before shipping. Require current hosted checks, both independent reviews and release approval. Draft only. No provider calls, delivery or database changes.
+
+## 30 December 2026 · Clarify what members can opt into
+
+#3462 registration copy and tests. No auth logic or default changes. See docs/ai-work/member-registration-restoration-20261226.md.
+
+## 30 December 2026 · Announcement confirmation
+
+#3462 protects the selected content, delivery warning and recipient count. See docs/ai-work/announcement-release-preflight-20261227.md. No production changes or live email.
+
+## 30 December 2026 · Announcement preflight
+
+#3462 adds a read-only opt-out catalog check and disposable PostgreSQL contract tests. Both production preflights report BEFORE. No migration, provider call or deployment. See docs/ai-work/announcement-release-preflight-20261227.md.
+
 ## 30 December 2026 · Music Challenge #3516 first in release order
 
 Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.

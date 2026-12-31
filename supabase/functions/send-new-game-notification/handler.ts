@@ -10,7 +10,6 @@ import {
 
 const ALLOWED_ORIGIN = "https://www.cheekycommodoregamer.co.uk";
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
-const DUPLICATE_WINDOW_MINUTES = 10;
 const SEND_CONCURRENCY = 3;
 const ALLOWED_CONTENT_TYPES = new Set(["game", "retro_special", "retro_event", "demo_music"]);
 const ALLOWED_MODES = new Set(["new_content", "featured_classic", "spotlight_pick"]);
@@ -34,7 +33,6 @@ type NotifyPayload = {
 type Recipient = {
   id: string;
   email: string;
-  unsubscribeToken: string;
 };
 
 type InlineAttachment = {
@@ -154,18 +152,31 @@ async function sendViaResend(args: {
   if (args.replyTo) body.reply_to = args.replyTo;
   if (args.attachments.length) body.attachments = args.attachments;
 
-  const response = await fetch(RESEND_ENDPOINT, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${args.apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-
+  // Provider response bodies and transport exceptions are untrusted: they can
+  // contain recipient addresses, unsubscribe URLs or other personal data.
+  let response: Response;
+  try {
+    response = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${args.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Email provider acknowledgement unavailable");
+  }
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Resend failed (${response.status}): ${detail.slice(0, 300)}`);
+    const status = response.status;
+    throw new Error(Number.isInteger(status) && status >= 100 && status <= 599
+      ? `Email provider returned HTTP ${status}`
+      : "Email provider returned an invalid response");
+  }
+  // Acceptance is distinct from delivery. Never retry an ambiguous response.
+  const acknowledgement = await response.json().catch(() => null);
+  if (typeof acknowledgement?.id !== "string" || !acknowledgement.id.trim() || acknowledgement.error) {
+    throw new Error("Email provider acknowledgement unavailable");
   }
 }
 
@@ -202,6 +213,23 @@ async function authEmailMap(serviceClient: any): Promise<Map<string, string>> {
   }
 
   return result;
+}
+
+async function persistAnnouncementOutcome(serviceClient: any, announcementId: string, outcome: Record<string, unknown>): Promise<boolean> {
+  // Compare-and-set the reserved processing row. An absent or mismatched
+  // receipt, or transport failure, is not proof that an outcome was committed.
+  try {
+    const { data, error } = await serviceClient
+      .from("content_announcements")
+      .update(outcome)
+      .eq("id", announcementId)
+      .eq("status", "processing")
+      .select("id")
+      .maybeSingle();
+    return !error && data?.id === announcementId;
+  } catch {
+    return false;
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -296,61 +324,48 @@ Deno.serve(async (req: Request) => {
   const thumbnail = resolveThumbnail(payload.content_thumbnail || payload.game_thumbnail, siteOrigin);
   const recipientScope = testEmail ? "test" : "members";
   const preference = preferenceColumn(contentType);
-  if (notifyMembers) {
-    const duplicateSince = new Date(Date.now() - DUPLICATE_WINDOW_MINUTES * 60_000).toISOString();
-
-    const { data: recent, error: recentError } = await serviceClient
-      .from("content_announcements")
-      .select("id, status, created_at")
-      .eq("content_type", contentType)
-      .eq("content_slug", slug)
-      .eq("recipient_scope", recipientScope)
-      .gte("created_at", duplicateSince)
-      .in("status", ["processing", "sent", "partial"])
-      .limit(1);
-
-    if (recentError) {
-      return json({ success: false, error: "Phase 20B database migration has not been applied" }, 503);
-    }
-    if (Array.isArray(recent) && recent.length) {
-      return json({ success: false, error: "This announcement was already sent recently" }, 409);
-    }
-  }
-
   const subject = subjectFor(mode, contentType, category, title);
-  const { data: announcement, error: insertError } = await serviceClient
-    .from("content_announcements")
-    .insert({
-      actor_user_id: actorId,
-      content_type: contentType,
-      content_category: category,
-      content_slug: slug,
-      content_title: title,
-      content_url: contentUrl,
-      mode,
-      recipient_scope: recipientScope,
-      preference_column: preference,
-      status: "processing",
-      subject,
-    })
-    .select("id")
-    .single();
+  const reservation = {
+    actor_user_id: actorId,
+    content_type: contentType,
+    content_category: category,
+    content_slug: slug,
+    content_title: title,
+    content_url: contentUrl,
+    mode,
+    recipient_scope: recipientScope,
+    preference_column: preference,
+    status: "processing",
+    subject,
+  };
 
-  if (insertError || !announcement?.id) {
-    return json({ success: false, error: "Unable to create announcement log" }, 500);
+  // Member delivery must use the database's atomic claim; no legacy fallback.
+  // The scalar RPC result is the committed audit row ID, not a recipient token.
+  const claim = notifyMembers
+    ? await serviceClient.rpc("ccg_reserve_member_announcement", { p_claim: reservation })
+    : await serviceClient.from("content_announcements").insert(reservation).select("id").single();
+  if (claim.error) {
+    if (notifyMembers && claim.error.code === "PCC01") {
+      return json({ success: false, error: "This announcement is recent or requires delivery reconciliation" }, 409);
+    }
+    return json({ success: false, error: "Unable to reserve announcement safely" }, notifyMembers ? 503 : 500);
+  }
+  const reservedId = notifyMembers ? claim.data : claim.data?.id;
+  if (typeof reservedId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservedId)) {
+    return json({ success: false, error: "Invalid announcement reservation receipt" }, 503);
   }
 
-  const announcementId = announcement.id;
+  const announcementId = reservedId;
 
   try {
     let recipients: Recipient[] = [];
 
     if (testEmail) {
-      recipients = [{ id: actorId, email: actorEmail, unsubscribeToken: "" }];
+      recipients = [{ id: actorId, email: actorEmail }];
     } else {
       const { data: profileRows, error: profilesError } = await serviceClient
         .from("profiles")
-        .select("id, notify_new_games, notify_newsletter, banned, unsub_token")
+        .select("id, notify_new_games, notify_newsletter, banned")
         .eq("banned", false)
         .eq(preference, true);
 
@@ -361,7 +376,6 @@ Deno.serve(async (req: Request) => {
         .map((profile) => ({
           id: text(profile.id),
           email: emails.get(text(profile.id)) || "",
-          unsubscribeToken: text(profile.unsub_token),
         }))
         .filter((recipient) => recipient.id && recipient.email);
     }
@@ -370,26 +384,21 @@ Deno.serve(async (req: Request) => {
     const label = contentTypeLabel(contentType, category);
 
     const deliveries = await mapLimit(recipients, SEND_CONCURRENCY, async (recipient) => {
-      const unsubscribeUrl = recipient.unsubscribeToken
-        ? `${siteOrigin}/community/unsubscribe.html?token=${encodeURIComponent(recipient.unsubscribeToken)}`
-        : preferencesUrl;
-
-      const brandedArgs = {
-        title,
-        contentType,
-        category,
-        mode,
-        contentUrl,
-        thumbnail,
-        preferencesUrl,
-        unsubscribeUrl,
-        siteOrigin,
-        recipientEmail: recipient.email,
-        subject,
-        isTest: testEmail,
-      };
-
       try {
+        let unsubscribeUrl = preferencesUrl;
+        if (!testEmail) {
+          const { data: token, error } = await serviceClient.rpc("ccg_issue_announcement_link", {
+            p_member: recipient.id, p_address: recipient.email, p_channel: preference,
+          });
+          if (error || typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) {
+            throw new Error("Unable to verify recipient and opt-out link");
+          }
+          unsubscribeUrl = `${siteOrigin}/community/unsubscribe.html#stop=${token}`;
+        }
+        const brandedArgs = {
+          title, contentType, category, mode, contentUrl, thumbnail, preferencesUrl,
+          unsubscribeUrl, siteOrigin, recipientEmail: recipient.email, subject, isTest: testEmail,
+        };
         await sendViaResend({
           apiKey: resendApiKey,
           from: emailFrom,
@@ -402,7 +411,11 @@ Deno.serve(async (req: Request) => {
         });
         return { sent: true, error: "" };
       } catch (error) {
-        return { sent: false, error: error instanceof Error ? error.message : String(error) };
+        // Only retain fixed provider diagnostics; never persist arbitrary exception text.
+        const detail = error instanceof Error ? error.message : "";
+        const safe = /^(?:Email provider returned HTTP [1-5][0-9]{2}|Email provider acknowledgement unavailable|Email provider returned an invalid response)$/.test(detail)
+          ? detail : "Announcement email preparation or provider acknowledgement failed";
+        return { sent: false, error: safe };
       }
     });
 
@@ -412,39 +425,54 @@ Deno.serve(async (req: Request) => {
     const firstError = deliveries.find((delivery) => !delivery.sent)?.error || "";
     const status = failed === 0 ? "sent" : sent > 0 ? "partial" : attempted === 0 ? "sent" : "failed";
 
-    await serviceClient
-      .from("content_announcements")
-      .update({
-        attempted,
-        sent,
-        failed,
-        status,
-        error_detail: firstError || null,
-        completed_at: new Date().toISOString(),
-      })
-      .eq("id", announcementId);
-
-    await serviceClient.from("admin_activity_log").insert({
-      event_type: "content_announcement_sent",
-      user_id: actorId,
-      actor_user_id: actorId,
-      email: actorEmail,
-      metadata: {
-        announcement_id: announcementId,
-        content_type: contentType,
-        content_category: category,
-        content_slug: slug,
-        recipient_scope: recipientScope,
-        preference,
-        attempted,
-        sent,
-        failed,
-        email_template: "compact-banner-v3",
-      },
+    const outcomeRecorded = await persistAnnouncementOutcome(serviceClient, announcementId, {
+      attempted,
+      sent,
+      failed,
+      status,
+      error_detail: firstError || null,
+      completed_at: new Date().toISOString(),
     });
+    if (!outcomeRecorded) {
+      // Provider requests have occurred. Do not imply none were sent, repeat
+      // delivery, or overwrite an outcome whose commit may be uncertain.
+      return json({
+        success: false,
+        error: "Delivery outcome could not be verified in the audit log. Do not resend; reconcile the announcement.",
+        delivery_reconciliation_required: true,
+        attempted, sent, failed,
+      }, 503);
+    }
+
+    // Secondary logging cannot reclassify a committed primary outcome.
+    let activityLogRecorded = false;
+    try {
+      const { error: activityError } = await serviceClient.from("admin_activity_log").insert({
+        event_type: "content_announcement_sent",
+        user_id: actorId,
+        actor_user_id: actorId,
+        email: actorEmail,
+        metadata: {
+          announcement_id: announcementId,
+          content_type: contentType,
+          content_category: category,
+          content_slug: slug,
+          recipient_scope: recipientScope,
+          preference,
+          attempted,
+          sent,
+          failed,
+          email_template: "compact-banner-v3",
+        },
+      });
+      activityLogRecorded = !activityError;
+    } catch {
+      // Preserve the confirmed primary audit result.
+    }
 
     if (failed > 0 && sent === 0 && attempted > 0) {
-      return json({ success: false, error: "No announcement emails were delivered", attempted, sent, failed }, 502);
+      return json({ success: false, error: "No provider acceptance was confirmed. Do not resend; reconcile the announcement.", attempted, sent, failed,
+        activity_log_recorded: activityLogRecorded }, 502);
     }
 
     return json({
@@ -457,17 +485,24 @@ Deno.serve(async (req: Request) => {
       sender: "CCG",
       template: "compact-banner-v3",
       label,
+      activity_log_recorded: activityLogRecorded,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await serviceClient
-      .from("content_announcements")
-      .update({
-        status: "failed",
-        error_detail: message.slice(0, 1000),
-        completed_at: new Date().toISOString(),
-      })
-      .eq("id", announcementId);
+    // Database and recipient lookup errors may contain private values. Do not
+    // persist or return raw exception text in the summary audit or admin response.
+    const message = "Announcement processing failed. Do not resend; reconcile the announcement.";
+    const failureRecorded = await persistAnnouncementOutcome(serviceClient, announcementId, {
+      status: "failed",
+      error_detail: message.slice(0, 1000),
+      completed_at: new Date().toISOString(),
+    });
+    if (!failureRecorded) {
+      return json({
+        success: false,
+        error: "Announcement outcome could not be verified. Do not resend; reconcile the announcement.",
+        delivery_reconciliation_required: true,
+      }, 503);
+    }
     return json({ success: false, error: message }, 500);
   }
 });
