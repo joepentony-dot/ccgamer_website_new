@@ -5,9 +5,11 @@ const button = byId('unsubBtn');
 const fragment = new URLSearchParams(location.hash.slice(1));
 const query = new URLSearchParams(location.search);
 const announcement = fragment.has('stop');
-const token = announcement ? fragment.get('stop') : query.get('token') || query.get('t');
+// Never let parameter order decide which recipient or list to change.
+const tokens = [...fragment.getAll('stop'), ...query.getAll('token'), ...query.getAll('t')];
+const token = tokens.length === 1 ? tokens[0] : null;
 const invalid = 'This link is invalid or has already been used. You can also change notifications in Account Settings.';
-if (token) history.replaceState(null, '', location.pathname);
+if (tokens.length) history.replaceState(null, '', location.pathname);
 
 if (!token || (announcement && !/^[0-9a-f]{64}$/.test(token))) {
   setMessage(message, invalid, 'error');

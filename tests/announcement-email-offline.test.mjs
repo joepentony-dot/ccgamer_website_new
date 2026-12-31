@@ -344,6 +344,17 @@ test('invalid, rejected and failed opt-outs never display success and never use 
     assert.equal(page.button.disabled,!outcome.error);
   }
 });
+test('ambiguous opt-out links clear the address and cannot choose a recipient or list',()=>{
+  const a='a'.repeat(64),b='b'.repeat(64);
+  for(const url of ['#stop='+a+'&stop='+b,'?token=legacy#stop='+a,'?t=old&token=other',
+    '?token=old&token=other','?t=old&t=other','?token=old#stop=','#stop=&stop='+b]){
+    const page=optOutPage(url,{data:true});
+    assert.equal(page.scrubbed,true);
+    assert.equal(page.button.disabled,true);
+    assert.equal(page.click,undefined);
+    assert.equal(page.messages.at(-1),'error');
+  }
+});
 test('legacy mailing-list links accept boolean replies without claiming announcement changes',async()=>{
   for(const query of ['?t=old','?token=old']){
     const page=optOutPage(query,{data:true});await page.click();

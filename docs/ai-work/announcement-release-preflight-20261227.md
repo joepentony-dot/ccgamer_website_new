@@ -1,3 +1,9 @@
+## 31 December 2026 · Ambiguous unsubscribe links on #3462
+
+Isolated follow-up to bf9de1111b. With two stop parameters the opt-out screen enabled the button for the first token. Require exactly one stop, token or t value across the supported channels, clear the address even for empty or conflicting parameters and preserve explicit confirmation. The page requests the revised module. No provider, preference, schema, account or dispatch operations. Keep the draft, outstanding compatibility thread 5097390882 and independent review gates. Reconcile the code cache and disk assertion against actual accepted main before final qualification.
+
+Node 24.24 reproduced the duplicate stop failure before the change. After the change, node --test --test-name-pattern='opt-out|legacy mailing-list|rendered announcement link' tests/announcement-email-offline.test.mjs passed all four cases, including seven malformed combinations. The loopback-only tests/announcement-optout-browser.mjs page passed nine cases each at 360 and 1280 using a Playwright adapter for Chromium 143, with all external requests blocked. No hosted or physical claim. Preserve the hosted Chrome, PG17 and signup suites and separate release and backup requirements.
+
 ## 30 December 2026 · Draft #3462 unsubscribe verification
 
 Preserve the profile trigger protections and confirm that both notification choices persisted before returning success. Correct the two PostgreSQL fixture function delimiters from 5ab041e815. Keep the draft, dispatch pause, private recovery, independent review and separate release requirements. No live data or delivery changes. See docs/ai-work/announcement-release-preflight-20261227.md.

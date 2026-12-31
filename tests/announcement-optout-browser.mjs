@@ -18,6 +18,10 @@ const cases = [
   ['#stop='+token, 'ccg_stop_announcements', token, true],
   ['?token=old', 'unsubscribe_by_token', 'old', true],
   ['?token=old#stop=bad', null, null, false],
+  ['#stop='+token+'&stop='+'b'.repeat(64), null, null, false],
+  ['?token=legacy#stop='+token, null, null, false],
+  ['?token=old&t=other', null, null, false],
+  ['?token=legacy#stop=', null, null, false],
   ['', null, null, false],
   ['#stop='+token, 'ccg_stop_announcements', token, false],
 ];
@@ -38,7 +42,7 @@ const server = createServer((req,res)=>{
         document.body.append(frame);await loaded;
         const win=frame.contentWindow,doc=frame.contentDocument;
         const button=doc.querySelector('#unsubBtn');
-        if(!button||win.calls.length||win.location.href.includes('${token}'))throw Error('initial state');
+        if(!button||win.calls.length||win.location.search||win.location.hash)throw Error('initial state');
         if(!rpc){if(!button.disabled)throw Error('invalid link');}
         else{
           if(button.disabled)throw Error('valid link');
@@ -50,7 +54,7 @@ const server = createServer((req,res)=>{
         }
         frame.remove();
       }
-      document.title='Passed five opt-out cases';
+      document.title='Passed nine opt-out cases';
     })().catch(e=>{document.title='Failed '+e.message;});`);
   }else if(path==='/js/ccg-supabase-client.js'){
     res.setHeader('Content-Type','text/javascript');
@@ -71,8 +75,8 @@ try{
         '--user-data-dir='+profile,'--window-size='+width+',800','--virtual-time-budget=10000','--dump-dom',
         'http://127.0.0.1:'+server.address().port+'/test.html'
       ],{timeout:30000});
-      assert.match(stdout,/<title>Passed five opt-out cases<\/title>/);
-      console.log('PASS five announcement opt-out cases at width '+width);
+      assert.match(stdout,/<title>Passed nine opt-out cases<\/title>/);
+      console.log('PASS nine announcement opt-out cases at width '+width);
     }finally{await rm(profile,{recursive:true,force:true,maxRetries:3});}
   }
 }finally{server.close();}
