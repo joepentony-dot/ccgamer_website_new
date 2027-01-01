@@ -215,3 +215,43 @@ test('standings identify same-title platforms and the votes in each medal match'
  renderHub(doc,f.snapshot(f.releases.slice(0,-1)));
  assert.equal(podium.hidden,true);assert.deepEqual(podium.children,[]);
 });
+
+test('invalid replacement snapshot clears previous bracket, standings, timers and selector; valid recovery resets status',()=>{
+ const f=fixture();
+ class Element{constructor(){this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=x;}}
+ for(const kind of ['voting','completed','initial']){
+  const nodes=new Map(),timers=new Map(),listeners=new Map();let timerId=0;
+  const doc={hidden:false,createElement:()=>new Element(),getElementById(id){if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);},
+   defaultView:{setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);}},
+   addEventListener(name,fn){listeners.set(name,fn);},removeEventListener(name,fn){if(listeners.get(name)===fn)listeners.delete(name);}};
+  const getNode=id=>doc.getElementById('showdown-'+id);
+  const voting=f.snapshot(f.releases.slice(0,1));get(voting,'R1M1').status='voting';
+  const completed=f.snapshot(f.releases);
+  if(kind!=='initial'){
+   renderHub(doc,kind==='voting'?voting:completed,{clock:()=>0});
+   assert.equal(getNode('tournament').hidden,false);
+   assert.equal(timers.size,kind==='voting'?1:0);
+   assert.equal(getNode('podium').hidden,kind==='voting');
+  }
+  const bad=structuredClone(completed);bad.completed=-1;
+  assert.throws(()=>renderHub(doc,bad),/Invalid tournament snapshot/);
+  assert.equal(getNode('tournament').hidden,true);
+  assert.equal(getNode('status').hidden,false);
+  assert.equal(getNode('status').children[0].textContent,'Tournament unavailable');
+  assert.equal(getNode('title').textContent,'');
+  assert.equal(getNode('progress').textContent,'');
+  assert.equal(getNode('round').children.length,0);
+  assert.equal(getNode('round').onchange,null);
+  assert.equal(getNode('rounds').children.length,0);
+  assert.equal(getNode('podium').children.length,0);
+  assert.equal(getNode('podium').hidden,true);
+  assert.equal(timers.size,0);assert.equal(listeners.size,0);
+  renderHub(doc,{schemaVersion:1,status:'inactive'});
+  assert.equal(getNode('status').children[0].textContent,'Not open yet');
+  renderHub(doc,voting,{clock:()=>0});
+  assert.equal(getNode('tournament').hidden,false);assert.equal(getNode('status').hidden,true);
+  assert.equal(timers.size,1);assert.equal(listeners.size,1);
+  renderHub(doc,{schemaVersion:1,status:'inactive'});
+  assert.equal(timers.size,0);assert.equal(listeners.size,0);
+ }
+});

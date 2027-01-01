@@ -69,15 +69,22 @@ function el(doc,tag,cls,text){const a=doc.createElement(tag);if(cls)a.className=
 // Local time is display-only: a deadline never settles a match, publishes a
 // result or proves the authoritative voting state.
 const renderSessions=new WeakMap();
+function clearHub(doc,unavailable=false){
+ const get=id=>doc.getElementById(id),select=get('showdown-round'),podium=get('showdown-podium'),status=get('showdown-status');
+ renderSessions.get(doc)?.();renderSessions.delete(doc);
+ select.onchange=null;select.replaceChildren();get('showdown-rounds').replaceChildren();podium.replaceChildren();podium.hidden=true;
+ get('showdown-title').textContent='';get('showdown-progress').textContent='';
+ get('showdown-tournament').hidden=true;status.hidden=false;
+ status.replaceChildren(el(doc,'h2','',unavailable?'Tournament unavailable':'Not open yet'),
+  el(doc,'p','',unavailable?'Please try again later. No voting is available here.':'No tournament or voting is currently active.'));
+}
 export function renderHub(doc,data,{clock=Date.now}={}){
- const x=validateHubSnapshot(data),get=id=>doc.getElementById(id),section=get('showdown-tournament'),status=get('showdown-status');
+ let x;
+ try{x=validateHubSnapshot(data);}catch(error){clearHub(doc,true);throw error;}
+ const get=id=>doc.getElementById(id),section=get('showdown-tournament'),status=get('showdown-status');
  renderSessions.get(doc)?.();renderSessions.delete(doc);
  const select=get('showdown-round'),root=get('showdown-rounds'),podium=get('showdown-podium');
- if(x.status==='inactive'){
-  select.onchange=null;select.replaceChildren();root.replaceChildren();podium.replaceChildren();podium.hidden=true;
-  get('showdown-title').textContent='';get('showdown-progress').textContent='';
-  section.hidden=true;status.hidden=false;return;
- }
+ if(x.status==='inactive'){clearHub(doc);return;}
  get('showdown-title').textContent=x.genre+' tournament';get('showdown-progress').textContent=x.completed+' / '+x.total+' matches completed';
  select.replaceChildren();
  // Independent bracket branches may open later-round matches while an
@@ -165,8 +172,6 @@ export function renderHub(doc,data,{clock=Date.now}={}){
 }
 if(typeof document!=='undefined'){
  loadHubSnapshot().then(x=>renderHub(document,x)).catch(()=>{
-  document.getElementById('showdown-tournament').hidden=true;
-  const status=document.getElementById('showdown-status');status.hidden=false;
-  status.replaceChildren(el(document,'h2','','Tournament unavailable'),el(document,'p','','Please try again later. No voting is available here.'));
+  clearHub(document,true);
  });
 }
