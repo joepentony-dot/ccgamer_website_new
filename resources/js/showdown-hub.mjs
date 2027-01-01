@@ -15,8 +15,8 @@ export function validateHubSnapshot(x){
  if(exact(x,['schemaVersion','status'])&&x.schemaVersion===1&&x.status==='inactive')return inactive();
  if(!exact(x,['schemaVersion','status','tournamentId','genre','revision','size','completed','total','groups','podium'])||
  x.schemaVersion!==1||x.status!=='published'||!str(x.tournamentId,100)||!/^[-a-z0-9]+$/.test(x.tournamentId)||!str(x.genre,100)||
- !integer(x.revision)||![16,32,64].includes(x.size)||x.total!==x.size||!integer(x.completed)||x.completed>x.total||!Array.isArray(x.groups))fail();
- const n=Math.log2(x.size),cards=new Map();
+ !integer(x.revision)||x.revision>4096||![16,32,64].includes(x.size)||x.total!==x.size||!integer(x.completed)||x.completed>x.total||!Array.isArray(x.groups))fail();
+ const n=Math.log2(x.size),cards=new Map();let releasedEvents=0;
  if(x.groups.length!==n+1)fail();
  for(const [i,g] of x.groups.entries()){
   const third=i===n,r=i+1,id=third?'THIRD':'R'+r;
@@ -26,6 +26,12 @@ export function validateHubSnapshot(x){
    if(!exact(c,['id','status','attempt','deadline','slots'])||c.id!==cid||!statuses.includes(c.status)||!integer(c.attempt)||!Array.isArray(c.slots)||c.slots.length!==2)fail();
    const result=['decided','rematch'].includes(c.status),timed=['voting','awaiting'].includes(c.status);
    if((timed?(!integer(c.deadline,1)||c.deadline>8640000000000000):c.deadline!==null)||(['pending','ready'].includes(c.status)?c.attempt!==0:c.attempt<1))fail();
+   // Each prior attempt must have an opening and a tied reveal. The current
+   // attempt has one opening, plus a reveal only for a published outcome.
+   // A revision is the release-event count, not proof of publication authority.
+   if(c.attempt>2048)fail();
+   releasedEvents+=result?2*c.attempt:timed?2*c.attempt-1:0;
+   if(releasedEvents>x.revision)fail();
    for(const [k,s] of c.slots.entries()){
     if(!exact(s,['choice','title','system','winner','source','votes'])||s.choice!==(k?'B':'A')||!str(s.title)||!['','C64','AMIGA'].includes(s.system)||s.source!==sources[k]||typeof s.winner!=='boolean'||(result?!integer(s.votes):s.votes!==null)||(!result&&s.winner))fail();
     if(s.source){
@@ -42,7 +48,7 @@ export function validateHubSnapshot(x){
    cards.set(cid,c);
   }
  }
- if([...cards.values()].filter(c=>c.status==='decided').length!==x.completed)fail();
+ if(releasedEvents!==x.revision||[...cards.values()].filter(c=>c.status==='decided').length!==x.completed)fail();
  const final=cards.get('R'+n+'M1'),third=cards.get('THIRD');
  if(final.status==='decided'&&third.status==='decided'){
   const expected={champion:final.slots.find(s=>s.winner).title,runnerUp:final.slots.find(s=>!s.winner).title,third:third.slots.find(s=>s.winner).title,fourth:third.slots.find(s=>!s.winner).title};

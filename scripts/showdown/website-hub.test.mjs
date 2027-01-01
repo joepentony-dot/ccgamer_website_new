@@ -62,7 +62,7 @@ test('published result totals must fit the same safe integer range as authoritat
  slots[0].votes=max-1;slots[1].votes=1;
  assert.deepEqual(validateHubSnapshot(decided),decided);
  slots[0].votes=max;assert.throws(()=>validateHubSnapshot(decided),/Invalid tournament snapshot/);
- const tied=f.snapshot([]),card=get(tied,'R1M1');
+ const tied=f.snapshot([]),card=get(tied,'R1M1');tied.revision=2;
  card.status='rematch';card.attempt=1;
  for(const slot of card.slots)slot.votes=Math.floor(max/2);
  assert.deepEqual(validateHubSnapshot(tied),tied);
@@ -182,7 +182,7 @@ test('published result summary distinguishes winners and ties without showing un
  a.winner=false;a.votes=0;b.winner=true;b.votes=2;
  Object.assign(get(bWins,'R2M1').slots[0],{title:b.title,system:b.system});
  renderHub(doc,bWins);assert.deepEqual(summaries(),['B wins by 2 votes · 2 votes cast']);
- const tie=f.snapshot([]),t=get(tie,'R1M1');t.status='rematch';t.attempt=1;t.slots.forEach(s=>s.votes=0);
+ const tie=f.snapshot([]),t=get(tie,'R1M1');tie.revision=2;t.status='rematch';t.attempt=1;t.slots.forEach(s=>s.votes=0);
  renderHub(doc,tie);assert.deepEqual(summaries(),['Tie · 0 votes cast']);
  t.slots.forEach(s=>s.votes=5);renderHub(doc,tie);assert.deepEqual(summaries(),['Tie · 10 votes cast']);
  renderHub(doc,{schemaVersion:1,status:'inactive'});assert.deepEqual(summaries(),[]);
@@ -254,4 +254,28 @@ test('invalid replacement snapshot clears previous bracket, standings, timers an
   renderHub(doc,{schemaVersion:1,status:'inactive'});
   assert.equal(timers.size,0);assert.equal(listeners.size,0);
  }
+});
+
+test('published revision equals the exact opening and reveal count for all bracket sizes and rematches',()=>{
+ const malformed=[],valid=[];
+ for(const size of [16,32,64]){
+  const games=Array.from({length:size},(_,i)=>({system:'C64',id:'r'+i,slug:'r'+i,title:'Revision '+i,genres:['shooting']}));
+  let state=createTournament({id:'revision-cup',genre:'shooting',entrants:games.map(g=>'C64:'+g.id)});
+  let now=0,serial=0;
+  const events=[];
+  const snapshot=()=>{const {mode,publishEnabled,releaseQualified,...dto}=projectHubDraft({state,catalogue:games,releaseEvents:events,now});return {schemaVersion:1,status:'published',...dto};};
+  const remember=()=>{const d=snapshot();valid.push(d);for(const delta of [-1,1])if(d.revision+delta>=0)malformed.push({...d,revision:d.revision+delta});};
+  const open=()=>{state=openMatch(state,'R1M1',{openedAt:now,videoIds:['V'+String(++serial).padStart(10,'0')]});events.push({matchId:'R1M1',attempt:serial,action:'open',releasedAt:now});};
+  const reveal=counts=>{now=state.matches[0].attempts.at(-1).deadline;state=expectedPreparedSettlement(state,'R1M1',{now,counts});events.push({matchId:'R1M1',attempt:serial,action:'reveal',releasedAt:now});};
+  remember();open();remember();now=state.matches[0].attempts.at(-1).deadline;remember();reveal({A:3,B:3});remember();
+  open();remember();reveal({A:1,B:1});remember();open();remember();reveal({A:2,B:1});remember();
+  const wrongAttempt=structuredClone(snapshot());get(wrongAttempt,'R1M1').attempt=1;malformed.push(wrongAttempt);
+  const huge=structuredClone(snapshot());get(huge,'R1M1').attempt=Number.MAX_SAFE_INTEGER;malformed.push(huge);
+  malformed.push({...snapshot(),revision:4097});
+ }
+ for(const d of valid)assert.deepEqual(validateHubSnapshot(d),d);
+ for(const d of malformed)assert.throws(()=>validateHubSnapshot(d),/Invalid tournament snapshot/);
+ const f=fixture(),completed=f.snapshot(f.releases);
+ assert.deepEqual(validateHubSnapshot(completed),completed);
+ assert.throws(()=>validateHubSnapshot({...completed,revision:0}),/Invalid tournament snapshot/);
 });
