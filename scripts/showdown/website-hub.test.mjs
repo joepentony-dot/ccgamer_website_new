@@ -279,3 +279,30 @@ test('published revision equals the exact opening and reveal count for all brack
  assert.deepEqual(validateHubSnapshot(completed),completed);
  assert.throws(()=>validateHubSnapshot({...completed,revision:0}),/Invalid tournament snapshot/);
 });
+
+test('invalid device clock marks deadline estimate unavailable and recovers without changing voting state',()=>{
+ const f=fixture();
+ for(const invalid of [NaN,Infinity,-1,1.5,8640000000000001]){
+  const dto=f.snapshot(f.releases.slice(0,1)),card=get(dto,'R1M1');card.status='voting';
+  const original=structuredClone(dto);
+  let now=card.deadline-120000,id=0;
+  const timers=new Map(),listeners=new Map(),nodes=new Map();
+  class Element{constructor(){this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=x;}}
+  const doc={hidden:false,createElement:()=>new Element(),getElementById(k){if(!nodes.has(k))nodes.set(k,new Element());return nodes.get(k);},
+   defaultView:{setTimeout(fn,delay){timers.set(++id,{fn,delay});return id;},clearTimeout(k){timers.delete(k);}},
+   addEventListener(k,fn){listeners.set(k,fn);},removeEventListener(k,fn){listeners.delete(k);}};
+  const read=e=>[e.textContent,...e.children.flatMap(read)].join(' ');
+  const shown=()=>read(doc.getElementById('showdown-rounds'));
+  const tick=()=>{assert.equal(timers.size,1);const [k,t]=[...timers][0];timers.delete(k);t.fn();};
+  renderHub(doc,dto,{clock:()=>now});
+  assert.match(shown(),/Scheduled deadline in 2m/);
+  now=invalid;tick();assert.match(shown(),/estimate unavailable/);
+  assert.equal(timers.size,1);assert.equal([...timers.values()][0].delay,60000);assert.match(shown(),/Voting open/);
+  doc.hidden=true;listeners.get('visibilitychange')();assert.equal(timers.size,0);
+  doc.hidden=false;listeners.get('visibilitychange')();assert.equal(timers.size,1);
+  now=card.deadline-1000;tick();assert.match(shown(),/Scheduled deadline in 1m/);
+  now=card.deadline;tick();assert.match(shown(),/deadline passed/);assert.equal(timers.size,0);
+  assert.deepEqual(dto,original);
+  renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(listeners.size,0);assert.equal(timers.size,0);
+ }
+});

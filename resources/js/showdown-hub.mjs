@@ -107,7 +107,13 @@ export function renderHub(doc,data,{clock=Date.now}={}){
  const stop=()=>{if(timer!==null){view.clearTimeout(timer);timer=null;}};
  const refresh=()=>{
   stop();if(doc.hidden)return;
-  const now=clock();if(!Number.isSafeInteger(now)||now<0)return;
+  const now=clock();
+  if(!Number.isSafeInteger(now)||now<0||now>8640000000000000){
+   for(const {node} of visibleDeadlines)node.textContent='Scheduled deadline estimate unavailable (device time)';
+   // A temporarily invalid clock must not strand the visible estimate.
+   if(view&&visibleDeadlines.length)timer=view.setTimeout(refresh,60000);
+   return;
+  }
   let delay=Infinity;
   for(const {card,node} of visibleDeadlines){
    const remaining=card.deadline-now;
