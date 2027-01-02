@@ -116,11 +116,30 @@ async function checkTorchSight(screen){
 // Use an assisted campaign fixture. The real objective, exit, banking, Stay
 // and Descend owners must carry this player from the Threshold to floor two.
 async function checkCampaignPortal(screen,underfoot){
- const unavailable=screen.viewportSize().width===844;
+ // The narrow device rotated to 568×320 in checkTouchPause. Select the
+ // storage scenario by the original test case, independent of orientation.
+ const recover=underfoot;
+ const unavailable=!recover;
  const direction=await screen.evaluate(()=>{
    quitToMenu();
    localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
    if(!beginRun({seed:"R514-Threshold-portal"}))throw Error("Campaign did not start");
+   // Check the installed Solo combat and pickup handlers on this same
+   // campaign before setting up the locked portal. No second run required.
+   if(innerWidth>innerHeight){
+     const foe=host.enemies.find(e=>e.alive&&!e.follower&&!e.guardian&&!e.passiveNpc&&!e.lostAdventurer&&!e.gildedElf&&!e.champion&&!e.r302ShieldCharges&&!isDeathStalkerEnemy(e));
+     if(!foe)throw Error("Missing ordinary enemy on portal seed");
+     const count=host.items.length;
+     damageEnemy(foe,10000,"energy",p1);
+     const drops=host.items.slice(count).filter(i=>i.active&&i.v141SoloEnemyAmmo);
+     if(foe.alive||drops.length!==1||drops[0].ammoRounds!==10)throw Error("Expected one ten-round Solo drop");
+     const pack=drops[0];
+     p1.x=p1.rx=pack.x;p1.y=p1.ry=pack.y;
+     p1.mana=p1.maxMana-2;
+     if(requestCollect(pack,p1)||!pack.active)throw Error("A nearly full player should leave the pack");
+     p1.mana=p1.maxMana-10;
+     if(!requestCollect(pack,p1)||pack.active||p1.mana!==p1.maxMana)throw Error("Solo drop did not refill ten rounds");
+   }
    const {x,y}=world.exit,seen=explored.get(p1.id);
    for(const r of world.rooms)seen.add(Math.floor(r.x+r.w/2)+","+Math.floor(r.y+r.h/2));
    // Keep the guardian alive for the locked gate test. Remove distractions.
@@ -146,7 +165,7 @@ async function checkCampaignPortal(screen,underfoot){
  }
  // Model a library that became unreadable mid-run. Banking still owes the
  // player a title, and must leave the original bytes available for recovery.
- if(unavailable)await screen.evaluate(()=>{
+ await screen.evaluate(()=>{
    localStorage.setItem("ccg-quest-collection",'{"legacy":true}');
    run.floorGames.push("Portal regression");
  });
@@ -167,22 +186,34 @@ async function checkCampaignPortal(screen,underfoot){
  assert.ok(await reachable(),"Both portal choices must be reachable without scrolling");
  const bank=await screen.evaluate(()=>[run.stats.floors,run.bankedXP]);
  assert.equal(bank[0],1);
- if(unavailable)assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
+ assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
  await screen.locator("#stay-floor-btn").tap();
  const exit=screen.locator('#v104-touch-controls [data-action="door"][data-exit]');
  await exit.waitFor({state:"visible",timeout:4000});
  await screen.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
  assert.equal(await screen.evaluate(()=>mode==="playing"&&run.floor===1),true);
+ if(recover){
+   assert.deepEqual(await screen.evaluate(()=>[run.collectionSavePending,localStorage.getItem("ccg-quest-collection")]),[true,'{"legacy":true}']);
+   // Simulate storage becoming readable while the player stays on this floor.
+   await screen.evaluate(()=>localStorage.setItem("ccg-quest-collection",JSON.stringify(["Existing title"])));
+ }
  await exit.tap();
  await choice.waitFor({state:"visible",timeout:4000});
  assert.deepEqual(await screen.evaluate(()=>[run.stats.floors,run.bankedXP]),bank,"Reopening must not bank twice");
+ if(recover){
+   const saved=await screen.evaluate(()=>({pending:!!run.collectionSavePending,titles:JSON.parse(localStorage.getItem("ccg-quest-collection"))}));
+   assert.equal(saved.pending,false);
+   assert.doesNotMatch(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
+   assert.ok(saved.titles.includes("Existing title"));
+   assert.equal(saved.titles.filter(t=>t==="Portal regression").length,1);
+ }
  await choice.tap();
  await screen.waitForFunction(()=>run.floor===2&&!run.floorComplete&&UI.floorComplete.classList.contains("hidden"),null,{timeout:6000});
  assert.match(await screen.evaluate(()=>PGR.floorInfo(run).name),/ironforge depths/i);
  if(unavailable)assert.deepEqual(await screen.evaluate(()=>[
    localStorage.getItem("ccg-quest-collection"),run.bankedGames.filter(g=>g==="Portal regression").length,run.stats.floors
  ]),['{"legacy":true}',1,1]);
- console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot});
+ console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot,recover,unavailable});
 }
 
 async function checkTouchWardBreak(screen){
