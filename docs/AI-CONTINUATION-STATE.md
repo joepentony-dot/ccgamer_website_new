@@ -1,3 +1,99 @@
+## 2 January 2027 · #3510 final alignment after R517
+
+Built against main 65ce7ecb14. All 18 R517 files matched the reviewed revision before integration. The Dropzone phone gameplay check stays separate by owner direction. Keep the 65 additional layouts together, including the navigation, editor and overlapping joystick and matrix contact fixes through ed68f0dbed. Preserved the complete main history in the shared log. The worker advances from v384 to v385 with its paired test. The 17-file rehearsal 49686ecd92 preceded the matrix fix. Using hash-verified source from the successor, Node 24 passed all 35 game-action tests and the function-key matrix and mobile pointer suite with simulated inputs. Hosted checks, exact code and security reviews and deployed verification still required. No physical handset claim.
+
+## 2 January 2027 · #3510 overlapping matrix action contacts (detached)
+
+On 3be157e50f6cc4e60203c4d6958e419361c876c5, a second contact on the same matrix action (including Dropzone BOMB/Space and CLOAK/KeyC) was ignored, allowing the first contact's release to stop the key while the second was still held. Track contact IDs per existing matrix button, release only on final contact, and retain the 120 ms minimum pulse, immediate last-contact cancellation, physical-key sharing and native F1 route. Eighteen new source-executed V8 scenarios failed before and passed after, covering both release orders and pointerup, pointercancel, lostpointercapture for Space, KeyC and F1; three existing-behaviour controls passed before and after. 21/21 cases and 153 assertions passed after repair. Simulated DOM, CIA and timers, not native Node, browser or physical gameplay. Extend the existing game-actions test; no media, scoring, cache reservation, branch update, CI trigger or release. Preserve all earlier #3510 editor, layout and cache deltas; integrate only on accepted R517 main and renew final qualification. Current main 1741d58c8a, #3510 37012f13fb verified before write. Dropzone handset acceptance remains outstanding. £0. Next rotation: Dungeon Carnage.
+
+## 31 December 2026 · #3510 overlapping touches on FIRE and JUMP
+
+Isolated follow-up to 888b596333 for the combined 65-game update. A second finger on the same joystick action replaced the first pointer. Releasing or cancelling that second finger could stop the action while the first was still held. Track contacts per button in the existing input map and emit one press and one release. The directional pad, individual matrix action bindings, game media and scoring are unchanged. Preserve the full prior candidate including the editor and cache fixes. Reconcile the additional app and test changes with actual main after #3509 handset acceptance and R517. Do not promote the earlier rehearsal or release these changes separately.
+
+## 31 December 2026 · #3510 cancel and rotation coverage
+
+Keep the v6 style and navigation fix from 05131b7be5. In the cabinet test, tap BUTTONS at all six sizes, check five fields and BOMB/Space and CLOAK/KeyC, change the first assignment and caption, then close without saving. Verify RETURN remains available and the original values return after rotation and reopening. No change to gameplay.
+
+## 31 December 2026 · #3510 preparation after About #3524
+
+Keep the navigation fix and CSS v6 from 05131b7be5 with the v5 scripts. Also check navigation on every rotation. The local Chromium keyboard section passed all six sizes with the equivalent navigation fix and rotation assertion. About #3524 used v384 on 9e8e3c9671. Prepare v385 and test upgrades from both v383 and v384. The two targeted Node tests (Arena upgrade and local disk release pins) passed. Syntax checks passed for the worker and combined cabinet harness. This supersedes the parallel 5dd6e2c681 checkpoint. No further draft CI or separate release. Align against actual main after R517, preserving all intervening changes and advancing cache and tests together if necessary. Hosted qualification, both reviews and live acceptance still required.
+
+## 31 December 2026 · #3510 landscape keyboard touch repair
+
+The keyboard section of ee92c85d01 failed at 844×390 with the page navigation above BUTTONS. The editor can open for a valid library game even with no extra matrix keys. Hide the emulator top bar and navigation throughout coarse-pointer mobile play, independent of the action deck. Restore them on exit. Keep the playbar EXIT control. Only the stylesheet URL advances to game_actions_v6. Preserve v5 scripts and reconcile the worker and paired test against actual main after R517. About #3524 consumed v384.
+
+Local Chromium ran the keyboard section with the hash-verified shell, styles, game-actions module, real keyboard builder, content security policy and cabinet mount, omitting media and selection loops. Six viewport cases passed including 2.625× zoom, matrix RETURN, panning, landscape editor tap and cancel, five fields with Space and KeyC, and restoration on exit. Node 24 syntax and 12 checks across the eight-way d-pad, keyboard warp and game-actions suites passed. Full hosted coverage, performance checks and reviews remain required after integration. No draft move or deployment.
+
+## 31 December 2026 · Combined #3510 cabinet keyboard qualification follow-up
+
+Hosted cabinet job 163863927223 (run 52928084393) on 37012f13fb passed all 448 desktop and 448 portrait cabinet selections, then failed on the intentionally hidden optional BUTTONS control. The isolated keyboard harness never mounted the game editor and measured every button, including its zero-size hidden trigger. In local native Chromium a focused header fixture using the candidate markup and extracted CSS reproduced this exact false positive at six viewport sizes. The revised visibility predicate passed in all six, with a different hidden keyboard button still rejected, and the exposed editor trigger fitted and passed hit testing. This fixture does not establish full keyboard/game layout or real editor operation. Extend the existing full cabinet harness to load the pinned actual game-actions module, explicitly verify the inactive editor is hidden, then activate a simulated Dropzone library identity and preserve the complete visible-key geometry, pan and matrix assertions at every original viewport. Also open the actual editor, verify five slots and Space/KeyC defaults, close without saving and restore original state. No runtime changes or relaxed assertions for visible controls. Full hosted execution of the revised harness remains outstanding. Retain this test delta with the storage warning fix on 8504239412 for the mandatory combined #3510 alignment after R517; do not move the draft, restart old CI, or release separately. Current #3509 post-push 10/10 passed; live Dropzone BOMB/CLOAK acceptance remains unverified. £0.
+
+## 31 December 2026 · #3510 button editor storage warning
+
+The combined 65-game change on 37012f13fb used the emulator's in-memory storage fallback, which reported success when the browser denied storage. Give the button editor its own guarded access to browser storage. Its existing cache keeps edits for the visit and the dialog can now display the temporary-save warning. Preserve the general emulator fallback and all saved layout keys.
+
+## 31 December 2026 · Single mobile controls release #3510
+
+The owner approved one combined release after R517 #3522. The 15, 18, 17 and 15 new defaults from #3510, #3511, #3514 and #3515 add 65 to the two deployed in #3509. Only #3510 should ship. The individual batch instructions below are historical. Keep the original drafts for reference. No changes to game media, accounts, score eligibility or desktop controls.
+
+Draft built on deployed bb35a11f72. The proposed public cache moves directly from v383 to v384. The app, bootstrap, stylesheet and preset module share the game actions v5 revision. Retain the Arena guest imports. Before release reconcile with the actual accepted R517 main and adjust the cache if needed. Require current checks and independent code and security reviews, then a protected squash, Pages, post-push and live verification. Reuse unchanged evidence. Only two presets are live at this checkpoint.
+
+## 31 December 2026 · #3515 integration preparation
+
+This batch brings the total to 67 presets. Keep the Arena guest imports. The game-actions module shares v5 with its host. The local Node import and cache upgrade cases passed on the provisional v387 worker. A stale v4 game-actions.js import in a temporary copy correctly failed the v5 assertion. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+The 67 defaults include 57 without JUMP. Five use joystick UP for JUMP, four relabel the primary button and Skool Daze uses J. Twenty presets map Space and 39 use F1, F3, F5 or F7. Counts overlap. Spy Hunter now shows SKIP for Space. The focused mobile button label test in tests/ccg-c64-game-actions.test.mjs caught the old label and passed after the change. Keep saved custom layouts intact. Continue verifying individual editions outside these defaults.
+
+## 30 December 2026 · Spy Hunter, pinball and arcade controls
+
+Stacked after #3514. This adds 15 exact C64 layouts, including Spy Hunter, David's Midnight Magic, Uridium and Gateway to Apshai. Totals on this branch are 67 profiles, 32 port defaults and three touch pads that send C64 keys. See docs/ai-work/browser-c64-emulator.md for validation, remaining work and release requirements. No deployment claimed.
+
+## 31 December 2026 · #3514 integration preparation
+
+This batch brings the total to 52 presets. Keep the Arena guest imports. The game-actions module shares v4 with its host. The local Node import and cache upgrade cases passed on the provisional v386 worker. Includes the Stage 1 simultaneous-input correction from 432dc01ab2. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Thrust touch qualification correction
+
+Source-contract jobs 163139307069 (#3514) and 163143815134 (#3515) failed at the same literal joystick assignment. Reproduced on 7800288e45. The Thrust keyboard routing intentionally neutralises the joystick. Exercise the actual merger for each direction with Fire and separate releases in both modes. The Stage 1 test passed locally against 7800288e45 and c5c2457a30. Four negative controls caught lost simultaneous input, joystick leakage, missing keyboard updates and a stuck neutral joystick. No runtime changes. Carry the corrected stage test into #3514 against its accepted predecessor and retain for #3515. Stacked drafts and release gates unchanged. Hosted qualification still pending.
+
+## 30 December 2026 · Flight, puzzle and cartridge controls
+
+Stage 17 more exact C64 layouts after #3509, #3510 and #3511. Thrust uses manual touch directions and Fire as C64 keys, including simultaneous controls. The catalogue now has 52 presets and 23 per-game joystick port defaults on this branch. See docs/ai-work/browser-c64-emulator.md for evidence, test limits, dependencies and release order. The new layouts are awaiting release.
+
+## 31 December 2026 · #3511 integration preparation
+
+This batch brings the total to 35 presets. Keep the Arena guest imports. The game-actions module shares v3 with its host. The local Node import and cache upgrade cases passed on the provisional v385 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Button release #3511 integration
+
+Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.
+
+## 30 December 2026 · C64 cartridge controls
+
+Stage 18 more game layouts after #3509 and #3510. See docs/ai-work/browser-c64-emulator.md for exact revision dependencies, guest integration preparation and local checks. The owner authorised protected release of verified custom-button updates at £0 through Master Control. No leaderboard or media changes.
+
+## 31 December 2026 · #3510 mode strip exit guard
+
+The #3509 release slot remains held for the remaining post-push checks and Dropzone physical gameplay acceptance; R517 remains next. In local Chromium, a focused CSS-only fixture using the exact before/after coarse-pointer selector from 67cd4709f0 tested seven viewport sizes with fine and coarse pointer (140 assertions). Baseline left the direct identity strip visible during touch play. Candidate hides it only while playing, restores 32px on class removal, and leaves nested strips and fine-pointer layouts unchanged. Initial fixture lacked the mobile viewport declaration; corrected the fixture before measurement. Extended the existing hosted Dropzone test to check restoration using actual EXIT rather than a synthetic class change. The new full-game fixture has not been run. Detached test and checkpoint only; no runtime, cache, branch or deployment change. Preserve with 67cd4709f0 at actual #3510 integration. £0.
+
+## 31 December 2026 · Mobile controls after #3509
+
+Pages 52925353197 deployed bb35a11f72 with code cache v383. Production Chromium touch emulation confirmed FIRE and GRENADE on Commando. One tap per orientation reduced five grenades to four and then three. Dropzone displayed FIRE, BOMB and CLOAK, plus SCORE and Top 10. Automated membership stayed pending, so BOMB and CLOAK effects are unconfirmed on production. No account or scoring writes.
+
+The injected 32px mode identity strip covered landscape controls on both titles at 844×390 despite passing pointer hit tests. Hide this sibling of the site header during coarse-pointer play. The candidate rule applied locally over the deployed Commando page restored the visible toolbar, with the 32px strip returning on EXIT. Added a non-interactive strip fixture to the mobile library rendered test. Node syntax passed. Full hosted verification pending. A separate Chromium fixture using the staged 67 presets, simulated running identities and stubbed input bindings passed 268 label, visibility, target and switch cases across 390×844, 844×390, 360×800 and 800×360. Live confirmation is separate.
+
+## 31 December 2026 · #3510 integration preparation
+
+This batch brings the total to 17 presets. Keep the Arena guest imports. The game-actions module shares v2 with its host. The local Node import and cache upgrade cases passed on the provisional v384 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Button release #3510 integration
+
+The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.
+
+## 30 December 2026 · C64 button editor and fifteen more presets
+
+Staged separately on #3509 at 8500a94b1a. See docs/ai-work/browser-c64-emulator.md. Release #3509 through Master Control after its predecessors. Keep this follow-up separate, reconcile with the deployed main and recheck the cache version, workflows, reviews and release authority before any further merge. No score or media changes.
+
 ## 2 January 2027 · Dungeon Carnage R517 ready for fresh review
 
 The owner separated Dropzone phone gameplay sign-off from unrelated releases. Prepare #3522 first with access closed, then the combined #3510 after deployment verification. Compared 9e8e3c9671 with 1741d58c8a. Only the two sitemap files changed on main. Retain both, the 18-path R517 scope from e5b29d67ae and its portrait rotation coverage. The previous checks and reviews cover the older revision. Require fresh hosted checks and both reviews before the protected merge. No access or distribution change.

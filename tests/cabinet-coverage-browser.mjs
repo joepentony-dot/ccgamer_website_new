@@ -56,6 +56,7 @@ async function publicFile(path,expected,attempts=3,delay=3000){
 const files=new Map();
 const paths=["/js/ccg-c64/artwork/mobile-cabinet.mjs","/js/ccg-c64/app.js",
   "/js/ccg-c64/coi-bootstrap.js","/js/ccg-c64/game-catalog.js",manifest,
+  "/js/ccg-c64/game-actions.js",
   "/js/ccg-c64/arena/view/arena-board.mjs","/js/ccg-c64/arena/arena-board-capacity.mjs",
   "/js/ccg-c64/arena/arena-community-name.mjs",
   "/resources/css/ccg-c64-desktop-cabinets.css","/resources/css/ccg-c64-emulator.css",
@@ -131,6 +132,10 @@ for(const {mobile,width,height,scale,zoom} of [
   const header=page.locator("body > header.ccg-header[data-ccg-header]");
   const headerDisplay=()=>header.evaluate(el=>getComputedStyle(el).display);
   const initialDisplay=mobile?await headerDisplay():null;
+  const navigationDisplay=()=>page.locator("body > .ccg-c64-topbar, body > .ccg-c64-site-nav")
+    .evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).display));
+  const initialNavigation=mobile?await navigationDisplay():null;
+  if(mobile)assert.equal(initialNavigation.length,2,"expected emulator toolbar and navigation");
   await page.addScriptTag({content:'const screenStage=document.querySelector(".ccg-c64-screen-stage"),screenBezel=document.querySelector(".ccg-c64-screen-bezel"),mobilePlayActive='+mobile+';'+fit});
   await page.evaluate(async ({mobile,zoom,focus})=>{
     const stage=screenStage,cabinet=stage.closest(".ccg-c64-console");
@@ -634,12 +639,14 @@ for(const {mobile,width,height,scale,zoom} of [
   console.log(zoom?"360x703 touch portrait 2.625x zoom on":mobile?"390x844 touch portrait":"1440x900 desktop",rows.length,"verified selections, artwork and geometry");
   if(mobile){
     await page.evaluate(maps=>{window.phoneKeyMaps=maps},{KEY_MAP,CHAR_MAP});
+    assert.deepEqual(await navigationDisplay(),["none","none"],"gameplay must be clear of page navigation");
     await checkKeyboardReading(page,zoom);
     await page.evaluate(()=>{
       document.body.classList.remove("is-mobile-playing");
       screenStage.closest(".ccg-c64-console").classList.remove("is-mobile-playing");
     });
     assert.equal(await headerDisplay(),initialDisplay,"restore site header on exit");
+    assert.deepEqual(await navigationDisplay(),initialNavigation,"restore emulator navigation on exit");
     assert.deepEqual(errors,[]);
   }
   await requireNoCspViolations(page);
@@ -668,6 +675,32 @@ async function checkKeyboardReading(page,zoom){
     ${part('if (mobileKeyboardKeys) {','// The same searchable game library')}
     new ResizeObserver(fitScreenToStage).observe(screenStage);
   }`});
+  // Mount the actual optional editor with an isolated storage fixture. Its
+  // visibility is controlled by the running game identity, not the keyboard.
+  await page.evaluate(async()=>{
+    const {gameActions,mountActionEditor}=await import("/js/ccg-c64/game-actions.js");
+    window.phoneActionEditor=mountActionEditor(document.querySelector(".ccg-c64-console"),
+      gameActions(()=>{throw Error("isolated cabinet fixture");}),()=>{},()=>{});
+    window.phoneActionEditor(null);
+  });
+  const editor=page.locator("[data-edit-buttons]");
+  // Verify real taps and unsaved edits across rotations, including zoom.
+  async function checkEditor(change){
+    await editor.tap();
+    const dialog=page.locator("[data-button-editor]");
+    assert.equal(await dialog.evaluate(e=>e.open),true);
+    assert.equal(await dialog.locator("[data-button-fields] select").count(),5);
+    assert.equal(await dialog.locator("[data-button-fields] select").nth(0).inputValue(),"Space");
+    assert.equal(await dialog.locator("[data-button-fields] select").nth(1).inputValue(),"KeyC");
+    assert.deepEqual(await dialog.locator("[data-button-fields] input").evaluateAll(inputs=>
+      inputs.map(e=>e.value)),["BOMB","CLOAK","","",""],"cancelled captions must not persist");
+    if(change){
+      await dialog.locator("[data-button-fields] select").nth(0).selectOption("F1");
+      await dialog.locator("[data-button-fields] input").nth(0).fill("TEST");
+    }
+    await dialog.locator("[data-cancel]").tap();
+    assert.equal(await dialog.evaluate(e=>e.open),false);
+  }
   const open=page.locator("[data-mobile-keyboard-toggle]");
   const close=page.locator("[data-mobile-keyboard-close]");
   const key=page.locator('[data-c64-vkey="Enter"]');
@@ -680,18 +713,29 @@ async function checkKeyboardReading(page,zoom){
       help:rect(document.querySelector('[data-play-help]')),
       pad:rect(document.querySelector(".ccg-c64-touch-controls")),
       scroll:screenStage.scrollTop,range:screenStage.scrollHeight-screenStage.clientHeight,
-      clipped:[...kb.querySelectorAll("button")].filter(e=>{
+      clipped:[...kb.querySelectorAll("button")]
+        .filter(e=>!(e.matches("[data-edit-buttons]")&&e.hidden)).filter(e=>{
         const b=rect(e),k=rect(kb);
         return b.width<1||b.height<23||b.bottom>k.bottom+1||b.left<k.left-1||b.right>k.right+1;
       }).map(e=>e.textContent)};
   });
   const before=await measure();
   await open.tap();
+  assert.equal(await editor.evaluate(e=>{
+    const b=e.getBoundingClientRect();
+    return e.hidden&&getComputedStyle(e).display==="none"&&b.width===0&&b.height===0;
+  }),true,"editor must be absent for a session without a verified library identity");
+  assert.deepEqual((await measure()).clipped,[],"ordinary keyboard remains usable without editor");
+  // Leave the deck without extra actions, as for JUMP-only layouts. The
+  // editor must still receive taps even when .has-game-actions is absent.
+  await page.evaluate(()=>window.phoneActionEditor("library:owner-crt-more-dropzone"));
   const session=await page.context().newCDPSession(page);
   for(const [w,h] of (zoom?[[360,703],[703,360]]:[[390,844],[320,568],[568,320],[844,390]])){
     await page.setViewportSize({width:w,height:h});
     const a=await measure(),s=a.stage,k=a.keys;
     assert.equal(await page.locator("body > header.ccg-header[data-ccg-header]").evaluate(el=>getComputedStyle(el).display),"none","site header above play area");
+    assert.equal(await page.locator("body > .ccg-c64-topbar:visible, body > .ccg-c64-site-nav:visible").count(),
+      0,"local navigation must not intercept game or keyboard taps");
     assert.ok(a.screen.width>0&&s.height>70&&k.height>100&&k.bottom<=h+1&&
       (h>w?s.bottom<=k.top+1:s.right<=k.left+1),JSON.stringify(a));
     assert.equal(a.help.height,0,'desktop hint reserved space while typing');
@@ -702,6 +746,12 @@ async function checkKeyboardReading(page,zoom){
       assert.ok(actions.every(b=>b.height>=31&&b.width>0&&b.right<=k.left+1&&b.bottom<=s.top+1),JSON.stringify(actions));
     }
     assert.deepEqual(a.clipped,[],JSON.stringify({w,h,keys:k,clipped:a.clipped}));
+    assert.equal(await editor.evaluate(e=>{
+      const b=e.getBoundingClientRect();
+      return !e.hidden&&b.width>=44&&b.height>=23&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    }),true,"visible game button editor must fit and be tappable at "+w+"×"+h);
+    await checkEditor(true);
+    assert.ok(await key.isVisible(),"keyboard should remain available after cancel");
     assert.ok(Math.abs(a.screen.width*272/384-a.screen.height)<2);
     assert.ok(a.screen.bottom<=s.bottom+2||a.scroll<0,"prompt within reach on open");
     if(a.range>24){
@@ -745,6 +795,9 @@ async function checkKeyboardReading(page,zoom){
     console.log("Keyboard reading, matrix RETURN and screen travel",w,h,a.range);
   }
   await page.setViewportSize({width:zoom?360:390,height:zoom?703:844});
+  // Reopen once more to check that the last landscape edit was discarded.
+  await checkEditor(false);
+  await page.evaluate(()=>window.phoneActionEditor(null));
   await close.tap();
   const after=await measure();
   assert.deepEqual(after.screen,before.screen);

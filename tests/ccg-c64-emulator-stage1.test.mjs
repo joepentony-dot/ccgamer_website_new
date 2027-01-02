@@ -272,9 +272,38 @@ assert(app.includes("machine.cia1.setKey"), "Physical keyboard input must reach 
 assert(app.includes("machine.setRestoreNmiLine"), "RESTORE/NMI keyboard handling must be wired");
 assert(app.includes("navigator.getGamepads"), "Gamepad polling must be wired");
 assert(app.includes("gamepadJoyByte = byte"), "Gamepad input must feed the shared Port 2 merger");
-assert(app.includes("for (const value of touchHeldButtons.values()) touchHeldMask |= value.mask") &&
-       app.includes("touchJoyByte = 0xFF & ~touchHeldMask;"),
-  "Independent multi-touch controls must feed the active-low joystick merger");
+// Run the actual touch merger. Keyboard-mapped games must never also
+// drive the joystick, including while one of several touches is released.
+const touchMerger = app.match(/^function syncTouchJoystick\(\) \{[\s\S]*?^\}/m);
+assert(touchMerger, "Touch joystick merger must be wired");
+for (const mapped of [false, true]) {
+  const held = new Map();
+  const keys = [];
+  const outputs = [];
+  const context = vm.createContext({
+    touchHeldMask: 0, touchJoyByte: 0xff, touchHeldButtons: held,
+    activePadKeys: mapped ? new Map() : null,
+    syncPadKeys(mask) { keys.push(mask); },
+    pollGamepad() {},
+    applyJoystickInput() { outputs.push(context.touchJoyByte); }
+  });
+  vm.runInContext(touchMerger[0], context);
+  for (const mask of [1, 2, 4, 8]) {
+    held.set("direction", { mask });
+    context.syncTouchJoystick();
+    held.set("fire", { mask: 16 });
+    context.syncTouchJoystick();
+    held.delete("direction");
+    context.syncTouchJoystick();
+    held.delete("fire");
+    context.syncTouchJoystick();
+    const masks = [mask, mask | 16, 16, 0];
+    assert.deepStrictEqual(outputs.splice(0), masks.map(value => mapped ? 0xff : 0xff & ~value),
+      "Each direction and Fire must merge and release independently on the active-low joystick only in joystick mode");
+    assert.deepStrictEqual(keys.splice(0), mapped ? masks : [],
+      "Only keyboard-mapped pads must forward simultaneous directions, Fire and releases to the matrix");
+  }
+}
 assert(app.includes('event.code || `key:${event.key}`'), "Held keyboard identity must survive Shift changes");
 assert(cia.includes("'*': { col: 6, row: 1, shift: false }"), "C64 asterisk must remain the unshifted matrix key");
 assert(app.includes("else if (!charBinding.shift && shiftDown)"), "Symbol mapping must suppress host Shift when the C64 symbol is unshifted");

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 
+import { gamePorts } from "../js/ccg-c64/game-actions.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
@@ -298,6 +299,7 @@ const keyboardModeButton = {
 const joystickContext = vm.createContext({
   activeArenaPreview: null, running: true, paused: false,
   joystickPort: 2, joystickPortIndicator: joystickStatus,
+  touchPorts: gamePorts(() => joystickContext.localStorage),
   joystickSwapButton: joystickButton, mobileJoystickSwapButton: mobileJoystickButton,
   keyboardJoystickButton: keyboardModeButton,
   machine: joystickMachine, keyboardJoystickEnabled: false,

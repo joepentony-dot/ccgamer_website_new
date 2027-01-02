@@ -652,6 +652,18 @@ try {
       };
     `);
     assert(actions.screenHeight>180, "Dropzone play area must survive landscape controls");
+    // Published pages insert this sibling outside the emulator. A pointer
+    // hit check alone misses its opaque background over EXIT and SCORE.
+    const stripHidden = await evaluate(session,`
+      const strip=document.createElement('aside');
+      strip.className='ccg-mode-identity';
+      strip.textContent='COMMODORE 64 MODE';
+      strip.style.cssText='height:32px;pointer-events:none;display:block';
+      document.body.prepend(strip);
+      try { return strip.getClientRects().length===0; }
+      finally { strip.remove(); }
+    `);
+    assert(stripHidden, "The site mode strip must not cover mobile gameplay");
     assert.deepEqual(actions.inputs,[["FIRE","16",true],["BOMB","Space",true],["CLOAK","KeyC",true]]);
 
     await evaluate(session,'document.querySelector("[data-mobile-arena-toggle]").click();');
@@ -666,6 +678,20 @@ try {
     assert.equal(closed.view,false,"Closing Dropzone SCORE must restore gameplay");
     assert.equal(closed.text,"SCORE");
   }
+  // Set a key, close the keyboard, then restore the built-in controls.
+  await tap("[data-mobile-keyboard-toggle]");
+  await tap("[data-edit-buttons]");
+  await evaluate(session, `
+    const row=document.querySelector("[data-button-fields] > div");
+    row.querySelector("select").value="KeyP";
+    row.querySelector("input").value="Pause";
+  `);
+  await tap("[data-button-editor] [data-save]");
+  assert.equal(await evaluate(session,'return document.querySelector("[data-game-action=KeyP]").textContent;'),"PAUSE");
+  await tap("[data-mobile-keyboard-toggle]");
+  await tap("[data-edit-buttons]");
+  await tap("[data-button-editor] [data-defaults]");
+  assert.deepEqual(await evaluate(session,'return Array.from(document.querySelectorAll("[data-game-action]"), b=>b.textContent);'),["BOMB","CLOAK"]);
   await tap("[data-mobile-arena-toggle]");
   assert.equal((await inspectDropzone()).expanded, "true");
   await emulate(session, 1000, 600, true);
@@ -673,6 +699,24 @@ try {
   const afterRotation = await inspectDropzone();
   assert.equal(afterRotation.expanded, "false", "Dropzone must close SCORE when crossing the phone breakpoint");
   assert.equal(afterRotation.view, false, "Returning to the phone layout must hide Dropzone's scoreboard");
+  // The fix must hide the injected identity strip only while playing.
+  // Use the real EXIT action, not a synthetic removal of the body class.
+  await evaluate(session,`
+    const strip=document.createElement('aside');
+    strip.id='ccg-test-mode-identity';
+    strip.className='ccg-mode-identity';
+    strip.textContent='COMMODORE 64 MODE';
+    strip.style.cssText='height:32px;pointer-events:none;display:block';
+    document.body.prepend(strip);
+  `);
+  try {
+    assert(await evaluate(session,"return document.querySelector('#ccg-test-mode-identity').getClientRects().length===0;"),
+      "The injected mode strip must stay hidden during phone play");
+    await tap("[data-mobile-exit-game]");
+    await waitFor("return !document.body.classList.contains('is-mobile-playing') && document.querySelector('#ccg-test-mode-identity').getBoundingClientRect().height===32", "EXIT must restore the mode identity strip");
+  } finally {
+    await evaluate(session,"document.querySelector('#ccg-test-mode-identity')?.remove();");
+  }
   await emulate(session,1440,900,false);
   await wd("POST","/session/"+session+"/url",{url:dropzoneUrl});
   let dropzoneDesktop=false;
