@@ -1,3 +1,11 @@
+## 2 January 2027 · Dungeon Carnage R517 ready for fresh review
+
+The owner separated Dropzone phone gameplay sign-off from unrelated releases. Prepare #3522 first with access closed, then the combined #3510 after deployment verification. Compared 9e8e3c9671 with 1741d58c8a. Only the two sitemap files changed on main. Retain both, the 18-path R517 scope from e5b29d67ae and its portrait rotation coverage. The previous checks and reviews cover the older revision. Require fresh hosted checks and both reviews before the protected merge. No access or distribution change.
+
+## 31 December 2026 · R517 alignment after About #3524
+
+Prepared #3522 on main 9e8e3c9671 using the preserved R517 candidate c527d59777. The eight-path About change and the 18-path Dungeon change overlap only in the continuation log. Both additions are retained over their exact shared history. The quest journal browser fixture matches f5288e67dd including the rotation case. About owns public code v384. No release, public access or itch change. Recheck both parents after acceptance of #3509 and #3524, require full fresh checks and reviews on the aligned head, and preserve closed access through deployment and live verification.
+
 ## 31 December 2026 · R517 named-enemy lighting regression
 
 Both #3522 jobs 163838828012 and 163838870377 stopped at v10-30-polish.mjs on 1521878887. The test required the old room comparison and five-argument sight call. Reproduced locally with Node 24. Replaced the four source checks with ten scenarios in both direct and indexed modes using the production visibility, room, and sight functions. From arcade/lost-sizzler, node tests/v10-30-polish.mjs passed. Four isolated mutations removing the shared-room exception, observer checks, illuminated tile obstruction or room boundary each failed as expected. No mutations retained. No gameplay change. Refresh checks and independent reviews on the new commit. Coordinate with #3509 before release. Access remains closed. £0.

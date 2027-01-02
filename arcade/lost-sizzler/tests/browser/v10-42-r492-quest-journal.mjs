@@ -116,8 +116,10 @@ async function checkTorchSight(screen){
 // Use an assisted campaign fixture. The real objective, exit, banking, Stay
 // and Descend owners must carry this player from the Threshold to floor two.
 async function checkCampaignPortal(screen,underfoot){
- const unavailable=screen.viewportSize().width===844;
- const recover=screen.viewportSize().width===320;
+ // The narrow device rotated to 568×320 in checkTouchPause. Select the
+ // storage scenario by the original test case, independent of orientation.
+ const recover=underfoot;
+ const unavailable=!recover;
  const direction=await screen.evaluate(()=>{
    quitToMenu();
    localStorage.setItem("ccg-lost-sizzler-tutorial-seen-v1","true");
@@ -163,7 +165,7 @@ async function checkCampaignPortal(screen,underfoot){
  }
  // Model a library that became unreadable mid-run. Banking still owes the
  // player a title, and must leave the original bytes available for recovery.
- if(unavailable||recover)await screen.evaluate(()=>{
+ await screen.evaluate(()=>{
    localStorage.setItem("ccg-quest-collection",'{"legacy":true}');
    run.floorGames.push("Portal regression");
  });
@@ -184,7 +186,7 @@ async function checkCampaignPortal(screen,underfoot){
  assert.ok(await reachable(),"Both portal choices must be reachable without scrolling");
  const bank=await screen.evaluate(()=>[run.stats.floors,run.bankedXP]);
  assert.equal(bank[0],1);
- if(unavailable||recover)assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
+ assert.match(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
  await screen.locator("#stay-floor-btn").tap();
  const exit=screen.locator('#v104-touch-controls [data-action="door"][data-exit]');
  await exit.waitFor({state:"visible",timeout:4000});
@@ -201,6 +203,7 @@ async function checkCampaignPortal(screen,underfoot){
  if(recover){
    const saved=await screen.evaluate(()=>({pending:!!run.collectionSavePending,titles:JSON.parse(localStorage.getItem("ccg-quest-collection"))}));
    assert.equal(saved.pending,false);
+   assert.doesNotMatch(await screen.locator("#floor-summary").innerText(),/Could not update the collection/);
    assert.ok(saved.titles.includes("Existing title"));
    assert.equal(saved.titles.filter(t=>t==="Portal regression").length,1);
  }
@@ -210,7 +213,7 @@ async function checkCampaignPortal(screen,underfoot){
  if(unavailable)assert.deepEqual(await screen.evaluate(()=>[
    localStorage.getItem("ccg-quest-collection"),run.bankedGames.filter(g=>g==="Portal regression").length,run.stats.floors
  ]),['{"legacy":true}',1,1]);
- console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot});
+ console.log("Threshold to Ironforge Depths, Stay, EXIT and single bank PASS",screen.viewportSize(),{underfoot,recover,unavailable});
 }
 
 async function checkTouchWardBreak(screen){

@@ -1,3 +1,11 @@
+## 2 January 2027 · Dungeon Carnage R517 ready for fresh review
+
+The owner separated Dropzone phone gameplay sign-off from unrelated releases. Prepare #3522 first with access closed, then the combined #3510 after deployment verification. Compared 9e8e3c9671 with 1741d58c8a. Only the two sitemap files changed on main. Retain both, the 18-path R517 scope from e5b29d67ae and its portrait rotation coverage. The previous checks and reviews cover the older revision. Require fresh hosted checks and both reviews before the protected merge. No access or distribution change.
+
+## 31 December 2026 · R517 alignment after About #3524
+
+Prepared #3522 on main 9e8e3c9671 using the preserved R517 candidate c527d59777. The eight-path About change and the 18-path Dungeon change overlap only in the continuation log. Both additions are retained over their exact shared history. The quest journal browser fixture matches f5288e67dd including the rotation case. About owns public code v384. No release, public access or itch change. Recheck both parents after acceptance of #3509 and #3524, require full fresh checks and reviews on the aligned head, and preserve closed access through deployment and live verification.
+
 ## 31 December 2026 · R517 named-enemy lighting regression
 
 Both #3522 jobs 163838828012 and 163838870377 stopped at v10-30-polish.mjs on 1521878887. The test required the old room comparison and five-argument sight call. The revised test passed 20 behavioural assertions against the actual light and occlusion functions. See the runtime register for the negative controls. No gameplay change. Refresh checks and independent reviews on the new commit. Coordinate with #3509 before release. Access remains closed. £0.
@@ -77,6 +85,28 @@ Keep enemy ammunition clear of puzzle controls, reward chests and the entrance. 
 Start from deployed R516 #3512 (3c670dd9c6). The active local runtime has playMode and no net binding. A simulated lethal hit raised a caught ReferenceError and lost the drop. Check the current solo mode, exclude special modes, remote play and passive characters, and use the existing loot rules for the enemy tile and its four neighbours within the room. Skip a blocked drop. Honour the installed R24 ten rounds immediately and preserve the five-round legacy fallback. Keep enemy and objective amounts fixed in either budget wrapper order while retaining normal Scavenger bonuses.
 
 Passed node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs from arcade/lost-sizzler. Simulated transitions and pickups only. Still require rendered gameplay, portal descent and mobile checks, release metadata and cache coordination, hosted checks, reviews and specific release authority. Keep access closed and #3360 frozen. No distribution or deployment.
+
+## 31 December 2026 · About Me photo viewer
+
+On bb35a11f72 the 22 photos and four earlier originals opened a separate tab without a Close control or usable Back history. Use one in-page modal with a Close button, browser Back, Escape and backdrop dismissal. See [About profile](ai-work/about-profile-20261221.md). Owner approved both reviews and guarded release through Master Control at £0. Keep the existing release order and reconcile the provisional worker version with deployed main.
+
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
+## 30 December 2026 · Button release #3509 integration
+
+Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+## 30 December 2026 · C64 reset fixture
+
+#3509 includes the R515 main checkpoint and repairs the isolated Arena reset fixture. Keep the R516 and #3507 release priority. See docs/ai-work/browser-c64-emulator.md. Joe authorised protected release of verified custom buttons at £0.
+
+## 30 December 2026 · C64 game-specific touch buttons
+
+Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.
 
 ## 30 December 2026 · Music Challenge #3516 first in release order
 
