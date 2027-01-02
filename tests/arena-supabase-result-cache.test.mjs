@@ -6,15 +6,16 @@ import {runInNewContext} from 'node:vm';
 
 const root = new URL('../',import.meta.url);
 const arenaRevision = '?ccg_rev=20261230_arena_guest_v1';
-const appRevision = '?ccg_rev=20261230_sid_timing_v1';
-const revisionFor = path => /^js\/ccg-c64\/(?:app|coi-bootstrap|core\/sid\/sid-worklet)\.js$/.test(path) ? appRevision : arenaRevision;
+const appRevision = '?ccg_rev=20261231_sid_timing_v2';
+const controlsRevision = '?ccg_rev=20261230_game_actions_v5';
+const revisionFor = path => path === 'js/ccg-c64/game-actions.js' ? controlsRevision : /^js\/ccg-c64\/(?:app|coi-bootstrap|core\/sid\/sid-worklet)\.js$/.test(path) ? appRevision : arenaRevision;
 const entry = 'emulator/c64/index.html';
 const source = new Map();
 const targets = new Set();
 const routes = [
  [entry,'/js/ccg-c64/coi-bootstrap.js'],
  ['coi-bootstrap.js','/js/ccg-c64/app.js'],
- ['app.js','/js/ccg-c64/core/sid/sid-worklet.js','./arena-preview.js','./arena/games/dropzone/preview.mjs','./arena/view/future-cabinet.mjs','./arena/view/future-cabinet.mjs'],
+ ['app.js','./game-actions.js','/js/ccg-c64/core/sid/sid-worklet.js','./arena-preview.js','./arena/games/dropzone/preview.mjs','./arena/view/future-cabinet.mjs','./arena/view/future-cabinet.mjs'],
  ['arena-preview.js','./arena/client/arena-top5-host.mjs','./arena/view/arena-entry-panel.mjs','./arena/client/arena-participation.mjs'],
  ['arena/games/dropzone/preview.mjs','../../client/arena-top5-dropzone-host.mjs','../../view/arena-entry-panel.mjs','../../client/arena-participation.mjs','../../client/arena-supabase-transport.mjs'],
  ['arena/view/future-cabinet.mjs','../client/arena-supabase-transport.mjs','../games/aztec-challenge/ranked-cabinet.mjs','../games/paradroid/ranked-cabinet.mjs'],
@@ -58,7 +59,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-30-public-code-v381';
+ const previous='2026-12-31-public-code-v385';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -66,7 +67,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const revision=v=>Number(/-public-code-v(\d+)$/.exec(v)?.[1]);
  assert.ok(revision(current)>revision(previous),'Arena must advance past '+previous);
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
- const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),...cacheNames('2026-12-30-public-code-v379'),...cacheNames('2026-12-30-public-code-v380'),...cacheNames(previous)],
+ const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),...cacheNames('2026-12-30-public-code-v379'),...cacheNames('2026-12-30-public-code-v380'),...cacheNames('2026-12-30-public-code-v381'),...cacheNames('2026-12-30-public-code-v382'),...cacheNames('2026-12-31-public-code-v383'),...cacheNames('2026-12-31-public-code-v384'),...cacheNames(previous)],
   keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();
@@ -107,18 +108,31 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  assert(claimed);
  for(const name of old)assert(!stores.has(name),'stale cache survived activation: '+name);
  for(const name of keep)assert(stores.has(name),name);
- // A tab from v373, v374 or v377–381 can still request the old revision after clients.claim().
+ // A tab from v373, v374 or v377–382 can still request the old revision after clients.claim().
  // A new tab must never read those responses under the replay URLs.
  const mixed=new Map();
  for(const url of modules.keys()){
   const pin=revisionFor(new URL(url).pathname.slice(1));
   if(!url.endsWith(pin))continue;
+  if(pin===appRevision)mixed.set(url.replace(pin,'?ccg_rev=20261230_sid_timing_v1'),{body:'pre-resync timing tab'});
   if(url.includes('/core/sid/sid-worklet.js?')){
    mixed.set(url.replace(pin,'?ccg_rev=20261127_ios_sid_message_candidate_v4'),{body:'old SID worklet'});
    continue;
   }
   if(pin===appRevision)mixed.set(url.replace(pin,arenaRevision),{body:'pre-SID-fix tab'});
+  if(pin===controlsRevision){
+   mixed.set(url.replace(pin,arenaRevision),{body:'pre-controls tab'});
+   for(let version=1;version<=4;version++)mixed.set(url.replace(pin,'?ccg_rev=20261230_game_actions_v'+version),{body:'previous controls'});
+  }
   const bootstrap=/\/(?:coi-bootstrap|app)\.js$/.test(new URL(url).pathname);
+  // An older touch-controls tab can repopulate these URLs after activation.
+  if(bootstrap){
+   for(let version=1;version<=5;version++){
+    const oldPin='?ccg_rev=20261230_game_actions_v'+version;
+    assert.notEqual(pin,oldPin,'the SID host must not reuse a controls revision');
+    mixed.set(url.replace(pin,oldPin),{body:'controls tab '+version});
+   }
+  }
   const prior=bootstrap?'?ccg_rev=20261228_cabinet_scores_v1':'?ccg_rev=20261228_arena_refresh_v1';
   mixed.set(url.replace(pin,'?ccg_rev=20261229_community_arena_v1'),{body:'pre-invitation tab'});
   mixed.set(url.replace(pin,prior),{body:'previous tab'});

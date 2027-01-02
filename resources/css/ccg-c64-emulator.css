@@ -2146,6 +2146,11 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
   body.ccg-c64-lab-body.is-mobile-playing { overflow: hidden; }
   /* Pages injects the site header above the fixed console in landscape.
      Give touches back to the game until the player exits mobile play. */
+  /* Navigation can intercept keyboard taps even without extra action keys. */
+  body.ccg-c64-lab-body.is-mobile-playing > :is(.ccg-c64-topbar, .ccg-c64-site-nav),
+  body.ccg-c64-lab-body.is-mobile-playing > aside.ccg-mode-identity {
+    display: none !important;
+  }
   body.ccg-c64-lab-body.is-mobile-playing > header.ccg-header[data-ccg-header] {
     display: none !important;
   }
@@ -3531,6 +3536,147 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
       padding-block: max(2px, env(safe-area-inset-top)) max(2px, env(safe-area-inset-bottom));
       & > .ccg-c64-mobile-keyboard { padding-block: 2px; }
     }
+  }
+}
+
+/* Extra keys occupy the old JUMP column. Keep FIRE on the outside and
+   separate the limited-use action from the primary resting position. */
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions {
+  display: grid;
+  grid-template-columns: minmax(54px, 1fr) minmax(60px, 1.2fr);
+  grid-template-rows: repeat(2, minmax(44px, 1fr));
+  width: clamp(124px, 40vw, 202px);
+  height: clamp(102px, 28vw, 132px);
+  max-height: max(102px, 32vh);
+  gap: 6px;
+}
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions .ccg-c64-touch-fire {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  font-size: 0.85rem;
+  border-color: #df83ea;
+  background: #532959;
+}
+.ccg-c64-touch-actions [data-game-action] {
+  grid-column: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #64d4ed;
+  border-radius: 7px;
+  background: #123b58;
+  color: #e0faff;
+  font: 800 clamp(0.73rem, 3vw, 0.86rem)/1 var(--ccg-font-mono, monospace);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.ccg-c64-touch-actions [data-game-action]:last-child:nth-child(1 of [data-game-action]) {
+  grid-row: 1 / 3;
+  font-size: clamp(0.7rem, 2.9vw, 0.8rem);
+}
+.ccg-c64-touch-actions [data-game-action].is-limited {
+  background: #513012;
+  border-color: #ffb958;
+  color: #ffedcc;
+}
+.ccg-c64-touch-actions.has-game-actions button:is(.is-pressed, :active) {
+  box-shadow: inset 0 0 0 2px white;
+  filter: brightness(1.4);
+}
+
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions.has-jump {
+  & .ccg-c64-touch-jump:not([hidden]) { grid-area: 2 / 1; width: 100%; height: 100%; padding: 0; font-size: 0.76rem; }
+  & [data-game-action]:last-child { grid-row: auto; }
+}
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions.has-many-actions {
+  width: clamp(142px, 44vw, 204px);
+  max-width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  & .ccg-c64-touch-fire { grid-area: 1 / 3 / 3 / 4; font-size: 0.73rem; }
+  &.has-five-actions .ccg-c64-touch-fire { grid-area: 2 / 3; }
+  & [data-game-action] { grid-column: auto; }
+}
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-game-actions [data-game-action] {
+  font-family: "Courier New", monospace;
+  font-size: clamp(0.68rem, 3vw, 0.81rem);
+}
+.ccg-c64-console.is-mobile-playing .ccg-c64-touch-actions.has-many-actions [data-game-action] {
+  font-size: clamp(0.61rem, 2.65vw, 0.75rem);
+}
+.ccg-c64-mobile-keyboard-head [data-edit-buttons][hidden] { display: none; }
+.ccg-c64-console [data-button-editor] {
+  box-sizing: border-box;
+  width: min(94vw, 24rem);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 14px;
+  border: 1px solid #64d4ed;
+  border-radius: 10px;
+  background: #0c1229;
+  color: #eef6ff;
+  font: 0.88rem/1.35 system-ui, sans-serif;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  &::backdrop { background: #030515cc; }
+  & h2 { margin: 0; font-size: 1.15rem; color: #a9efff; }
+  & p { margin: 6px 0 10px; }
+  & [role=status] { color: #ffd68c; }
+  & [data-button-fields] div, & footer { display: flex; gap: 6px; margin-top: 6px; }
+  & :is(select,input,button) {
+    flex: 1; min-width: 0; min-height: 44px; padding: 4px;
+    border: 1px solid #648ab5; border-radius: 5px;
+    color: white; background: #18284b; font-size: 16px;
+  }
+  & input { text-transform: uppercase; }
+  & input:disabled { opacity: 0.55; }
+  & button { font: bold 0.8rem monospace; }
+  & [data-save] { background: #90e9ff; color: #101831; }
+}
+@media (max-width: 480px) {
+  .ccg-c64-mobile-keyboard-head:has([data-edit-buttons]:not([hidden])) strong { display: none; }
+}
+
+@media (min-width: 500px) and (max-height: 500px) {
+  .ccg-c64-console [data-button-editor] {
+    width: min(96vw, 38rem);
+    max-height: 98dvh;
+    padding: 8px 12px;
+    & h2 { font-size: 1rem; }
+    & p { font-size: 0.8rem; margin: 2px 0; }
+    & [data-button-fields] {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 14px;
+    }
+  }
+}
+
+/* In landscape use the space beside the screen, leaving the typing layout alone. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .is-mobile-playing:has(.has-game-actions) > .ccg-c64-play-help {
+    display: none !important;
+  }
+  .ccg-c64-console.is-mobile-playing:has(.has-game-actions):not(:has(.ccg-c64-mobile-keyboard:not([hidden]))) {
+    --action-side: clamp(142px, 21vw, 192px);
+    & .ccg-c64-touch-actions.has-game-actions.has-many-actions [data-game-action] { font-size: clamp(0.61rem, 1.42vw, 0.75rem); }
+    grid-template-areas: none;
+    display: grid;
+    grid-template-columns: var(--action-side) minmax(0, 1fr) var(--action-side);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    & > .ccg-c64-mobile-playbar { grid-area: 1 / 1 / 2 / -1; }
+    & > .ccg-c64-mobile-game-actions { grid-area: 2 / 1 / 3 / -1; }
+    & > .ccg-c64-touch-options { grid-area: 4 / 1 / 5 / -1; }
+    & > .ccg-c64-touch-controls { display: contents; }
+    & .ccg-c64-touch-dpad { grid-area: 3 / 1; place-self: center; }
+    & .ccg-c64-touch-actions { grid-area: 3 / 3; place-self: center; width: 100%; }
+    & .ccg-c64-screen-stage { grid-area: 3 / 2; }
+    & > .ccg-arena-preview.is-mobile-open { grid-area: auto; }
   }
 }
 

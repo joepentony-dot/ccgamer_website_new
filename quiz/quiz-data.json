@@ -1521,6 +1521,18 @@
           "correctIndex": 0
         }
       ]
+    },
+    {
+      "id": 8,
+      "slug": "music-challenge",
+      "title": "Music Challenge",
+      "name": "Music Challenge",
+      "type": "external",
+      "description": "Ten C64 and Amiga tunes. Choose the game, system, composer or year.",
+      "externalHref": "/music-challenge/",
+      "questionCount": 10,
+      "enabled": true,
+      "questions": []
     }
   ],
   "questions": {

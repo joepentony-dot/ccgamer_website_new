@@ -195,3 +195,49 @@
     .about-gallery--legends .about-figure--portrait, .about-gallery--legends .about-figure--portrait:nth-child(n+8) { grid-column: span 12; }
     .about-cta-grid { grid-template-columns: 1fr; }
 }
+
+/* Keep the dismissal control in its own row, including in phone landscape. */
+html:has(.about-viewer[open]), body:has(.about-viewer[open]) { overflow: hidden !important; }
+.about-viewer::backdrop { background: rgb(2 7 16 / 94%); }
+.about-viewer[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: .5rem;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right))
+             max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+    color: white;
+    overscroll-behavior: contain;
+}
+.about-viewer button {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 48px;
+    padding: .25rem 1rem;
+    border: 1px solid var(--accent, #5ad0ff);
+    border-radius: .75rem;
+    color: white;
+    background: #101d30;
+    font: 700 1rem system-ui, sans-serif;
+    cursor: pointer;
+}
+.about-viewer button span { font-size: 1.6rem; }
+.about-viewer button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.about-viewer img {
+    place-self: center;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}

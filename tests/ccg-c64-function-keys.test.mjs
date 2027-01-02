@@ -63,11 +63,15 @@ const ctx = vm.createContext({
   setup: { hidden: true }, inputStatus: { textContent: "" },
   performance: { now: () => now }, keyboardPriorityUntil: 0,
   applyJoystickInput() {}, pollGamepad() { gamepadSamples++; },
-  touchFunctionKeyHolds: new Map(), heldMatrixKeys: new Map(),
+  touchFunctionKeyHolds: new Map(), heldMatrixKeys: new Map(), mobileVirtualHeld: new Map(),
+  shiftLeftPhysical: false, shiftRightPhysical: false,
   setTimeout: fn => { const id = ++nextTimer; timers.set(id, fn); return id; },
   clearTimeout: id => timers.delete(id),
 });
-vm.runInContext(app.slice(start, end), ctx);
+const matrixStart = app.indexOf("function syncMobileMatrixBit(");
+const matrixEnd = app.indexOf("function releaseMobileVirtualKeys(", matrixStart);
+assert(matrixStart > 0 && matrixEnd > matrixStart);
+vm.runInContext(app.slice(matrixStart, matrixEnd) + app.slice(start, end), ctx);
 const f3 = buttons[1];
 f3.dispatch("pointerdown");
 assert.equal(gamepadSamples, 1, "F3 must sample controller on the same input event");
@@ -115,3 +119,26 @@ for (const [id, callback] of [...timers]) { timers.delete(id); callback(); }
 assert.equal(cia.read(1), 0xff,
   "Mobile Crossfire START must release F1 and leave no stuck key");
 console.log("PASS: C64 physical function-key matrix and mobile pointer press/tap/cancel/release");
+
+// BOMB and GRENADE use genuine Space even when the host maps Space to FIRE.
+// CLOAK cannot trigger Space or F1. Physical and soft keys may share a bit.
+for (const code of ["Space", "KeyC"]) {
+  const action = new FakeButton(code);
+  const [col,row] = KEY_MAP[code];
+  ctx.bindTouchMatrixKey(action,code);
+  action.dispatch("pointerdown");
+  assert(cia.isKeyDown(col,row));
+  assert(!cia.isKeyDown(...KEY_MAP.F1));
+  assert(!cia.isKeyDown(...KEY_MAP[code === "Space" ? "KeyC" : "Space"]));
+  ctx.mobileVirtualHeld.set("test",{col,row});
+  action.dispatch("pointercancel");
+  assert(cia.isKeyDown(col,row));
+  ctx.mobileVirtualHeld.clear();
+  ctx.syncMobileMatrixBit(col,row);
+  assert(!cia.isKeyDown(col,row));
+  action.dispatch("pointerdown");
+  now += 130;
+  action.dispatch("lostpointercapture");
+  assert(!cia.isKeyDown(col,row));
+}
+assert.deepEqual(f1Lifecycle, ["cancel-auto", "arm-local"]);

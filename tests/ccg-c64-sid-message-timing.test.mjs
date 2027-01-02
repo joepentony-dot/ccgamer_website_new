@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const PAL = 19656;
+let harnessId = 0;
 const worklet = new URL('../js/ccg-c64/core/sid/sid-worklet.js', import.meta.url);
 
 async function renderHarness(t, rate, shared, wasm) {
@@ -14,7 +15,7 @@ async function renderHarness(t, rate, shared, wasm) {
   globalThis.sampleRate = rate;
   globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage() {} }; } };
   globalThis.registerProcessor = (_, ctor) => { Processor = ctor; };
-  await import(worklet.href + '?timing=' + rate + shared + wasm);
+  await import(worklet.href + '?timing=' + rate + shared + wasm + '-' + (++harnessId));
   const p = new Processor();
   const send = data => p.port.onmessage({ data });
   if (!wasm) p._ensureWasm = () => { p.engineSel = 'resid'; };
@@ -83,4 +84,55 @@ test('SID leaves small jitter and buffered future music on the original clock', 
   assert.ok(Math.abs(p.currentCycle - before - 256 * 985248 / 48000) <= 1);
   render(30);
   assert.equal(p.regShadow[1], 0x18);
+});
+
+for (const wasm of [true, false]) {
+  test(`shared SID resync preserves buffered music through fullscreen changes, ${wasm ? 'WASM' : 'JS'}`, async t => {
+    const rate = 48000;
+    const { p, write, render } = await renderHarness(t, rate, true, wasm);
+    const start = 0xffffa000;
+    write([start, 0x1201, (start + PAL) >>> 0, 0x1801, (start + 2 * PAL) >>> 0, 0x2401]);
+    if (wasm) { await p.wasmReady; assert.ok(p.wasm); }
+    render(15);
+    assert.equal(p.regShadow[1], 0x12);
+    assert.equal(p.pendCount, 2);
+    const before = p.currentCycle;
+    // The browser can signal another resize before the next video frame.
+    const resync = () => p.port.onmessage({ data: { type: 'resync' } });
+    for (let i = 0; i < 4; i++) {
+      resync();
+      render();
+    }
+    assert.ok(Math.abs(((p.currentCycle - before) | 0) - 512 * 985248 / rate) <= 1,
+      'fullscreen must not move the playing clock away from buffered notes');
+    assert.equal(p.regShadow[1], 0x18);
+    render(7);
+    assert.equal(p.regShadow[1], 0x24);
+    assert.equal(p.pendCount, 0);
+    // With no queued music, a real pause still needs a fresh time origin.
+    render(45);
+    resync();
+    write([(start + 3 * PAL) >>> 0, 0x3001, (start + 4 * PAL) >>> 0, 0x3801]);
+    render();
+    assert.equal(p.regShadow[1], 0x24);
+    render(10);
+    assert.equal(p.regShadow[1], 0x30);
+    render(8);
+    assert.equal(p.regShadow[1], 0x38);
+    assert.equal(p.pendCount, 0);
+    assert.equal(p.diagPendDrop, 0);
+  });
+}
+
+test('shared SID preserves unread ring writes when resync arrives before the next audio block', async t => {
+  const { p, write, render } = await renderHarness(t, 48000, true, false);
+  write([100000, 0x1201]);
+  render(15);
+  const before = p.currentCycle;
+  assert.equal(p.pendCount, 0);
+  write([before + 500, 0x1801]);
+  p.port.onmessage({ data: { type: 'resync' } });
+  render();
+  assert.equal(p.regShadow[1], 0x18);
+  assert.ok(Math.abs(p.currentCycle - before - 128 * 985248 / 48000) <= 1);
 });

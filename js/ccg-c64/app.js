@@ -1,3 +1,4 @@
+import { fireCaption, padKeys, padLabel, gameActions, gamePorts, mountActionEditor } from "./game-actions.js?ccg_rev=20261230_game_actions_v5";
 import { ROMVault, ROM_SPEC, REQUIRED_ROM_KEYS, pickRomFiles } from "./rom-vault.js";
 import { HOSTED_ROM_VERSION, fetchVerifiedHostedROMs, installHostedROMs } from "./hosted-roms.js";
 import { C64Machine } from "./core/machine.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
@@ -516,8 +517,7 @@ function setMobilePlaying(active, label = "") {
   if (!enabled && mobileVaultPanel && !mobileVaultPanel.hidden) closeMobileVaultPanel();
   mobilePlayActive = enabled;
   if (enabled && typeof mountMobileBezelPresentation === "function") void mountMobileBezelPresentation();
-  // In the immersive mobile view FIRE and UP-to-jump must always be available,
-  // regardless of an older per-game toggle preference.
+  // Use the loaded game’s actions, falling back to FIRE and joystick UP.
   if (typeof configureJump === "function") configureJump(currentJumpGameId);
   mobilePlayConsole?.classList.toggle("is-mobile-playing", enabled);
   document.body?.classList.toggle("is-mobile-playing", enabled);
@@ -751,20 +751,93 @@ function readJumpPreferences() {
     return result && typeof result === "object" && !Array.isArray(result) ? result : {};
   } catch { return {}; }
 }
+let activePadKeys = null;
+function syncPadKeys(mask) {
+  for (const [bit, code] of activePadKeys) {
+    const button = bit === 16 ? fireButton : touchDpadDirections.get(bit);
+    if (!button || Boolean(mask & bit) === touchFunctionKeyHolds.has(button)) continue;
+    const [col, row] = KEY_MAP[code];
+    // Share ownership with the action buttons, keyboard and releaseAllInput.
+    if (mask & bit) touchFunctionKeyHolds.set(button, { col, row });
+    else touchFunctionKeyHolds.delete(button);
+    syncMobileMatrixBit(col, row);
+  }
+}
+
 function syncTouchJoystick() {
   touchHeldMask = 0;
   for (const value of touchHeldButtons.values()) touchHeldMask |= value.mask;
-  touchJoyByte = 0xFF & ~touchHeldMask;
+  if (activePadKeys) syncPadKeys(touchHeldMask);
+  touchJoyByte = activePadKeys ? 0xFF : 0xFF & ~touchHeldMask;
   // Re-sample physical gamepad alongside each touch edge, not one RAF later.
   pollGamepad();
   applyJoystickInput();
 }
+// gameActions keeps its own session cache. Let it detect blocked writes
+// so the editor can warn when a layout will disappear on reload.
+const touchProfiles = gameActions(() => window.localStorage);
+const touchPorts = gamePorts(() => localStorage);
+const fireButton = actionDeck?.querySelector(".ccg-c64-touch-fire");
+const editActions = mountActionEditor(mobilePlayConsole, touchProfiles, releaseAllInput, close => {
+  configureJump(currentJumpGameId);
+  if (close) setMobileKeyboardOpen(false);
+});
+let activeTouchProfile = null;
+function syncGameActions() {
+  // Keep the Sierra preview's dedicated START and never use a search result.
+  const key = mobilePlayActive && mobilePlayMedia?.matches &&
+    activeLibraryEntryId && activeLibraryEntryId !== SIERRA_CROSSFIRE_CRT.id &&
+    currentSessionGame.gameKey === "library:" + activeLibraryEntryId
+    ? currentSessionGame.gameKey : null;
+  const nextPadKeys = padKeys(key);
+  if (nextPadKeys !== activePadKeys) {
+    releaseAllInput();
+    activePadKeys = nextPadKeys;
+    touchDpad?.setAttribute("aria-label", padLabel(key));
+  }
+  const port = touchPorts.select(key, joystickPort);
+  if (port !== joystickPort) {
+    joystickPort = port;
+    applyJoystickInput();
+    updateJoystickUi();
+  }
+  if (fireButton) fireButton.textContent = fireCaption(key);
+  editActions(key);
+  const profile = key ? touchProfiles.read(key) : null;
+  if (!actionDeck || profile === activeTouchProfile) return;
+  for (const button of actionDeck.querySelectorAll("[data-game-action]")) {
+    const held = touchFunctionKeyHolds.get(button);
+    if (held) {
+      clearTimeout(held.timer);
+      touchFunctionKeyHolds.delete(button);
+      syncMobileMatrixBit(held.col, held.row);
+    }
+    button.remove();
+  }
+  activeTouchProfile = profile;
+  actionDeck.classList.toggle("has-game-actions", !!profile?.some(item => item.code !== "Jump"));
+  actionDeck.classList.toggle("has-many-actions", profile?.length > 2);
+  actionDeck.classList.toggle("has-five-actions", profile?.length === 5);
+  for (const action of profile || []) {
+    if (action.code === "Jump") continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.gameAction = action.code;
+    button.textContent = action.label;
+    button.setAttribute("aria-label", action.description);
+    if (action.warning) button.classList.add("is-limited");
+    bindTouchMatrixKey(button, action.code);
+    actionDeck.appendChild(button);
+  }
+}
 function configureJump(gameId) {
   currentJumpGameId = gameId || null;
+  syncGameActions();
   const saved = readJumpPreferences();
-  jumpEnabled = Boolean(mobilePlayActive && mobilePlayMedia?.matches) ||
+  jumpEnabled = activeTouchProfile ? activeTouchProfile.some(item => item.code === "Jump") :
+    (Boolean(mobilePlayActive && mobilePlayMedia?.matches) ||
     (currentJumpGameId && typeof saved[currentJumpGameId] === "boolean"
-      ? saved[currentJumpGameId] : VERIFIED_JUMP_UP_GAMES[currentJumpGameId] === true);
+      ? saved[currentJumpGameId] : VERIFIED_JUMP_UP_GAMES[currentJumpGameId] === true));
   // The dedicated START key shares the existing C64 F1 function-key handler.
   // It is never a joystick-UP event, and is exposed only for the verified
   // Sierra CRT while its authenticated media preview is mounted on mobile.
@@ -823,7 +896,7 @@ let crtMode = localStorage.getItem("ccg.emulator.c64.crtMode") || "tube";
 if (!CRT_MODES.includes(crtMode)) crtMode = "tube";
 let displayExpanded = ["2x", "expanded"].includes(localStorage.getItem("ccg.emulator.c64.size"));
 
-const SID_WORKLET_URL = "/js/ccg-c64/core/sid/sid-worklet.js?ccg_rev=20261230_sid_timing_v1";
+const SID_WORKLET_URL = "/js/ccg-c64/core/sid/sid-worklet.js?ccg_rev=20261231_sid_timing_v2";
 let audioMuted = false;
 let audioHeld = false;
 const sidAudio = new SidBrowserAudio({ browser: window, workletUrl: SID_WORKLET_URL, onChange: () => updateAudioUi() });
@@ -1024,7 +1097,7 @@ function applyJoystickInput() {
 
 function swapJoystickPort() {
   joystickPort = joystickPort === 2 ? 1 : 2;
-  localStorage.setItem("ccg.emulator.c64.joystickPort", String(joystickPort));
+  touchPorts.save(joystickPort);
   applyJoystickInput();
   updateJoystickUi();
   if (inputStatus) inputStatus.textContent = `JOYSTICK PORT ${joystickPort} SELECTED`;
@@ -1409,6 +1482,7 @@ function usesTextInput(target) {
 }
 
 function handleC64Key(event, pressed) {
+  if (event.target?.closest?.("dialog[data-button-editor]")?.open) return;
   if (!running || !machine) return;
   // Sample the current pad on the SAME event turn as every physical key edge:
   // a keyboard press/release must never leave stale joystick data waiting for
@@ -1496,14 +1570,16 @@ function handleC64Key(event, pressed) {
   if (event.code === "ShiftLeft") {
     event.preventDefault();
     shiftLeftPhysical = pressed;
-    machine.cia1.setKey(1, 7, pressed);
+    if (touchFunctionKeyHolds.size) syncMobileMatrixBit(1, 7);
+    else machine.cia1.setKey(1, 7, pressed);
     return;
   }
 
   if (event.code === "ShiftRight") {
     event.preventDefault();
     shiftRightPhysical = pressed;
-    machine.cia1.setKey(6, 4, pressed);
+    if (touchFunctionKeyHolds.size) syncMobileMatrixBit(6, 4);
+    else machine.cia1.setKey(6, 4, pressed);
     return;
   }
 
@@ -2090,6 +2166,7 @@ function resetMachine() {
   clearArenaPreview();
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   cancelAutoStart();
+  if (activeTouchProfile) releaseAllInput();
   machine.reset();
   resetAudioForMachine();
   paused = false;
@@ -2166,6 +2243,7 @@ function togglePause() {
   if (!machine || !running) return;
   paused = !paused;
   if (paused) {
+    if (activeTouchProfile) releaseAllInput();
     finishAutomaticWarp();
     warpLoadActive = false;
   }
@@ -3202,6 +3280,7 @@ window.addEventListener("gamepaddisconnected", pollGamepad);
 document.addEventListener("visibilitychange", () => {
   if (!running) return;
   if (document.hidden) {
+    if (activeTouchProfile) releaseAllInput();
     setAudioPaused(true);
     return;
   }
@@ -3310,6 +3389,10 @@ ejectCartridgeButton?.addEventListener("click", () => {
   if (typeof clearDesktopArtwork === "function") clearDesktopArtwork();
   resetAudioForMachine();
   mountedCartridge = null;
+  if (activeTouchProfile) {
+    activeLibraryEntryId = null;
+    configureJump(null);
+  }
   if (cartridgeSlotStatus) cartridgeSlotStatus.textContent = "CRT / EasyFlash ready";
   if (machineState) machineState.textContent = "CARTRIDGE EJECTED // C64 RESET";
   updateMediaControls(vault.snapshot());
@@ -3939,7 +4022,7 @@ function setTouchDpadMask(mask) {
   }
   syncTouchJoystick();
   if (inputStatus) {
-    if (mask) inputStatus.textContent = `TOUCH // PORT ${joystickPort}`;
+    if (mask) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
     else if (!touchHeldMask && !gamepadConnected) inputStatus.textContent = "KEYBOARD READY";
   }
 }
@@ -3978,15 +4061,22 @@ for (const button of document.querySelectorAll("[data-joy-mask]")) {
   const press = event => {
     event.preventDefault();
     if (button.hidden) return;
-    touchHeldButtons.set(button, { mask, pointerId: event.pointerId });
-    syncTouchJoystick();
-    if (inputStatus) inputStatus.textContent = `TOUCH // PORT ${joystickPort}`;
+    // A second finger on FIRE or JUMP must not steal the first hold.
+    // Keep contacts in the shared map so pause, exit and blur clear them too.
     try { button.setPointerCapture?.(event.pointerId); } catch {}
+    const held = touchHeldButtons.get(button);
+    if (held) {
+      held.pointers.add(event.pointerId);
+      return;
+    }
+    touchHeldButtons.set(button, { mask, pointers: new Set([event.pointerId]) });
+    syncTouchJoystick();
+    if (inputStatus) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
   };
   const release = event => {
     event.preventDefault();
     const held = touchHeldButtons.get(button);
-    if (!held || (event.pointerId != null && held.pointerId !== event.pointerId)) return;
+    if (!held || !held.pointers.delete(event.pointerId) || held.pointers.size) return;
     touchHeldButtons.delete(button);
     syncTouchJoystick();
     if (!touchHeldMask && inputStatus && !gamepadConnected) inputStatus.textContent = "KEYBOARD READY";
@@ -4003,9 +4093,11 @@ configureJump(null);
 // Pointer capture and cancellation ensure a released F-key never remains stuck.
 const MIN_TOUCH_FUNCTION_KEY_MS = 120;
 for (const button of document.querySelectorAll("[data-c64-fkey]")) {
-  const code = button.getAttribute("data-c64-fkey");
+  bindTouchMatrixKey(button, button.getAttribute("data-c64-fkey"));
+}
+function bindTouchMatrixKey(button, code) {
   const matrix = KEY_MAP[code];
-  if (!matrix) continue;
+  if (!matrix) return;
   const [col, row] = matrix;
 
   const releaseKey = (force = false) => {
@@ -4019,20 +4111,24 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
     if (held.timer) clearTimeout(held.timer);
     touchFunctionKeyHolds.delete(button);
     button.classList.remove("is-pressed");
-    // Do not release the matrix bit while a physical keyboard holds it down.
-    if (![...heldMatrixKeys.values()].some(key => key.col === col && key.row === row)) {
-      machine?.cia1.setKey(col, row, false);
-    }
+    // A physical key, mobile keyboard or another button can share this bit.
+    syncMobileMatrixBit(col, row);
     if (inputStatus && !touchFunctionKeyHolds.size) inputStatus.textContent = "KEYBOARD READY";
   };
 
   button.addEventListener("pointerdown", event => {
     event.preventDefault();
     if (!running || !machine || paused || setup?.hidden === false) return;
-    if(code==="F1"&&typeof activeArenaPreview!=="undefined"&&activeArenaPreview?.requestNativeF1?.())return;
     const prior = touchFunctionKeyHolds.get(button);
+    // Keep a single matrix press until the last finger leaves this button.
+    if (prior?.pointers?.size) {
+      prior.pointers.add(event.pointerId);
+      try { button.setPointerCapture?.(event.pointerId); } catch {}
+      return;
+    }
+    if(code==="F1"&&typeof activeArenaPreview!=="undefined"&&activeArenaPreview?.requestNativeF1?.())return;
     if (prior?.timer) clearTimeout(prior.timer);
-    touchFunctionKeyHolds.set(button, { col, row, started: performance.now(), timer: null });
+    touchFunctionKeyHolds.set(button, { col, row, pointers: new Set([event.pointerId]), started: performance.now(), timer: null });
     pollGamepad();
     // Mirror physical F1 arming on mobile; never wire touch joystick actions.
     if (code === "F1" && typeof activeArenaPreview !== "undefined") {
@@ -4044,13 +4140,13 @@ for (const button of document.querySelectorAll("[data-c64-fkey]")) {
     if (inputStatus) inputStatus.textContent = `C64 ${code} // TOUCH`;
     try { button.setPointerCapture?.(event.pointerId); } catch {}
   });
-  for (const eventName of ["pointerup", "pointercancel"]) {
+  for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
     button.addEventListener(eventName, event => {
       event.preventDefault();
-      releaseKey();
+      const held = touchFunctionKeyHolds.get(button);
+      if (held?.pointers?.delete(event.pointerId) && !held.pointers.size) releaseKey(eventName === "pointercancel");
     });
   }
-  button.addEventListener("lostpointercapture", () => releaseKey());
   button.addEventListener("contextmenu", event => event.preventDefault());
 }
 

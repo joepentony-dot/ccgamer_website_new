@@ -99,9 +99,10 @@ const resetStart=app.indexOf("function resetMachine() {");
 const resetEnd=app.indexOf("function setWarpLoad(value)",resetStart);
 assert(resetStart>=0&&resetEnd>resetStart);
 const aztec={id:"owner-crt-more-aztec-challenge",format:"crt"};
-function resetFixture({entry=aztec,media=true,running=true,session="library:"+entry.id,catalogued=true}={}){
+function resetFixture({entry=aztec,activeTouchProfile=null,media=true,running=true,session="library:"+entry.id,catalogued=true}={}){
  const events=[],bytes=new Uint8Array(65728);
  const ctx=createContext({
+  activeTouchProfile,releaseAllInput(){events.push("release");},
   running,machine:{reset(){events.push("reset");}},paused:true,warpLoadActive:true,frameAccumulator:1,lastFrameTime:1,
   activeLibraryEntryId:entry.id,currentSessionGame:{gameKey:session},mountedCartridge:media?{kind:"crt",bytes}:null,
   mountedTape:null, localDiskBoot:{canRestart(){return false;}}, onlineLibraryEntries:catalogued?[entry]:[],Uint8Array,machineState:{},stageNote:{},vault:{snapshot(){return {};}},
@@ -115,6 +116,10 @@ function resetFixture({entry=aztec,media=true,running=true,session="library:"+en
 }
 assert.deepEqual(resetFixture(),["dispose","reset","remount"]);
 assert.deepEqual(resetFixture({entry:{id:"owner-crt-more-paradroid"}}),["dispose","reset"]);
+// An active touch layout must release held inputs before a machine reset.
+const dropzoneReset={entry:{id:"owner-crt-more-dropzone"},activeTouchProfile:[{code:"Space"},{code:"KeyC"}]};
+assert.deepEqual(resetFixture(dropzoneReset),["dispose","release","reset"]);
+assert.deepEqual(resetFixture({...dropzoneReset,running:false}),[]);
 assert.deepEqual(resetFixture({media:false}),["dispose","reset"]);
 assert.deepEqual(resetFixture({session:"session:other"}),["dispose","reset"]);
 assert.deepEqual(resetFixture({catalogued:false}),["dispose","reset"]);

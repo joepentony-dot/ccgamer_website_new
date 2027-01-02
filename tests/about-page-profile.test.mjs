@@ -64,7 +64,7 @@ test('every archival photograph remains available through a safe original link',
     for(const file of originals) {
         const rel='resources/images/aboutme/'+file;
         assert.ok(fs.existsSync(path.join(root,rel)),rel);
-        assert.ok(main.includes('href="'+rel+'" target="_blank" rel="noopener noreferrer"'),rel);
+        assert.ok(main.includes('href="'+rel+'" rel="noopener noreferrer"'),rel);
     }
     assert.doesNotMatch(main,/AI-assisted restoration|ROOM_ENHANCED_2026\.webp/);
     assert.match(main,/Samuel Tze Wing \(Sam\) &amp; Gizmo/);
@@ -86,7 +86,7 @@ test('all ten owner-supplied photographs are displayed unaltered with safe full-
     };
     for(const [file,sha] of Object.entries(ownerPhotos)) {
         const rel='resources/images/aboutme/'+file;
-        assert.ok(main.includes('href="'+rel+'" target="_blank" rel="noopener noreferrer"'),rel);
+        assert.ok(main.includes('href="'+rel+'" rel="noopener noreferrer"'),rel);
         assert.ok(images.some(img=>img.src===rel && img.class.includes('about-photo--original')),rel);
         assert.equal(createHash('sha256').update(fs.readFileSync(path.join(root,rel))).digest('hex'),sha,rel);
     }
@@ -104,7 +104,7 @@ test('navigation sections, audio, responsive containment, and current metadata r
     assert.match(css,/@media \(max-width: 720px\)/);
     assert.match(html,/<link rel="canonical" href="https:\/\/www\.cheekycommodoregamer\.co\.uk\/about\.html">/);
     assert.match(html,/data-ccg-sitewide-schema="about-html"/);
-    assert.match(html,/about\.css\?v=20261221-photos/);
+    assert.match(html,/about\.css\?v=20261231-viewer/);
 });
 
 test('social sharing titles match the page title',()=>{
@@ -112,4 +112,76 @@ test('social sharing titles match the page title',()=>{
     assert.ok(title);
     assert.equal(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1],title);
     assert.equal(html.match(/<meta name="twitter:title" content="([^"]+)"/)?.[1],title);
+});
+
+test('all photo and archive links have same-tab fallbacks and one deferred viewer', () => {
+    const photos = [...main.matchAll(/<a\b[^>]*href="resources\/images\/aboutme\/[^"]+"[^>]*>/g)];
+    assert.equal(photos.length, 26);
+    for (const [tag] of photos) {
+        assert.match(tag, /class="about-(photo|archive)-link"/);
+        assert.doesNotMatch(tag, /target=/);
+    }
+    assert.doesNotMatch(main, /in a new tab/);
+    assert.match(html, /<script src="js\/about\.js\?v=20261231-viewer" defer>/);
+    const dialog = html.match(/<dialog class="about-viewer"[\s\S]*?<\/dialog>/)?.[0];
+    assert.match(dialog, /<button[^>]*autofocus[^>]*>.*Close/);
+    assert.doesNotMatch(dialog, /<img[^>]+src=/);
+});
+
+test('Back closes without extra traversal, Forward restores, and explicit dismissal consumes only the photo entry', async () => {
+    const { runInNewContext } = await import('node:vm');
+    const events = new Map();
+    const on = name => (type, handler) => events.set(name + ':' + type, handler);
+    const emit = (name, event = {}) => events.get(name)(event);
+    const photo = { removeAttribute(key) { delete this[key]; } };
+    const button = { addEventListener: on('button') };
+    const viewer = {
+        addEventListener: on('viewer'),
+        querySelector: selector => selector === 'img' ? photo : button,
+        showModal() { this.open = true; },
+        close() { this.open = false; }
+    };
+    let focus, y, backs = 0;
+    const link = {
+        href: 'resources/images/aboutme/JOE_DAD.jpg',
+        addEventListener: on('link'), setAttribute() {}, closest() {},
+        querySelector: () => ({ alt: 'Joe with his father' }),
+        focus() { focus = this; }
+    };
+    const history = {
+        length: 2, state: null,
+        pushState(state) { this.state = state; },
+        back() { backs++; this.state = null; emit('window:popstate'); }
+    };
+    const document = {
+        querySelector: () => viewer,
+        querySelectorAll: selector => selector === '[data-about-sfx]' ? [] : [link]
+    };
+    const window = { addEventListener: on('window'), scrollY: 420, scrollTo(opts) { y = opts.top; } };
+    runInNewContext(fs.readFileSync(path.join(root, 'js/about.js'), 'utf8'), {
+        history, document, window, requestAnimationFrame: cb => cb()
+    });
+    emit('link:click', { button: 0, ctrlKey: true });
+    assert.equal(history.state, null);
+    let prevented = false;
+    emit('link:click', { button: 0, preventDefault() { prevented = true; } });
+    assert.ok(prevented && viewer.open);
+    assert.equal(photo.src, link.href);
+    const entry = history.state;
+    history.back();
+    assert.equal(backs, 1);
+    assert.equal(viewer.open, false);
+    assert.equal(focus, link);
+    assert.equal(y, 420);
+    for (const close of ['button:click', 'viewer:cancel', 'viewer:click']) {
+        history.state = entry;
+        emit('window:popstate');
+        assert.ok(viewer.open);
+        emit('viewer:click', { target: photo });
+        assert.ok(viewer.open);
+        emit(close, { target: viewer, preventDefault() {} });
+        assert.equal(viewer.open, false);
+        assert.equal(history.state, null);
+    }
+    assert.equal(backs, 4);
 });

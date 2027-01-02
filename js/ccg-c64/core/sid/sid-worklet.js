@@ -334,15 +334,13 @@ class SIDProcessor extends AudioWorkletProcessor {
         // "second-cart-load makes WOTEF digi sound worse" bug.
         this._synthReset(e.data.is8580 ?? this.sid.is8580);
       } else if (e.data.type === 'resync') {
-        // A main-thread stall + resume (fullscreen transition, background thaw)
-        // lets this worklet's sample-driven currentCycle drift ahead of the
-        // paused emulation's sidCycleCounter by LESS than the 0.5 s desync-snap
-        // threshold below — a small but PERMANENT offset that makes subsequent
-        // events (music/digi) apply early and bursty. Re-arm the one-shot
-        // cycle-sync so the next event snaps currentCycle back into alignment,
-        // WITHOUT wiping synth state (unlike 'reset' — voices keep playing, no
-        // click).
-        this._needCycleSync = true;
+        // A fullscreen or visibility change can arrive with the next notes
+        // already buffered. Re-anchoring on those notes changes their timing.
+        // Preserve the running clock for both queues. process() still corrects
+        // genuinely late events, and an empty queue can re-arm after a pause.
+        if (!this.pendCount && (!this.sidCtrl || this._readSidCtrl(0) === this._readSidCtrl(1))) {
+          this._needCycleSync = true;
+        }
       }
     };
   }

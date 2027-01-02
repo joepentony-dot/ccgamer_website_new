@@ -11,3 +11,15 @@
 
 - Previous exact head `885328b1692a18abfab1b7d45ad0d8e83977ae45` independent Codex review completed clean. Hosted Social Metadata Validation caught the page title differing from the old Open Graph title; no gate bypassed. Aligned both Open Graph and Twitter title with the page title, added a focused regression; 4/4 native Node checks and exact repository social validator on isolated About HTML passed (0 unexpected issues). The user explicitly authorised guarded merge only after all checks pass.
 - Reconciled fresh main `7dc6841d46655533ff7d66ffb38f61e08dbd1dce` by preserving its three unrelated Aztec qualification paths byte-for-byte, with both prior head and fresh main as parents. Main public-code cache remains v351 and candidate remains v352. Full fresh exact-head hosted qualification and independent review still required; not live.
+
+## 31 December 2026 · Close and Back for expanded photographs
+
+Branch fix/about-photo-close-back-20261231 from bb35a11f72. In isolated touch Chromium, the first photo previously opened a new tab with one history entry and zero buttons. All 26 photo and archive links now fall back to same-tab navigation. A native modal on enhanced browsers keeps the original source, provides a 48px Close control and dismisses via Back, Escape or background. Restore scroll and focus after fragment navigation. Preserve modified clicks, all originals, lazy delivery and CTA audio.
+
+Local checks on the candidate
+
+- node --check js/about.js and node --check service-worker.js passed.
+- node --test tests/about-page-profile.test.mjs passed 7/7. node --test tests/high-score-arena-owner-d64-boot.test.mjs passed 11/11 with the provisional v384 cache pin.
+- Isolated Playwright Chromium 143, local page, repository CSS, selected scripts and original photos. All 26 links at 390×844, four representative links each at 844×390, 320×568 and desktop 1440×900. Passed image decode, button visibility, dismissal, focus, scroll, single tab, Forward and subsequent section navigation. External resources and account services excluded. Physical handset, hosted CI, independent reviews, deployment and production checks including Lighthouse remain separate.
+
+Owner authorised the PR, both reviews and protected release once cleared at £0. Preserve Master Control release order. Allocate a fresh worker version and matching test on actual main if a preceding release consumes v384. Recheck CI and both reviews on the final commit, then verify production and the installed site.

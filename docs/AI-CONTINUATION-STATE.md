@@ -1,3 +1,19 @@
+## 2 January 2027 · #3517 integration after R517 and all 67 mobile presets
+
+Prepared the SID timing repair against accepted main a58a69b7baab12d728081f4d45ed3957486bd049 (owner checkpoint: R517 closed, #3510 10/10 post-push, v385). Preserve both released trees and the 65 new layouts, 32 port defaults and multi-touch fixes. Carry forward the 5f88317fe6 worklet, timing regressions and R56 test-only precondition. Thirteen unique textual replacements verified during assembly; preserve the controls module v5 and CSS v6 while bootstrap, app and SID worklet use the distinct SID v2 pin. Paired candidate cache v386 evicts v383–385 as well as earlier caches; retain stale controls and SID response fixtures. Both documentation histories retained. Native checkout DNS failed; no new native or hosted qualification or physical listening claimed at assembly. Require exact scope readback, fresh main and branch ownership checks, native/hosted gates and both independent reviews on the aligned candidate; no release until listening and all release requirements pass. No public access, score, mail or media changes. £0.
+
+## 31 December 2026 · #3517 SID timing and controls cache coverage
+
+The isolated 0b2f851ab8 source passed 43 focused native Node 24.24 checks. Across the Arena cache and desktop bootstrap suites 41 passed initially, and the one missing cabinet-scores.mjs fixture was restored from the same commit before the remaining replay test passed. The local disk import-chain case also passed. Extended replay coverage to include older control tabs for all five app and bootstrap revisions used by #3509 through #3515. The new check passed and rejected five deliberate revision collisions. No product change in this follow-up.
+
+## 31 December 2026 · #3517 queued-note integration rehearsal
+
+Reconciled detached 644cb6f69c692ae7b24478b38a487c6a1a48aa74 on accepted main 26726f1845769198498ebaa1c1bbe84a6a6cc587. Preserve Music Challenge #3516 and sitemap #3521, all previously qualified audio and test blobs, existing guest imports and both histories. New isolated bootstrap/app/worklet pin 20261231_sid_timing_v2; provisional worker v383 and paired disk expectation advance beyond deployed v382, retain v381 eviction and add stale v1 preview responses to mixed-cache fixture. Static source pin checks: 11 assertions passed, six stale-pin/cache negative controls rejected. Native checkout DNS unavailable; changed cache suite and physical listening not executed, no fresh browser or hosted qualification. No cache reservation, no branch update, no release or review request. Reconcile again after authorised predecessors and rerun affected pin/cache checks on actual release parent; exact-head independent reviews, hosted checks, physical listening and release order required. £0.
+
+## 30 December 2026 · Keep buffered SID notes on time during resync
+
+Detached follow-up to #3517 at 15c77657d4. A resync request could move already queued music off beat. Preserve both queues and retain empty-queue restart and late-event recovery. Three regressions reproduced then passed, 18 timing checks total. See emulator record. No deployment. Reconcile on actual release parent with updated cache pins, fresh reviews and physical listening.
+
 ## 30 December 2026 · Retired second-SID timing anchors
 
 On the reviewed #3517 source, four synthetic cases (shared 48k / message 44.1k, WASM/JS) reproduced a stale second-chip generation rewinding the shared cycle clock and delaying a valid primary write after chip replacement. Before clock sync, retire only head events from a definitely obsolete uint16 generation, or the disabled current generation; retain genuinely newer configuration-pending events. Preserve normal chip playback, lookahead, register routing and queue bounds. All ten dual-SID Node tests passed, including the existing four stall tests, the four reproduced failures, wraparound/future-generation retention and disabling. No soundtrack fetched, no physical audio or live deployment verified. Detached on the prior integration rehearsal; refresh exact cache/pins, review and required qualification against the eventual release parent. £0.
@@ -25,6 +41,220 @@ Follow-up to 08eead1e35. Correct the desktop, disk and Arena tests for the new S
 ## 30 December 2026 · C64 SID timing after short stalls
 
 Candidate fix/c64-sid-stall-timing-20261230 on e6e6cd62 restores shared C64 sound timing after short stalls. Local checks 69/69 and Chromium audio measurements passed. See docs/ai-work/browser-c64-emulator.md. Coordinate cache v380 and emulator script revisions with concurrent changes. Review, merge, live and physical audio verification pending.
+
+## 2 January 2027 · #3510 final alignment after R517
+
+Built against main 65ce7ecb14. All 18 R517 files matched the reviewed revision before integration. The Dropzone phone gameplay check stays separate by owner direction. Keep the 65 additional layouts together, including the navigation, editor and overlapping joystick and matrix contact fixes through ed68f0dbed. Preserved the complete main history in the shared log. The worker advances from v384 to v385 with its paired test. The 17-file rehearsal 49686ecd92 preceded the matrix fix. Using hash-verified source from the successor, Node 24 passed all 35 game-action tests and the function-key matrix and mobile pointer suite with simulated inputs. Hosted checks, exact code and security reviews and deployed verification still required. No physical handset claim.
+
+## 2 January 2027 · #3510 overlapping matrix action contacts (detached)
+
+On 3be157e50f6cc4e60203c4d6958e419361c876c5, a second contact on the same matrix action (including Dropzone BOMB/Space and CLOAK/KeyC) was ignored, allowing the first contact's release to stop the key while the second was still held. Track contact IDs per existing matrix button, release only on final contact, and retain the 120 ms minimum pulse, immediate last-contact cancellation, physical-key sharing and native F1 route. Eighteen new source-executed V8 scenarios failed before and passed after, covering both release orders and pointerup, pointercancel, lostpointercapture for Space, KeyC and F1; three existing-behaviour controls passed before and after. 21/21 cases and 153 assertions passed after repair. Simulated DOM, CIA and timers, not native Node, browser or physical gameplay. Extend the existing game-actions test; no media, scoring, cache reservation, branch update, CI trigger or release. Preserve all earlier #3510 editor, layout and cache deltas; integrate only on accepted R517 main and renew final qualification. Current main 1741d58c8a, #3510 37012f13fb verified before write. Dropzone handset acceptance remains outstanding. £0. Next rotation: Dungeon Carnage.
+
+## 31 December 2026 · #3510 overlapping touches on FIRE and JUMP
+
+Isolated follow-up to 888b596333 for the combined 65-game update. A second finger on the same joystick action replaced the first pointer. Releasing or cancelling that second finger could stop the action while the first was still held. Track contacts per button in the existing input map and emit one press and one release. The directional pad, individual matrix action bindings, game media and scoring are unchanged. Preserve the full prior candidate including the editor and cache fixes. Reconcile the additional app and test changes with actual main after #3509 handset acceptance and R517. Do not promote the earlier rehearsal or release these changes separately.
+
+## 31 December 2026 · #3510 cancel and rotation coverage
+
+Keep the v6 style and navigation fix from 05131b7be5. In the cabinet test, tap BUTTONS at all six sizes, check five fields and BOMB/Space and CLOAK/KeyC, change the first assignment and caption, then close without saving. Verify RETURN remains available and the original values return after rotation and reopening. No change to gameplay.
+
+## 31 December 2026 · #3510 preparation after About #3524
+
+Keep the navigation fix and CSS v6 from 05131b7be5 with the v5 scripts. Also check navigation on every rotation. The local Chromium keyboard section passed all six sizes with the equivalent navigation fix and rotation assertion. About #3524 used v384 on 9e8e3c9671. Prepare v385 and test upgrades from both v383 and v384. The two targeted Node tests (Arena upgrade and local disk release pins) passed. Syntax checks passed for the worker and combined cabinet harness. This supersedes the parallel 5dd6e2c681 checkpoint. No further draft CI or separate release. Align against actual main after R517, preserving all intervening changes and advancing cache and tests together if necessary. Hosted qualification, both reviews and live acceptance still required.
+
+## 31 December 2026 · #3510 landscape keyboard touch repair
+
+The keyboard section of ee92c85d01 failed at 844×390 with the page navigation above BUTTONS. The editor can open for a valid library game even with no extra matrix keys. Hide the emulator top bar and navigation throughout coarse-pointer mobile play, independent of the action deck. Restore them on exit. Keep the playbar EXIT control. Only the stylesheet URL advances to game_actions_v6. Preserve v5 scripts and reconcile the worker and paired test against actual main after R517. About #3524 consumed v384.
+
+Local Chromium ran the keyboard section with the hash-verified shell, styles, game-actions module, real keyboard builder, content security policy and cabinet mount, omitting media and selection loops. Six viewport cases passed including 2.625× zoom, matrix RETURN, panning, landscape editor tap and cancel, five fields with Space and KeyC, and restoration on exit. Node 24 syntax and 12 checks across the eight-way d-pad, keyboard warp and game-actions suites passed. Full hosted coverage, performance checks and reviews remain required after integration. No draft move or deployment.
+
+## 31 December 2026 · Combined #3510 cabinet keyboard qualification follow-up
+
+Hosted cabinet job 163863927223 (run 52928084393) on 37012f13fb passed all 448 desktop and 448 portrait cabinet selections, then failed on the intentionally hidden optional BUTTONS control. The isolated keyboard harness never mounted the game editor and measured every button, including its zero-size hidden trigger. In local native Chromium a focused header fixture using the candidate markup and extracted CSS reproduced this exact false positive at six viewport sizes. The revised visibility predicate passed in all six, with a different hidden keyboard button still rejected, and the exposed editor trigger fitted and passed hit testing. This fixture does not establish full keyboard/game layout or real editor operation. Extend the existing full cabinet harness to load the pinned actual game-actions module, explicitly verify the inactive editor is hidden, then activate a simulated Dropzone library identity and preserve the complete visible-key geometry, pan and matrix assertions at every original viewport. Also open the actual editor, verify five slots and Space/KeyC defaults, close without saving and restore original state. No runtime changes or relaxed assertions for visible controls. Full hosted execution of the revised harness remains outstanding. Retain this test delta with the storage warning fix on 8504239412 for the mandatory combined #3510 alignment after R517; do not move the draft, restart old CI, or release separately. Current #3509 post-push 10/10 passed; live Dropzone BOMB/CLOAK acceptance remains unverified. £0.
+
+## 31 December 2026 · #3510 button editor storage warning
+
+The combined 65-game change on 37012f13fb used the emulator's in-memory storage fallback, which reported success when the browser denied storage. Give the button editor its own guarded access to browser storage. Its existing cache keeps edits for the visit and the dialog can now display the temporary-save warning. Preserve the general emulator fallback and all saved layout keys.
+
+## 31 December 2026 · Single mobile controls release #3510
+
+The owner approved one combined release after R517 #3522. The 15, 18, 17 and 15 new defaults from #3510, #3511, #3514 and #3515 add 65 to the two deployed in #3509. Only #3510 should ship. The individual batch instructions below are historical. Keep the original drafts for reference. No changes to game media, accounts, score eligibility or desktop controls.
+
+Draft built on deployed bb35a11f72. The proposed public cache moves directly from v383 to v384. The app, bootstrap, stylesheet and preset module share the game actions v5 revision. Retain the Arena guest imports. Before release reconcile with the actual accepted R517 main and adjust the cache if needed. Require current checks and independent code and security reviews, then a protected squash, Pages, post-push and live verification. Reuse unchanged evidence. Only two presets are live at this checkpoint.
+
+## 31 December 2026 · #3515 integration preparation
+
+This batch brings the total to 67 presets. Keep the Arena guest imports. The game-actions module shares v5 with its host. The local Node import and cache upgrade cases passed on the provisional v387 worker. A stale v4 game-actions.js import in a temporary copy correctly failed the v5 assertion. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+The 67 defaults include 57 without JUMP. Five use joystick UP for JUMP, four relabel the primary button and Skool Daze uses J. Twenty presets map Space and 39 use F1, F3, F5 or F7. Counts overlap. Spy Hunter now shows SKIP for Space. The focused mobile button label test in tests/ccg-c64-game-actions.test.mjs caught the old label and passed after the change. Keep saved custom layouts intact. Continue verifying individual editions outside these defaults.
+
+## 30 December 2026 · Spy Hunter, pinball and arcade controls
+
+Stacked after #3514. This adds 15 exact C64 layouts, including Spy Hunter, David's Midnight Magic, Uridium and Gateway to Apshai. Totals on this branch are 67 profiles, 32 port defaults and three touch pads that send C64 keys. See docs/ai-work/browser-c64-emulator.md for validation, remaining work and release requirements. No deployment claimed.
+
+## 31 December 2026 · #3514 integration preparation
+
+This batch brings the total to 52 presets. Keep the Arena guest imports. The game-actions module shares v4 with its host. The local Node import and cache upgrade cases passed on the provisional v386 worker. Includes the Stage 1 simultaneous-input correction from 432dc01ab2. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Thrust touch qualification correction
+
+Source-contract jobs 163139307069 (#3514) and 163143815134 (#3515) failed at the same literal joystick assignment. Reproduced on 7800288e45. The Thrust keyboard routing intentionally neutralises the joystick. Exercise the actual merger for each direction with Fire and separate releases in both modes. The Stage 1 test passed locally against 7800288e45 and c5c2457a30. Four negative controls caught lost simultaneous input, joystick leakage, missing keyboard updates and a stuck neutral joystick. No runtime changes. Carry the corrected stage test into #3514 against its accepted predecessor and retain for #3515. Stacked drafts and release gates unchanged. Hosted qualification still pending.
+
+## 30 December 2026 · Flight, puzzle and cartridge controls
+
+Stage 17 more exact C64 layouts after #3509, #3510 and #3511. Thrust uses manual touch directions and Fire as C64 keys, including simultaneous controls. The catalogue now has 52 presets and 23 per-game joystick port defaults on this branch. See docs/ai-work/browser-c64-emulator.md for evidence, test limits, dependencies and release order. The new layouts are awaiting release.
+
+## 31 December 2026 · #3511 integration preparation
+
+This batch brings the total to 35 presets. Keep the Arena guest imports. The game-actions module shares v3 with its host. The local Node import and cache upgrade cases passed on the provisional v385 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Button release #3511 integration
+
+Job 163103528094 failed on the same stale Arena reset fixture as #3510. Inherit the reset fix through #3510, preserve the Music Challenge release and advance the cartridge layouts to v382.
+
+## 30 December 2026 · C64 cartridge controls
+
+Stage 18 more game layouts after #3509 and #3510. See docs/ai-work/browser-c64-emulator.md for exact revision dependencies, guest integration preparation and local checks. The owner authorised protected release of verified custom-button updates at £0 through Master Control. No leaderboard or media changes.
+
+## 31 December 2026 · #3510 mode strip exit guard
+
+The #3509 release slot remains held for the remaining post-push checks and Dropzone physical gameplay acceptance; R517 remains next. In local Chromium, a focused CSS-only fixture using the exact before/after coarse-pointer selector from 67cd4709f0 tested seven viewport sizes with fine and coarse pointer (140 assertions). Baseline left the direct identity strip visible during touch play. Candidate hides it only while playing, restores 32px on class removal, and leaves nested strips and fine-pointer layouts unchanged. Initial fixture lacked the mobile viewport declaration; corrected the fixture before measurement. Extended the existing hosted Dropzone test to check restoration using actual EXIT rather than a synthetic class change. The new full-game fixture has not been run. Detached test and checkpoint only; no runtime, cache, branch or deployment change. Preserve with 67cd4709f0 at actual #3510 integration. £0.
+
+## 31 December 2026 · Mobile controls after #3509
+
+Pages 52925353197 deployed bb35a11f72 with code cache v383. Production Chromium touch emulation confirmed FIRE and GRENADE on Commando. One tap per orientation reduced five grenades to four and then three. Dropzone displayed FIRE, BOMB and CLOAK, plus SCORE and Top 10. Automated membership stayed pending, so BOMB and CLOAK effects are unconfirmed on production. No account or scoring writes.
+
+The injected 32px mode identity strip covered landscape controls on both titles at 844×390 despite passing pointer hit tests. Hide this sibling of the site header during coarse-pointer play. The candidate rule applied locally over the deployed Commando page restored the visible toolbar, with the 32px strip returning on EXIT. Added a non-interactive strip fixture to the mobile library rendered test. Node syntax passed. Full hosted verification pending. A separate Chromium fixture using the staged 67 presets, simulated running identities and stubbed input bindings passed 268 label, visibility, target and switch cases across 390×844, 844×390, 360×800 and 800×360. Live confirmation is separate.
+
+## 31 December 2026 · #3510 integration preparation
+
+This batch brings the total to 17 presets. Keep the Arena guest imports. The game-actions module shares v2 with its host. The local Node import and cache upgrade cases passed on the provisional v384 worker. Verify the actual deployed parent and worker, current checks and both independent reviews before release.
+
+## 30 December 2026 · Button release #3510 integration
+
+The draft editor inherited the older Arena reset fixture from 8500a94b1a. Job 163095646989 hit an undefined activeTouchProfile. Inherit the corrected #3509 fixture, R515 and Music Challenge and advance the next cache to v381.
+
+## 30 December 2026 · C64 button editor and fifteen more presets
+
+Staged separately on #3509 at 8500a94b1a. See docs/ai-work/browser-c64-emulator.md. Release #3509 through Master Control after its predecessors. Keep this follow-up separate, reconcile with the deployed main and recheck the cache version, workflows, reviews and release authority before any further merge. No score or media changes.
+
+## 2 January 2027 · Dungeon Carnage R517 ready for fresh review
+
+The owner separated Dropzone phone gameplay sign-off from unrelated releases. Prepare #3522 first with access closed, then the combined #3510 after deployment verification. Compared 9e8e3c9671 with 1741d58c8a. Only the two sitemap files changed on main. Retain both, the 18-path R517 scope from e5b29d67ae and its portrait rotation coverage. The previous checks and reviews cover the older revision. Require fresh hosted checks and both reviews before the protected merge. No access or distribution change.
+
+## 31 December 2026 · R517 alignment after About #3524
+
+Prepared #3522 on main 9e8e3c9671 using the preserved R517 candidate c527d59777. The eight-path About change and the 18-path Dungeon change overlap only in the continuation log. Both additions are retained over their exact shared history. The quest journal browser fixture matches f5288e67dd including the rotation case. About owns public code v384. No release, public access or itch change. Recheck both parents after acceptance of #3509 and #3524, require full fresh checks and reviews on the aligned head, and preserve closed access through deployment and live verification.
+
+## 31 December 2026 · R517 named-enemy lighting regression
+
+Both #3522 jobs 163838828012 and 163838870377 stopped at v10-30-polish.mjs on 1521878887. The test required the old room comparison and five-argument sight call. The revised test passed 20 behavioural assertions against the actual light and occlusion functions. See the runtime register for the negative controls. No gameplay change. Refresh checks and independent reviews on the new commit. Coordinate with #3509 before release. Access remains closed. £0.
+
+## 31 December 2026 · R517 Quartermaster regression repair
+
+On #3522 at 268a0af81c job 163831518598 stopped at v10-42-r492-late-room-events.mjs:402. Reproduced the same SyntaxError on d4e4c8405b with Node 24. The extractor took only the first line of the expanded resourcePickupBlock. End at reserveAmmoCollection instead. Keep every existing assertion and check the 29/30-round boundary of a 481-round reserve with 120 capacity. Node tests/v10-42-r492-late-room-events.mjs passed after repair. Requalify the combined revision and review before protected release. Closed gate, £0.
+
+## 31 December 2026 · Dungeon Carnage R517 combined candidate #3522
+
+Joe authorised both reviews and protected merge once cleared at £0, followed by the content audit and gameplay variety work. Preserve the closed gate, no itch build. Built on #3522 at 268a0af81c, retaining the oversized reserve fix, floor-seeded census, mobile Solo check and 20261231r517 identity. Integrated 3cd3add6da's lit fog index, deferred room scans, pending collection retry and actual-damage/recursive defeat cases. Added portrait storage recovery to the existing Stay → EXIT → Descend check. Landscape retains unreadable storage through descent.
+
+With complete Git-verified input files on Node 24.24.0, the combined Solo test passed across 45 floor-seeded maps (756 packs, 17 reserves) including repeated large withdrawals and recursive kills. Portal and fog Node fixtures passed on the same runtime sources, as did the root public route test on both updated entry pages. Local syntax passed for modified scripts and browser fixture. This environment lacks a functioning Chromium executable. Require hosted browser qualification, independent reviews, clear release slot and current main. Physical device frame time and unassisted floor descent remain unmeasured. Verify deployment and closed access after merge. Earlier intermediate evidence below is historical.
+
+## 31 December 2026 · R517 native torch/fog fixture qualification
+
+At the detached 0c5bbaac6cc13462ca0cd66be4a35ce28f57cb05 checkpoint, ran the unchanged arcade/lost-sizzler/tests/v10-42-r517-torch-fog.mjs in native Node v22.16.0 with native assert/fs/vm. Exit 0, all 36 assertions passed: seven indexed-vs-direct exact fog geometry/alpha frame comparisons and four additional distant-light/follower/torch transition comparisons. Lit frame door lookups 6474, 6998, 4136, 3155, 3358 and 971 each reduced to zero; unlit 568→568 with no snapshot; distant lights/64 ordinary enemies and follower death/torch expiry had zero room lookups. Full six original file Git blob SHA-1s independently recomputed: world f33618b41e668db40927cffa19d776d78641ce4d, ai 6d2134dcf90cabacc3754510f2eb2944a1344137, core 213090b86d4adb027eae21cc84e79e0e20da0a8b, render d018478490c6419820139cff200e7ae1c042b013, trials 5c490cc1753a4c778a865901ea1849dccc05a7, test c7e31d7cf4f373bce52c251e269a7d5aecab0f1e. Native SHA-1 of transferred exact function spans matched remote calculations (world 899eb8a614214faff7624366f76397709a48d7d3, ai 6b938c28156c2ced7e0849c260f3eaf3059d4452, core 45025102f5b6488f45353104a3a38e8d777cb551, render b7ad24437011ff16cacd7d447df9dd1207d37c73, trials 50d7b33bca959e2d03b0aad732c4c837429fcb9d); exact unchanged test Git SHA verified locally. World/AI functions enclosed in minimal fixture export wrappers; render/core/trials isolated using fixture's extraction boundaries. This is native Node source-function qualification, not a complete checkout, native full game, measured frame time, browser or physical gameplay. Checkout DNS still fails. Main 26726f1845 and ammo branch 767b790847 unchanged on fresh checks; no runtime change, cache reservation, release or access change. Next native combined ammo fixture or independent uncovered gameplay/scoring case; retain release gates. £0.
+
+## 31 December 2026 · R517 native portal collection fixture qualification
+
+On detached successor 75b3cb37444c7642b9e31fff67150a267f1557c1, native Node v22.16.0 executed the unmodified tests/v10-42-r517-portal-collection-retry.mjs and passed all 31 assertions. GitHub checkout still fails DNS; fetched both complete canonical source blobs and the test by exact commit and recomputed all three Git blob SHA-1s (213090b86d4adb027eae21cc84e79e0e20da0a8b, 23da2429ac9af7c53f8c5b17cda4530e2dabbf50, ab6b42d193a107a94757f40278905924bcc2529b). Transferred exactly the source spans selected by the fixture's own extract helper into a local isolated directory; verified native SHA-1 of both spans (665f39b39c7c88abbd3a2a099e946e550bd6eb26, 0ca1393f0801e073ea78157853d1afe77ac571f4), the unchanged test and its Git blob, four checks passed. Ran node tests/v10-42-r517-portal-collection-retry.mjs; exit 0, R517 portal pending collection recovery passed. This is native Node source-function qualification with simulated storage, not a whole checkout or browser/physical gameplay. No runtime changes or repeated prior isolated V8 tests. Preserve all previous combined ammo/fog work. Next native ammo/fog fixtures or an uncovered gameplay case; rendered portal descent, device performance, full qualification and explicit R517 release authority remain outstanding. Main 26726f1845, branch 767b790847 unchanged. No release/cache reservation/branch update, £0.
+
+## 31 December 2026 · R517 pending collection retry at cleared portal
+
+On combined detached checkpoint e7b9f3d8c33dc54f19dc7e389a97a4eb0c1da9d5, a failed collection save remained pending when the player selected Stay, the storage became readable again and the player re-entered EXIT without gaining new XP or titles. The existing early return prevented retry. Permit the existing bank owner to retry pending storage while retaining its floor-count guard. An isolated V8 source-executed regression using the exact canonical bank and storage functions failed before at assertion 10 and passed all 31 assertions after: unreadable bytes preserved, no duplicate floor/XP or repeat write, successful same-floor recovery after read/write failures, new progress and next-floor banking retained. Four input blob readbacks matched. New standalone Node fixture tests/v10-42-r517-portal-collection-retry.mjs; native Node fixture, browser/physical gameplay and full qualification remain outstanding. No release, branch movement, cache reservation, real storage/account change or public access change. £0.
+
+## 31 December 2026 · R517 combined Solo ammunition and torch checkpoint
+
+Reconciled the six-commit Solo ammunition line 767b79084718ea6a5a71086586fcaeec0413f4f5 with the detached fog line 1e4ea5deabfd2fdf81e04e2aa32d01ccdd89c5cc on accepted main 26726f1845769198498ebaa1c1bbe84a6a6cc587. Main has no Dungeon source changes since the R516 common ancestor 3c670dd9c6. Preserve the complete newer ammunition budget and sanctuary owner, all three fog runtime owners, both fog and merged ammunition fixtures. Source-executed isolated V8 compatibility harness with adapted Node assert/vm/fs interfaces: combined ammo 2,149 assertions, 45 generated worlds, 763 packs, 18 reserves; torch fixture 36 assertions, six lit frames with zero repeated door lookups, unlit reference unchanged, all geometry/alpha comparisons passed. Exact 13 source blob identities fetched. This is not native Node VM, browser frame-time, physical play or production qualification. Detached integration only; no branch movement, review, cache reservation, release or access change. Native fixture execution, real floor descent and torch frame-time remain outstanding. R517 release requires separate authority. £0.
+
+## 31 December 2026 · R517 large-room light lookup reduction
+
+On detached 1016bd9c1d, actual world/AI/core/fog and crypt-wrapper source was compared in isolated V8 across seven changed frames. Defer room scans until a light or live follower is within its radius; defer the player-room lookup until a follower ray reaches the tile. Identical fog rectangles/alpha and door-index counts in all seven cases. Room lookups (old → new): mixed lights 3890→860; ordinary enemies, distant lights 3627→0; follower enters range 3840→604; follower dies, torch off 3627→0; crypt unlit 4278→1209; crypt lit 3720→1767; light moves into range 3711→666. Added a native Node fixture for distant lights, 64 ordinary enemies, follower entry/death/return and torch expiry. Native Node/browser/physical frame-time and gameplay not run here. The separate R517 ammo branch 767b79084718ea6a5a71086586fcaeec0413f4f5 has a 45-world census and diverges from this torch checkpoint: preserve both the branch's ammo budget and generated tests and the detached actual damage tests when reconciling. No branch movement, review, cache reservation, release or access change. £0.
+
+## 30 December 2026 · R517 crypt light integration
+
+The existing crypt-brazier permanent-light wrapper discarded the optional blocker index, even outside a crypt trial. The actual wrapper fixture reproduced 178 residual door lookups on the prior torch candidate. Forward the index to the original permanent-light owner while retaining the crypt lit/unlit override. The expanded native Node fixture passed seven matching fog frames, including crypt unlit and lit states, with zero repeated door lookups in all lit-torch cases and unchanged unlit behavior. Existing R297 crypt darkness/brazier fixture passed 92 assertions; changed script parsed. Source-only performance evidence, no physical frame-time or live claim. Public access closed and R517 authority/qualification holds unchanged. £0.
+
+## 30 December 2026 · R517 lit fog ray indexing
+
+The large-room torch fixture exposed thousands of repeated door-array lookups in drawFog even after the R514 exploration optimization. Pass the existing explorationBlockers index through visibleTo and the permanent/follower light rays, snapshot only one synchronous lit fog pass, and reuse the target room lookup within each permanent-light test. No persistent state or changes to gameplay visibility, fog shading, lighting art, unlit ray behavior or collision. Native Node compared actual original core/render functions with the revised source across five frames: changed door open/locked state, broken/replaced blocking decor, follower and player movement, torch on/off. Exact fog rectangles/alpha matched, enabled frames had 6,474/6,998/4,136/3,155 door lookups reduced to zero; unlit retained 568. The new canonical indexed-vs-direct fixture passed; both scripts parsed. These are instrumented source results, not device frame-time or live visual acceptance. Keep R517 closed and release/authority holds. £0.
+
+## 30 December 2026 · R517 actual damage integration qualification
+
+Extended the isolated Node fixture to execute the genuine game-local-runtime.js damageEnemy owner before installing the ammo wrappers. Two new cases cover armour-only and nonlethal hits, ordinary lethal damage and a recursive lethal trap hit during knockback, then repeated damage to the dead enemy. Both paths bank exactly one kill and 120 legacy score, produce exactly one ten-round ammo drop and emit no warnings. Native Node tests/v10-42-r517-solo-ammo.mjs passed on the extended fixture. Combat dependencies are isolated; this is not rendered or device gameplay. Test and checkpoints only, no runtime or main changes. Retain R517 release and physical acceptance holds; £0.
+
+## 30 December 2026 · R517 integration after mobile SCORE deployment
+
+Detached reconciliation of the five-path R517 ammo development delta from 3e486ad815bfc2f365e1e0ce70ab570c2dfc3815 onto actual merged and deployed SCORE main ae7269fcf60a30063612006a413840eaea47a956. No Dungeon runtime changed on main since R516; preserve all three R517 source/test blobs and both continuation histories. Prior isolated fixture results are retained, not rerun; rendered gameplay, mobile, release metadata/cache, hosted qualification, both reviews and specific guarded release authority remain outstanding. Public access stays closed; no branch or production change. £0.
+
+## 31 December 2026 · Dungeon Carnage R517 ammunition
+
+R516 #3512 merged as 3c670dd9c6. All five push checks passed and production smoke confirmed the closed build. On feature/dungeon-carnage-r517-solo-ammo combine the six ammunition commits with main 26726f1845. Fix oversized objective reserves and exercise real Solo drops during the existing portal check. Local Node and assisted mobile Chromium evidence in docs/ai-work/dungeon-carnage-runtime.md. R517 is a candidate only. Preserve the closed gate, require separate release authority, both reviews, hosted checks and shared release coordination at £0.
+
+## 30 December 2026 · R517 generated ammunition census
+
+Added 45-world actual-source placement and budget coverage to the existing Solo ammo fixture: 763 packs including 18 reserves, zero unsafe/duplicate/disconnected topological placements or budget deficits. Isolated V8, not native Node or hosted gameplay. See docs/ai-work/dungeon-carnage-runtime.md. No release.
+
+## 30 December 2026 · R517 objective reserve fallback
+
+Preserve f02ee2092b2 placement guards. If the objective rooms are full, use a free ordinary campaign room under the same footprint, never an optional or dedicated hazard room. Three isolated source-executed comparisons covered blocked, preferred and no-safe cases; native fixture and gameplay qualification remain outstanding. See docs/ai-work/dungeon-carnage-runtime.md. No release.
+
+## 30 December 2026 · R517 generated ammo safety
+
+Guard ordinary and final-objective generated ammunition against puzzle, hazard, NPC and doorway/portal conflicts using the existing placement owners. See docs/ai-work/dungeon-carnage-runtime.md. Source-executed checks only; development, not a release.
+
+## 30 December 2026 · R517 level-up drops
+
+Keep the Solo ammo drop when the same kill opens an upgrade. Confirmed the minimum pickup rule in the floor collection fixture. See docs/ai-work/dungeon-carnage-runtime.md. Development only.
+
+## 30 December 2026 · R517 solo pickup follow-up
+
+Keep enemy ammunition clear of puzzle controls, reward chests and the entrance. Report only rounds that fit. See docs/ai-work/dungeon-carnage-runtime.md. Development only.
+
+## 30 December 2026 · R517 development · Solo enemy ammunition
+
+Start from deployed R516 #3512 (3c670dd9c6). The active local runtime has playMode and no net binding. A simulated lethal hit raised a caught ReferenceError and lost the drop. Check the current solo mode, exclude special modes, remote play and passive characters, and use the existing loot rules for the enemy tile and its four neighbours within the room. Skip a blocked drop. Honour the installed R24 ten rounds immediately and preserve the five-round legacy fallback. Keep enemy and objective amounts fixed in either budget wrapper order while retaining normal Scavenger bonuses.
+
+Passed node tests/v10-42-r517-solo-ammo.mjs, node tests/v10-41-sanctuary-progression.mjs and node tests/v10-26-ammo-budget.mjs from arcade/lost-sizzler. Simulated transitions and pickups only. Still require rendered gameplay, portal descent and mobile checks, release metadata and cache coordination, hosted checks, reviews and specific release authority. Keep access closed and #3360 frozen. No distribution or deployment.
+
+## 31 December 2026 · About Me photo viewer
+
+On bb35a11f72 the 22 photos and four earlier originals opened a separate tab without a Close control or usable Back history. Use one in-page modal with a Close button, browser Back, Escape and backdrop dismissal. See [About profile](ai-work/about-profile-20261221.md). Owner approved both reviews and guarded release through Master Control at £0. Keep the existing release order and reconcile the provisional worker version with deployed main.
+
+## 31 December 2026 · Dropzone and Commando touch controls #3509
+
+The owner confirmed on a phone that signed-out SCORE links to Register Free and Sign In worked on Crossfire, Dropzone and Paradroid. This clears the earlier guest link hold. The new controls still need deployment and live gameplay verification.
+
+Integrated ee1c049baa with main 26726f1845. Keep the Arena guest imports and reset fixture. The emulator loads the game actions revision and the public code cache advances from v382 to v383. Check current reviews and CI before the protected merge. Verify Pages, post-push checks, SCORE and live BOMB and CLOAK in both orientations before #3510.
+
+## 30 December 2026 · Button release #3509 integration
+
+Reconciled the Dropzone and Commando change with the Music Challenge main bac4a440da. Both had independently used public code cache v379. Keep the published music assets and advance the buttons to v380. Preserve the reset fixture in 20a0cdd1e5 and retain the R516 then #3507 release order.
+
+## 30 December 2026 · C64 reset fixture
+
+#3509 includes the R515 main checkpoint and repairs the isolated Arena reset fixture. Keep the R516 and #3507 release priority. See docs/ai-work/browser-c64-emulator.md. Joe authorised protected release of verified custom buttons at £0.
+
+## 30 December 2026 · C64 game-specific touch buttons
+
+Release candidate on feature/c64-mobile-game-buttons-20261230 against 9b49536ea4 for Dropzone and Commando on mobile. See docs/ai-work/browser-c64-emulator.md. Reconcile with guest prompts #3507, input handling #3508 and the current public code cache before review. No release or scoring change.
+
+## 30 December 2026 · Music Challenge #3516 first in release order
+
+Joe authorised integrating and releasing #3516 before the pending Dropzone phone check, once fresh checks and both reviews pass at £0. Integrated the early media fix 0b5d71bf4d and current main ae7269fcf60a30063612006a413840eaea47a956 with paired public code v382. Keep the #3509 handset hold and reallocate subsequent cache versions against actual deployed main. The Quizzes page now offers a direct Play Music Challenge link above the instructions alongside the selectable pack. Local catalogue check, 100 Node tests and Chromium touch navigation passed, including direct launch, return, pack launch and the generated drawer at 390, 844 and 320px. Hosted playback, independent reviews, protected merge and production verification pending at this checkpoint. Website practice only.
+
+## 30 December 2026 · Music Challenge early media termination
+
+On #3516 c01ae28fca41cdab7640d9ed5b678758e03525a9, reproduced two loading dead ends using a synthetic Audio mock: ended or clip-boundary notification before the play promise settles left the turn stopped without a failure callback. Treat premature completion as unavailable (existing bounded replacement/retry path), reject an already-ended media element even if the event is queued, and keep normal clip completion and stale Quit events silent. Two new regressions failed before the correction; the final five new cases plus the two existing affected player/Creatures cases passed in native Node 24.24.0 (7/7). Existing stream regression file extended; no protected audio fetched or played, no media/catalogue/rights changes. Detached only; preserve #3516's current branch/reviews/healthy checks, integrate at the next necessary fresh-main qualification and use fresh paired cache, hosted browser, reviews and authorised release order. £0.
 
 ## 30 December 2026 · Mobile SCORE follow-up
 
@@ -3969,3 +4199,7 @@ Original 186af13923a1adfc57cefadd5eed006c08a2d3fb finished 12/14 hosted workflow
 ## 30 December 2026 · Music Challenge #3460 on R515
 
 Integrated R515 main 225dce0674. Only the shared history overlapped. Kept main's complete log first and appended the Music Challenge entries to reduce future conflict. No quiz, workflow, cache or audio change from 6a0d3e6ae9. The .js browser MIME review item was fixed and resolved. Code and security reviews clear on 6a0d3e6ae9. 16 of 17 workflows passed before R515 merged, full Dungeon suite still in progress. Site Safety job 163075846004 confirmed actual R2 playback in five rounds at 390px for Dune, Pinball Dreams, Switchblade, Sanxion and Speedball 2. Other 15 approved MP3s loaded nonzero duration metadata on the public game pages. Confirm the integration commit checks and reviews before publishing. Owner requested the first playable website quiz live at £0. No competitive or broadcast activation.
+
+## 30 December 2026 · Music Challenge follow-up
+
+On e6e6cd6268 after #3460, prepare mobile drawer repair, external Quiz pack, ten questions and Quit, Creatures 15–23s and the reviewed existing website catalogue. 669 game candidates, 510 with composers. Audio availability is separate. Local 95 Node tests, generator check and Chromium navigation and gameplay passed. Owner authorised review and release once cleared at £0. Coordinate paired code cache, hosted audio check and both reviews before merge. See [Music Challenge](ai-work/music-challenge.md).
