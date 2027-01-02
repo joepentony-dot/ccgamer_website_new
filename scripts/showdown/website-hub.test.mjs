@@ -7,16 +7,16 @@ import {SHOWDOWN_HUB_ENABLED,validateHubSnapshot,loadHubSnapshot,renderHub} from
 const H=3600000;
 const catalogue=Array.from({length:16},(_,i)=>({system:'C64',id:'g'+i,slug:'g'+i,title:'Test '+i,genres:['shooting']}));
 const event=(matchId,action,releasedAt)=>({matchId,attempt:1,action,releasedAt});
-const fixture=()=>{
- let state=createTournament({id:'test-cup',genre:'shooting',entrants:catalogue.map(g=>'C64:'+g.id)});
+const fixture=(games=catalogue,counts={A:2,B:1})=>{
+ let state=createTournament({id:'test-cup',genre:'shooting',entrants:games.map(g=>'C64:'+g.id)});
  const releases=[];let at=0,i=0;
  for(const m of state.matches){
   state=openMatch(state,m.id,{openedAt:at,videoIds:['V'+String(++i).padStart(10,'0')]});
   releases.push(event(m.id,'open',at));at+=48*H;
-  state=expectedPreparedSettlement(state,m.id,{now:at,counts:{A:2,B:1}});releases.push(event(m.id,'reveal',at));
+  state=expectedPreparedSettlement(state,m.id,{now:at,counts});releases.push(event(m.id,'reveal',at));
  }
  // Test-only adapter. No production converter or approval invented.
- const snapshot=events=>{const draft=projectHubDraft({state,catalogue,releaseEvents:events,now:at});
+ const snapshot=events=>{const draft=projectHubDraft({state,catalogue:games,releaseEvents:events,now:at});
    const {mode,publishEnabled,releaseQualified,...dto}=draft;return {schemaVersion:1,status:'published',...dto};};
  return {state,releases,at,snapshot};
 };
@@ -50,7 +50,10 @@ test('audience DOM round navigation, final standings and inactive state (minimal
  class Element{constructor(tag=''){this.tag=tag;this.children=[];this.textContent='';this.hidden=false;this.value='';}append(...x){this.children.push(...x);}replaceChildren(...x){this.children=[...x];}}
  const elements=new Map(['showdown-tournament','showdown-status','showdown-title','showdown-progress','showdown-round','showdown-rounds','showdown-podium'].map(id=>[id,new Element()]));
  const doc={getElementById:id=>elements.get(id),createElement:tag=>new Element(tag)};
- renderHub(doc,dto);assert.equal(elements.get('showdown-tournament').hidden,false);assert.equal(elements.get('showdown-progress').textContent,'16 / 16 matches completed');assert.equal(elements.get('showdown-round').children.length,5);
+ renderHub(doc,dto);assert.equal(elements.get('showdown-tournament').hidden,false);assert.equal(elements.get('showdown-progress').textContent,'16 / 16 matches completed');
+ const options=elements.get('showdown-round').children;
+ assert.deepEqual(options.slice(0,5).map(o=>o.value),['R1','R2','R3','R4','THIRD']);
+ assert.equal(options.length,6);
  assert.equal(elements.get('showdown-podium').hidden,false);
  const select=elements.get('showdown-round');select.value='R1';select.onchange();const grid=elements.get('showdown-rounds').children[0].children[1];assert.equal(grid.children.length,8);
  renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(elements.get('showdown-tournament').hidden,true);assert.equal(elements.get('showdown-status').hidden,false);
@@ -305,4 +308,122 @@ test('invalid device clock marks deadline estimate unavailable and recovers with
   assert.deepEqual(dto,original);
   renderHub(doc,{schemaVersion:1,status:'inactive'});assert.equal(listeners.size,0);assert.equal(timers.size,0);
  }
+});
+
+function followFixture(dto){
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];this.textContent='';}
+  append(...items){this.children.push(...items);}
+  replaceChildren(...items){this.children=items;}
+ }
+ const nodes=new Map(),timers=new Map();
+ let serial=0;
+ const doc={createElement:tag=>new Element(tag),getElementById(id){
+  if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);
+ },defaultView:{setTimeout(fn){timers.set(++serial,fn);return serial;},clearTimeout(id){timers.delete(id);}}};
+ const render=data=>renderHub(doc,data,{clock:()=>0});
+ render(dto);
+ const select=doc.getElementById('showdown-round'),root=doc.getElementById('showdown-rounds');
+ const group=select.children.find(child=>child.tag==='optgroup');
+ assert.equal(group?.label,'Follow a game');
+ assert.equal(group.children.length,dto.size);
+ const choose=value=>{select.value=value;select.onchange();};
+ const cards=()=>root.children[0].children[1].children;
+ const path=()=>cards().map(row=>row.children[0].children[0].textContent);
+ const status=()=>root.children[0].children[0].children[0].textContent;
+ return {select,root,options:group.children,choose,cards,path,timers,render,status};
+}
+
+test('follow a game by opening slot through the final or playoff, even with identical titles',()=>{
+ const f=fixture(),dto=f.snapshot(f.releases);
+ for(const g of dto.groups)for(const c of g.cards)for(const slot of c.slots){
+  slot.system=Number(slot.title.slice(5))<8?'C64':'AMIGA';
+  slot.title='Twin Stars';
+ }
+ for(const k of Object.keys(dto.podium))dto.podium[k]='Twin Stars';
+ const original=structuredClone(dto),v=followFixture(dto);
+ assert.equal(new Set(v.options.map(o=>o.textContent)).size,16);
+ for(const [entry,ids] of [
+  ['R1M1:A',['R1M1','R2M1','R3M1','R4M1']],
+  ['R1M5:A',['R1M5','R2M3','R3M2','R4M1']],
+  ['R1M3:A',['R1M3','R2M2','R3M1','THIRD']],
+  ['R1M7:A',['R1M7','R2M4','R3M2','THIRD']],
+  ['R1M6:B',['R1M6']],['R1M2:A',['R1M2','R2M1']]
+ ]){
+  v.choose(entry);assert.deepEqual(v.path(),ids);
+  const system=Number(entry[3])<=4?'C64':'AMIGA';
+  assert.match(v.root.children[0].children[0].textContent,new RegExp(system));
+  for(const row of v.cards()){
+   const followed=row.children.filter(n=>n.className?.split(' ').includes('followed'));
+   assert.equal(followed.length,1);
+   assert.match(followed[0].children[1].children[0].textContent,new RegExp(system));
+  }
+ }
+ v.choose('R1M7:A');
+ assert.equal(v.cards().at(-1).children[2].className,'showdown-slot followed');
+ v.choose('R1');assert.equal(v.cards().length,8);
+ assert.deepEqual(dto,original);
+});
+
+test('follow a game stops at unpublished results, rematches and elimination and retires clocks',()=>{
+ const f=fixture(),dto=f.snapshot(f.releases.slice(0,1));
+ get(dto,'R1M1').status='voting';
+ const v=followFixture(dto);
+ v.choose('R1M1:B');assert.deepEqual(v.path(),['R1M1']);assert.equal(v.timers.size,1);
+ assert.equal(v.cards()[0].children[2].children[2].textContent,'—');
+ v.choose('R1M2:A');assert.deepEqual(v.path(),['R1M2']);assert.equal(v.timers.size,0);
+ v.choose('R1M1:A');assert.equal(v.timers.size,1);
+ const tie=f.snapshot([]),card=get(tie,'R1M1');
+ tie.revision=2;card.status='rematch';card.attempt=1;
+ for(const slot of card.slots)slot.votes=3;
+ v.render(tie);v.choose('R1M1:B');
+ assert.deepEqual(v.path(),['R1M1']);assert.equal(v.timers.size,0);
+ const partial=f.snapshot(f.releases.slice(0,2));
+ v.render(partial);v.choose('R1M1:A');assert.deepEqual(v.path(),['R1M1','R2M1']);
+ assert.equal(v.cards()[1].children[2].children[1].textContent,'To be decided');
+ v.choose('R1M1:B');assert.deepEqual(v.path(),['R1M1']);
+ v.render(dto);assert.equal(v.select.value,'R1');
+ assert.throws(()=>v.render({...dto,revision:0}));
+ assert.equal(v.select.children.length,0);assert.equal(v.root.children.length,0);assert.equal(v.timers.size,0);
+ v.render(dto);v.choose('R1M1:A');v.render({schemaVersion:1,status:'inactive'});
+ assert.equal(v.select.children.length,0);assert.equal(v.root.children.length,0);assert.equal(v.timers.size,0);
+});
+
+test('every match belongs to exactly two opening entrants at every supported size',()=>{
+ for(const size of [16,32,64]){
+  const games=Array.from({length:size},(_,i)=>({...catalogue[0],id:'g'+i,slug:'g'+i,title:'Test '+i}));
+  const f=fixture(games,{A:1,B:2}),v=followFixture(f.snapshot(f.releases));
+  const visits=new Map();
+  for(const [index,option] of v.options.entries()){
+   assert.equal(option.textContent,'Test '+index+' · C64');
+   v.choose(option.value);
+   for(const row of v.cards()){
+    const selected=row.children.filter(n=>n.className?.split(' ').includes('followed'));
+    assert.equal(selected.length,1);assert.equal(selected[0].children[1].textContent,'Test '+index);
+   }
+   for(const id of v.path())visits.set(id,(visits.get(id)??0)+1);
+  }
+  assert.equal(visits.size,size);
+  for(const count of visits.values())assert.equal(count,2);
+  v.choose('R1M'+size/2+':B');
+  assert.deepEqual(v.path(),Array.from({length:Math.log2(size)},(_,i)=>'R'+(i+1)+'M'+size/2**(i+1)));
+ }
+});
+
+test('followed game shows placings only with a published podium',()=>{
+ const f=fixture(),v=followFixture(f.snapshot(f.releases));
+ for(const [entry,result] of [
+  ['R1M1:A','Champion'],['R1M5:A','Runner-up'],
+  ['R1M3:A','Third place'],['R1M7:A','Fourth place'],
+  ['R1M1:B','Eliminated · Round of 16'],['R1M2:A','Eliminated · Quarter-finals']
+ ]){
+  v.choose(entry);assert.equal(v.status(),result);
+ }
+ const partial=f.snapshot(f.releases.slice(0,-2));
+ assert.equal(partial.podium,null);v.render(partial);
+ for(const entry of ['R1M1:A','R1M5:A','R1M3:A','R1M7:A']){
+  v.choose(entry);assert.match(v.status(),/^(Grand final|Third-place playoff) · (Won|Lost|Ready)$/);
+ }
+ v.render(f.snapshot(f.releases.slice(0,1)));v.choose('R1M1:A');
+ assert.equal(v.status(),'Round of 16 · Result pending');
 });

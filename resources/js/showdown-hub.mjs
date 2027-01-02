@@ -84,6 +84,47 @@ function clearHub(doc,unavailable=false){
  status.replaceChildren(el(doc,'h2','',unavailable?'Tournament unavailable':'Not open yet'),
   el(doc,'p','',unavailable?'Please try again later. No voting is available here.':'No tournament or voting is currently active.'));
 }
+// Opening positions stay distinct even when two titles and systems coincide.
+// Only the already validated source links and published winners advance a game.
+function gameOptions(doc,select,opening){
+ const entries=new Map(),names=new Map();
+ for(const card of opening.cards)for(const slot of card.slots){
+  const name=slot.title+' · '+slot.system;
+  names.set(name,(names.get(name)??0)+1);
+  entries.set(card.id+':'+slot.choice,{card,slot,name});
+ }
+ const group=el(doc,'optgroup');group.label='Follow a game';
+ const order=new Intl.Collator('en-GB',{numeric:true,sensitivity:'base'});
+ for(const [key,entry] of [...entries].sort((a,b)=>order.compare(a[1].name,b[1].name))){
+  if(names.get(entry.name)>1)entry.name+=' · '+entry.card.id+' '+entry.slot.choice;
+  const option=el(doc,'option','',entry.name);option.value=key;group.append(option);
+ }
+ select.append(group);
+ return entries;
+}
+function gamePath(groups,{card,slot}){
+ const path=[{card,slot,round:groups[0]}];
+ const final=groups.length-2;
+ for(let i=0;i<final&&card.status==='decided';i++){
+  // Only defeated semi-finalists continue, in the third-place playoff.
+  if(!slot.winner&&i!==final-1)break;
+  const round=slot.winner?groups[i+1]:groups.at(-1);
+  const prior=card.id;
+  card=round.cards.find(c=>c.slots.some(s=>s.source===prior));
+  slot=card.slots.find(s=>s.source===prior);
+  path.push({card,slot,round});
+ }
+ return path;
+}
+function gameStatus(snapshot,{round,card,slot}){
+ if(card.status!=='decided')return round.name+' · '+label[card.status];
+ const final=round===snapshot.groups.at(-2),playoff=round.id==='THIRD';
+ if(!final&&!playoff)return 'Eliminated · '+round.name;
+ // Leave all placings until both medal matches have published results.
+ if(!snapshot.podium)return round.name+' · '+(slot.winner?'Won':'Lost');
+ if(final)return slot.winner?'Champion':'Runner-up';
+ return slot.winner?'Third place':'Fourth place';
+}
 export function renderHub(doc,data,{clock=Date.now}={}){
  let x;
  try{x=validateHubSnapshot(data);}catch(error){clearHub(doc,true);throw error;}
@@ -101,6 +142,7 @@ export function renderHub(doc,data,{clock=Date.now}={}){
   const count=votingCounts.get(g.id);
   const option=el(doc,'option','',g.name+(count?' · '+count+' voting':''));option.value=g.id;select.append(option);
  }
+ const entries=gameOptions(doc,select,x.groups[0]);
  const next=x.groups.find(g=>votingCounts.get(g.id)>0)??x.groups.find(g=>g.cards.some(c=>c.status!=='decided'))??x.groups.at(-2);
  select.value=next.id;
  const view=doc.defaultView;let timer=null,visibleDeadlines=[];
@@ -132,14 +174,22 @@ export function renderHub(doc,data,{clock=Date.now}={}){
  };
  const draw=()=>{
   stop();visibleDeadlines=[];
-  const g=x.groups.find(g=>g.id===select.value);if(!g)return;
-  const panel=el(doc,'section','showdown-round-panel'),grid=el(doc,'div','showdown-cards');panel.append(el(doc,'h3','',g.name),grid);
-  for(const c of g.cards){
+  const entry=entries.get(select.value),g=x.groups.find(g=>g.id===select.value);
+  if(!entry&&!g)return;
+  const matches=entry?gamePath(x.groups,entry):g.cards.map(card=>({card}));
+  const panel=el(doc,'section','showdown-round-panel'),grid=el(doc,'div','showdown-cards');
+  const heading=el(doc,'h3','',entry?entry.name:g.name);
+  if(entry)heading.append(el(doc,'small','showdown-game-status',gameStatus(x,matches.at(-1))));
+  panel.append(heading,grid);
+  for(const {card:c,slot:followed,round} of matches){
    const row=el(doc,'article','showdown-match'),head=el(doc,'div','showdown-match-header');
-   head.append(el(doc,'strong','',c.id),el(doc,'span','',label[c.status]));row.append(head);
+   head.append(el(doc,'strong','',c.id));
+   if(round)head.append(el(doc,'span','',round.name));
+   head.append(el(doc,'span','',label[c.status]));row.append(head);
    for(const s of c.slots){
-    const slot=el(doc,'div','showdown-slot'+(s.winner?' winner':'')),name=el(doc,'span','showdown-slot-name',s.title);
-    if(s.system)name.append(el(doc,'small','',s.system+(s.winner?' · Winner':'')));
+    const slot=el(doc,'div','showdown-slot'+(s.winner?' winner':'')+(s===followed?' followed':''));
+    const name=el(doc,'span','showdown-slot-name',s.title);
+    if(s.system)name.append(el(doc,'small','',s.system+(s===followed?' · Following':'')+(s.winner?' · Winner':'')));
     slot.append(el(doc,'span','',s.choice),name,el(doc,'span','showdown-count',s.votes===null?'—':String(s.votes)));row.append(slot);
    }
    // Only validated, explicitly published outcomes may display a vote summary.
