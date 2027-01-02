@@ -1,3 +1,47 @@
+## 2 January 2027 · #3517 integration after R517 and all 67 mobile presets
+
+Prepared the SID timing repair against accepted main a58a69b7baab12d728081f4d45ed3957486bd049 (owner checkpoint: R517 closed, #3510 10/10 post-push, v385). Preserve both released trees and the 65 new layouts, 32 port defaults and multi-touch fixes. Carry forward the 5f88317fe6 worklet, timing regressions and R56 test-only precondition. Thirteen unique textual replacements verified during assembly; preserve the controls module v5 and CSS v6 while bootstrap, app and SID worklet use the distinct SID v2 pin. Paired candidate cache v386 evicts v383–385 as well as earlier caches; retain stale controls and SID response fixtures. Both documentation histories retained. Native checkout DNS failed; no new native or hosted qualification or physical listening claimed at assembly. Require exact scope readback, fresh main and branch ownership checks, native/hosted gates and both independent reviews on the aligned candidate; no release until listening and all release requirements pass. No public access, score, mail or media changes. £0.
+
+## 31 December 2026 · #3517 SID timing and controls cache coverage
+
+The isolated 0b2f851ab8 source passed 43 focused native Node 24.24 checks. Across the Arena cache and desktop bootstrap suites 41 passed initially, and the one missing cabinet-scores.mjs fixture was restored from the same commit before the remaining replay test passed. The local disk import-chain case also passed. Extended replay coverage to include older control tabs for all five app and bootstrap revisions used by #3509 through #3515. The new check passed and rejected five deliberate revision collisions. No product change in this follow-up.
+
+## 31 December 2026 · #3517 queued-note integration rehearsal
+
+Reconciled detached 644cb6f69c692ae7b24478b38a487c6a1a48aa74 on accepted main 26726f1845769198498ebaa1c1bbe84a6a6cc587. Preserve Music Challenge #3516 and sitemap #3521, all previously qualified audio and test blobs, existing guest imports and both histories. New isolated bootstrap/app/worklet pin 20261231_sid_timing_v2; provisional worker v383 and paired disk expectation advance beyond deployed v382, retain v381 eviction and add stale v1 preview responses to mixed-cache fixture. Static source pin checks: 11 assertions passed, six stale-pin/cache negative controls rejected. Native checkout DNS unavailable; changed cache suite and physical listening not executed, no fresh browser or hosted qualification. No cache reservation, no branch update, no release or review request. Reconcile again after authorised predecessors and rerun affected pin/cache checks on actual release parent; exact-head independent reviews, hosted checks, physical listening and release order required. £0.
+
+## 30 December 2026 · Keep buffered SID notes on time during resync
+
+Detached follow-up to #3517 at 15c77657d4. A resync request could move already queued music off beat. Preserve both queues and retain empty-queue restart and late-event recovery. Three regressions reproduced then passed, 18 timing checks total. See emulator record. No deployment. Reconcile on actual release parent with updated cache pins, fresh reviews and physical listening.
+
+## 30 December 2026 · Retired second-SID timing anchors
+
+On the reviewed #3517 source, four synthetic cases (shared 48k / message 44.1k, WASM/JS) reproduced a stale second-chip generation rewinding the shared cycle clock and delaying a valid primary write after chip replacement. Before clock sync, retire only head events from a definitely obsolete uint16 generation, or the disabled current generation; retain genuinely newer configuration-pending events. Preserve normal chip playback, lookahead, register routing and queue bounds. All ten dual-SID Node tests passed, including the existing four stall tests, the four reproduced failures, wraparound/future-generation retention and disabling. No soundtrack fetched, no physical audio or live deployment verified. Detached on the prior integration rehearsal; refresh exact cache/pins, review and required qualification against the eventual release parent. £0.
+
+## 30 December 2026 · SID sound and mobile SCORE integration rehearsal
+
+Offline #3517 preparation on deployed #3520 main ae7269fcf6 with 52ad7ba645 (reviewed sound code plus the dual SID test). Both used v381. The upgrade check failed against that predecessor until the worker and exact test pin advanced to provisional v382. Retain v380 eviction too. No version reserved. Preserve subsequent approved controls and releases, then reconcile with the real predecessor and renew reviews and checks. Never deploy this rehearsal. Physical desktop and mobile listening and live acceptance remain outstanding. £0.
+
+## 30 December 2026 · Dual SID stall qualification (detached)
+
+Native Node 24.24.0, new focused `tests/ccg-c64-sid-dual-stall.test.mjs`: four synthetic stereo cases passed on #3517 head 2dcb3a6f070550f8a9c5d747363ac4b5d851dd11 (48 kHz shared and 44.1 kHz messages, both WASM and JS). Both chips retained independent register timing and nonzero bounded stereo output after a 120 ms producer stall. Replacing the second chip rejected an obsolete generation at its own timestamp and accepted the new generation later; primary state unchanged. No original game audio, production calls or protected scoring data used. Test and checkpoint only; reviewed PR head unchanged, no hosted checks rerun. Carry this detached test forward at the next necessary integration/requalification; physical listening and production acceptance remain required. £0.
+
+## 30 December 2026 · Sound integration preparation
+
+Prepared #3517 sound fix on accepted #3507 code 4b7f20b79d2a, retaining all guest imports. Separate app and SID pin, paired provisional cache v381, pre-invitation and pre-SID stale responses plus v380 eviction, R56 pre-pause projectile fixture from 7d83f5966c. Static exact-delta and pin checks only; hosted browser, independent review, predecessor acceptance and separate release approval remain required. Previous #3517 detailed evidence remains in the existing workstream and PR. Do not publish this tree directly. £0.
+
+## 30 December 2026 · SID timing qualification on R516
+
+#3517 combined c83559dcc6 with deployed 3c670dd9c6. The only shared path was this continuation log. Both histories preserved. Worker v380 is provisional on v379. Reconcile against the eventual release parent before shipping. Require current hosted checks, both independent reviews and release approval. No physical playback or production audio acceptance yet.
+
+## 30 December 2026 · #3517 sound revision checks
+
+Follow-up to 08eead1e35. Correct the desktop, disk and Arena tests for the new SID import chain. Local 53/53 passed. See docs/ai-work/browser-c64-emulator.md. Preserve in-flight qualification, coordinate the worker and script URLs at integration, and obtain fresh checks and independent reviews before considering release. No production change.
+
+## 30 December 2026 · C64 SID timing after short stalls
+
+Candidate fix/c64-sid-stall-timing-20261230 on e6e6cd62 restores shared C64 sound timing after short stalls. Local checks 69/69 and Chromium audio measurements passed. See docs/ai-work/browser-c64-emulator.md. Coordinate cache v380 and emulator script revisions with concurrent changes. Review, merge, live and physical audio verification pending.
+
 ## 2 January 2027 · #3510 final alignment after R517
 
 Built against main 65ce7ecb14. All 18 R517 files matched the reviewed revision before integration. The Dropzone phone gameplay check stays separate by owner direction. Keep the 65 additional layouts together, including the navigation, editor and overlapping joystick and matrix contact fixes through ed68f0dbed. Preserved the complete main history in the shared log. The worker advances from v384 to v385 with its paired test. The 17-file rehearsal 49686ecd92 preceded the matrix fix. Using hash-verified source from the successor, Node 24 passed all 35 game-action tests and the function-key matrix and mobile pointer suite with simulated inputs. Hosted checks, exact code and security reviews and deployed verification still required. No physical handset claim.

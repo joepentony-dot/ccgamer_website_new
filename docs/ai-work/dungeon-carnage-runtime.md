@@ -1,3 +1,7 @@
+## 30 December 2026 · Pause and resume test precondition
+
+The R56 test in #3517 job 163230384713 paused with five active shots and tried to fire into the five-shot cap on cycle seven. Both attempts were rejected for projectile-cap. The same script passed in #3507 job 163228982949. Before each pause allow an existing projectile slot to free naturally within 3.5 s. Preserve the immediate Space press after Continue, all 24 cycles, the ammo decrease, hit-stun and stale intent assertions. No runtime edits. Syntax and six local comparisons to the game-play.js guard passed. Full hosted Chromium still required.
+
 ## 2 January 2027 · Dungeon Carnage R517 ready for fresh review
 
 The owner separated Dropzone phone gameplay sign-off from unrelated releases. Prepare #3522 first with access closed, then the combined #3510 after deployment verification. Compared 9e8e3c9671 with 1741d58c8a. Only the two sitemap files changed on main. Retain both, the 18-path R517 scope from e5b29d67ae and its portrait rotation coverage. The previous checks and reviews cover the older revision. Require fresh hosted checks and both reviews before the protected merge. No access or distribution change.

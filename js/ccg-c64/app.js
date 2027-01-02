@@ -896,7 +896,7 @@ let crtMode = localStorage.getItem("ccg.emulator.c64.crtMode") || "tube";
 if (!CRT_MODES.includes(crtMode)) crtMode = "tube";
 let displayExpanded = ["2x", "expanded"].includes(localStorage.getItem("ccg.emulator.c64.size"));
 
-const SID_WORKLET_URL = "/js/ccg-c64/core/sid/sid-worklet.js?ccg_rev=20261127_ios_sid_message_candidate_v4";
+const SID_WORKLET_URL = "/js/ccg-c64/core/sid/sid-worklet.js?ccg_rev=20261231_sid_timing_v2";
 let audioMuted = false;
 let audioHeld = false;
 const sidAudio = new SidBrowserAudio({ browser: window, workletUrl: SID_WORKLET_URL, onChange: () => updateAudioUi() });
