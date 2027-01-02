@@ -2146,6 +2146,8 @@ body.ccg-c64-lab-body.is-rom-setup-open { overflow: hidden; }
   body.ccg-c64-lab-body.is-mobile-playing { overflow: hidden; }
   /* Pages injects the site header above the fixed console in landscape.
      Give touches back to the game until the player exits mobile play. */
+  /* Navigation can intercept keyboard taps even without extra action keys. */
+  body.ccg-c64-lab-body.is-mobile-playing > :is(.ccg-c64-topbar, .ccg-c64-site-nav),
   body.ccg-c64-lab-body.is-mobile-playing > aside.ccg-mode-identity {
     display: none !important;
   }
@@ -3657,7 +3659,7 @@ body.ccg-c64-catalogue-open { overflow: hidden; }
 
 /* In landscape use the space beside the screen, leaving the typing layout alone. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .is-mobile-playing:has(.has-game-actions) > :is(.ccg-c64-topbar, .ccg-c64-site-nav, .ccg-c64-play-help) {
+  .is-mobile-playing:has(.has-game-actions) > .ccg-c64-play-help {
     display: none !important;
   }
   .ccg-c64-console.is-mobile-playing:has(.has-game-actions):not(:has(.ccg-c64-mobile-keyboard:not([hidden]))) {

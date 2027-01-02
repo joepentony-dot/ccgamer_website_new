@@ -316,8 +316,13 @@
     return true;
   }
 
-  function normalSoloDungeonMode(){
-    if(!run||mode!=="playing"||net?.mode!=="solo")return false;
+  function normalSoloDungeonMode(levelledUp=false){
+    // Current local campaigns have playMode but no network transport.
+    if(!run||(mode!=="playing"&&!(levelledUp&&mode==="levelup"))||run.tutorialSandbox||typeof playMode==="undefined"||playMode!=="solo")return false;
+    if(typeof net!=="undefined"&&net?.mode!=="solo")return false;
+    if(typeof remote!=="undefined"&&remote?.size)return false;
+    const controller=window.CCGLostSizzlerModeRuntime?.detect?.();
+    if(controller&&controller!=="dungeon-solo")return false;
     if((typeof p2!=="undefined"&&p2)||Boolean(run.daily)||tutorialActive()||specialModeActive())return false;
     return true;
   }
@@ -328,31 +333,29 @@
   }
 
   function soloAmmoDropCell(enemy){
-    const candidates=[
-      {x:Number(enemy.x),y:Number(enemy.y)},
-      {x:Number(enemy.x)+1,y:Number(enemy.y)},
-      {x:Number(enemy.x)-1,y:Number(enemy.y)},
-      {x:Number(enemy.x),y:Number(enemy.y)+1},
-      {x:Number(enemy.x),y:Number(enemy.y)-1}
-    ];
-    const usable=cell=>{
-      if(!world?.map?.[cell.y]||world.map[cell.y][cell.x]!==0)return false;
-      try{if(!W.walkable(world.map,cell.x,cell.y,host))return false}catch(_){return false}
-      if((host?.blockingDecor||[]).some(item=>item?.x===cell.x&&item?.y===cell.y))return false;
-      if((host?.enemies||[]).some(other=>other!==enemy&&other?.alive&&other.x===cell.x&&other.y===cell.y))return false;
-      if(escortPlayers().some(player=>player?.x===cell.x&&player?.y===cell.y))return false;
-      return true;
-    };
-    const empty=candidates.find(cell=>usable(cell)&&!(host?.items||[]).some(item=>item?.active&&item.x===cell.x&&item.y===cell.y));
-    return empty||candidates.find(usable)||{x:Number(enemy.x),y:Number(enemy.y)};
+    const {x,y}=enemy;
+    if(!Number.isInteger(x)||!Number.isInteger(y)||!world?.map||
+       typeof r429LootCellValid!=="function"||typeof r516ReserveReinforcementControls!=="function"||
+       typeof SYS==="undefined"||!SYS?.lootForbiddenCells)return null;
+    const room=roomIdAt(x,y),players=escortPlayers();
+    const footprint=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
+    for(const q of [world.start,world.exit,host.rescue]){
+      if(q&&Number.isInteger(q.x)&&Number.isInteger(q.y))footprint.add(q.x+","+q.y);
+    }
+    // Preserve the local five-cell search. A blocked square never becomes a fallback.
+    for(const [dx,dy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){
+      const px=x+dx,py=y+dy;
+      if(roomIdAt(px,py)!==room||players.some(p=>p.x===px&&p.y===py))continue;
+      if(r429LootCellValid(px,py,footprint))return {x:px,y:py};
+    }
+    return null;
   }
 
-  function releaseSoloEnemyAmmo(enemy){
-    if(!normalSoloDungeonMode()||!enemyEligibleForSoloAmmo(enemy)||enemy._v141SoloAmmoDropped||!host)return false;
-    enemy._v141SoloAmmoDropped=true;
+  function releaseSoloEnemyAmmo(enemy,levelledUp=false){
+    if(!normalSoloDungeonMode(levelledUp)||!enemyEligibleForSoloAmmo(enemy)||enemy._v141SoloAmmoDropped||!host)return false;
     const cell=soloAmmoDropCell(enemy);
-    host.items=host.items||[];
-    host.items.push({
+    if(!cell)return false;
+    const item={
       id:`v141-solo-enemy-ammo-${String(enemy.id||"enemy")}-${Date.now()}`,
       x:cell.x,
       y:cell.y,
@@ -362,7 +365,16 @@
       ammoRounds:SOLO_ENEMY_AMMO_ROUNDS,
       title:"ENEMY AMMO DROP · 5 ROUNDS",
       v141SoloEnemyAmmo:true
-    });
+    };
+    // Match the installed pickup rule immediately, before the first balance tick.
+    const balance=window.CCGLostSizzlerV141R24LiveRegressions;
+    if(balance?.state?.ammoInstalled){
+      item.ammoRounds=balance.constants.SOLO_ENEMY_AMMO_ROUNDS;
+      item.title="ENEMY AMMO DROP · "+item.ammoRounds+" ROUNDS";
+    }
+    host.items=host.items||[];
+    host.items.push(item);
+    enemy._v141SoloAmmoDropped=true;
     host.revision=(host.revision||0)+1;
     try{broadcastWorld?.();sync?.()}catch(_){}
     return true;
@@ -372,10 +384,13 @@
     if(state.ammoDropWrapped||typeof damageEnemy!=="function")return state.ammoDropWrapped;
     const original=damageEnemy;
     damageEnemy=function damageEnemyV141SoloAmmoDrop(enemy){
-      const wasAlive=Boolean(enemy?.alive);
+      // A lethal hit can open the skill picker synchronously inside awardXP.
+      // Only finish the original gameplay hit in the same campaign and world.
+      const wasAlive=Boolean(enemy?.alive),startedPlaying=mode==="playing";
+      const originalHost=host,originalRun=run;
       const result=original.apply(this,arguments);
-      if(wasAlive&&enemy&&!enemy.alive){
-        try{releaseSoloEnemyAmmo(enemy)}catch(error){console.warn("[Lost Sizzler V10.41] solo enemy ammo drop failed safely",error)}
+      if(wasAlive&&enemy&&!enemy.alive&&startedPlaying&&host===originalHost&&run===originalRun){
+        try{releaseSoloEnemyAmmo(enemy,mode==="levelup")}catch(error){console.warn("[Lost Sizzler V10.41] solo enemy ammo drop failed safely",error)}
       }
       return result;
     };

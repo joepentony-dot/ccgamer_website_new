@@ -64,7 +64,17 @@
     return{floor,enemyCount:enemyRows.length,currentDurability,generatorDurability,totalDurability,roundsNeeded,firstGunRounds:FIRST_GUN_ROUNDS,packRounds:perPack,targetPacks,totalPlannedRounds:FIRST_GUN_ROUNDS+targetPacks*perPack,accuracyAllowance:ASSUMED_ACCURACY,assumedDamagePerHit:ASSUMED_DAMAGE_PER_HIT};
   }
 
-  function occupied(x,y){
+  function placementFootprint(){
+    // Compute once per floor budget, not once per candidate tile. Keep the
+    // current world placement owner in charge of hazards, NPCs and puzzles.
+    if(typeof SYS==="undefined"||!SYS?.lootForbiddenCells||typeof r516ReserveReinforcementControls!=="function")return null;
+    const reserved=r516ReserveReinforcementControls(SYS.lootForbiddenCells(host));
+    for(const q of [world.start,world.exit,host.rescue])if(q&&Number.isInteger(q.x)&&Number.isInteger(q.y))reserved.add(q.x+","+q.y);
+    return reserved;
+  }
+
+  function occupied(x,y,footprint=null){
+    if(footprint&&typeof r429LootCellValid==="function"&&!r429LootCellValid(x,y,footprint))return true;
     if(world?.map?.[y]?.[x]!==0)return true;
     if((host?.doors||[]).some(q=>Math.abs(q.x-x)+Math.abs(q.y-y)<=2))return true;
     if((host?.items||[]).some(q=>q.active&&q.x===x&&q.y===y))return true;
@@ -75,14 +85,14 @@
     return false;
   }
 
-  function candidateAmmoCells(key){
+  function candidateAmmoCells(key,footprint){
     if(!world?.rooms)return[];
     const rooms=world.rooms.filter(r=>r&&r.id!==world.startRoomId&&!r.optional&&!r.sanctuary&&!r.sigilRoom&&!r.dedicatedHazard)
       .sort((a,b)=>hash32(`${key}|ROOM|${a.id}`)-hash32(`${key}|ROOM|${b.id}`));
     const cells=[];
     for(const room of rooms){
       const local=[];
-      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(!occupied(x,y))local.push({x,y,roomId:room.id});
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(!occupied(x,y,footprint))local.push({x,y,roomId:room.id});
       local.sort((a,b)=>hash32(`${key}|CELL|${a.x},${a.y}`)-hash32(`${key}|CELL|${b.x},${b.y}`));
       /* Spread supplies across rooms instead of dumping several packs together. */
       if(local[0])cells.push(local[0]);
@@ -90,16 +100,18 @@
     return cells;
   }
 
-  function reserveAmmoCell(key){
+  function reserveAmmoCell(key,footprint){
     if(!world?.rooms)return null;
     const preferred=[host?.sigilRoomId,world.exitRoomId].map(id=>world.rooms?.[id]).filter(Boolean);
     for(const room of preferred){
       const cells=[];
-      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(!occupied(x,y))cells.push({x,y,roomId:room.id});
+      for(let y=room.y+1;y<room.y+room.h;y++)for(let x=room.x+1;x<room.x+room.w;x++)if(!occupied(x,y,footprint))cells.push({x,y,roomId:room.id});
       cells.sort((a,b)=>hash32(`${key}|RESERVE|${a.x},${a.y}`)-hash32(`${key}|RESERVE|${b.x},${b.y}`));
       if(cells[0])return cells[0];
     }
-    return null;
+    // A reserved objective chamber can be completely occupied. Keep the
+    // reserve in an ordinary campaign room, using the same exclusions.
+    return candidateAmmoCells(key+"|FALLBACK",footprint)[0]||null;
   }
 
   function ensureAmmoPacks(){
@@ -113,10 +125,11 @@
       host.items=host.items.filter(i=>!(i?.active&&(i.kind==="ammo"||i.kind==="mana"))||keep.has(i.id));
     }
     let count=host.items.filter(i=>i?.active&&(i.kind==="ammo"||i.kind==="mana")).length;
-    const cells=candidateAmmoCells(`${run.seed}|F${budget.floor}|V126-AMMO`);
+    const footprint=placementFootprint();
+    const cells=candidateAmmoCells(`${run.seed}|F${budget.floor}|V126-AMMO`,footprint);
     for(let i=0;count<budget.targetPacks&&i<cells.length;i++){
       const q=cells[i];
-      if(occupied(q.x,q.y))continue;
+      if(occupied(q.x,q.y,footprint))continue;
       host.items.push({id:`v126-ammo-${budget.floor}-${i}-${hash32(`${run.seed}|${q.x},${q.y}`).toString(36)}`,x:q.x,y:q.y,roomId:q.roomId,kind:"ammo",active:true,title:`AMMO PACK · ${budget.packRounds} ROUNDS`,v126Ammo:true});
       count++;
     }
@@ -126,7 +139,7 @@
     for(const item of ordinary){item.ammoRounds=balancedRounds;item.title=`AMMO PACK · ${balancedRounds} ROUNDS`;item.v130BalancedAmmo=true}
     let planned=FIRST_GUN_ROUNDS+ordinary.length*balancedRounds,reserveRounds=Math.max(0,budget.roundsNeeded-planned),reserve=null;
     if(reserveRounds>0){
-      const q=reserveAmmoCell(`${run.seed}|F${budget.floor}|V130-RESERVE`);
+      const q=reserveAmmoCell(`${run.seed}|F${budget.floor}|V130-RESERVE`,footprint);
       if(q){reserve={id:`v130-ammo-reserve-${budget.floor}-${hash32(`${run.seed}|${q.x},${q.y}`).toString(36)}`,...q,kind:"ammo",active:true,title:`FINAL OBJECTIVE AMMO RESERVE · ${reserveRounds} ROUNDS`,ammoRounds:reserveRounds,v130ReserveAmmo:true};host.items.push(reserve);planned+=reserveRounds}
     }
     budget.basePackRounds=budget.packRounds;
@@ -178,8 +191,11 @@
     };
     applyItem=function applyItemV126(i,p){
       if(i?.kind!=="ammo"&&i?.kind!=="mana")return oldItem(i,p);
-      const base=Number(i.ammoRounds||packRounds(floorNumber())),bonus=i.v130ReserveAmmo?1:1+Math.max(0,Number(p?.scavenger||0)),n=Math.max(1,Math.round(base*bonus));normalisePlayer(p);p.mana=Math.min(p.maxMana,p.mana+n);p.ammoFlashMs=C.player.ammoFlashMs;p.emergencyRechargeMs=0;
-      try{S.sfx("pickup");showToast("AMMO PACK",`${p===p2?"P2":"P1"} gains ${n} rounds.`,"cyan");awardXP(p,typeof pickupXP==="function"?pickupXP(i.kind):3,"AMMO PACK collected");updateQuests();PGR.checkAchievements(run,p)}catch(_){}
+      const base=Number(i.ammoRounds||packRounds(floorNumber())),bonus=i.v141SoloEnemyAmmo?1:i.v130ReserveAmmo?1:1+Math.max(0,Number(p?.scavenger||0)),n=Math.max(1,Math.round(base*bonus));
+      normalisePlayer(p);
+      const gained=Math.min(p.maxMana-p.mana,n),who=p===p2?"P2":"P1";
+      p.mana+=gained;p.ammoFlashMs=C.player.ammoFlashMs;p.emergencyRechargeMs=0;
+      try{S.sfx("pickup");showToast("AMMO PACK",gained?`${who} gains ${gained} round${gained===1?"":"s"}.`:`${who} ammo is full.`,"cyan");awardXP(p,typeof pickupXP==="function"?pickupXP(i.kind):3,"AMMO PACK collected");updateQuests();PGR.checkAchievements(run,p)}catch(_){}
       return true;
     };
     applyLoot=function applyLootV126(loot,p){

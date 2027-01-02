@@ -773,7 +773,9 @@ function syncTouchJoystick() {
   pollGamepad();
   applyJoystickInput();
 }
-const touchProfiles = gameActions(() => localStorage);
+// gameActions keeps its own session cache. Let it detect blocked writes
+// so the editor can warn when a layout will disappear on reload.
+const touchProfiles = gameActions(() => window.localStorage);
 const touchPorts = gamePorts(() => localStorage);
 const fireButton = actionDeck?.querySelector(".ccg-c64-touch-fire");
 const editActions = mountActionEditor(mobilePlayConsole, touchProfiles, releaseAllInput, close => {
@@ -4059,15 +4061,22 @@ for (const button of document.querySelectorAll("[data-joy-mask]")) {
   const press = event => {
     event.preventDefault();
     if (button.hidden) return;
-    touchHeldButtons.set(button, { mask, pointerId: event.pointerId });
+    // A second finger on FIRE or JUMP must not steal the first hold.
+    // Keep contacts in the shared map so pause, exit and blur clear them too.
+    try { button.setPointerCapture?.(event.pointerId); } catch {}
+    const held = touchHeldButtons.get(button);
+    if (held) {
+      held.pointers.add(event.pointerId);
+      return;
+    }
+    touchHeldButtons.set(button, { mask, pointers: new Set([event.pointerId]) });
     syncTouchJoystick();
     if (inputStatus) inputStatus.textContent = activePadKeys ? "TOUCH // KEYBOARD" : `TOUCH // PORT ${joystickPort}`;
-    try { button.setPointerCapture?.(event.pointerId); } catch {}
   };
   const release = event => {
     event.preventDefault();
     const held = touchHeldButtons.get(button);
-    if (!held || (event.pointerId != null && held.pointerId !== event.pointerId)) return;
+    if (!held || !held.pointers.delete(event.pointerId) || held.pointers.size) return;
     touchHeldButtons.delete(button);
     syncTouchJoystick();
     if (!touchHeldMask && inputStatus && !gamepadConnected) inputStatus.textContent = "KEYBOARD READY";
@@ -4110,11 +4119,16 @@ function bindTouchMatrixKey(button, code) {
   button.addEventListener("pointerdown", event => {
     event.preventDefault();
     if (!running || !machine || paused || setup?.hidden === false) return;
-    if(code==="F1"&&typeof activeArenaPreview!=="undefined"&&activeArenaPreview?.requestNativeF1?.())return;
     const prior = touchFunctionKeyHolds.get(button);
-    if (prior && !prior.timer) return;
+    // Keep a single matrix press until the last finger leaves this button.
+    if (prior?.pointers?.size) {
+      prior.pointers.add(event.pointerId);
+      try { button.setPointerCapture?.(event.pointerId); } catch {}
+      return;
+    }
+    if(code==="F1"&&typeof activeArenaPreview!=="undefined"&&activeArenaPreview?.requestNativeF1?.())return;
     if (prior?.timer) clearTimeout(prior.timer);
-    touchFunctionKeyHolds.set(button, { col, row, pointerId: event.pointerId, started: performance.now(), timer: null });
+    touchFunctionKeyHolds.set(button, { col, row, pointers: new Set([event.pointerId]), started: performance.now(), timer: null });
     pollGamepad();
     // Mirror physical F1 arming on mobile; never wire touch joystick actions.
     if (code === "F1" && typeof activeArenaPreview !== "undefined") {
@@ -4130,7 +4144,7 @@ function bindTouchMatrixKey(button, code) {
     button.addEventListener(eventName, event => {
       event.preventDefault();
       const held = touchFunctionKeyHolds.get(button);
-      if (held && held.pointerId === event.pointerId) releaseKey(eventName === "pointercancel");
+      if (held?.pointers?.delete(event.pointerId) && !held.pointers.size) releaseKey(eventName === "pointercancel");
     });
   }
   button.addEventListener("contextmenu", event => event.preventDefault());

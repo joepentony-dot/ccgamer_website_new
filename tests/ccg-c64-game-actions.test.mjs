@@ -257,3 +257,140 @@ test("mobile game buttons name the action and omit unused JUMP controls", () => 
     assert.deepEqual(actions.read(key).map(({code, label}) => [code, label]), extras, key);
   }
 });
+
+test("the editor only reports a saved layout when the browser persisted it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { runInNewContext } = await import("node:vm");
+  const app = readFileSync(new URL("../js/ccg-c64/app.js", import.meta.url), "utf8");
+  // Include the emulator's memory fallback. It works for the current session
+  // but a write to it must not look like a successful browser save.
+  const mount = window => runInNewContext(
+    app.slice(app.indexOf("const localStorage ="), app.indexOf("const vault =")) +
+    app.slice(app.indexOf("const touchProfiles ="), app.indexOf("const touchPorts =")) +
+    "\ntouchProfiles;", { window, gameActions });
+  const game = id("dropzone");
+  const custom = [{code:"KeyP", label:"PAUSE"}];
+  const blocked = { get localStorage() { throw new Error("Storage denied"); } };
+  const session = mount(blocked);
+  assert.equal(session.save(game, custom), false);
+  assert.deepEqual(codes(session.read(game)), ["KeyP"]);
+  assert.deepEqual(codes(session.read(id("commando"))), ["Space"]);
+  assert.deepEqual(codes(mount(blocked).read(game)), ["Space", "KeyC"]);
+
+  const data = new Map();
+  const browser = { localStorage: {
+    getItem: key => data.get(key),
+    setItem: (key, value) => data.set(key, value),
+    removeItem: key => data.delete(key),
+  } };
+  assert.equal(mount(browser).save(game, custom), true);
+  browser.localStorage.setItem = () => { throw new Error("Quota exceeded"); };
+  const full = mount(browser);
+  assert.deepEqual(codes(full.read(game)), ["KeyP"]);
+  assert.equal(full.save(game, []), false);
+  assert.deepEqual(codes(full.read(game)), []);
+  assert.deepEqual(codes(mount(browser).read(game)), ["KeyP"]);
+  assert.equal(full.save(game, null), true);
+  assert.deepEqual(codes(mount(browser).read(game)), ["Space", "KeyC"]);
+});
+
+for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  test("two contacts on one action stay independent through " + end, async () => {
+    const { readFileSync } = await import("node:fs");
+    const { runInNewContext } = await import("node:vm");
+    const app = readFileSync(new URL("../js/ccg-c64/app.js", import.meta.url), "utf8");
+    const start = app.indexOf('for (const button of document.querySelectorAll("[data-joy-mask]"))');
+    const handlers = app.slice(start, app.indexOf("configureJump(null);", start));
+    const sync = app.slice(app.indexOf("let activePadKeys ="), app.indexOf("const touchProfiles ="));
+    for (const mask of [16, 1]) {
+      const events = new Map(), states = [];
+      const button = {
+        getAttribute: () => String(mask),
+        addEventListener: (name, fn) => events.set(name, fn),
+        setPointerCapture() {},
+      };
+      const pad = { contains: () => false };
+      const holds = new Map([[pad, {mask: 4}]]);
+      const ctx = {
+        document: {querySelectorAll: () => [button]}, touchDpad: pad,
+        touchHeldButtons: holds, touchHeldMask: 4, touchJoyByte: 0xfb, inputStatus: null,
+        pollGamepad() {}, applyJoystickInput() { states.push(ctx.touchJoyByte); },
+      };
+      runInNewContext(sync + "\n" + handlers, ctx);
+      const emit = (name, pointerId) => events.get(name)({pointerId, preventDefault() {}});
+      for (const first of [2, 1]) {
+        states.length = 0;
+        emit("pointerdown", 1);
+        emit("pointerdown", 2);
+        emit(end, first);
+        emit("lostpointercapture", first);
+        assert.equal(ctx.touchJoyByte, 0xfb & ~mask, "keep the other contact and steering");
+        emit("pointerup", 3 - first);
+        assert.deepEqual(states, [0xfb & ~mask, 0xfb], "one press, one release");
+        assert.equal(holds.has(button), false);
+      }
+    }
+  });
+}
+
+
+function matrixContactCases(app, runInNewContext, test, assert) {
+  const matrix = app.slice(app.indexOf("function syncMobileMatrixBit("), app.indexOf("function releaseMobileVirtualKeys("));
+  const start = app.indexOf("const MIN_TOUCH_FUNCTION_KEY_MS");
+  const bindings = app.slice(start, app.indexOf("void refreshVaultGameList();", start));
+  function fixture(code) {
+    let now = 0, sequence = 0, down = false, nativeF1 = 0, arms = 0;
+    const timers = new Map(), holds = new Map(), handlers = new Map(), writes = [], captures = [], physical = new Map();
+    const button = {addEventListener: (name, fn) => handlers.set(name, fn),
+      setPointerCapture: id => captures.push(id), classList: {add(){}, remove(){}}};
+    const keys = {Space: [7,4], KeyC: [2,4], F1: [0,4]};
+    const ctx = {document: {querySelectorAll: () => []}, KEY_MAP: keys,
+      touchFunctionKeyHolds: holds, heldMatrixKeys: physical, mobileVirtualHeld: new Map(),
+      shiftLeftPhysical: false, shiftRightPhysical: false,
+      performance: {now: () => now}, setTimeout: (fn, ms) => {
+        timers.set(++sequence, {fn, at: now + ms}); return sequence;
+      }, clearTimeout: id => timers.delete(id), running: true, paused: false,
+      setup: {hidden: true}, pollGamepad(){}, inputStatus: null,
+      machine: {cia1: {setKey(col, row, value){down = value; writes.push(value)}}},
+      activeArenaPreview: {requestNativeF1(){nativeF1++; return false}, armFromUserF1(){arms++}}};
+    runInNewContext(matrix + "\n" + bindings + "\nbindTouchMatrixKey(button, code);", {...ctx, button, code});
+    return {emit: (name,id) => handlers.get(name)({pointerId:id, preventDefault(){}}),
+      tick: t => {now=t; for(const [id,v] of [...timers]) if(v.at<=now){timers.delete(id);v.fn();}},
+      state: () => down, writes, captures, holds, timers, physical,
+      nativeF1: () => nativeF1, arms: () => arms, key: keys[code]};
+  }
+  for (const key of ["Space","KeyC","F1"]) for (const end of ["pointerup","pointercancel","lostpointercapture"]) for (const first of [1,2]) {
+    test("matrix action "+key+" two contacts "+end+" first="+first, () => {
+      const f=fixture(key);
+      f.emit("pointerdown",1); f.tick(10); f.emit("pointerdown",2); f.tick(130);
+      f.emit(end,first); f.emit("lostpointercapture",first);
+      assert.equal(f.state(),true); assert.deepEqual(f.writes,[true]); assert.deepEqual(f.captures,[1,2]);
+      f.emit("pointerup",3-first);
+      assert.equal(f.state(),false); assert.deepEqual(f.writes,[true,false]); assert.equal(f.holds.size,0);
+      assert.equal(f.nativeF1(),key==="F1"?1:0); assert.equal(f.arms(),key==="F1"?1:0);
+    });
+  }
+  test("matrix action single quick tap retains the 120 ms scan window", () => {
+    const f=fixture("Space"); f.emit("pointerdown",1); f.tick(5); f.emit("pointerup",1);
+    f.emit("lostpointercapture",1); f.tick(119); assert.equal(f.state(),true);
+    f.tick(120); assert.equal(f.state(),false); assert.deepEqual(f.writes,[true,false]); assert.equal(f.timers.size,0);
+  });
+  test("matrix action cancellation immediately clears the last contact", () => {
+    const f=fixture("KeyC"); f.emit("pointerdown",1); f.tick(5); f.emit("pointercancel",1);
+    assert.equal(f.state(),false); assert.equal(f.holds.size,0); assert.equal(f.timers.size,0);
+  });
+  test("matrix action does not release a physically held matching key", () => {
+    const f=fixture("Space"); f.emit("pointerdown",1); f.tick(130);
+    f.physical.set("Space",{col:f.key[0],row:f.key[1]}); f.emit("pointerup",1);
+    assert.equal(f.state(),true); assert.equal(f.holds.size,0);
+  });
+}
+
+test("matrix action contact ownership and minimum pulse", async (t) => {
+  const {readFileSync} = await import("node:fs");
+  const {runInNewContext} = await import("node:vm");
+  const app = readFileSync(new URL("../js/ccg-c64/app.js", import.meta.url), "utf8");
+  const cases = [];
+  matrixContactCases(app, runInNewContext, (name, fn) => cases.push([name,fn]), assert);
+  for (const [name,fn] of cases) await t.test(name,fn);
+});

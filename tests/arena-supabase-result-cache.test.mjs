@@ -59,7 +59,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const origin='https://arena.invalid';
  const worker=readFileSync(new URL('service-worker.js',root),'utf8');
  const cabinetRelease='2026-12-29-public-code-v373';
- const previous='2026-12-31-public-code-v383';
+ const previous='2026-12-31-public-code-v384';
  const current=worker.match(/const CODE_CACHE_VERSION = "([^"]+)"/)[1];
  const base=worker.match(/const CACHE_VERSION = "([^"]+)"/)[1];
  // A different but older revision also evicts the current caches. Reject
@@ -69,7 +69,7 @@ test('Arena upgrade discards cabinet-era code before the first replay',async()=>
  const cacheNames=v=>['ccg-shell-'+base+'-'+v,'ccg-pages-'+base+'-'+v,'ccg-code-'+v];
  const old=[...cacheNames(cabinetRelease),...cacheNames('2026-12-29-public-code-v374'),...cacheNames('2026-12-29-public-code-v377'),...cacheNames('2026-12-29-public-code-v378'),
   ...[379,380,381,382].flatMap(n=>cacheNames('2026-12-30-public-code-v'+n)),
-  ...cacheNames(previous)],
+  ...cacheNames('2026-12-31-public-code-v383'),...cacheNames(previous)],
   keep=['ccg-assets-'+base,'ccg-public-data-'+base,'unrelated'];
  const stores=new Map([...old,...keep].map(key=>[key,new Map()]));
  const modules=new Map();

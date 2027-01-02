@@ -138,30 +138,35 @@ function nearbyOpen(x,y,avoid=[]){for(let r=1;r<7;r++)for(let dy=-r;dy<=r;dy++)f
 function clearCampHazards(playerId){for(let i=hazards.length-1;i>=0;i--)if(hazards[i].campOwner===playerId)hazards.splice(i,1)}
 function resetCamp(p,clearPending=true){if(clearPending)clearCampHazards(p.id);campStates.set(p.id,{lastX:p.x,lastY:p.y,originX:p.x,originY:p.y,elapsed:0,active:false,nextBlast:0,blastCount:0})}
 function effectiveSight(p){return PGR.effectiveSight(p,run)}
-function permanentLightVisibleTo(p,x,y){
+function permanentLightVisibleTo(p,x,y,blockers=null){
   const lights=world?.wallLights||[],pr=effectiveSight(p);
+  if(!lights.length)return false;
+  let targetRoom,playerRoom;
   for(const l of lights){
-    if(W.roomAt(world,x,y)!==l.roomId||Math.hypot(x-l.x,y-l.y)>l.radius+.2)continue;
-    if(W.roomAt(world,p.x,p.y)===l.roomId)return true;
-    if(Math.hypot(p.x-l.x,p.y-l.y)<=pr+l.radius+1&&A.lineOfSight(world.map,p,l,pr+l.radius+1,host))return true;
+    if(Math.hypot(x-l.x,y-l.y)>l.radius+.2)continue;
+    if((targetRoom??=W.roomAt(world,x,y))!==l.roomId)continue;
+    if((playerRoom??=W.roomAt(world,p.x,p.y))===l.roomId)return true;
+    if(Math.hypot(p.x-l.x,p.y-l.y)<=pr+l.radius+1&&A.lineOfSight(world.map,p,l,pr+l.radius+1,host,blockers))return true;
   }
   return false;
 }
-function followerLightVisibleTo(p,x,y){
+function followerLightVisibleTo(p,x,y,blockers=null){
   if(!p||!world||!host)return false;
-  const radius=C.enemy.followerLightRadius||5,roomId=W.roomAt(world,x,y),playerRoom=W.roomAt(world,p.x,p.y),pr=effectiveSight(p);if(roomId<0)return false;
+  const radius=C.enemy.followerLightRadius||5,pr=effectiveSight(p);let roomId,playerRoom;
   for(const e of host?.enemies||[]){
-    if(!e.alive||!e.follower||W.roomAt(world,e.x,e.y)!==roomId)continue;
-    if(Math.hypot(x-e.x,y-e.y)>radius+.2||!A.lineOfSight(world.map,e,{x,y},radius,host))continue;
+    if(!e.alive||!e.follower||Math.hypot(x-e.x,y-e.y)>radius+.2)continue;
+    if((roomId??=W.roomAt(world,x,y))<0)return false;
+    if(W.roomAt(world,e.x,e.y)!==roomId)continue;
+    if(!A.lineOfSight(world.map,e,{x,y},radius,host,blockers))continue;
     /* Named enemies illuminate their immediate room, but that light is not
      * global knowledge. The player must share the room or be close enough to
      * see the lit area through an unobstructed route. */
-    if(playerRoom===roomId)return true;
-    if(Math.hypot(p.x-e.x,p.y-e.y)<=pr+radius+1&&A.lineOfSight(world.map,p,e,pr+radius+1,host))return true;
+    if((playerRoom??=W.roomAt(world,p.x,p.y))===roomId)return true;
+    if(Math.hypot(p.x-e.x,p.y-e.y)<=pr+radius+1&&A.lineOfSight(world.map,p,e,pr+radius+1,host,blockers))return true;
   }
   return false;
 }
-function visibleTo(p,x,y){const r=effectiveSight(p);return permanentLightVisibleTo(p,x,y)||followerLightVisibleTo(p,x,y)||(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host))}
+function visibleTo(p,x,y,blockers=null){const r=effectiveSight(p);return permanentLightVisibleTo(p,x,y,blockers)||followerLightVisibleTo(p,x,y,blockers)||(Math.hypot(x-p.x,y-p.y)<=r+.2&&A.lineOfSight(world.map,p,{x,y},r,host,blockers))}
 function reveal(p){
   let ex=explored.get(p.id);if(!ex){ex=new Set();explored.set(p.id,ex)}
   const r=effectiveSight(p),y0=Math.max(0,Math.floor(p.y-r)),y1=Math.min(C.worldHeight-1,Math.ceil(p.y+r)),x0=Math.max(0,Math.floor(p.x-r)),x1=Math.min(C.worldWidth-1,Math.ceil(p.x+r));
@@ -2203,7 +2208,9 @@ function bankClearedFloorProgress(){
   const floorNo=Number(run?.floor||1),firstBank=Number(run?.v142BankedFloor||0)!==floorNo;
   if(firstBank){const collection=PGR.bankFloor(run);run.v142BankedFloor=floorNo;return collection}
   const hasNewProgress=Number(run?.floorXP||0)>0||(Array.isArray(run?.floorGames)&&run.floorGames.length>0);
-  if(!hasNewProgress)return PGR.persistentCollection();
+  // A failed device collection write may recover while the player stays on
+  // this floor. Retry even when no new loot or XP was earned.
+  if(!hasNewProgress&&!run.collectionSavePending)return PGR.persistentCollection();
   const countedFloors=Number(run?.stats?.floors||0),collection=PGR.bankFloor(run);
   if(run?.stats)run.stats.floors=countedFloors;
   return collection
