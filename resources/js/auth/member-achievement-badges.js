@@ -53,7 +53,9 @@ const state = {
   refreshTimer: null,
   refreshing: false,
   queued: false,
-  sectionObserver: null
+  sectionObserver: null,
+  noticeController: null,
+  authSubscription: null
 };
 
 function text(value) {
@@ -361,10 +363,10 @@ async function awardEligibleBadges() {
     target_user_id: state.user.id
   });
   if (error) throw error;
-  return (Array.isArray(data) ? data : []).some((row) => row?.newly_awarded === true);
+  return (Array.isArray(data) ? data : []).filter(row => row?.newly_awarded === true).map(row => badgeKey(row.badge_key)).filter(Boolean);
 }
 
-async function loadAchievementData() {
+async function loadAchievementData(expectedUserId) {
   const [catalogResult, badgesResult] = await Promise.all([
     state.client.rpc('get_member_badge_catalog'),
     state.client.rpc('get_my_member_badges')
@@ -373,7 +375,9 @@ async function loadAchievementData() {
   if (catalogResult.error) throw catalogResult.error;
   if (badgesResult.error) throw badgesResult.error;
 
+  if (state.user?.id !== expectedUserId) return null;
   renderAchievements(catalogResult.data, badgesResult.data);
+  return {catalog:catalogResult.data,earned:badgesResult.data};
 }
 
 async function refreshAchievements({ award = false, manual = false } = {}) {
@@ -383,15 +387,31 @@ async function refreshAchievements({ award = false, manual = false } = {}) {
     return;
   }
 
+  const awardUserId = state.user.id;
   state.refreshing = true;
   state.queued = false;
   setStatus(manual ? 'Checking current activity…' : 'Updating achievements…');
 
   try {
-    const newlyAwarded = award ? await awardEligibleBadges() : false;
-    await loadAchievementData();
-    if (newlyAwarded) {
-      document.dispatchEvent(new CustomEvent('ccg:member-achievement-earned'));
+    const newlyAwarded = award ? await awardEligibleBadges() : [];
+    if (state.user?.id !== awardUserId) return;
+    const confirmed = await loadAchievementData(awardUserId);
+    if (!confirmed || state.user?.id !== awardUserId) return;
+    if (newlyAwarded.length) {
+      try {
+        const {mountAchievementNotifications} = await import('../achievement-notification-view.mjs');
+        const {data: identity, error: identityError} = await state.client.auth.getUser();
+        if (identityError || identity?.user?.id !== awardUserId || state.user?.id !== awardUserId) return;
+        const notices = mountAchievementNotifications(document);
+        state.noticeController = notices;
+        const earned = new Set((Array.isArray(confirmed.earned) ? confirmed.earned : []).map(row => badgeKey(row.badge_key)));
+        for (const key of newlyAwarded) {
+          const entry = (Array.isArray(confirmed.catalog) ? confirmed.catalog : []).find(row => badgeKey(row.badge_key) === key);
+          if (!entry || !earned.has(key)) continue;
+          notices?.enqueue({source:'member',key,title:text(entry.badge_name),description:text(entry.badge_description),rarity:entry.badge_category === 'platinum' ? 'platinum' : 'standard'});
+        }
+      } catch { /* Optional presentation must not affect confirmed awards. */ }
+      if (state.user?.id === awardUserId) document.dispatchEvent(new CustomEvent('ccg:member-achievement-earned'));
     }
   } catch (error) {
     if (isMissingSchema(error)) {
@@ -432,6 +452,21 @@ async function init() {
     if (error) throw error;
     state.user = data?.user || null;
     if (!state.user) return;
+    const initialUserId = state.user.id;
+    const authListener = state.client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.id === initialUserId) return;
+      state.noticeController?.reset();
+      state.noticeController = null;
+      state.user = null;
+      document.getElementById('memberAchievementGrid')?.replaceChildren();
+      setStatus('Sign in again to view achievements.');
+      window.clearTimeout(state.refreshTimer);
+    });
+    state.authSubscription = authListener?.data?.subscription || null;
+    window.addEventListener('pagehide', event => {
+      state.noticeController?.reset();
+      if (!event.persisted) state.authSubscription?.unsubscribe();
+    });
 
     await refreshAchievements({ award: true });
     window.setTimeout(scheduleAwardCheck, 1400);

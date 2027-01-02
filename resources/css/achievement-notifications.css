@@ -1,0 +1,26 @@
+/* Shared presentation only; no layout changes to host pages. */
+.ccg-achievement-notice[hidden]{display:none!important}
+.ccg-achievement-notice{
+ --achievement-accent:#8ce6b3;
+ position:fixed;z-index:10000;box-sizing:border-box;
+ inset:auto max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) auto;
+ width:min(420px,calc(100vw - 32px));display:grid;grid-template-columns:56px minmax(0,1fr) 44px;
+ align-items:center;gap:12px;padding:16px 10px 16px 16px;
+ color:#f4f7fa;background:linear-gradient(135deg,#202c38,#101720 75%);
+ border:1px solid var(--achievement-accent);border-radius:18px;
+ box-shadow:0 12px 40px #0009,inset 0 1px 0 #ffffff22;
+ font:inherit;animation:ccg-achievement-enter .32s ease-out both;
+}
+.ccg-achievement-notice[data-rarity="rare"]{--achievement-accent:#92c8ff}
+.ccg-achievement-notice[data-rarity="platinum"]{--achievement-accent:#e5e9ff}
+.ccg-achievement-notice[data-rarity="secret"]{--achievement-accent:#e8bcff}
+.ccg-achievement-notice__emblem{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;color:var(--achievement-accent);background:#0b141c;border:2px solid currentColor;font-size:30px;box-shadow:0 0 14px #ffffff18}
+.ccg-achievement-notice__body{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.ccg-achievement-notice__kicker{font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--achievement-accent)}
+.ccg-achievement-notice__title{font-size:18px;line-height:1.25;color:#fff}
+.ccg-achievement-notice__description{font-size:13px;line-height:1.4;color:#d4dce5}
+.ccg-achievement-notice__close{min-width:44px;min-height:44px;border:0;border-radius:8px;background:transparent;color:#fff;font-size:25px;cursor:pointer}
+.ccg-achievement-notice__close:focus-visible{outline:2px solid var(--achievement-accent);outline-offset:2px}
+@keyframes ccg-achievement-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){.ccg-achievement-notice{inset:max(12px,env(safe-area-inset-top)) 12px auto; width:auto;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;padding:12px 8px 12px 12px}.ccg-achievement-notice__emblem{width:44px;height:44px;font-size:24px}}
+@media(prefers-reduced-motion:reduce){.ccg-achievement-notice{animation:none;transition:none}}
